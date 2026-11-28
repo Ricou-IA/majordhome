@@ -38,7 +38,7 @@ const WEBSHOP = ['orders', 'reglages', 'process', 'emailTemplates'];
 // Catalogue fournisseur (adaptateurs relevé → lignes de catalogue) → edge supplier-catalog-sync ; enrichissement → catalog-item-enrich ;
 // offreFournisseur (offre PDF lue par l'IA) → supplier-offer-import.
 // Copiés dans _shared/catalogue/ (offreFournisseur importe './modelKey.js', même dossier).
-const CATALOGUE = ['suitecommerce', 'woocommerce', 'woocommercePieces', 'cataloguePieces', 'modelKey', 'mapping', 'releve', 'enrichissement', 'enrichissementAppareil', 'ressourcesPage', 'offreFournisseur'];
+const CATALOGUE = ['suitecommerce', 'woocommerce', 'woocommercePieces', 'cataloguePieces', 'modelKey', 'mapping', 'releve', 'enrichissement', 'enrichissementAppareil', 'ressourcesPage', 'offreFournisseur', 'nomenclature'];
 
 // Identité de l'entreprise et liaison HésiaSun → edges hesiasun-identite et hesiasun-identite-cron.
 // Copiés dans _shared/organisation/ : liaisonHesiasun.js importe './identite.js' (même dossier).
@@ -49,7 +49,7 @@ const ORGANISATION = ['identite', 'liaisonHesiasun'];
 const ASPIRATEUR = ['codes', 'domaine', 'recette', 'lecture', 'propositions', 'relais'];
 
 // Socle IA (crédits, notice) → edges IA. Copiés dans _shared/ia/ (credits.js importe '../modules.js', déjà copié dans _shared/).
-const IA = ['credits', 'lisibilite'];
+const IA = ['credits', 'lisibilite', 'codes', 'reponseNotice'];
 
 export const FICHIERS = [
   ...ORGANISATION.map((n) => ({
