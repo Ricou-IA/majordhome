@@ -98,17 +98,51 @@ export function texteNaturel(page) {
   return minuscules / lettres >= PART_MINUSCULES_MIN && partVoyelles >= PART_VOYELLES_MIN && partVoyelles <= PART_VOYELLES_MAX;
 }
 
+/** Mots-outils français (articles, prépositions, pronoms, auxiliaires) : ce qui tient une phrase, quel que soit le sujet. */
+const OUTILS_FRANCAIS = new Set((
+  'le la les un une des du de d l et en au aux à a ce cet cette ces il elle on nous vous ils elles qui que qu ' +
+  'est sont être pas ne n dans pour sur sous avec par ou se s son sa ses leur leurs votre vos'
+).split(/\s+/));
+
+/** Mots-outils anglais, allemands, italiens et espagnols, sans ceux qui s'écrivent aussi en français. */
+const OUTILS_ETRANGERS = new Set((
+  'the and of to in is are for with on be this that it as by or from not your you at an if do does can should must ' +
+  'der die das und ist nicht mit für von zu den dem ein eine einen auf sich im bei oder auch wird werden sie ' +
+  'lo gli di del della delle dei che è e per con non sono nel nella alla dal questo ' +
+  'el los las y para es al su sus una por con lo'
+).split(/\s+/).filter((m) => !OUTILS_FRANCAIS.has(m)));
+
+/** Part des mots d'un texte présents dans un ensemble. @param {string} texte @param {Set<string>} ensemble */
+function partDans(texte, ensemble) {
+  const mots = String(texte ?? '').toLowerCase().match(/\p{L}+/gu);
+  if (!mots || mots.length === 0) return 0;
+  let n = 0;
+  for (const m of mots) if (ensemble.has(m)) n += 1;
+  return n / mots.length;
+}
+
+/**
+ * La page est-elle écrite dans une AUTRE langue que le français ? Détection positive : texte d'une langue écrite
+ * normale (`texteNaturel`) ET plus de mots-outils anglais, allemands, italiens ou espagnols que de mots-outils français.
+ * Un tableau de désignations françaises en minuscules (« joint de porte », « vis de réglage ») n'est donc pas étranger.
+ * @param {string} page
+ * @returns {boolean}
+ */
+export function pageEtrangere(page) {
+  return texteNaturel(page) && partDans(page, OUTILS_ETRANGERS) > partDans(page, OUTILS_FRANCAIS);
+}
+
 /**
  * Choisit, page par page, comment lire un document d'après le texte extrait de ses pages.
  * Pour chaque page : vide (moins de `LONGUEUR_PAGE_VIDE` caractères) → à lire par l'image ;
  * sinon texte brut si sa part de mots français dépasse `SEUIL_LISIBLE` ; sinon texte décalé
  * si sa part décalée atteint `SEUIL_DECALAGE` (décalage gardé pour cette page seulement) ;
- * sinon, si `texteNaturel`, **page étrangère** (notice multilingue) : écartée ('', ni gardée ni lue par l'image,
+ * sinon, si `pageEtrangere`, **page étrangère** (notice multilingue) : écartée ('', ni gardée ni lue par l'image,
  * comptée dans `qualite.pagesEtrangeres`) dès que le document a au moins une page française, brute ou décalée ;
  * gardée telle quelle en texte si le document n'a AUCUNE page française ;
  * sinon à lire par l'image. Une page vide d'un PDF peut être une image : elle est donc à lire aussi.
  * Une page décalée n'est jamais prise pour une page étrangère : le décalage est essayé avant, et le texte brut d'une
- * police décalée n'est pas `texteNaturel`.
+ * police décalée n'est pas `texteNaturel`. Une page en minuscules mais française (désignations) reste à lire par l'image.
  * `methode` : `lecture_image` dès qu'une page est à lire ; sinon `decalage` si une page est décalée ; sinon `texte`.
  * Entrée vide : `lecture_image` sans aucune page à lire — rien à lire, l'appelant la traite comme un échec définitif.
  * @param {string[]} pages texte extrait, une entrée par page
@@ -139,7 +173,7 @@ export function choisirMethode(pages) {
     if (partDecalee >= SEUIL_DECALAGE) {
       retenues.push(decalee); pagesDecalees += 1; sommePart += partDecalee; nbRetenues += 1; return;
     }
-    if (texteNaturel(brut)) { etrangeres.push({ i, brut, part }); retenues.push(''); return; }
+    if (pageEtrangere(brut)) { etrangeres.push({ i, brut, part }); retenues.push(''); return; }
     pagesALire.push(i + 1); retenues.push('');
   });
   // nbRetenues ne compte ici que des pages françaises (brutes ou décalées)

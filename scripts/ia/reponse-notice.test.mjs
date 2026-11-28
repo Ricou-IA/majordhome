@@ -93,7 +93,7 @@ test('chaque code a un message non vide, sans code brut', () => {
     assert.ok(!m.includes('_'), code);
   }
   assert.ok(messageIa('inconnu_xyz').length > 5);
-  for (const c of ['module_ferme', 'droit_requis', 'equipement_introuvable', 'sans_modele', 'sans_document', 'document_illisible', 'preparation_en_cours', 'demande_vide', 'demande_trop_longue', 'donnee_client', 'credits_epuises', 'ia_indisponible', 'reponse_illisible', 'action_inconnue']) {
+  for (const c of ['module_ferme', 'droit_requis', 'equipement_introuvable', 'sans_modele', 'sans_document', 'document_illisible', 'preparation_en_cours', 'demande_vide', 'demande_trop_longue', 'donnee_client', 'credits_epuises', 'ia_indisponible', 'reponse_illisible', 'action_inconnue', 'intervention_introuvable']) {
     assert.ok(IA_CODES.includes(c), c);
   }
 });

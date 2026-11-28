@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   SEUIL_LISIBLE, SEUIL_DECALAGE, LONGUEUR_PAGE_VIDE, partMotsFrancais, decaler, choisirMethode,
-  texteNaturel, PART_MINUSCULES_MIN, PART_VOYELLES_MIN, PART_VOYELLES_MAX,
+  texteNaturel, pageEtrangere, PART_MINUSCULES_MIN, PART_VOYELLES_MIN, PART_VOYELLES_MAX,
 } from '../../src/lib/ia/lisibilite.js';
 
 const notices = JSON.parse(readFileSync(new URL('./data/pages-notices.json', import.meta.url), 'utf8'));
@@ -160,4 +160,26 @@ test('page décalée jamais prise pour une page étrangère', () => {
     assert.equal(r.qualite.pagesEtrangeres, 0, k);
     assert.ok(r.pages.every((p, i) => p !== notices[k][i]), `${k} : texte brut d'une page décalée gardé`);
   }
+});
+
+const DESIGNATIONS = 'joint fibre 12 mm, bougie céramique, motoréducteur 2 tr/min, carte électronique, sonde fumées, '
+  + 'pressostat, extracteur fumées, thermostat réarmement, joint fibre 8 mm, cordon céramique, grille inox';
+const DESIGNATIONS_DE = 'joint de porte fibre, bougie de démarrage, sonde de fumées, carte de commande, grille de foyer, '
+  + 'cordon de vitre, extracteur de fumées, motoréducteur de vis sans fin';
+
+test('pageEtrangere : détection positive par les mots-outils étrangers', () => {
+  assert.equal(pageEtrangere(ANGLAIS), true);
+  assert.equal(pageEtrangere(ALLEMAND), true);
+  assert.equal(pageEtrangere('Prima di accendere la stufa, leggere attentamente le istruzioni che sono nel manuale e non aprire mai la porta della camera di combustione.'), true);
+  assert.equal(pageEtrangere(FRANCAIS), false);
+  assert.equal(texteNaturel(DESIGNATIONS), true);
+  assert.equal(pageEtrangere(DESIGNATIONS), false, 'désignations françaises sans mot-outil prises pour une page étrangère');
+  assert.equal(pageEtrangere(DESIGNATIONS_DE), false, 'désignations françaises avec « de » prises pour une page étrangère');
+});
+
+test("page de désignations françaises en minuscules : reste à lire par l'image, pas écartée", () => {
+  const r = choisirMethode([FRANCAIS, DESIGNATIONS]);
+  assert.ok(partMotsFrancais(DESIGNATIONS) <= SEUIL_LISIBLE, 'la page de désignations doit échouer le lexique français');
+  assert.deepEqual(r.pagesALire, [2]);
+  assert.equal(r.qualite.pagesEtrangeres, 0);
 });

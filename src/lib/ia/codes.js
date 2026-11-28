@@ -5,7 +5,7 @@
 export const IA_CODES = Object.freeze([
   'module_ferme', 'droit_requis', 'equipement_introuvable', 'sans_modele', 'sans_document', 'document_illisible',
   'preparation_en_cours', 'demande_vide', 'demande_trop_longue', 'donnee_client', 'credits_epuises',
-  'ia_indisponible', 'reponse_illisible', 'action_inconnue',
+  'ia_indisponible', 'reponse_illisible', 'action_inconnue', 'intervention_introuvable',
 ]);
 
 const MESSAGES = {
@@ -23,6 +23,7 @@ const MESSAGES = {
   ia_indisponible: "L'assistant ne répond pas pour le moment. Réessayez dans quelques minutes.",
   reponse_illisible: "La réponse de l'assistant n'a pas pu être lue. Relancez la question.",
   action_inconnue: "Action non reconnue par l'assistant.",
+  intervention_introuvable: "Cette intervention n'a pas été retrouvée dans votre organisation.",
 };
 const MESSAGE_GENERIQUE = "L'assistant a rencontré une erreur. Réessayez dans quelques minutes.";
 
