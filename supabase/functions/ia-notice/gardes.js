@@ -74,7 +74,20 @@ export function documentsUtilisables(documents) {
       || String(a.id ?? '').localeCompare(String(b.id ?? '')));
 }
 
-const CHEMIN_RELEVE = /\/equipment-models\/site\/doc-([a-z0-9-]+)\.pdf$/i;
+/** Taille maximale d'un document lu (octets) : au-delà, il n'est ni téléchargé ni préparé. */
+export const OCTETS_MAX = 50 * 1024 * 1024;
+
+/**
+ * Document trop lourd pour être téléchargé, d'après sa taille enregistrée (refus AVANT téléchargement). Taille inconnue :
+ * le téléchargement contrôle encore la taille reçue.
+ * @param {{ file_size?: number | null }} d
+ * @returns {boolean}
+ */
+export function documentTropLourd(d) {
+  return typeof d?.file_size === 'number' && d.file_size > OCTETS_MAX;
+}
+
+const CHEMIN_RELEVE =/\/equipment-models\/site\/doc-([a-z0-9-]+)\.pdf$/i;
 
 /**
  * Empreinte d'un document relevé sur le site du fabricant : son fichier est rangé par contenu
@@ -111,8 +124,29 @@ export function statutDocument(ligne, maintenant) {
 // Lecture par l'image
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Pages transcrites par l'image au plus par appel de `preparer`. */
-export const PAGES_PAR_LOT = 10;
+/**
+ * Pages transcrites par l'image au plus par appel de `preparer`. Petit lot : une page dense fait ~1 500 à 2 000 jetons
+ * de sortie ; quatre pages tiennent dans `MAX_TOKENS_TRANSCRIPTION` et dans le délai de 120 s.
+ */
+export const PAGES_PAR_LOT = 4;
+
+/** Jetons de sortie au plus pour la transcription d'un lot. */
+export const MAX_TOKENS_TRANSCRIPTION = 8000;
+
+/**
+ * Que faire d'un lot quand l'appel au modèle a échoué ? `abandonner_pages` : le modèle a refusé, ou l'API a refusé la
+ * requête elle-même (400, 413, 422, non passager) — relancer referait le même refus, facturé : les pages restantes sont
+ * notées vides et comptées (le document garde son texte ; sans aucun texte, il passe en échec et redevient préparable
+ * après 24 h). `reessayer_plus_tard` : panne passagère (réseau, délai, 408, 429, 5xx), clé absente (statut null) ou
+ * 401 / 403 (configuration) — rien n'est marqué, le bail expire.
+ * @param {{ transitoire: boolean, refus?: boolean, statut: number | null }} echec
+ * @returns {'abandonner_pages' | 'reessayer_plus_tard'}
+ */
+export function decisionApresEchec({ transitoire, refus, statut }) {
+  if (transitoire) return 'reessayer_plus_tard';
+  if (refus === true) return 'abandonner_pages';
+  return statut === 400 || statut === 413 || statut === 422 ? 'abandonner_pages' : 'reessayer_plus_tard';
+}
 
 /**
  * Pages à lire par l'image qui ne sont pas encore dans le texte enregistré.
@@ -149,7 +183,12 @@ export function consigneTranscription(numeros) {
   ].join('\n');
 }
 
-const SEPARATEUR_PAGE = /^[ \t]*=+[ \t]*PAGE[ \t]+(\d+)[ \t]*=+[ \t]*$/gim;
+/**
+ * Ligne qui ouvre une page : « === PAGE n === », casse indifférente, éventuellement décorée en Markdown (`**…**`,
+ * `### …`, accents graves, `>`, `_`) ; ou titre Markdown « ### PAGE n » sans signes égal. Rien d'autre sur la ligne :
+ * un pied de page « Page 12 sur 22 » n'en est pas une.
+ */
+const SEPARATEUR_PAGE = /^[ \t>#*_`]*(?:=+[ \t]*PAGE[ \t]+(\d+)[ \t]*=*|#+[ \t]*PAGE[ \t]+(\d+))[ \t*_`#=]*$/gim;
 
 /**
  * Découpe la transcription rendue par le modèle. Seules les pages demandées sont gardées (première occurrence) ;
@@ -164,7 +203,7 @@ export function lireTranscription(texte, numeros, { complet }) {
   const demandees = new Set(numeros);
   const brut = String(texte ?? '');
   // Chaque page va de la fin de son séparateur au début du séparateur suivant (ou à la fin du texte).
-  const reperes = [...brut.matchAll(SEPARATEUR_PAGE)].map((m) => ({ page: Number(m[1]), index: m.index ?? 0, longueur: m[0].length }));
+  const reperes = [...brut.matchAll(SEPARATEUR_PAGE)].map((m) => ({ page: Number(m[1] ?? m[2]), index: m.index ?? 0, longueur: m[0].length }));
   const lus = complet ? reperes : reperes.slice(0, -1);
   /** @type {Map<number, string>} */
   const pages = new Map();

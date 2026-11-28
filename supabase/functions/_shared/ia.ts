@@ -118,27 +118,61 @@ export type Outil = { name: string; description: string; input_schema: Record<st
 export type Bloc = Record<string, any>;
 
 export type ResultatClaude =
-  | { ok: true; entree: unknown; texte: string; usage: Jetons; dureeMs: number; stopReason: string | null; modele: string }
-  | { ok: false; code: "ia_indisponible"; transitoire: boolean; statut: number | null; usage: Jetons | null; dureeMs: number; modele: string };
+  | {
+    ok: true; entree: unknown; texte: string; usage: Jetons | null; dureeMs: number;
+    /** stop_reason de l'API, ou « delai » quand l'appel a été abandonné et que le texte arrivé est rendu (garderPartiel). */
+    stopReason: string | null;
+    /** Identifiant rendu par l'API (peut être daté) : à ranger, jamais à tarifer (tarif = modèle demandé). */
+    modele: string;
+  }
+  | {
+    ok: false; code: "ia_indisponible";
+    /** Vrai : réseau, délai, 408, 429, 5xx — réessayer plus tard. */
+    transitoire: boolean;
+    /** Vrai : le modèle a refusé de répondre (stop_reason « refusal »). */
+    refus: boolean;
+    statut: number | null; usage: Jetons | null; dureeMs: number; modele: string;
+  };
+
+/** Jetons d'un message (ou d'un instantané de flux), null si inconnus. */
+// deno-lint-ignore no-explicit-any
+function jetonsDe(message: any): Jetons | null {
+  const u = message?.usage;
+  if (!u) return null;
+  return {
+    input_tokens: u.input_tokens ?? 0,
+    output_tokens: u.output_tokens ?? 0,
+    cache_creation_input_tokens: u.cache_creation_input_tokens ?? 0,
+    cache_read_input_tokens: u.cache_read_input_tokens ?? 0,
+  };
+}
 
 /**
- * Appelle le modèle (SDK officiel, en flux pour les longues sorties, délai DELAI_IA_MS, aucun nouvel essai automatique).
+ * Appelle le modèle (SDK officiel, en flux, délai DELAI_IA_MS, aucun nouvel essai automatique). Le texte du flux est
+ * accumulé au fil de l'eau.
  * Avec `outil` : l'outil est FORCÉ (tool_choice) et `entree` = son entrée (ou, à défaut, le texte rendu) ; si l'API
  * refuse le choix forcé (400 citant tool_choice), un second appel laisse le choix au modèle (`auto`). Sans outil : texte libre.
- * Refus du modèle, erreur d'API, réseau ou délai : { ok: false, code: 'ia_indisponible', transitoire }.
+ * Délai dépassé : avec `garderPartiel` et du texte arrivé, { ok: true, stopReason: 'delai', texte partiel, jetons de
+ * l'instantané } ; sinon échec transitoire. Refus du modèle : { ok: false, refus: true, transitoire: false }.
+ * Erreur d'API ou réseau : { ok: false, transitoire } (réseau, 408, 429, 5xx = transitoire ; clé absente = statut null,
+ * non transitoire).
  */
 export async function appelerClaude(opts: {
-  modele: string; system: string; blocs: Bloc[]; outil?: Outil; maxTokens: number;
+  modele: string; system: string; blocs: Bloc[]; outil?: Outil; maxTokens: number; garderPartiel?: boolean;
 }): Promise<ResultatClaude> {
   const debut = performance.now();
-  const echec = (transitoire: boolean, statut: number | null, usage: Jetons | null = null): ResultatClaude => ({
-    ok: false, code: "ia_indisponible", transitoire, statut, usage, dureeMs: performance.now() - debut, modele: opts.modele,
+  const echec = (transitoire: boolean, statut: number | null, usage: Jetons | null = null, refus = false): ResultatClaude => ({
+    ok: false, code: "ia_indisponible", transitoire, refus, statut, usage, dureeMs: performance.now() - debut, modele: opts.modele,
   });
   if (!ANTHROPIC_API_KEY) {
     console.error("[ia] ANTHROPIC_API_KEY absent");
     return echec(false, null);
   }
   const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY, maxRetries: 0 });
+  let texteFlux = "";
+  // deno-lint-ignore no-explicit-any
+  let instantane: any = null;
+  let delaiDepasse = false;
   const lancer = async (choix: "force" | "auto") => {
     // deno-lint-ignore no-explicit-any
     const params: any = {
@@ -149,10 +183,15 @@ export async function appelerClaude(opts: {
       params.tools = [opts.outil];
       params.tool_choice = choix === "force" ? { type: "tool", name: opts.outil.name } : { type: "auto" };
     }
+    texteFlux = "";
+    instantane = null;
     const ctrl = new AbortController();
-    const minuterie = setTimeout(() => ctrl.abort(), DELAI_IA_MS);
+    const minuterie = setTimeout(() => { delaiDepasse = true; ctrl.abort(); }, DELAI_IA_MS);
     try {
-      return await client.messages.stream(params, { signal: ctrl.signal }).finalMessage();
+      const flux = client.messages.stream(params, { signal: ctrl.signal });
+      flux.on("text", (delta: string) => { texteFlux += delta; });
+      flux.on("streamEvent", (_e: unknown, snapshot: unknown) => { instantane = snapshot; });
+      return await flux.finalMessage();
     } finally {
       clearTimeout(minuterie);
     }
@@ -173,22 +212,29 @@ export async function appelerClaude(opts: {
       }
     }
   } catch (e) {
+    if (delaiDepasse) {
+      const usage = jetonsDe(instantane);
+      if (opts.garderPartiel && texteFlux.trim()) {
+        console.error(`[ia] appel ${opts.modele} abandonné après ${DELAI_IA_MS} ms : texte partiel gardé`);
+        return {
+          ok: true, entree: texteFlux, texte: texteFlux, usage, dureeMs: performance.now() - debut, stopReason: "delai",
+          modele: typeof instantane?.model === "string" ? instantane.model : opts.modele,
+        };
+      }
+      console.error(`[ia] appel ${opts.modele} abandonné après ${DELAI_IA_MS} ms`);
+      return echec(true, null, usage);
+    }
     const statut = typeof (e as { status?: number })?.status === "number" ? (e as { status: number }).status : null;
     const transitoire = statut == null || statut === 408 || statut === 429 || statut >= 500;
-    console.error(`[ia] appel ${opts.modele} en échec (${statut ?? "réseau ou délai"})`);
+    console.error(`[ia] appel ${opts.modele} en échec (${statut ?? "réseau"})`);
     return echec(transitoire, statut);
   }
 
-  const usage: Jetons = {
-    input_tokens: reponse?.usage?.input_tokens ?? 0,
-    output_tokens: reponse?.usage?.output_tokens ?? 0,
-    cache_creation_input_tokens: reponse?.usage?.cache_creation_input_tokens ?? 0,
-    cache_read_input_tokens: reponse?.usage?.cache_read_input_tokens ?? 0,
-  };
+  const usage = jetonsDe(reponse) ?? { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
   const stopReason = typeof reponse?.stop_reason === "string" ? reponse.stop_reason : null;
   if (stopReason === "refusal") {
     console.error(`[ia] ${opts.modele} a refusé de répondre (refusal)`);
-    return echec(false, null, usage);
+    return echec(false, null, usage, true);
   }
   // deno-lint-ignore no-explicit-any
   const contenu: any[] = Array.isArray(reponse?.content) ? reponse.content : [];

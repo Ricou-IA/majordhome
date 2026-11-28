@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   ordreDesGardes, etatPreparation, gardesAppareil, documentsUtilisables, empreinteReleve, statutDocument, pagesRestantes,
   PAGES_PAR_LOT, consigneTranscription, lireTranscription, assemblerDocuments, creditsMaxQuestion, creditsMaxPreparation,
-  COLONNES_NOMENCLATURE, reponseAGarder,
+  COLONNES_NOMENCLATURE, reponseAGarder, MAX_TOKENS_TRANSCRIPTION, decisionApresEchec, documentTropLourd, OCTETS_MAX,
 } from '../../supabase/functions/ia-notice/gardes.js';
 import { USAGES } from '../../supabase/functions/_shared/ia/credits.js';
 
@@ -109,7 +109,8 @@ test('statutDocument : ligne absente, prête, en cours, échec récent ou de plu
 test('pagesRestantes : pages à lire moins les pages déjà présentes', () => {
   assert.deepEqual(pagesRestantes([2, 9, 18, 54], [{ page: 9, texte: 'x' }, { page: 1, texte: 'y' }]), [2, 18, 54]);
   assert.deepEqual(pagesRestantes([], []), []);
-  assert.equal(PAGES_PAR_LOT, 10);
+  assert.equal(PAGES_PAR_LOT, 4);
+  assert.equal(MAX_TOKENS_TRANSCRIPTION, 8000);
 });
 
 test("consigneTranscription : numéros d'origine dans l'ordre, séparateur demandé", () => {
@@ -160,9 +161,9 @@ test("creditsMaxQuestion : au moins l'estimation, croît avec la taille", () => 
 });
 
 test('creditsMaxPreparation : entier ≥ 1, croît avec les pages', () => {
-  const un = creditsMaxPreparation(1, 32000);
+  const un = creditsMaxPreparation(1, MAX_TOKENS_TRANSCRIPTION);
   assert.ok(un >= 1 && Number.isInteger(un));
-  assert.ok(creditsMaxPreparation(10, 32000) > un);
+  assert.ok(creditsMaxPreparation(PAGES_PAR_LOT, MAX_TOKENS_TRANSCRIPTION) > un);
 });
 
 test("reponseAGarder : la ligne de nomenclature ne garde que les colonnes autorisées (aucun prix d'achat)", () => {
@@ -180,4 +181,62 @@ test("reponseAGarder : la ligne de nomenclature ne garde que les colonnes autori
   assert.deepEqual(g.documents, [{ rang: 1, id: 'd1', titre: 'Notice' }]);
   assert.equal(JSON.stringify(g).includes('purchase'), false);
   assert.equal(reponseAGarder({ ...verif, pieces: [{ ...verif.pieces[0], statut: 'a_verifier', ligne: null }] }, [], {}).pieces[0].ligne, null);
+});
+
+// ── Correctif round 1 ─────────────────────────────────────────────────────────────────────────────────────────
+
+test('decisionApresEchec : refus du modèle ou requête refusée → pages abandonnées ; le reste → réessayer', () => {
+  assert.equal(decisionApresEchec({ transitoire: false, refus: true, statut: null }), 'abandonner_pages');
+  for (const statut of [400, 413, 422]) assert.equal(decisionApresEchec({ transitoire: false, refus: false, statut }), 'abandonner_pages', String(statut));
+  for (const statut of [401, 403, 404, null]) assert.equal(decisionApresEchec({ transitoire: false, refus: false, statut }), 'reessayer_plus_tard', String(statut));
+  for (const statut of [408, 429, 500, 529, null]) assert.equal(decisionApresEchec({ transitoire: true, refus: false, statut }), 'reessayer_plus_tard', String(statut));
+});
+
+test('lireTranscription : séparateurs décorés en Markdown, casse indifférente', () => {
+  const texte = [
+    '**=== PAGE 2 ===**', 'Allumage',
+    '### === Page 9 ===', 'Nettoyage',
+    '`=== PAGE 18 ===`', 'Alarmes',
+    '## PAGE 21', 'Pièces',
+    '> === page 30 ===', 'Garantie',
+  ].join('\n');
+  const r = lireTranscription(texte, [2, 9, 18, 21, 30], { complet: true });
+  assert.deepEqual(r.pages, [
+    { page: 2, texte: 'Allumage' }, { page: 9, texte: 'Nettoyage' }, { page: 18, texte: 'Alarmes' },
+    { page: 21, texte: 'Pièces' }, { page: 30, texte: 'Garantie' },
+  ]);
+  assert.deepEqual(r.manquantes, []);
+});
+
+test('lireTranscription : un pied de page « Page 12 sur 22 » ou « Page 12 » nu ne coupe pas la page', () => {
+  const r = lireTranscription('=== PAGE 11 ===\nTexte\nPage 12 sur 22\nPage 12\nSuite', [11, 12], { complet: true });
+  assert.deepEqual(r.pages, [{ page: 11, texte: 'Texte\nPage 12 sur 22\nPage 12\nSuite' }]);
+  assert.deepEqual(r.manquantes, [12]);
+});
+
+test('lireTranscription : abandon par délai traité comme réponse coupée (dernière page retirée)', () => {
+  const r = lireTranscription('=== PAGE 2 ===\nA\n=== PAGE 9 ===\nB\n=== PAGE 18 ===\nC coup', [2, 9, 18, 21], { complet: false });
+  assert.deepEqual(r.pages.map((p) => p.page), [2, 9]);
+  assert.deepEqual(r.manquantes, [18, 21]);
+});
+
+test('creditsMaxPreparation : un lot plein tient dans quelques dizaines de crédits', () => {
+  const lot = creditsMaxPreparation(PAGES_PAR_LOT, MAX_TOKENS_TRANSCRIPTION);
+  assert.ok(lot >= 10 && lot <= 20, String(lot)); // 4 × 3 000 + 1 000 jetons à 2 $/M + 8 000 à 10 $/M ≈ 0,106 $ → 11
+});
+
+test('documentTropLourd : d’après la taille enregistrée, inconnue = non', () => {
+  assert.equal(documentTropLourd({ file_size: OCTETS_MAX + 1 }), true);
+  assert.equal(documentTropLourd({ file_size: OCTETS_MAX }), false);
+  assert.equal(documentTropLourd({ file_size: null }), false);
+  assert.equal(documentTropLourd({}), false);
+});
+
+test("codes rendus par l'edge : tous dans IA_CODES (messages synchronisés)", async () => {
+  const { readFileSync } = await import('node:fs');
+  const { IA_CODES } = await import('../../src/lib/ia/codes.js');
+  const source = readFileSync(new URL('../../supabase/functions/ia-notice/index.ts', import.meta.url), 'utf8');
+  const codes = [...source.matchAll(/refus\("([a-z_]+)"/g)].map((m) => m[1]);
+  assert.ok(codes.length > 10);
+  for (const c of codes) assert.ok(IA_CODES.includes(c), `code ${c} absent de IA_CODES`);
 });

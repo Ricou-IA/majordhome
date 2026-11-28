@@ -4,8 +4,9 @@
 //
 // verify_jwt:true + requireOrgMembership + module `ia_service` + user_can(assistant_pieces, use) au jeton de
 // l'utilisateur. POST { org_id, action, … }, actions FERMÉES :
-//   - etat { equipment_id }                             → { palier, solde, estimation, documents: [{ id, titre, type, statut }], peutDemander, raison }
-//   - preparer { equipment_id, document_id }            → { statut, pages_faites, nb_pages } (UN document, ≤ 10 pages lues par l'image)
+//   - etat { equipment_id }                             → { palier, solde, estimation, reserve, documents: [{ id, titre, type, statut }], peutDemander, raison }
+//       (estimation = prix affiché du registre ; reserve = crédits que `demander` réservera pour ces documents)
+//   - preparer { equipment_id, document_id }            → { statut, pages_faites, nb_pages } (UN document, ≤ 4 pages lues par l'image)
 //   - demander { equipment_id, intervention_id?, demande } → { question_id, reponse }
 //   - historique { equipment_id }                       → les 20 dernières questions de cet appareil
 //
@@ -23,7 +24,8 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
 import { moduleActif } from "../_shared/modules.js";
-import { DOTATIONS, USAGES, moisParis, palierDe } from "../_shared/ia/credits.js";
+import { DOTATIONS, USAGES, palierDe } from "../_shared/ia/credits.js";
+import { DEMANDE_MAX } from "../_shared/assistantPieces.js";
 import { choisirMethode } from "../_shared/ia/lisibilite.js";
 import { OUTIL_REPONSE, construireConsigneNotice, verifierReponse } from "../_shared/ia/reponseNotice.js";
 import {
@@ -31,9 +33,10 @@ import {
   sha256Hex, versBase64,
 } from "../_shared/ia.ts";
 import {
-  COLONNES_NOMENCLATURE, PAGES_PAR_LOT, PLAFOND_CARACTERES, SYSTEM_TRANSCRIPTION, assemblerDocuments, consigneTranscription,
-  creditsMaxPreparation, creditsMaxQuestion, documentsUtilisables, empreinteReleve, etatPreparation, gardesAppareil,
-  lireTranscription, ordreDesGardes, pagesRestantes, reponseAGarder, statutDocument,
+  COLONNES_NOMENCLATURE, MAX_TOKENS_TRANSCRIPTION, OCTETS_MAX, PAGES_PAR_LOT, PLAFOND_CARACTERES, SYSTEM_TRANSCRIPTION,
+  assemblerDocuments, consigneTranscription, creditsMaxPreparation, creditsMaxQuestion, decisionApresEchec, documentTropLourd,
+  documentsUtilisables, empreinteReleve, etatPreparation, gardesAppareil, lireTranscription, ordreDesGardes, pagesRestantes,
+  reponseAGarder, statutDocument,
 } from "./gardes.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -42,16 +45,14 @@ const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIONS = new Set(["etat", "preparer", "demander", "historique"]);
 const BUCKET = "product-documents";
-const OCTETS_MAX = 50 * 1024 * 1024;
 const MAX_TOKENS_QUESTION = 4096;
-const MAX_TOKENS_TRANSCRIPTION = 32000;
 const BRUT_MAX = 20000;
 const LIGNES_PAR_PAGE = 1000;
 
 type Equipement = { id: string; project_id: string | null; equipment_model_id: string | null };
 type DocVue = {
   id: string; document_type: string; label: string | null; file_name: string | null; storage_path: string;
-  mime_type: string | null; from_site: boolean | null; created_at: string | null;
+  mime_type: string | null; from_site: boolean | null; created_at: string | null; file_size: number | null;
 };
 type PageTexte = { page: number; texte: string };
 type LigneTexte = {
@@ -60,6 +61,9 @@ type LigneTexte = {
   termine_at: string | null;
 };
 type Identite = { empreinte: string; portee: "commun" | "organisation"; octets: Uint8Array | null };
+/** Identité d'un document, ou pourquoi elle manque : trop lourd (refusé sans téléchargement) ou stockage illisible. */
+type Identification = { identite: Identite; raison: null } | { identite: null; raison: "trop_lourd" | "stockage" };
+type Modele = { id: string; brand: string | null; reference: string | null; name: string | null };
 
 const uuidOuVide = (v: unknown): string => (typeof v === "string" && UUID.test(v) ? v : "");
 const titreDe = (d: DocVue): string => d.label?.trim() || d.file_name?.trim() || "Document";
@@ -104,7 +108,7 @@ Deno.serve(async (req) => {
 
   const chargerDocuments = async (equipmentId: string): Promise<DocVue[]> => {
     const { data, error } = await admin.from("majordhome_equipment_model_documents")
-      .select("id, document_type, label, file_name, storage_path, mime_type, from_site, created_at")
+      .select("id, document_type, label, file_name, storage_path, mime_type, from_site, created_at, file_size")
       .eq("equipment_id", equipmentId).eq("org_id", orgId);
     if (error) throw error;
     return documentsUtilisables((data ?? []) as DocVue[]);
@@ -117,12 +121,29 @@ Deno.serve(async (req) => {
     return new Uint8Array(await data.arrayBuffer());
   };
 
-  /** Empreinte et portée : relevé = etag du chemin (sans téléchargement), sinon sha256 du contenu (téléchargé). */
-  const identifier = async (d: DocVue): Promise<Identite> => {
+  /**
+   * Empreinte et portée : relevé = etag du chemin (sans téléchargement), sinon sha256 du contenu (téléchargé). Un
+   * document trop lourd d'après sa taille enregistrée est refusé AVANT téléchargement ; un stockage illisible est rendu
+   * comme tel (jamais levé), l'appelant décide.
+   */
+  const identifier = async (d: DocVue, garderOctets: boolean): Promise<Identification> => {
     const releve = d.from_site === true ? empreinteReleve(d.storage_path) : null;
-    if (releve) return { empreinte: releve, portee: "commun", octets: null };
-    const octets = await telecharger(d.storage_path);
-    return { empreinte: `sha256:${await sha256Hex(octets)}`, portee: "organisation", octets };
+    if (releve) return { identite: { empreinte: releve, portee: "commun", octets: null }, raison: null };
+    if (documentTropLourd(d)) return { identite: null, raison: "trop_lourd" };
+    try {
+      const octets = await telecharger(d.storage_path);
+      const empreinte = `sha256:${await sha256Hex(octets)}`;
+      return { identite: { empreinte, portee: "organisation", octets: garderOctets ? octets : null }, raison: null };
+    } catch (e) {
+      console.error(`[ia-notice] document ${d.id} illisible dans le stockage (${codeDe(e) ?? messageDe(e) ?? "erreur"})`);
+      return { identite: null, raison: "stockage" };
+    }
+  };
+  /** Identifie les documents UN PAR UN (un seul document déposé en mémoire à la fois). */
+  const identifierTous = async (docs: DocVue[]): Promise<Identification[]> => {
+    const sortie: Identification[] = [];
+    for (const d of docs) sortie.push(await identifier(d, false));
+    return sortie;
   };
 
   /** Textes enregistrés, sans bail (document_textes_lire : lignes communes + lignes de CETTE org seulement). */
@@ -135,34 +156,81 @@ Deno.serve(async (req) => {
   const ligneDe = (lignes: LigneTexte[], id: Identite): LigneTexte | null =>
     lignes.find((l) => l.empreinte === id.empreinte && l.portee === id.portee) ?? null;
 
-  /**
-   * Solde du mois, même règle que ia_credit_reserver (seule autre définition, côté base) : dotation du palier moins les
-   * crédits réels des lignes réglées depuis le début du mois (Paris) et les réservations de moins de 15 minutes.
-   * Les lignes réglées portent toujours regle_at (ia_credit_regler et ia_usage_journaliser le posent).
-   */
+  /** Solde du mois : public.ia_solde, seule définition (celle que lit ia_credit_reserver). Affichage borné à 0. */
   const soldeDuMois = async (settings: Record<string, unknown>): Promise<number> => {
-    const dotation = DOTATIONS[palierDe(settings)];
-    const { debut } = moisParis(new Date());
-    const depuis15 = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-    const somme = async (statut: string, colonneDate: string, borne: string, colonneCredits: string, strict: boolean) => {
-      let total = 0;
-      for (let de = 0; ; de += LIGNES_PAR_PAGE) {
-        let requete = admin.from("majordhome_ia_usages").select(`id, ${colonneCredits}`)
-          .eq("org_id", orgId).eq("statut", statut);
-        requete = strict ? requete.gt(colonneDate, borne) : requete.gte(colonneDate, borne);
-        const { data, error } = await requete.order("id").range(de, de + LIGNES_PAR_PAGE - 1);
-        if (error) throw error;
-        const lignes = (data ?? []) as unknown as Array<Record<string, number | null>>;
-        for (const l of lignes) total += Number(l[colonneCredits] ?? 0);
-        if (lignes.length < LIGNES_PAR_PAGE) break;
-      }
-      return total;
-    };
-    const [reels, reserves] = await Promise.all([
-      somme("reglee", "regle_at", debut, "credits_reels", false),
-      somme("reservee", "created_at", depuis15, "credits_reserves", true),
-    ]);
-    return Math.max(0, dotation - reels - reserves);
+    const { data, error } = await admin.rpc("ia_solde", { p_org_id: orgId, p_dotation: DOTATIONS[palierDe(settings)] });
+    if (error) throw error;
+    return Math.max(0, Number(data ?? 0));
+  };
+
+  const chargerModele = async (modeleId: string | null): Promise<Modele | null> => {
+    if (!modeleId) return null;
+    const { data, error } = await admin.from("majordhome_equipment_models").select("id, brand, reference, name")
+      .eq("id", modeleId).eq("org_id", orgId).maybeSingle();
+    if (error) throw error;
+    return data as Modele | null;
+  };
+
+  /** Nomenclature du modèle, colonnes autorisées seulement (jamais de prix d'achat ni de vente), lue en entier. */
+  const chargerNomenclature = async (modeleId: string): Promise<Array<Record<string, unknown>>> => {
+    const lignes: Array<Record<string, unknown>> = [];
+    for (let de = 0; ; de += LIGNES_PAR_PAGE) {
+      const { data, error } = await admin.from("majordhome_equipment_model_parts")
+        .select(COLONNES_NOMENCLATURE.join(", ")).eq("equipment_model_id", modeleId).eq("org_id", orgId)
+        .order("position", { ascending: true }).order("id", { ascending: true }).range(de, de + LIGNES_PAR_PAGE - 1);
+      if (error) throw error;
+      const lot = (data ?? []) as unknown as Array<Record<string, unknown>>;
+      lignes.push(...lot);
+      if (lot.length < LIGNES_PAR_PAGE) break;
+    }
+    return lignes;
+  };
+
+  /**
+   * Documents d'un appareil et leur statut : identité (un document à la fois), texte enregistré, statut pour l'écran.
+   * Trop lourd = échec ; stockage illisible = à préparer (la préparation le dira).
+   */
+  const documentsEtTextes = async (equipmentId: string) => {
+    const docs = await chargerDocuments(equipmentId);
+    const identifications = await identifierTous(docs);
+    const lignes = await lireTextes(identifications.flatMap((x) => (x.identite ? [x.identite.empreinte] : [])));
+    const maintenant = Date.now();
+    return docs.map((doc, i) => {
+      const x = identifications[i];
+      const ligne = x.identite ? ligneDe(lignes, x.identite) : null;
+      const statut = x.identite ? statutDocument(ligne, maintenant) : x.raison === "trop_lourd" ? "echec" : "a_preparer";
+      return { doc, ligne, statut };
+    });
+  };
+
+  /**
+   * Consigne d'une question et crédits à réserver : documents prêts (notice d'abord, plafond), nomenclature, appareil.
+   * Une seule construction pour `etat` (réserve affichée, demande de longueur maximale) et `demander`.
+   */
+  const consigneQuestion = (
+    parDoc: Array<{ doc: DocVue; ligne: LigneTexte | null }>, modele: Modele | null,
+    nomenclature: Array<Record<string, unknown>>, demande: string,
+  ) => {
+    const { documents, tronque } = assemblerDocuments(
+      parDoc.filter((x) => x.ligne?.statut === "pret").map((x) => ({
+        id: x.doc.id, titre: titreDe(x.doc), pages: [...(x.ligne?.pages ?? [])].sort((a, b) => a.page - b.page),
+      })),
+      PLAFOND_CARACTERES,
+    );
+    const { system, blocs } = construireConsigneNotice({
+      appareil: { marque: modele?.brand ?? undefined, nom: modele?.name ?? undefined, reference: modele?.reference ?? undefined },
+      documents,
+      nomenclature: nomenclature.map((l) => ({
+        repere: l.repere as string | undefined, reference: l.piece_reference as string | undefined, designation: l.piece_name as string | undefined,
+      })),
+      demande,
+    });
+    const creditsMax = creditsMaxQuestion({
+      caracteresDocuments: blocs[0].text.length,
+      caracteresReste: system.length + blocs.slice(1).reduce((n, b) => n + b.text.length, 0),
+      maxTokens: MAX_TOKENS_QUESTION,
+    });
+    return { documents, tronque, system, blocs, creditsMax };
   };
 
   try {
@@ -199,29 +267,25 @@ Deno.serve(async (req) => {
       const estimation = USAGES.question_notice.estimation;
       const solde = await soldeDuMois(settings);
       if (!eq.equipment_model_id) {
-        return ok({ palier, solde, estimation, documents: [], peutDemander: false, raison: "sans_modele" });
+        return ok({ palier, solde, estimation, reserve: null, documents: [], peutDemander: false, raison: "sans_modele" });
       }
-      const docs = await chargerDocuments(eq.id);
-      // Un document déposé à la main est téléchargé pour son empreinte ; s'il ne se lit pas, il reste « à préparer ».
-      const identites = await Promise.all(docs.map(async (d) => {
-        try { return await identifier(d); } catch (e) {
-          console.error(`[ia-notice] etat : document ${d.id} illisible dans le stockage (${codeDe(e) ?? "erreur"})`);
-          return null;
-        }
-      }));
-      const lignes = await lireTextes(identites.flatMap((i) => (i ? [i.empreinte] : [])));
-      const maintenant = Date.now();
-      const documents = docs.map((d, i) => ({
-        id: d.id, titre: titreDe(d), type: d.document_type,
-        statut: identites[i] ? statutDocument(ligneDe(lignes, identites[i] as Identite), maintenant) : "a_preparer",
-      }));
+      const parDoc = await documentsEtTextes(eq.id);
+      const documents = parDoc.map((x) => ({ id: x.doc.id, titre: titreDe(x.doc), type: x.doc.document_type, statut: x.statut }));
       const global = etatPreparation(documents);
       let raison: string | null = null;
+      // Réserve = ce que demander réservera pour ces documents (demande de longueur maximale), pas l'estimation affichée.
+      let reserve: number | null = null;
       if (!documents.length) raison = "sans_document";
       else if (global === "echec") raison = "document_illisible";
       else if (global !== "pret") raison = "preparation_en_cours";
-      else if (solde < estimation) raison = "credits_epuises";
-      return ok({ palier, solde, estimation, documents, peutDemander: raison === null, raison });
+      else {
+        const [modele, nomenclature] = await Promise.all([chargerModele(eq.equipment_model_id), chargerNomenclature(eq.equipment_model_id)]);
+        const consigne = consigneQuestion(parDoc, modele, nomenclature, "x".repeat(DEMANDE_MAX));
+        reserve = consigne.creditsMax;
+        if (!consigne.documents.length) raison = "document_illisible";
+        else if (solde < reserve) raison = "credits_epuises";
+      }
+      return ok({ palier, solde, estimation, reserve, documents, peutDemander: raison === null, raison });
     }
 
     // ---------------------------------------------------------------- historique
@@ -238,7 +302,12 @@ Deno.serve(async (req) => {
       const documentId = uuidOuVide(body.document_id);
       const doc = (await chargerDocuments(eq.id)).find((d) => d.id === documentId);
       if (!doc) return refus("sans_document");
-      const id = await identifier(doc);
+      const identification = await identifier(doc, true);
+      if (!identification.identite) {
+        if (identification.raison === "trop_lourd") return refus("document_illisible");
+        throw new Error("document illisible dans le stockage");
+      }
+      const id = identification.identite;
       const etatDe = async () => {
         const l = ligneDe(await lireTextes([id.empreinte]), id);
         const nb = l?.nb_pages ?? 0;
@@ -272,6 +341,7 @@ Deno.serve(async (req) => {
         }
         throw error;
       };
+      /** Échec définitif (redevient préparable après 24 h, document_texte_prendre). */
       const echecDefinitif = async (erreur: string) => {
         const e = await avancer([], "echec", { erreur });
         if (e) return await repli(e);
@@ -292,6 +362,22 @@ Deno.serve(async (req) => {
       const nonTranscritesAvant = Number((deja?.qualite as { pagesNonTranscrites?: number } | null)?.pagesNonTranscrites ?? 0);
       const qualite = (nonTranscrites: number) => ({ ...choix.qualite, pagesNonTranscrites: nonTranscrites });
 
+      /**
+       * Les pages restantes ne seront pas transcrites (extraction impossible, ou refus non passager du modèle ou de
+       * l'API) : notées vides et comptées, le document passe prêt avec le texte déjà lu ; sans aucun texte, échec
+       * définitif (`erreurSansTexte`). Relancer referait le même refus, facturé.
+       */
+      const abandonnerPages = async (abandon: string, erreurSansTexte: string) => {
+        console.error(`[ia-notice] préparation ${texteId} : ${abandon}, ${restantes.length} page(s) non transcrite(s)`);
+        if (!pagesTexte.length) return await echecDefinitif(erreurSansTexte);
+        const vides = restantes.map((n) => ({ page: n, texte: "" }));
+        const e = await avancer([...pagesTexte, ...vides], "pret", {
+          methode: choix.methode, qualite: { ...qualite(nonTranscritesAvant + vides.length), abandon }, nbPages,
+        });
+        if (e) return await repli(e);
+        return ok({ statut: "pret", pages_faites: nbPages, nb_pages: nbPages });
+      };
+
       if (!restantes.length) {
         const e = await avancer(pagesTexte, "pret", { methode: choix.methode, qualite: qualite(nonTranscritesAvant), nbPages });
         if (e) return await repli(e);
@@ -299,22 +385,13 @@ Deno.serve(async (req) => {
       }
 
       // Pages lues par l'image : un lot de PAGES_PAR_LOT, extrait dans un petit PDF (le fournisseur facture chaque page).
+      // Le document entier ne part jamais (il peut être chiffré, et chaque appel le facturerait en entier).
       const lot = restantes.slice(0, PAGES_PAR_LOT);
       let pdfLot: Uint8Array;
       try {
         pdfLot = await extrairePages(octets, lot);
       } catch {
-        // Pages impossibles à extraire (PDF abîmé) : le document entier ne partira pas non plus (il peut être chiffré,
-        // et chaque appel le facturerait en entier). Ses pages à lire sont notées vides et comptées ; le texte déjà lu
-        // reste exploitable. Aucun texte du tout : échec définitif.
-        console.error(`[ia-notice] préparation ${texteId} : extraction de pages impossible, ${restantes.length} page(s) non transcrite(s)`);
-        if (!pagesTexte.length) return await echecDefinitif("pdf_illisible");
-        const vides = restantes.map((n) => ({ page: n, texte: "" }));
-        const e = await avancer([...pagesTexte, ...vides], "pret", {
-          methode: choix.methode, qualite: { ...qualite(nonTranscritesAvant + vides.length), extraction: "impossible" }, nbPages,
-        });
-        if (e) return await repli(e);
-        return ok({ statut: "pret", pages_faites: nbPages, nb_pages: nbPages });
+        return await abandonnerPages("extraction_impossible", "pdf_illisible");
       }
       const consigne = consigneTranscription(lot);
 
@@ -322,6 +399,7 @@ Deno.serve(async (req) => {
       const eAvant = await avancer(pagesTexte, "en_cours", { methode: choix.methode, qualite: qualite(nonTranscritesAvant), nbPages });
       if (eAvant) return await repli(eAvant);
 
+      // Modèle DEMANDÉ : c'est lui qui est tarifé et journalisé (l'identifiant rendu par l'API peut être daté).
       const modele = USAGES.preparation_document.modele as string;
       const objet = { equipment_id: eq.id, equipment_model_id: eq.equipment_model_id };
       let reservation: string | null = null;
@@ -343,16 +421,18 @@ Deno.serve(async (req) => {
       };
 
       const appel = await appelerClaude({
-        modele, system: SYSTEM_TRANSCRIPTION, maxTokens: MAX_TOKENS_TRANSCRIPTION,
+        modele, system: SYSTEM_TRANSCRIPTION, maxTokens: MAX_TOKENS_TRANSCRIPTION, garderPartiel: true,
         blocs: [
           { type: "document", source: { type: "base64", media_type: "application/pdf", data: versBase64(pdfLot) } },
           { type: "text", text: consigne },
         ],
       });
       if (!appel.ok) {
-        // Erreur passagère ou refus : rien n'est marqué en échec, le bail expire, la suite reprendra ce lot.
-        if (reservation) await annulerCredits(admin, reservation, modele, appel.dureeMs, "ia_indisponible", appel.usage);
-        await journaliserCommun(appel.usage, appel.dureeMs, "ia_indisponible");
+        const codeErreur = appel.refus ? "refus_modele" : "ia_indisponible";
+        if (reservation) await annulerCredits(admin, reservation, modele, appel.dureeMs, codeErreur, appel.usage);
+        await journaliserCommun(appel.usage, appel.dureeMs, codeErreur);
+        if (decisionApresEchec(appel) === "abandonner_pages") return await abandonnerPages(codeErreur, "document_refuse");
+        // Panne passagère ou configuration (clé absente, 401 / 403) : rien n'est marqué, le bail expire.
         return refus("ia_indisponible");
       }
       if (reservation) {
@@ -362,7 +442,8 @@ Deno.serve(async (req) => {
       }
       await journaliserCommun(appel.usage, appel.dureeMs, null);
 
-      const complet = appel.stopReason !== "max_tokens";
+      // Réponse coupée (max_tokens) ou abandonnée par délai (texte arrivé gardé) : la dernière page rendue est retirée.
+      const complet = appel.stopReason !== "max_tokens" && appel.stopReason !== "delai";
       const lu = lireTranscription(appel.texte, lot, { complet });
       // Réponse complète : une page non rendue est notée vide (comptée, jamais inventée) pour ne pas la redemander sans fin.
       // Réponse coupée : les pages non rendues restent à lire ; si aucune ne l'a été, la première est notée vide.
@@ -382,19 +463,14 @@ Deno.serve(async (req) => {
     const demande = typeof body.demande === "string" ? body.demande.trim() : "";
     const interventionBrute = body.intervention_id;
     const interventionId = interventionBrute == null || interventionBrute === "" ? null : uuidOuVide(interventionBrute);
-    if (interventionId === "") return refus("equipement_introuvable");
+    if (interventionId === "") return refus("intervention_introuvable");
 
-    const [fiche, proprietaire] = await Promise.all([
-      eq.equipment_model_id
-        ? admin.from("majordhome_equipment_models").select("id, brand, reference, name")
-          .eq("id", eq.equipment_model_id).eq("org_id", orgId).maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
+    const [modeleFab, proprietaire] = await Promise.all([
+      chargerModele(eq.equipment_model_id),
       admin.from("majordhome_clients").select("first_name, last_name, company_name, phone, phone_secondary, email")
         .eq("project_id", eq.project_id as string).eq("org_id", orgId).maybeSingle(),
     ]);
-    if (fiche.error) throw fiche.error;
     if (proprietaire.error) throw proprietaire.error;
-    const modeleFab = fiche.data as { id: string; brand: string | null; reference: string | null; name: string | null } | null;
     // Le client ne sert qu'ici : il n'entre ni dans la consigne, ni dans un journal, ni dans la réponse gardée.
     const c = proprietaire.data as {
       first_name: string | null; last_name: string | null; company_name: string | null;
@@ -409,64 +485,32 @@ Deno.serve(async (req) => {
     if (ecart) return refus(ecart);
     const modeleId = eq.equipment_model_id as string;
 
-    const docs = await chargerDocuments(eq.id);
-    if (!docs.length) return refus("sans_document");
-    const identites = await Promise.all(docs.map((d) => identifier(d)));
-    const lignes = await lireTextes(identites.map((i) => i.empreinte));
-    const maintenant = Date.now();
-    const parDoc = docs.map((d, i) => ({ doc: d, ligne: ligneDe(lignes, identites[i]) }));
-    const statuts = parDoc.map((x) => ({ statut: statutDocument(x.ligne, maintenant) }));
-    const global = etatPreparation(statuts);
+    const parDoc = await documentsEtTextes(eq.id);
+    if (!parDoc.length) return refus("sans_document");
+    const global = etatPreparation(parDoc);
     if (global === "echec") return refus("document_illisible");
     if (global !== "pret") return refus("preparation_en_cours");
 
-    const { documents, tronque } = assemblerDocuments(
-      parDoc.filter((x) => x.ligne?.statut === "pret").map((x) => ({
-        id: x.doc.id, titre: titreDe(x.doc),
-        pages: [...(x.ligne?.pages ?? [])].sort((a, b) => a.page - b.page),
-      })),
-      PLAFOND_CARACTERES,
-    );
+    const nomenclature = await chargerNomenclature(modeleId);
+    const { documents, tronque, system, blocs, creditsMax } = consigneQuestion(parDoc, modeleFab, nomenclature, demande);
     if (!documents.length) return refus("document_illisible");
-
-    const nomenclature: Array<Record<string, unknown>> = [];
-    for (let de = 0; ; de += LIGNES_PAR_PAGE) {
-      const { data, error } = await admin.from("majordhome_equipment_model_parts")
-        .select(COLONNES_NOMENCLATURE.join(", ")).eq("equipment_model_id", modeleId).eq("org_id", orgId)
-        .order("position", { ascending: true }).order("id", { ascending: true }).range(de, de + LIGNES_PAR_PAGE - 1);
-      if (error) throw error;
-      const lot = (data ?? []) as unknown as Array<Record<string, unknown>>;
-      nomenclature.push(...lot);
-      if (lot.length < LIGNES_PAR_PAGE) break;
-    }
-
-    const { system, blocs } = construireConsigneNotice({
-      appareil: { marque: modeleFab?.brand ?? undefined, nom: modeleFab?.name ?? undefined, reference: modeleFab?.reference ?? undefined },
-      documents,
-      nomenclature: nomenclature.map((l) => ({
-        repere: l.repere as string | undefined, reference: l.piece_reference as string | undefined, designation: l.piece_name as string | undefined,
-      })),
-      demande,
-    });
     if (!iaConfiguree()) {
       console.error("[ia-notice] ANTHROPIC_API_KEY absent");
       return refus("ia_indisponible");
     }
 
+    // Modèle DEMANDÉ : tarifé et journalisé ; l'identifiant rendu par l'API (peut être daté) n'est que rangé.
     const modele = USAGES.question_notice.modele as string;
     let reservation;
     try {
       reservation = await reserverCredits(admin, {
-        orgId, userId, usage: "question_notice", settings,
+        orgId, userId, usage: "question_notice", settings, creditsMax,
         objet: { equipment_id: eq.id, equipment_model_id: modeleId, intervention_id: interventionId },
-        creditsMax: creditsMaxQuestion({
-          caracteresDocuments: blocs[0].text.length,
-          caracteresReste: system.length + blocs.slice(1).reduce((n, b) => n + b.text.length, 0),
-          maxTokens: MAX_TOKENS_QUESTION,
-        }),
       });
     } catch (e) {
-      if (codeDe(e) === "P0002") return refus("equipement_introuvable"); // équipement, modèle ou intervention hors org
+      if (codeDe(e) === "P0002") {
+        return refus(messageDe(e) === "intervention_introuvable" ? "intervention_introuvable" : "equipement_introuvable");
+      }
       if (codeDe(e) === "42501" && messageDe(e) === "not_authorized") return refus("droit_requis");
       throw e;
     }
@@ -474,7 +518,7 @@ Deno.serve(async (req) => {
 
     const appel = await appelerClaude({ modele, system, blocs, outil: OUTIL_REPONSE, maxTokens: MAX_TOKENS_QUESTION });
     if (!appel.ok) {
-      await annulerCredits(admin, reservation.id, modele, appel.dureeMs, "ia_indisponible", appel.usage);
+      await annulerCredits(admin, reservation.id, modele, appel.dureeMs, appel.refus ? "refus_modele" : "ia_indisponible", appel.usage);
       return refus("ia_indisponible");
     }
     const verif = verifierReponse(appel.entree, { documents, nomenclature });
@@ -484,7 +528,7 @@ Deno.serve(async (req) => {
       return refus("reponse_illisible", { brut: (verif.brut || appel.texte).slice(0, BRUT_MAX) });
     }
     try {
-      await reglerCredits(admin, reservation.id, { modele: appel.modele, usage: appel.usage, dureeMs: appel.dureeMs });
+      await reglerCredits(admin, reservation.id, { modele, usage: appel.usage, dureeMs: appel.dureeMs });
     } catch (e) {
       // La réponse a coûté : elle est rendue quand même ; la réservation non réglée expire dans 15 minutes.
       console.error(`[ia-notice] règlement de la question impossible (code ${codeDe(e) ?? "inconnu"})`);
@@ -499,10 +543,9 @@ Deno.serve(async (req) => {
       p_demande: demande, p_reponse: reponse, p_ia_usage_id: reservation.id, p_user_id: userId,
     });
     if (errRanger) {
-      if (errRanger.code === "22023" && errRanger.message === "modele_incoherent") return refus("sans_modele");
-      if (errRanger.code === "42501" && errRanger.message === "not_authorized") return refus("droit_requis");
-      if (errRanger.code === "P0002") return refus("equipement_introuvable");
-      throw errRanger;
+      // La question est réglée : la réponse est rendue (non gardée) plutôt qu'une erreur qui ferait repayer au réessai.
+      console.error(`[ia-notice] réponse non gardée (code ${errRanger.code ?? "inconnu"}, ${errRanger.message ?? ""})`);
+      return ok({ question_id: null, reponse });
     }
     return ok({ question_id: questionId, reponse });
   } catch (e) {
