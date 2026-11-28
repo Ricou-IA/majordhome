@@ -240,3 +240,54 @@ test("codes rendus par l'edge : tous dans IA_CODES (messages synchronisés)", as
   assert.ok(codes.length > 10);
   for (const c of codes) assert.ok(IA_CODES.includes(c), `code ${c} absent de IA_CODES`);
 });
+
+// ── Correctif round 2 ─────────────────────────────────────────────────────────────────────────────────────────
+import { essaisSansTexte, issueDuLot, stockageIntrouvable, ESSAIS_SANS_TEXTE_MAX } from '../../supabase/functions/ia-notice/gardes.js';
+
+test('issueDuLot : un lot refusé n’emporte pas les lots déjà transcrits (document scanné)', () => {
+  // Lots 1 et 2 transcrits lors d'appels précédents, lot 3 refusé (pages notées vides), aucune page de texte brut.
+  const deja = [{ page: 1, texte: 'Allumage' }, { page: 2, texte: 'Réglages' }, { page: 5, texte: '' }];
+  const r = issueDuLot({
+    restantes: [9, 10], ecrites: [{ page: 9, texte: '' }, { page: 10, texte: '' }], pagesTexte: [], deja, erreurSansTexte: 'document_refuse',
+  });
+  assert.deepEqual(r, { statut: 'pret', resteApres: [], erreur: null });
+});
+
+test('issueDuLot : lot refusé avec d’autres lots à venir → en_cours, seules ses pages abandonnées', () => {
+  const r = issueDuLot({
+    restantes: [3, 4, 7, 8, 11], ecrites: [3, 4, 7, 8].map((page) => ({ page, texte: '' })), pagesTexte: [], deja: [],
+    erreurSansTexte: 'document_refuse',
+  });
+  assert.equal(r.statut, 'en_cours');
+  assert.deepEqual(r.resteApres, [11]);
+});
+
+test('issueDuLot : aucune page de texte nulle part → échec avec l’erreur donnée', () => {
+  const r = issueDuLot({
+    restantes: [1], ecrites: [{ page: 1, texte: '  ' }], pagesTexte: [], deja: [{ page: 2, texte: '' }], erreurSansTexte: 'document_refuse',
+  });
+  assert.deepEqual(r, { statut: 'echec', resteApres: [], erreur: 'document_refuse' });
+  assert.equal(issueDuLot({ restantes: [], ecrites: [], pagesTexte: [{ page: 1, texte: 'x' }], deja: null, erreurSansTexte: 'e' }).statut, 'pret');
+});
+
+test('essaisSansTexte : compte par lot, abandon au 3e essai consécutif', () => {
+  assert.equal(ESSAIS_SANS_TEXTE_MAX, 3);
+  const un = essaisSansTexte(null, [9, 10]);
+  assert.deepEqual(un, { essais: 1, lotEssai: 9, abandonner: false });
+  const deux = essaisSansTexte({ essais_sans_texte: 1, lot_essai: 9 }, [9, 10]);
+  assert.deepEqual(deux, { essais: 2, lotEssai: 9, abandonner: false });
+  assert.equal(essaisSansTexte({ essais_sans_texte: 2, lot_essai: 9 }, [9, 10]).abandonner, true);
+  // autre lot : on repart de 1 ; valeur abîmée : 0
+  assert.deepEqual(essaisSansTexte({ essais_sans_texte: 2, lot_essai: 9 }, [11]), { essais: 1, lotEssai: 11, abandonner: false });
+  assert.equal(essaisSansTexte({ essais_sans_texte: 'x', lot_essai: 9 }, [9]).essais, 1);
+});
+
+test('stockageIntrouvable : 404 sous ses diverses formes ; autre erreur = panne', () => {
+  assert.equal(stockageIntrouvable({ status: 404 }), true);
+  assert.equal(stockageIntrouvable({ status: 400, statusCode: '404', message: 'Object not found' }), true);
+  assert.equal(stockageIntrouvable({ name: 'StorageUnknownError', originalError: { status: 404 } }), true);
+  assert.equal(stockageIntrouvable({ message: 'Object not found' }), true);
+  assert.equal(stockageIntrouvable({ status: 500, message: 'Internal' }), false);
+  assert.equal(stockageIntrouvable(new Error('fetch failed')), false);
+  assert.equal(stockageIntrouvable(null), false);
+});

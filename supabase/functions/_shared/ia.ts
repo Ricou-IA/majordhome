@@ -131,6 +131,8 @@ export type ResultatClaude =
     transitoire: boolean;
     /** Vrai : le modèle a refusé de répondre (stop_reason « refusal »). */
     refus: boolean;
+    /** Vrai : abandon par délai sans AUCUN texte reçu (le même lot repartirait tel quel : à compter). */
+    delaiSansTexte: boolean;
     statut: number | null; usage: Jetons | null; dureeMs: number; modele: string;
   };
 
@@ -152,8 +154,8 @@ function jetonsDe(message: any): Jetons | null {
  * accumulé au fil de l'eau.
  * Avec `outil` : l'outil est FORCÉ (tool_choice) et `entree` = son entrée (ou, à défaut, le texte rendu) ; si l'API
  * refuse le choix forcé (400 citant tool_choice), un second appel laisse le choix au modèle (`auto`). Sans outil : texte libre.
- * Délai dépassé : avec `garderPartiel` et du texte arrivé, { ok: true, stopReason: 'delai', texte partiel, jetons de
- * l'instantané } ; sinon échec transitoire. Refus du modèle : { ok: false, refus: true, transitoire: false }.
+ * Délai dépassé : avec `garderPartiel` et du texte arrivé, { ok: true, stopReason: 'delai', texte partiel, usage null } ;
+ * sinon échec transitoire (`delaiSansTexte` si rien n'est arrivé), usage null. Refus du modèle : { ok: false, refus: true, transitoire: false }.
  * Erreur d'API ou réseau : { ok: false, transitoire } (réseau, 408, 429, 5xx = transitoire ; clé absente = statut null,
  * non transitoire).
  */
@@ -161,8 +163,11 @@ export async function appelerClaude(opts: {
   modele: string; system: string; blocs: Bloc[]; outil?: Outil; maxTokens: number; garderPartiel?: boolean;
 }): Promise<ResultatClaude> {
   const debut = performance.now();
-  const echec = (transitoire: boolean, statut: number | null, usage: Jetons | null = null, refus = false): ResultatClaude => ({
-    ok: false, code: "ia_indisponible", transitoire, refus, statut, usage, dureeMs: performance.now() - debut, modele: opts.modele,
+  const echec = (
+    transitoire: boolean, statut: number | null, usage: Jetons | null = null, refus = false, delaiSansTexte = false,
+  ): ResultatClaude => ({
+    ok: false, code: "ia_indisponible", transitoire, refus, delaiSansTexte, statut, usage, dureeMs: performance.now() - debut,
+    modele: opts.modele,
   });
   if (!ANTHROPIC_API_KEY) {
     console.error("[ia] ANTHROPIC_API_KEY absent");
@@ -213,7 +218,9 @@ export async function appelerClaude(opts: {
     }
   } catch (e) {
     if (delaiDepasse) {
-      const usage = jetonsDe(instantane);
+      // Jetons inconnus : l'instantané n'a pas reçu le message_delta final (sortie ≈ 1). usage null ⇒ le règlement
+      // prend la réserve entière et le journal porte un coût NULL plutôt qu'un coût faux.
+      const usage = null;
       if (opts.garderPartiel && texteFlux.trim()) {
         console.error(`[ia] appel ${opts.modele} abandonné après ${DELAI_IA_MS} ms : texte partiel gardé`);
         return {
@@ -222,7 +229,7 @@ export async function appelerClaude(opts: {
         };
       }
       console.error(`[ia] appel ${opts.modele} abandonné après ${DELAI_IA_MS} ms`);
-      return echec(true, null, usage);
+      return echec(true, null, usage, false, !texteFlux.trim());
     }
     const statut = typeof (e as { status?: number })?.status === "number" ? (e as { status: number }).status : null;
     const transitoire = statut == null || statut === 408 || statut === 429 || statut >= 500;

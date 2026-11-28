@@ -135,10 +135,10 @@ export const MAX_TOKENS_TRANSCRIPTION = 8000;
 
 /**
  * Que faire d'un lot quand l'appel au modèle a échoué ? `abandonner_pages` : le modèle a refusé, ou l'API a refusé la
- * requête elle-même (400, 413, 422, non passager) — relancer referait le même refus, facturé : les pages restantes sont
- * notées vides et comptées (le document garde son texte ; sans aucun texte, il passe en échec et redevient préparable
- * après 24 h). `reessayer_plus_tard` : panne passagère (réseau, délai, 408, 429, 5xx), clé absente (statut null) ou
- * 401 / 403 (configuration) — rien n'est marqué, le bail expire.
+ * requête elle-même (400, 413, 422, non passager) — relancer referait le même refus, facturé : les pages DU LOT sont
+ * notées vides et comptées, les autres lots continuent (voir `issueDuLot`). `reessayer_plus_tard` : panne passagère
+ * (réseau, délai, 408, 429, 5xx), clé absente (statut null) ou 401 / 403 (configuration) — rien n'est marqué, le bail
+ * expire.
  * @param {{ transitoire: boolean, refus?: boolean, statut: number | null }} echec
  * @returns {'abandonner_pages' | 'reessayer_plus_tard'}
  */
@@ -146,6 +146,56 @@ export function decisionApresEchec({ transitoire, refus, statut }) {
   if (transitoire) return 'reessayer_plus_tard';
   if (refus === true) return 'abandonner_pages';
   return statut === 400 || statut === 413 || statut === 422 ? 'abandonner_pages' : 'reessayer_plus_tard';
+}
+
+/** Essais consécutifs sans aucun texte reçu (délai) sur un même lot au-delà desquels le lot est abandonné. */
+export const ESSAIS_SANS_TEXTE_MAX = 3;
+
+/**
+ * Compteur des appels abandonnés par délai sans AUCUN texte reçu, gardé dans `qualite` (`essais_sans_texte`,
+ * `lot_essai` = première page du lot). Même lot qu'avant : +1 ; autre lot : 1. Au `ESSAIS_SANS_TEXTE_MAX`ᵉ essai, le lot
+ * est traité comme un refus non passager (ses pages abandonnées). Un lot qui rend du texte remet le compteur à 0.
+ * @param {{ essais_sans_texte?: unknown, lot_essai?: unknown } | null | undefined} qualitePrecedente
+ * @param {number[]} lot
+ * @returns {{ essais: number, lotEssai: number, abandonner: boolean }}
+ */
+export function essaisSansTexte(qualitePrecedente, lot) {
+  const premier = Number(lot?.[0]);
+  const memeLot = Number(qualitePrecedente?.lot_essai) === premier;
+  const avant = memeLot ? Math.max(0, Math.floor(Number(qualitePrecedente?.essais_sans_texte) || 0)) : 0;
+  const essais = avant + 1;
+  return { essais, lotEssai: premier, abandonner: essais >= ESSAIS_SANS_TEXTE_MAX };
+}
+
+/**
+ * Issue d'un appel de `preparer` une fois un lot écrit (transcrit, ou abandonné en pages vides) : il reste des pages à
+ * lire → `en_cours` ; sinon `pret` si le document a au moins une page de texte non vide — texte lu cette fois
+ * (`pagesTexte`), pages déjà enregistrées (`deja`, lots précédents compris) ou pages écrites maintenant — et `echec`
+ * (`erreurSansTexte`) sinon. Un lot refusé n'emporte donc jamais les lots déjà transcrits.
+ * @param {{ restantes: number[], ecrites: Array<{ page: number, texte: string }>, pagesTexte: Array<{ page: number, texte: string }>,
+ *   deja: Array<{ page: number, texte?: string }> | null | undefined, erreurSansTexte: string }} entree
+ * @returns {{ statut: 'en_cours' | 'pret' | 'echec', resteApres: number[], erreur: string | null }}
+ */
+export function issueDuLot({ restantes, ecrites, pagesTexte, deja, erreurSansTexte }) {
+  const faites = new Set((ecrites || []).map((p) => p.page));
+  const resteApres = (restantes || []).filter((n) => !faites.has(n));
+  if (resteApres.length) return { statut: 'en_cours', resteApres, erreur: null };
+  const aTexte = [...(pagesTexte || []), ...(deja || []), ...(ecrites || [])]
+    .some((p) => typeof p?.texte === 'string' && p.texte.trim() !== '');
+  return aTexte ? { statut: 'pret', resteApres, erreur: null } : { statut: 'echec', resteApres, erreur: erreurSansTexte };
+}
+
+/**
+ * L'objet est-il absent du stockage (et non une panne) ? Selon la version du client, l'erreur porte `status` 404,
+ * `statusCode` « 404 », la réponse d'origine en 404, ou le message « Object not found ».
+ * @param {unknown} erreur
+ * @returns {boolean}
+ */
+export function stockageIntrouvable(erreur) {
+  if (!erreur || typeof erreur !== 'object') return false;
+  const e = /** @type {{ status?: unknown, statusCode?: unknown, originalError?: { status?: unknown }, message?: unknown }} */ (erreur);
+  if (e.status === 404 || String(e.statusCode ?? '') === '404' || e.originalError?.status === 404) return true;
+  return typeof e.message === 'string' && /object not found|not_found/i.test(e.message);
 }
 
 /**
