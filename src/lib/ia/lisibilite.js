@@ -63,24 +63,67 @@ export function decaler(texte) {
   return sortie;
 }
 
+/** Part minimale de minuscules parmi les lettres d'une page écrite dans une langue normale. */
+export const PART_MINUSCULES_MIN = 0.6;
+
+/** Bornes de la part de voyelles (a e i o u y, accentuées comprises) parmi les lettres d'une langue écrite normale. */
+export const PART_VOYELLES_MIN = 0.25;
+export const PART_VOYELLES_MAX = 0.55;
+
+const LETTRE = /\p{L}/u;
+const MINUSCULE = /\p{Ll}/u;
+const VOYELLE = /[aeiouyàáâãäåèéêëìíîïòóôõöùúûüýÿœæ]/i;
+
+/**
+ * La page est-elle du texte d'une langue écrite normale (français ou non) ? Au moins `PART_MINUSCULES_MIN` des lettres
+ * sont des minuscules et la part de voyelles parmi les lettres est entre `PART_VOYELLES_MIN` et `PART_VOYELLES_MAX`.
+ * Mesuré le 2026-11-29 sur 8 notices extraites par unpdf : pages françaises 0,55–0,97 de minuscules et 0,39–0,50 de
+ * voyelles ; pages anglaises d'une notice bilingue 0,71–0,96 et 0,32–0,42 ; pages à police décalée (texte brut)
+ * 0,00–0,43 de minuscules. La part de minuscules sépare ; les voyelles écartent les suites de capitales ou de signes.
+ * @param {string} page
+ * @returns {boolean} faux si la page n'a aucune lettre
+ */
+export function texteNaturel(page) {
+  let lettres = 0;
+  let minuscules = 0;
+  let voyelles = 0;
+  for (const c of String(page ?? '')) {
+    if (!LETTRE.test(c)) continue;
+    lettres += 1;
+    if (MINUSCULE.test(c)) minuscules += 1;
+    if (VOYELLE.test(c)) voyelles += 1;
+  }
+  if (lettres === 0) return false;
+  const partVoyelles = voyelles / lettres;
+  return minuscules / lettres >= PART_MINUSCULES_MIN && partVoyelles >= PART_VOYELLES_MIN && partVoyelles <= PART_VOYELLES_MAX;
+}
+
 /**
  * Choisit, page par page, comment lire un document d'après le texte extrait de ses pages.
  * Pour chaque page : vide (moins de `LONGUEUR_PAGE_VIDE` caractères) → à lire par l'image ;
  * sinon texte brut si sa part de mots français dépasse `SEUIL_LISIBLE` ; sinon texte décalé
  * si sa part décalée atteint `SEUIL_DECALAGE` (décalage gardé pour cette page seulement) ;
+ * sinon, si `texteNaturel`, **page étrangère** (notice multilingue) : écartée ('', ni gardée ni lue par l'image,
+ * comptée dans `qualite.pagesEtrangeres`) dès que le document a au moins une page française, brute ou décalée ;
+ * gardée telle quelle en texte si le document n'a AUCUNE page française ;
  * sinon à lire par l'image. Une page vide d'un PDF peut être une image : elle est donc à lire aussi.
+ * Une page décalée n'est jamais prise pour une page étrangère : le décalage est essayé avant, et le texte brut d'une
+ * police décalée n'est pas `texteNaturel`.
  * `methode` : `lecture_image` dès qu'une page est à lire ; sinon `decalage` si une page est décalée ; sinon `texte`.
  * Entrée vide : `lecture_image` sans aucune page à lire — rien à lire, l'appelant la traite comme un échec définitif.
  * @param {string[]} pages texte extrait, une entrée par page
- * @returns {{ methode: 'texte' | 'decalage' | 'lecture_image', pages: string[], pagesALire: number[], qualite: { part: number, pagesVides: number, pagesDecalees: number, pagesALire: number } }}
- *   `pages` : texte retenu par page ('' si vide ou à lire par l'image), même longueur que l'entrée ;
+ * @returns {{ methode: 'texte' | 'decalage' | 'lecture_image', pages: string[], pagesALire: number[], qualite: { part: number, pagesVides: number, pagesDecalees: number, pagesEtrangeres: number, pagesALire: number } }}
+ *   `pages` : texte retenu par page ('' si vide, écartée ou à lire par l'image), même longueur que l'entrée ;
  *   `pagesALire` : numéros de page (à partir de 1) à transcrire par l'image ;
- *   `qualite.part` : part moyenne de mots français des pages retenues (0 si aucune).
+ *   `qualite.part` : part moyenne de mots français des pages retenues (0 si aucune) ;
+ *   `qualite.pagesEtrangeres` : pages étrangères ÉCARTÉES (0 quand elles sont gardées faute de page française).
  */
 export function choisirMethode(pages) {
   const liste = Array.isArray(pages) ? pages.map((p) => String(p ?? '')) : [];
   const retenues = [];
   const pagesALire = [];
+  /** @type {Array<{ i: number, brut: string, part: number }>} */
+  const etrangeres = [];
   let pagesVides = 0;
   let pagesDecalees = 0;
   let sommePart = 0;
@@ -96,8 +139,13 @@ export function choisirMethode(pages) {
     if (partDecalee >= SEUIL_DECALAGE) {
       retenues.push(decalee); pagesDecalees += 1; sommePart += partDecalee; nbRetenues += 1; return;
     }
+    if (texteNaturel(brut)) { etrangeres.push({ i, brut, part }); retenues.push(''); return; }
     pagesALire.push(i + 1); retenues.push('');
   });
+  // nbRetenues ne compte ici que des pages françaises (brutes ou décalées)
+  let pagesEtrangeres = 0;
+  if (nbRetenues > 0) pagesEtrangeres = etrangeres.length;
+  else for (const e of etrangeres) { retenues[e.i] = e.brut; sommePart += e.part; nbRetenues += 1; }
   let methode = 'texte';
   if (liste.length === 0 || pagesALire.length > 0) methode = 'lecture_image';
   else if (pagesDecalees > 0) methode = 'decalage';
@@ -105,6 +153,8 @@ export function choisirMethode(pages) {
     methode,
     pages: retenues,
     pagesALire,
-    qualite: { part: nbRetenues ? sommePart / nbRetenues : 0, pagesVides, pagesDecalees, pagesALire: pagesALire.length },
+    qualite: {
+      part: nbRetenues ? sommePart / nbRetenues : 0, pagesVides, pagesDecalees, pagesEtrangeres, pagesALire: pagesALire.length,
+    },
   };
 }

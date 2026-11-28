@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   SEUIL_LISIBLE, SEUIL_DECALAGE, LONGUEUR_PAGE_VIDE, partMotsFrancais, decaler, choisirMethode,
+  texteNaturel, PART_MINUSCULES_MIN, PART_VOYELLES_MIN, PART_VOYELLES_MAX,
 } from '../../src/lib/ia/lisibilite.js';
 
 const notices = JSON.parse(readFileSync(new URL('./data/pages-notices.json', import.meta.url), 'utf8'));
@@ -104,4 +105,59 @@ test('choisirMethode : pages vides ou aucune page → lecture_image', () => {
 test('LONGUEUR_PAGE_VIDE : une page plus courte est vide', () => {
   assert.equal(LONGUEUR_PAGE_VIDE, 20);
   assert.deepEqual(choisirMethode(['x'.repeat(LONGUEUR_PAGE_VIDE - 1)]).pagesALire, [1]);
+});
+
+// ── Pages en langue étrangère (notices multilingues) ──────────────────────────────────────────────────────────
+const ANGLAIS = 'Installation and user guide. Please read the user manual before lighting the stove for the first time. '
+  + 'Keep the door closed during operation and remove the ashes regularly when the stove is cold.';
+const ANGLAIS_2 = 'Item number, item name, model. Door seal, glass seal and hinge are listed below with their references. '
+  + 'Contact your dealer to order a spare part for this appliance.';
+const ALLEMAND = 'Bitte lesen Sie die Bedienungsanleitung sorgfältig durch, bevor Sie den Ofen zum ersten Mal anzünden. '
+  + 'Die Tür muss während des Betriebs geschlossen bleiben.';
+const FRANCAIS = 'Avant la première utilisation, lisez la notice. La porte du poêle doit rester fermée pendant le fonctionnement.';
+
+test('texteNaturel : anglais et allemand oui ; capitales, chiffres et pages décalées non', () => {
+  assert.equal(texteNaturel(ANGLAIS), true);
+  assert.equal(texteNaturel(ALLEMAND), true);
+  assert.equal(texteNaturel(FRANCAIS), true);
+  assert.equal(texteNaturel('FRANÇAIS NUOVA NOLA 7-10 - NUOVA LODI 7-10'), false);
+  assert.equal(texteNaturel('12 345 678 / 90 -- 11 22'), false);
+  assert.equal(texteNaturel(''), false);
+  for (const k of ['datura', 'lodi10']) {
+    for (const p of notices[k]) assert.equal(texteNaturel(p), false, `${k} : page décalée prise pour du texte naturel`);
+  }
+  assert.equal(PART_MINUSCULES_MIN, 0.6);
+  assert.deepEqual([PART_VOYELLES_MIN, PART_VOYELLES_MAX], [0.25, 0.55]);
+});
+
+test('page anglaise dans une notice française : écartée, ni gardée ni lue par l\'image', () => {
+  const r = choisirMethode([FRANCAIS, ANGLAIS, FRANCAIS, ANGLAIS_2]);
+  assert.equal(r.methode, 'texte');
+  assert.deepEqual(r.pagesALire, []);
+  assert.deepEqual(r.pages, [FRANCAIS, '', FRANCAIS, '']);
+  assert.equal(r.qualite.pagesEtrangeres, 2);
+});
+
+test('page anglaise dans une notice décalée : écartée aussi', () => {
+  const r = choisirMethode([...notices.datura, ANGLAIS]);
+  assert.equal(r.pages.at(-1), '');
+  assert.equal(r.qualite.pagesEtrangeres, 1);
+  assert.equal(r.qualite.pagesDecalees, 3);
+  assert.ok(!r.pagesALire.includes(4));
+});
+
+test('notice entièrement anglaise : pages gardées en texte', () => {
+  const r = choisirMethode([ANGLAIS, ANGLAIS_2]);
+  assert.equal(r.methode, 'texte');
+  assert.deepEqual(r.pages, [ANGLAIS, ANGLAIS_2]);
+  assert.deepEqual(r.pagesALire, []);
+  assert.equal(r.qualite.pagesEtrangeres, 0);
+});
+
+test('page décalée jamais prise pour une page étrangère', () => {
+  for (const k of ['datura', 'lodi10']) {
+    const r = choisirMethode(notices[k]);
+    assert.equal(r.qualite.pagesEtrangeres, 0, k);
+    assert.ok(r.pages.every((p, i) => p !== notices[k][i]), `${k} : texte brut d'une page décalée gardé`);
+  }
 });
