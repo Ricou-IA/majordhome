@@ -52,7 +52,7 @@ const TABLES = [
     'country', 'housing_type', 'surface', 'floor_count', 'construction_year', 'dpe_rating', 'access_instructions', 'tags',
     'is_reliable', 'import_source', 'notes', 'internal_notes', 'created_by', 'archived_at', 'siren', 'latitude', 'longitude',
     'geocoded_at', 'owner_client_id', 'parrain_id', 'mail_optin', 'email_unsubscribed_at', 'email_unsubscribe_reason',
-    'geocode_attempts', 'address_precision'] },
+    'geocode_attempts', 'address_precision', 'external_ref'] },
   { schema: 'majordhome', table: 'client_dpe', columns: null, data: false }, // 20261121_13 : une fiche importée qui n'a qu'une ligne client_dpe reste retirable (sa ligne client_dpe part en cascade)
   // 20261116_5 : lue par le trigger tr_equipments_check_model_org à CHAQUE écriture d'un équipement (PL/pgSQL
   // planifie toute la condition, même sans modèle) — sans elle, aucun INSERT d'équipement ne se répète
@@ -108,6 +108,8 @@ const TABLES = [
 ];
 
 const FUNCTIONS = [
+  // 20261130_1 : org_update_settings (corps de 20260522 relu de la prod) — répétée pour y refuser la clé réservée `modules`
+  'public.org_update_settings(uuid, jsonb)',
   // 20261024_2 / 20261025_2 / 20261025_4 : catalogue fournisseur (écrivain unique) et secrets Vault par org — relus
   // de la prod pour répéter une migration qui ne fait que les remplacer (assert-catalogue-connexion.sql).
   'public.supplier_catalog_upsert(uuid, uuid, text, jsonb, jsonb)',
@@ -440,6 +442,11 @@ async function main() {
   const seqs = new Set();
   for (const d of tablesDdl) for (const m of d.matchAll(/nextval\('([^']+)'::regclass\)/g)) seqs.add(m[1]);
   for (const s of seqs) ddl.push(`CREATE SEQUENCE IF NOT EXISTS ${s};`);
+  // 20261122_2 : le défaut de clients.client_number appelle majordhome.client_number_suivant() — la fonction (et la
+  // séquence qu'elle lit) doivent exister AVANT le CREATE TABLE ; les autres fonctions sont rejouées plus bas.
+  ddl.push('CREATE SEQUENCE IF NOT EXISTS majordhome.client_number_seq;');
+  const defSuivant = await one(`select pg_get_functiondef('majordhome.client_number_suivant()'::regprocedure) as x`);
+  if (defSuivant) ddl.push(`${defSuivant};`);
   ddl.push(...tablesDdl);
 
   // 2. Fonctions (+ privilèges EXECUTE tels qu'en prod : sans ce rejeu, une fonction relue garde le défaut
