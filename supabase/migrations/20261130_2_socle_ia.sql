@@ -68,13 +68,17 @@ CREATE TABLE IF NOT EXISTS majordhome.document_textes (
   statut text NOT NULL DEFAULT 'en_cours' CHECK (statut IN ('en_cours', 'pret', 'echec')),
   erreur text NULL,
   bail_jusqu_a timestamptz NULL,
+  bail_jeton uuid NULL,
   prepare_at timestamptz NULL,
+  termine_at timestamptz NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT document_textes_portee_org CHECK ((portee = 'commun') = (org_id IS NULL))
 );
 COMMENT ON TABLE majordhome.document_textes IS 'Texte vérifié d''un document, une fois par contenu (sha256). portee commun = org_id NULL, lisible de tout authenticated ; organisation = lisible des membres de l''org. Écrite par public.document_texte_prendre / document_texte_avancer (service_role) seulement.';
 COMMENT ON COLUMN majordhome.document_textes.pages IS 'Texte par page : [{ page, texte }], ajouté au fil de la préparation.';
 COMMENT ON COLUMN majordhome.document_textes.bail_jusqu_a IS 'Bail (3 min) de la préparation en cours : au-delà, un autre processus peut la reprendre ; NULL une fois terminée.';
+COMMENT ON COLUMN majordhome.document_textes.bail_jeton IS 'Jeton du preneur actuel, renouvelé à chaque prise (document_texte_prendre) : seul le porteur du jeton, bail non expiré, peut avancer la préparation. NULL une fois terminée.';
+COMMENT ON COLUMN majordhome.document_textes.termine_at IS 'Fin de la préparation (pret comme echec) : un echec de plus de 24 h est remis à zéro à la prise suivante.';
 -- org_id est nullable : l'unicité passe par une expression (NULL ≠ NULL dans un index unique ordinaire).
 CREATE UNIQUE INDEX IF NOT EXISTS document_textes_empreinte_portee_org_uidx
   ON majordhome.document_textes (empreinte, portee, (COALESCE(org_id, '00000000-0000-0000-0000-000000000000'::uuid)));
@@ -96,9 +100,9 @@ GRANT SELECT ON majordhome.document_textes TO authenticated, service_role;
 CREATE TABLE IF NOT EXISTS majordhome.notice_questions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id uuid NOT NULL REFERENCES core.organizations(id),
-  equipment_id uuid NOT NULL,
-  equipment_model_id uuid NOT NULL,
-  intervention_id uuid NULL,
+  equipment_id uuid NOT NULL REFERENCES majordhome.equipments(id) ON DELETE CASCADE,
+  equipment_model_id uuid NOT NULL REFERENCES majordhome.equipment_models(id) ON DELETE CASCADE,
+  intervention_id uuid NULL REFERENCES majordhome.interventions(id) ON DELETE SET NULL,
   demande text NOT NULL,
   reponse jsonb NOT NULL,
   ia_usage_id uuid NULL REFERENCES majordhome.ia_usages(id) ON DELETE SET NULL,
@@ -236,6 +240,8 @@ GRANT EXECUTE ON FUNCTION public.ia_credit_reserver(uuid, uuid, text, int, int, 
 -- 7. Régler une réservation (service_role) : coût réel plafonné à la réserve ; p_credits_reels NULL = appel échoué,
 --    ligne annulée (rien débité). p_details : cout_usd, fournisseur, modele, jetons, duree_ms, code_erreur.
 --    Déjà réglée ou annulée : { ok: false, code: 'deja_reglee' }, rien ne change. Id inconnu : P0002.
+--    Un règlement plus de 15 minutes après la réservation est accepté et débité (l'appel a bien eu lieu) : les 15
+--    minutes ne servent qu'au calcul du solde pour une réservation jamais réglée.
 -- ---------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.ia_credit_regler(p_id uuid, p_credits_reels int, p_details jsonb)
 RETURNS jsonb
@@ -268,7 +274,7 @@ BEGIN
       fournisseur = NULLIF(v_details->>'fournisseur', ''),
       modele = NULLIF(v_details->>'modele', ''),
       jetons = NULLIF(v_details->'jetons', 'null'::jsonb),
-      duree_ms = NULLIF(v_details->>'duree_ms', '')::int,
+      duree_ms = round(NULLIF(v_details->>'duree_ms', '')::numeric)::int,
       code_erreur = NULLIF(v_details->>'code_erreur', '')
   WHERE u.id = p_id;
   RETURN jsonb_build_object('ok', true, 'statut', CASE WHEN v_reels IS NULL THEN 'annulee' ELSE 'reglee' END, 'credits_reels', v_reels);
@@ -311,7 +317,7 @@ BEGIN
                                     intervention_id, equipment_id, equipment_model_id)
   VALUES (p_org_id, p_user_id, v_usage, 'reglee', 0, 0, now(),
           NULLIF(v_details->>'cout_usd', '')::numeric, NULLIF(v_details->>'fournisseur', ''), NULLIF(v_details->>'modele', ''),
-          NULLIF(v_details->'jetons', 'null'::jsonb), NULLIF(v_details->>'duree_ms', '')::int, NULLIF(v_details->>'code_erreur', ''),
+          NULLIF(v_details->'jetons', 'null'::jsonb), round(NULLIF(v_details->>'duree_ms', '')::numeric)::int, NULLIF(v_details->>'code_erreur', ''),
           (v_ref->>'intervention_id')::uuid, (v_ref->>'equipment_id')::uuid, (v_ref->>'equipment_model_id')::uuid)
   RETURNING id INTO v_id;
   RETURN v_id;
@@ -322,8 +328,13 @@ GRANT EXECUTE ON FUNCTION public.ia_usage_journaliser(uuid, uuid, text, jsonb) T
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 9. Prendre la préparation d'un texte (service_role) : une seule préparation en cours par (empreinte, portée, org).
---    pret → { etat: 'pret', id } ; echec → { etat: 'echec', erreur } ; en cours sous bail → { etat: 'occupe' } ;
---    sinon (nouvelle ligne ou bail expiré) → { etat: 'pris', id, pages_faites }, bail de 3 minutes posé.
+--    pret → { etat: 'pret', id } ; echec récent (moins de 24 h) → { etat: 'echec', erreur } ; en cours sous bail →
+--    { etat: 'occupe' } ; sinon (nouvelle ligne, bail expiré, ou echec de plus de 24 h remis à zéro) →
+--    { etat: 'pris', id, pages_faites, jeton }, bail de 3 minutes posé et jeton renouvelé : seul le porteur du jeton
+--    peut ensuite avancer (document_texte_avancer). pages_faites = plus grand numéro de page présent (0 si aucune).
+--    CONTRAT DE L'EDGE : elle ne marque `echec` que pour un échec DÉFINITIF (document illisible). Sur une erreur
+--    passagère (fournisseur, réseau, délai), elle n'écrit rien et laisse expirer le bail : la prochaine demande
+--    reprend là où la préparation s'est arrêtée.
 -- ---------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.document_texte_prendre(p_empreinte text, p_portee text, p_org_id uuid)
 RETURNS jsonb
@@ -336,6 +347,7 @@ DECLARE
   v_empreinte text := btrim(p_empreinte);
   v_row majordhome.document_textes%ROWTYPE;
   v_id uuid;
+  v_jeton uuid := gen_random_uuid();
 BEGIN
   IF (char_length(v_empreinte) BETWEEN 1 AND 200
       AND ((p_portee = 'commun' AND p_org_id IS NULL) OR (p_portee = 'organisation' AND p_org_id IS NOT NULL))) IS NOT TRUE THEN
@@ -351,12 +363,12 @@ BEGIN
     FOR UPDATE;
     IF FOUND THEN EXIT; END IF;
     -- absente : on la crée avec son bail ; un conflit (autre processus arrivé entre-temps) relance la lecture
-    INSERT INTO majordhome.document_textes (empreinte, portee, org_id, statut, bail_jusqu_a)
-    VALUES (v_empreinte, p_portee, p_org_id, 'en_cours', now() + interval '3 minutes')
+    INSERT INTO majordhome.document_textes (empreinte, portee, org_id, statut, bail_jusqu_a, bail_jeton)
+    VALUES (v_empreinte, p_portee, p_org_id, 'en_cours', now() + interval '3 minutes', v_jeton)
     ON CONFLICT (empreinte, portee, (COALESCE(org_id, '00000000-0000-0000-0000-000000000000'::uuid))) DO NOTHING
     RETURNING id INTO v_id;
     IF v_id IS NOT NULL THEN
-      RETURN jsonb_build_object('etat', 'pris', 'id', v_id, 'pages_faites', 0);
+      RETURN jsonb_build_object('etat', 'pris', 'id', v_id, 'pages_faites', 0, 'jeton', v_jeton);
     END IF;
   END LOOP;
 
@@ -364,21 +376,33 @@ BEGIN
     RETURN jsonb_build_object('etat', 'pret', 'id', v_row.id);
   END IF;
   IF v_row.statut = 'echec' THEN
-    RETURN jsonb_build_object('etat', 'echec', 'erreur', v_row.erreur);
+    IF COALESCE(v_row.termine_at, '-infinity'::timestamptz) >= now() - interval '24 hours' THEN
+      RETURN jsonb_build_object('etat', 'echec', 'erreur', v_row.erreur);
+    END IF;
+    -- échec de plus de 24 h : remis à zéro, nouvelle tentative
+    UPDATE majordhome.document_textes t
+    SET statut = 'en_cours', pages = '[]'::jsonb, erreur = NULL, termine_at = NULL, prepare_at = NULL,
+        bail_jusqu_a = now() + interval '3 minutes', bail_jeton = v_jeton
+    WHERE t.id = v_row.id;
+    RETURN jsonb_build_object('etat', 'pris', 'id', v_row.id, 'pages_faites', 0, 'jeton', v_jeton);
   END IF;
   IF COALESCE(v_row.bail_jusqu_a, '-infinity'::timestamptz) > now() THEN
     RETURN jsonb_build_object('etat', 'occupe');
   END IF;
-  UPDATE majordhome.document_textes t SET bail_jusqu_a = now() + interval '3 minutes' WHERE t.id = v_row.id;
-  RETURN jsonb_build_object('etat', 'pris', 'id', v_row.id, 'pages_faites', jsonb_array_length(v_row.pages));
+  UPDATE majordhome.document_textes t SET bail_jusqu_a = now() + interval '3 minutes', bail_jeton = v_jeton WHERE t.id = v_row.id;
+  RETURN jsonb_build_object('etat', 'pris', 'id', v_row.id, 'jeton', v_jeton,
+    'pages_faites', COALESCE((SELECT max((x->>'page')::int) FROM jsonb_array_elements(v_row.pages) x), 0));
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.document_texte_prendre(text, text, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.document_texte_prendre(text, text, uuid) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 10. Avancer la préparation (service_role) : ajoute les pages reçues, prolonge le bail tant que en_cours, le libère
---     sinon (pret : prepare_at posé). Un texte pret ou en échec ne se réécrit plus. Les champs NULL gardent l'existant.
+-- 10. Avancer la préparation (service_role) : réservé au porteur du jeton rendu par document_texte_prendre, bail non
+--     expiré (sinon 'bail_perdu', 55000) ; un texte pret ou en échec ne se réécrit plus. Pages reçues = [{ page, texte }],
+--     fusionnées PAR NUMÉRO (une page déjà présente est remplacée, jamais dupliquée). Prolonge le bail tant que en_cours,
+--     libère bail et jeton sinon (pret : prepare_at ; pret et echec : termine_at). Les champs NULL gardent l'existant.
+--     Voir le contrat de l'edge sur `echec` (section 9).
 -- ---------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.document_texte_avancer(
   p_id uuid,
@@ -387,7 +411,8 @@ CREATE OR REPLACE FUNCTION public.document_texte_avancer(
   p_qualite jsonb,
   p_nb_pages int,
   p_statut text,
-  p_erreur text
+  p_erreur text,
+  p_jeton uuid
 ) RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -399,6 +424,7 @@ DECLARE
 BEGIN
   IF (p_statut IN ('en_cours', 'pret', 'echec')
       AND jsonb_typeof(v_pages) = 'array'
+      AND (SELECT bool_and(jsonb_typeof(x) = 'object' AND (x->>'page') ~ '^[0-9]+$') FROM jsonb_array_elements(v_pages) x) IS NOT FALSE
       AND (p_methode IS NULL OR p_methode IN ('texte', 'decalage', 'lecture_image'))
       AND (p_nb_pages IS NULL OR p_nb_pages >= 0)) IS NOT TRUE THEN
     RAISE EXCEPTION 'parametres_invalides' USING ERRCODE = '22023';
@@ -410,25 +436,35 @@ BEGIN
   IF v_row.statut IS DISTINCT FROM 'en_cours' THEN
     RAISE EXCEPTION 'document_deja_termine' USING ERRCODE = '55000';
   END IF;
+  IF (p_jeton IS NOT NULL AND v_row.bail_jeton = p_jeton AND v_row.bail_jusqu_a > now()) IS NOT TRUE THEN
+    RAISE EXCEPTION 'bail_perdu' USING ERRCODE = '55000';
+  END IF;
 
   UPDATE majordhome.document_textes t
-  SET pages = t.pages || v_pages,
+  SET pages = COALESCE((SELECT jsonb_agg(d.e ORDER BY d.pg)
+                        FROM (SELECT DISTINCT ON (u.pg) u.e, u.pg
+                              FROM (SELECT x AS e, (x->>'page')::int AS pg, 1 AS prio FROM jsonb_array_elements(v_pages) x
+                                    UNION ALL
+                                    SELECT x, (x->>'page')::int, 2 FROM jsonb_array_elements(t.pages) x) u
+                              ORDER BY u.pg, u.prio) d), '[]'::jsonb),
       methode = COALESCE(p_methode, t.methode),
       qualite = COALESCE(p_qualite, t.qualite),
       nb_pages = COALESCE(p_nb_pages, t.nb_pages),
       statut = p_statut,
       erreur = p_erreur,
       bail_jusqu_a = CASE WHEN p_statut = 'en_cours' THEN now() + interval '3 minutes' ELSE NULL END,
-      prepare_at = CASE WHEN p_statut = 'pret' THEN now() ELSE t.prepare_at END
+      bail_jeton = CASE WHEN p_statut = 'en_cours' THEN t.bail_jeton ELSE NULL END,
+      prepare_at = CASE WHEN p_statut = 'pret' THEN now() ELSE t.prepare_at END,
+      termine_at = CASE WHEN p_statut IN ('pret', 'echec') THEN now() ELSE NULL END
   WHERE t.id = p_id;
 END;
 $$;
-REVOKE EXECUTE ON FUNCTION public.document_texte_avancer(uuid, jsonb, text, jsonb, int, text, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.document_texte_avancer(uuid, jsonb, text, jsonb, int, text, text) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.document_texte_avancer(uuid, jsonb, text, jsonb, int, text, text, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.document_texte_avancer(uuid, jsonb, text, jsonb, int, text, text, uuid) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 11. Garder une réponse (service_role) : p_user_id membre actif de l'org ; équipement, modèle, intervention et ligne
---     de journal de la même org ; demande non vide ; réponse = objet JSON.
+--     de journal de la même org ; le modèle est celui de l'équipement (modele_incoherent sinon) ; demande non vide ; réponse = objet JSON.
 -- ---------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.notice_question_ranger(
   p_org_id uuid,
@@ -458,6 +494,9 @@ BEGIN
   END IF;
   PERFORM majordhome.ia_objet_verifier(p_org_id, jsonb_build_object(
     'equipment_id', p_equipment_id, 'equipment_model_id', p_equipment_model_id, 'intervention_id', p_intervention_id));
+  IF (SELECT e.equipment_model_id = p_equipment_model_id FROM majordhome.equipments e WHERE e.id = p_equipment_id) IS NOT TRUE THEN
+    RAISE EXCEPTION 'modele_incoherent' USING ERRCODE = '22023';
+  END IF;
   IF p_ia_usage_id IS NOT NULL AND (EXISTS (SELECT 1 FROM majordhome.ia_usages u
         WHERE u.id = p_ia_usage_id AND u.org_id = p_org_id)) IS NOT TRUE THEN
     RAISE EXCEPTION 'usage_introuvable' USING ERRCODE = 'P0002';

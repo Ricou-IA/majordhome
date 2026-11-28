@@ -11,10 +11,10 @@ DECLARE
   v_tech uuid;             -- membre actif de Mayer qui n'est pas org_admin
   v_etranger uuid;         -- membre de l'autre org, pas de Mayer
   v_eq uuid; v_eq_a uuid;  -- équipement Mayer / de l'autre org
-  v_proj_a uuid;
+  v_proj_a uuid; v_old_model uuid;
   v_model uuid;
   v_debut_mois timestamptz := date_trunc('month', now() AT TIME ZONE 'Europe/Paris') AT TIME ZONE 'Europe/Paris';
-  v_res jsonb; v_u1 uuid; v_u2 uuid; v_ua uuid; v_doc uuid; v_doc2 uuid; v_nq uuid;
+  v_j1 uuid; v_j2 uuid; v_msg text; v_res jsonb; v_u1 uuid; v_u2 uuid; v_ua uuid; v_doc uuid; v_doc2 uuid; v_nq uuid;
   v_row record;
   v_ok boolean; v_n int;
   f text;
@@ -23,7 +23,7 @@ DECLARE
     'public.ia_credit_regler(uuid, integer, jsonb)',
     'public.ia_usage_journaliser(uuid, uuid, text, jsonb)',
     'public.document_texte_prendre(text, text, uuid)',
-    'public.document_texte_avancer(uuid, jsonb, text, jsonb, integer, text, text)',
+    'public.document_texte_avancer(uuid, jsonb, text, jsonb, integer, text, text, uuid)',
     'public.notice_question_ranger(uuid, uuid, uuid, uuid, text, jsonb, uuid, uuid)'];
 BEGIN
   -- ── Fixtures ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,6 +42,7 @@ BEGIN
   END IF;
   SELECT e.id INTO v_eq FROM majordhome.equipments e WHERE majordhome.project_org_id(e.project_id) = v_mayer LIMIT 1;
   IF v_eq IS NULL THEN RAISE EXCEPTION 'fixture : aucun équipement Mayer'; END IF;
+  SELECT equipment_model_id INTO v_old_model FROM majordhome.equipments WHERE id = v_eq;
   SELECT e.id INTO v_eq_a FROM majordhome.equipments e WHERE majordhome.project_org_id(e.project_id) = v_autre LIMIT 1;
   IF v_eq_a IS NULL THEN
     SELECT c.project_id INTO v_proj_a FROM majordhome.clients c WHERE c.org_id = v_autre AND c.project_id IS NOT NULL LIMIT 1;
@@ -146,7 +147,7 @@ BEGIN
   v_res := public.ia_credit_reserver(v_mayer, v_tech, 'essai', 250, 5000, '{}'::jsonb);
   v_u1 := (v_res->>'id')::uuid;
   v_res := public.ia_credit_regler(v_u1, 400, jsonb_build_object('cout_usd', 2.41234, 'fournisseur', 'anthropic', 'modele', 'claude-x',
-             'jetons', jsonb_build_object('entree', 1000, 'sortie', 200, 'cache', 50), 'duree_ms', 1234, 'code_erreur', NULL));
+             'jetons', jsonb_build_object('entree', 1000, 'sortie', 200, 'cache', 50), 'duree_ms', '1233.6', 'code_erreur', NULL));
   IF (v_res->>'ok')::boolean IS NOT TRUE OR (v_res->>'credits_reels')::int IS DISTINCT FROM 250 THEN RAISE EXCEPTION '(c) règlement inattendu : %', v_res; END IF;
   SELECT * INTO v_row FROM majordhome.ia_usages WHERE id = v_u1;
   IF v_row.statut IS DISTINCT FROM 'reglee' OR v_row.credits_reels IS DISTINCT FROM 250 OR v_row.credits_reserves IS DISTINCT FROM 250
@@ -221,6 +222,8 @@ BEGIN
   v_res := public.document_texte_prendre('assert-socle-ia-1', 'commun', NULL);
   IF v_res->>'etat' IS DISTINCT FROM 'pris' OR (v_res->>'pages_faites')::int IS DISTINCT FROM 0 OR v_res->>'id' IS NULL THEN RAISE EXCEPTION '(f) première prise inattendue : %', v_res; END IF;
   v_doc := (v_res->>'id')::uuid;
+  v_j1 := (v_res->>'jeton')::uuid;
+  IF v_j1 IS NULL THEN RAISE EXCEPTION '(f) pas de jeton rendu : %', v_res; END IF;
   SELECT * INTO v_row FROM majordhome.document_textes WHERE id = v_doc;
   IF v_row.statut IS DISTINCT FROM 'en_cours' OR v_row.portee IS DISTINCT FROM 'commun' OR v_row.org_id IS NOT NULL
      OR v_row.bail_jusqu_a IS NULL OR v_row.bail_jusqu_a < now() + interval '2 minutes' OR v_row.bail_jusqu_a > now() + interval '4 minutes' THEN
@@ -231,7 +234,7 @@ BEGIN
   -- avancer : ajoute les pages, prolonge le bail
   UPDATE majordhome.document_textes SET bail_jusqu_a = now() + interval '5 seconds' WHERE id = v_doc;
   PERFORM public.document_texte_avancer(v_doc, '[{"page":1,"texte":"un"},{"page":2,"texte":"deux"}]'::jsonb, 'texte',
-            '{"mots_fr":0.2}'::jsonb, 5, 'en_cours', NULL);
+            '{"mots_fr":0.2}'::jsonb, 5, 'en_cours', NULL, v_j1);
   SELECT * INTO v_row FROM majordhome.document_textes WHERE id = v_doc;
   IF jsonb_array_length(v_row.pages) <> 2 OR v_row.methode IS DISTINCT FROM 'texte' OR v_row.nb_pages IS DISTINCT FROM 5
      OR v_row.statut IS DISTINCT FROM 'en_cours' OR v_row.bail_jusqu_a < now() + interval '2 minutes' OR (v_row.qualite->>'mots_fr') IS DISTINCT FROM '0.2' THEN
@@ -243,9 +246,42 @@ BEGIN
   IF v_res->>'etat' IS DISTINCT FROM 'pris' OR (v_res->>'pages_faites')::int IS DISTINCT FROM 2 OR (v_res->>'id')::uuid IS DISTINCT FROM v_doc THEN
     RAISE EXCEPTION '(f) reprise après bail expiré inattendue : %', v_res;
   END IF;
+  v_j2 := (v_res->>'jeton')::uuid;
+  IF v_j2 IS NULL OR v_j2 = v_j1 THEN RAISE EXCEPTION '(f) le jeton n''est pas renouvelé à la reprise : %', v_res; END IF;
+  -- l'ancien preneur (jeton périmé) ne peut plus rien écrire
+  v_ok := false;
+  BEGIN
+    PERFORM public.document_texte_avancer(v_doc, '[{"page":3,"texte":"ancien"}]'::jsonb, NULL, NULL, NULL, 'en_cours', NULL, v_j1);
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN GET STACKED DIAGNOSTICS v_msg = MESSAGE_TEXT; v_ok := (v_msg = 'bail_perdu');
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION '(f) l''ancien jeton n''est pas refusé par bail_perdu'; END IF;
+  v_ok := false;
+  BEGIN
+    PERFORM public.document_texte_avancer(v_doc, '[]'::jsonb, NULL, NULL, NULL, 'en_cours', NULL, NULL);
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN v_ok := true;
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION '(f) jeton NULL accepté'; END IF;
+  IF jsonb_array_length((SELECT pages FROM majordhome.document_textes WHERE id = v_doc)) <> 2 THEN RAISE EXCEPTION '(f) un refus a écrit des pages'; END IF;
+  -- le bon jeton avec un bail expiré est refusé aussi
+  UPDATE majordhome.document_textes SET bail_jusqu_a = now() - interval '1 second' WHERE id = v_doc;
+  v_ok := false;
+  BEGIN
+    PERFORM public.document_texte_avancer(v_doc, '[]'::jsonb, NULL, NULL, NULL, 'en_cours', NULL, v_j2);
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN v_ok := true;
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION '(f) un bail expiré est accepté avec le bon jeton'; END IF;
+  UPDATE majordhome.document_textes SET bail_jusqu_a = now() + interval '2 minutes' WHERE id = v_doc;
   -- fin : pret, bail libéré, préparé le ; ensuite pret
-  PERFORM public.document_texte_avancer(v_doc, '[{"page":3,"texte":"trois"}]'::jsonb, NULL, NULL, NULL, 'pret', NULL);
+  -- pages fusionnées PAR NUMÉRO : la 2 renvoyée remplace, la 3 envoyée deux fois n'apparaît qu'une fois
+  PERFORM public.document_texte_avancer(v_doc, '[{"page":3,"texte":"trois"},{"page":2,"texte":"deux bis"},{"page":3,"texte":"trois"}]'::jsonb,
+            NULL, NULL, NULL, 'pret', NULL, v_j2);
   SELECT * INTO v_row FROM majordhome.document_textes WHERE id = v_doc;
+  IF (SELECT count(*) FROM jsonb_array_elements(v_row.pages) x WHERE (x->>'page') = '2') <> 1
+     OR (SELECT x->>'texte' FROM jsonb_array_elements(v_row.pages) x WHERE (x->>'page') = '2') IS DISTINCT FROM 'deux bis'
+     OR (SELECT count(*) FROM jsonb_array_elements(v_row.pages) x WHERE (x->>'page') = '3') <> 1 THEN
+    RAISE EXCEPTION '(f) pages non fusionnées par numéro : %', v_row.pages;
+  END IF;
+  IF v_row.termine_at IS NULL OR v_row.bail_jeton IS NOT NULL THEN RAISE EXCEPTION '(f) termine_at / jeton après pret : %', row_to_json(v_row); END IF;
   IF jsonb_array_length(v_row.pages) <> 3 OR v_row.statut IS DISTINCT FROM 'pret' OR v_row.bail_jusqu_a IS NOT NULL OR v_row.prepare_at IS NULL
      OR v_row.methode IS DISTINCT FROM 'texte' OR v_row.nb_pages IS DISTINCT FROM 5 THEN
     RAISE EXCEPTION '(f) avancer pret inattendu : %', row_to_json(v_row);
@@ -255,7 +291,7 @@ BEGIN
   -- un texte terminé ne se réécrit plus
   v_ok := false;
   BEGIN
-    PERFORM public.document_texte_avancer(v_doc, '[]'::jsonb, NULL, NULL, NULL, 'en_cours', NULL);
+    PERFORM public.document_texte_avancer(v_doc, '[]'::jsonb, NULL, NULL, NULL, 'en_cours', NULL, v_j2);
   EXCEPTION WHEN OTHERS THEN v_ok := true;
   END;
   IF NOT v_ok THEN RAISE EXCEPTION '(f) avancer sur un texte terminé accepté'; END IF;
@@ -263,9 +299,22 @@ BEGIN
   v_res := public.document_texte_prendre('assert-socle-ia-2', 'organisation', v_mayer);
   IF v_res->>'etat' IS DISTINCT FROM 'pris' THEN RAISE EXCEPTION '(f) prise organisation inattendue : %', v_res; END IF;
   v_doc2 := (v_res->>'id')::uuid;
-  PERFORM public.document_texte_avancer(v_doc2, '[]'::jsonb, NULL, NULL, NULL, 'echec', 'illisible');
+  PERFORM public.document_texte_avancer(v_doc2, '[{"page":1,"texte":"a"}]'::jsonb, NULL, NULL, NULL, 'echec', 'illisible', (v_res->>'jeton')::uuid);
   v_res := public.document_texte_prendre('assert-socle-ia-2', 'organisation', v_mayer);
-  IF v_res->>'etat' IS DISTINCT FROM 'echec' OR v_res->>'erreur' IS DISTINCT FROM 'illisible' THEN RAISE EXCEPTION '(f) echec non rendu : %', v_res; END IF;
+  IF v_res->>'etat' IS DISTINCT FROM 'echec' OR v_res->>'erreur' IS DISTINCT FROM 'illisible' THEN RAISE EXCEPTION '(f) echec récent non rendu : %', v_res; END IF;
+  -- un échec de plus de 24 h est remis à zéro : nouvelle prise, pages vidées, erreur effacée
+  UPDATE majordhome.document_textes SET termine_at = now() - interval '23 hours' WHERE id = v_doc2;
+  v_res := public.document_texte_prendre('assert-socle-ia-2', 'organisation', v_mayer);
+  IF v_res->>'etat' IS DISTINCT FROM 'echec' THEN RAISE EXCEPTION '(f) echec de 23 h déjà repris : %', v_res; END IF;
+  UPDATE majordhome.document_textes SET termine_at = now() - interval '25 hours' WHERE id = v_doc2;
+  v_res := public.document_texte_prendre('assert-socle-ia-2', 'organisation', v_mayer);
+  IF v_res->>'etat' IS DISTINCT FROM 'pris' OR (v_res->>'pages_faites')::int IS DISTINCT FROM 0 OR (v_res->>'id')::uuid IS DISTINCT FROM v_doc2 OR v_res->>'jeton' IS NULL THEN
+    RAISE EXCEPTION '(f) echec de 25 h non repris : %', v_res;
+  END IF;
+  SELECT * INTO v_row FROM majordhome.document_textes WHERE id = v_doc2;
+  IF v_row.statut IS DISTINCT FROM 'en_cours' OR v_row.pages <> '[]'::jsonb OR v_row.erreur IS NOT NULL OR v_row.termine_at IS NOT NULL OR v_row.bail_jusqu_a < now() + interval '2 minutes' THEN
+    RAISE EXCEPTION '(f) remise à zéro incomplète : %', row_to_json(v_row);
+  END IF;
   -- même empreinte, autre portée / autre org : lignes distinctes
   v_res := public.document_texte_prendre('assert-socle-ia-2', 'commun', NULL);
   IF v_res->>'etat' IS DISTINCT FROM 'pris' OR (v_res->>'id')::uuid = v_doc2 THEN RAISE EXCEPTION '(f) portée commune confondue avec l''organisation : %', v_res; END IF;
@@ -298,14 +347,21 @@ BEGIN
   IF NOT v_ok THEN RAISE EXCEPTION '(f) CHECK portée / org absent'; END IF;
   v_ok := false;
   BEGIN
-    PERFORM public.document_texte_avancer(v_doc2, '[]'::jsonb, 'inconnue', NULL, NULL, 'pret', NULL);
+    PERFORM public.document_texte_avancer(v_doc2, '[]'::jsonb, 'inconnue', NULL, NULL, 'pret', NULL, (SELECT bail_jeton FROM majordhome.document_textes WHERE id = v_doc2));
   EXCEPTION WHEN OTHERS THEN v_ok := true;
   END;
-  -- (statut echec : déjà terminé, donc refusé quel que soit l'argument ; on vérifie surtout que rien n'a bougé)
-  IF NOT v_ok THEN RAISE EXCEPTION '(f) avancer accepte une méthode inconnue sur un texte terminé'; END IF;
+  IF NOT v_ok THEN RAISE EXCEPTION '(f) avancer accepte une méthode inconnue'; END IF;
+  IF (SELECT statut FROM majordhome.document_textes WHERE id = v_doc2) IS DISTINCT FROM 'en_cours' THEN RAISE EXCEPTION '(f) une méthode inconnue a modifié le texte'; END IF;
 
   -- ── notice_question_ranger ───────────────────────────────────────────────────────────────────────────
   v_ua := public.ia_usage_journaliser(v_mayer, v_tech, 'notice_question', '{}'::jsonb);
+  -- le modèle doit être celui de l'équipement
+  UPDATE majordhome.equipments SET equipment_model_id = NULL WHERE id = v_eq;
+  v_ok := false;
+  BEGIN PERFORM public.notice_question_ranger(v_mayer, v_eq, v_model, NULL, 'x', '{}'::jsonb, NULL, v_tech);
+  EXCEPTION WHEN invalid_parameter_value THEN GET STACKED DIAGNOSTICS v_msg = MESSAGE_TEXT; v_ok := (v_msg = 'modele_incoherent'); END;
+  IF NOT v_ok THEN RAISE EXCEPTION '(ranger) modèle sans rapport avec l''équipement accepté'; END IF;
+  UPDATE majordhome.equipments SET equipment_model_id = v_model WHERE id = v_eq;
   v_nq := public.notice_question_ranger(v_mayer, v_eq, v_model, NULL, 'Comment purger le circuit ?',
             '{"reponse":"Voir page 4","citations":[{"page":4}]}'::jsonb, v_ua, v_tech);
   SELECT * INTO v_row FROM majordhome.notice_questions WHERE id = v_nq;
@@ -390,10 +446,20 @@ BEGIN
   IF v_n <> 0 THEN RAISE EXCEPTION '(i) l''org_admin Mayer lit des lignes d''une autre org'; END IF;
   RESET ROLE;
 
+  -- clés étrangères de notice_questions (comme assistant_recherches)
+  v_ok := false;
+  BEGIN
+    INSERT INTO majordhome.notice_questions (org_id, equipment_id, equipment_model_id, demande, reponse)
+    VALUES (v_mayer, gen_random_uuid(), v_model, 'x', '{}'::jsonb);
+  EXCEPTION WHEN foreign_key_violation THEN v_ok := true;
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION '(fk) notice_questions accepte un équipement inexistant'; END IF;
+
   -- ── Nettoyage ────────────────────────────────────────────────────────────────────────────────────────
   DELETE FROM majordhome.notice_questions WHERE org_id = v_mayer;
   DELETE FROM majordhome.document_textes WHERE empreinte LIKE 'assert-socle-ia-%';
   DELETE FROM majordhome.ia_usages WHERE org_id IN (v_mayer, v_autre);
+  UPDATE majordhome.equipments SET equipment_model_id = v_old_model WHERE id = v_eq;
   DELETE FROM majordhome.equipment_models WHERE id = v_model;
   RAISE NOTICE 'assert-socle-ia : OK (a)-(i)';
 END $$;
