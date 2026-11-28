@@ -272,3 +272,7 @@ verify_jwt = false
 
 [functions.fournisseur-aspirer]
 verify_jwt = true
+
+# ia-notice : « Demander à la notice » (texte vérifié des documents, question au modèle, crédits IA). JWT user + module ia_service + user_can(assistant_pieces, use). 2026-11-29.
+[functions.ia-notice]
+verify_jwt = true
