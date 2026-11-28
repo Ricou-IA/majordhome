@@ -49,7 +49,7 @@ const ORGANISATION = ['identite', 'liaisonHesiasun'];
 const ASPIRATEUR = ['codes', 'domaine', 'recette', 'lecture', 'propositions', 'relais'];
 
 // Socle IA (crédits, notice) → edges IA. Copiés dans _shared/ia/ (credits.js importe '../modules.js', déjà copié dans _shared/).
-const IA = ['credits'];
+const IA = ['credits', 'lisibilite'];
 
 export const FICHIERS = [
   ...ORGANISATION.map((n) => ({
