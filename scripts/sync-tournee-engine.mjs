@@ -48,6 +48,9 @@ const ORGANISATION = ['identite', 'liaisonHesiasun'];
 // (recette.js importe './domaine.js', même dossier). Le service VPS a sa propre copie (scripts/sync-aspirateur.mjs).
 const ASPIRATEUR = ['codes', 'domaine', 'recette', 'lecture', 'propositions', 'relais'];
 
+// Socle IA (crédits, notice) → edges IA. Copiés dans _shared/ia/ (credits.js importe '../modules.js', déjà copié dans _shared/).
+const IA = ['credits'];
+
 export const FICHIERS = [
   ...ORGANISATION.map((n) => ({
     source: path.join(racine, 'src', 'lib', 'organisation', `${n}.js`),
@@ -65,6 +68,10 @@ export const FICHIERS = [
   ...ASPIRATEUR.map((n) => ({
     source: path.join(racine, 'src', 'lib', 'aspirateur', `${n}.js`),
     cible: path.join(racine, 'supabase', 'functions', '_shared', 'aspirateur', `${n}.js`),
+  })),
+  ...IA.map((n) => ({
+    source: path.join(racine, 'src', 'lib', 'ia', `${n}.js`),
+    cible: path.join(racine, 'supabase', 'functions', '_shared', 'ia', `${n}.js`),
   })),
   ...CATALOGUE.map((n) => ({
     source: path.join(racine, 'src', 'lib', 'catalogue', `${n}.js`),
