@@ -64,6 +64,7 @@ const TABLES = [
   { schema: 'majordhome', table: 'contract_equipments', columns: null, data: false },
   { schema: 'majordhome', table: 'contract_pricing_items', columns: ['id', 'contract_id', 'equipment_type_id', 'zone_id', 'equipment_id', 'quantity', 'base_price', 'unit_price', 'line_total', 'created_at'], data: false },
   { schema: 'majordhome', table: 'interventions', columns: null, data: false },
+  { schema: 'majordhome', table: 'assistant_recherches', columns: null, data: false }, // 20261130_2 : colonne ia_usage_id ajoutée par la migration du socle IA (table en prod depuis 20261113_1)
   { schema: 'majordhome', table: 'certificats', columns: null }, // 20261010_1 : anomalies agrégées par majordhome_entretien_sav, FK interventions.source_certificat_id ; 20261012_1 : toutes les colonnes (vue majordhome_certificats regénérée)
   { schema: 'majordhome', table: 'statuses', columns: null }, // 20261012_3 : lead_search_for_attach (status_label) ; petite table, données incluses
   { schema: 'majordhome', table: 'sources', columns: null }, // 20261012_4 : lead_search (source_name) ; petite table, données incluses
