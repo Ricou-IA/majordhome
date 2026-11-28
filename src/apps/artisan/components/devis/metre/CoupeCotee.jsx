@@ -35,13 +35,13 @@ const CLASSES = {
 
 const points = (arr) => arr.map(([x, y]) => `${x},${y}`).join(' ');
 
-function Forme({ f }) {
+function Forme({ f, detoure = false }) {
   const cls = CLASSES[f.ton];
   if (f.type === 'rect') return <rect x={f.x} y={f.y} width={f.w} height={f.h} rx={f.arrondi} className={cls} strokeWidth={f.epaisseur} strokeDasharray={f.pointille} />;
   if (f.type === 'polygon') return <polygon points={points(f.points)} className={cls} />;
   if (f.type === 'polyline') return <polyline points={points(f.points)} fill="none" className={cls} strokeWidth={f.epaisseur} strokeLinejoin={f.jointure} />;
   if (f.type === 'line') return <line x1={f.x1} y1={f.y1} x2={f.x2} y2={f.y2} className={cls} strokeDasharray={f.pointille} strokeWidth={f.epaisseur} />;
-  return <text x={f.x} y={f.y} textAnchor={f.ancre} className={cls}>{f.etat ? `${f.etat === 'ok' ? '✓' : '⚠'} ${f.texte}` : f.texte}</text>;
+  return <text x={f.x} y={f.y} textAnchor={f.ancre} className={detoure ? `${cls} stroke-white [paint-order:stroke]` : cls} strokeWidth={detoure ? 5 : undefined} strokeLinejoin={detoure ? 'round' : undefined}>{f.etat ? `${f.etat === 'ok' ? '✓' : '⚠'} ${f.texte}` : f.texte}</text>;
 }
 
 /** Trait d'une cote (dessin seulement : la valeur est un bouton HTML, voir ValeurCote). */
@@ -78,8 +78,12 @@ function Repere({ r }) {
 export default function CoupeCotee({ gabaritCode, geometrie, releve, onFocusChamp }) {
   const scene = useMemo(() => construireScene(gabaritCode, geometrie, releve), [gabaritCode, geometrie, releve]);
   if (!scene) return <p className="p-3 text-sm text-secondary-500">Pas de coupe dessinée pour le gabarit {gabaritCode}.</p>;
-  const avant = scene.formes.filter((f) => !f.apresCotes);
-  const apres = scene.formes.filter((f) => f.apresCotes);
+  // Le libellé de la hauteur de sortie est écrit en dernier, détouré de blanc : sinon le conduit d'une coupe en façade
+  // passe dessus (même correction que le PDF, CoupePdf).
+  const estEtiquette = (f) => f.type === 'texte' && f.ton === 'zoneTexte';
+  const avant = scene.formes.filter((f) => !f.apresCotes && !estEtiquette(f));
+  const apres = scene.formes.filter((f) => f.apresCotes && !estEtiquette(f));
+  const etiquettes = scene.formes.filter(estEtiquette);
   // Le cadre garde les proportions de la scène et tient dans 78 % de la hauteur d'écran : les boutons posés en
   // pourcentage tombent exactement sur leurs traits.
   const ratio = scene.largeur / scene.hauteur;
@@ -89,6 +93,7 @@ export default function CoupeCotee({ gabaritCode, geometrie, releve, onFocusCham
         {avant.map((f, n) => <Forme key={n} f={f} />)}
         {scene.cotes.map((c, n) => <TraitCote key={`${c.cle}-${n}`} c={c} />)}
         {apres.map((f, n) => <Forme key={`a${n}`} f={f} />)}
+        {etiquettes.map((f, n) => <Forme key={`e${n}`} f={f} detoure />)}
         {scene.reperes.map((r) => <Repere key={`rep${r.n}`} r={r} />)}
       </svg>
       {scene.cotes.map((c, n) => <ValeurCote key={`v-${c.cle}-${n}`} c={c} scene={scene} onFocusChamp={onFocusChamp} />)}

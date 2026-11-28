@@ -7,7 +7,7 @@ import { construireScene } from '@/lib/fumisterie/scene.js';
 import { texteSurPdf } from '@/lib/fumisterie/planModel.js';
 import { COULEURS_PDF as P } from './couleursPdf';
 
-// Palette « pierre chaude » de l'application (tailwind.config.js), cuivre pour les repères.
+// Palette « pierre chaude » de l'application (tailwind.config.js) ; repères en disque blanc cerclé, comme à l'écran.
 
 /** Clé de ton de la scène → { fill, stroke } (même lecture que les classes Tailwind de l'écran). */
 const COULEUR = {
@@ -31,6 +31,27 @@ function Forme({ f }) {
 }
 
 /**
+ * Libellé de la hauteur de sortie (« Faîtage + 40 cm (zone 1) : respecté ») : écrit EN DERNIER, sur un fond blanc,
+ * et gardé dans le dessin. Recette du 2026-11-28 : posé en fin de ligne (`end`), il passait derrière le conduit d'une
+ * coupe en façade (« aîtage + 40 cm ») et sous une ligne de cote. Largeur estimée en Helvetica-Bold (≈ 0,56 × corps).
+ */
+function Etiquette({ f, largeurScene }) {
+  const c = COULEUR[f.ton] || {};
+  const texte = texteSurPdf(f.etat ? `${f.texte} : ${f.etat === 'ok' ? 'respecté' : 'non respecté'}` : f.texte);
+  const w = texte.length * f.taille * 0.56;
+  const fin = f.ancre === 'end' ? f.x : f.ancre === 'middle' ? f.x + w / 2 : f.x + w;
+  const debut = Math.max(2, Math.min(fin, largeurScene - 2) - w);
+  return (
+    <G>
+      <Rect x={debut - 3} y={f.y - f.taille} width={w + 6} height={f.taille * 1.35} fill={P.blanc} />
+      <Text x={debut} y={f.y} fill={c.fill} style={{ fontSize: f.taille, fontFamily: f.gras ? 'Helvetica-Bold' : 'Helvetica' }}>{texte}</Text>
+    </G>
+  );
+}
+
+const estEtiquette = (f) => f.type === 'texte' && f.ton === 'zoneTexte';
+
+/**
  * Coupe d'un métré enregistré, à la taille voulue dans la page.
  * @param {{ gabaritCode:string, geometrie:object, releve:object, largeur:number, hauteur:number, policePt?:number }} p
  */
@@ -44,7 +65,7 @@ export function CoupePdf({ gabaritCode, geometrie, releve, largeur, hauteur, pol
   const w = s.largeur * echelle; const h = s.hauteur * echelle;
   return (
     <Svg width={w} height={h} viewBox={`0 0 ${s.largeur} ${s.hauteur}`}>
-      {s.formes.filter((f) => !f.apresCotes).map((f, n) => <Forme key={n} f={f} />)}
+      {s.formes.filter((f) => !f.apresCotes && !estEtiquette(f)).map((f, n) => <Forme key={n} f={f} />)}
       {s.cotes.map((c, n) => (
         <G key={`c${n}`}>
           <Line x1={c.ligne.x1} y1={c.ligne.y1} x2={c.ligne.x2} y2={c.ligne.y2} stroke={P.s500} strokeWidth={1 / echelle * 0.6} />
@@ -53,7 +74,8 @@ export function CoupePdf({ gabaritCode, geometrie, releve, largeur, hauteur, pol
           <Text x={c.texteX} y={c.texteY} textAnchor="middle" fill={P.s900} style={{ fontSize: police, fontFamily: 'Helvetica-Bold' }}>{texteSurPdf(c.texte)}</Text>
         </G>
       ))}
-      {s.formes.filter((f) => f.apresCotes).map((f, n) => <Forme key={`a${n}`} f={f} />)}
+      {s.formes.filter((f) => f.apresCotes && !estEtiquette(f)).map((f, n) => <Forme key={`a${n}`} f={f} />)}
+      {s.formes.filter(estEtiquette).map((f, n) => <Etiquette key={`e${n}`} f={f} largeurScene={s.largeur} />)}
       {s.reperes.map((r) => (
         <G key={`r${r.n}`}>
           <Line x1={r.ligne.x1} y1={r.ligne.y1} x2={r.ligne.x2} y2={r.ligne.y2} stroke={P.s900} strokeWidth={1 / echelle * 0.6} />
