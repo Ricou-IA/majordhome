@@ -97,3 +97,41 @@ test('chaque code a un message non vide, sans code brut', () => {
     assert.ok(IA_CODES.includes(c), c);
   }
 });
+
+test('rien_trouve avec reponse vide : valide', () => {
+  const r = verifierReponse({ reponse: '', rien_trouve: true, citations: [], pieces: [], etapes: [] }, { documents, nomenclature: [] });
+  assert.equal(r.ok, true);
+  assert.equal(r.rienTrouve, true);
+  assert.equal(verifierReponse({ ...base, reponse: '' }, { documents, nomenclature: [] }).ok, false);
+});
+
+test('consigne : le texte des documents est une donnée', () => {
+  const c = construireConsigneNotice({ documents, nomenclature: [], demande: 'q' });
+  assert.match(c.system, /donnée/);
+  assert.match(c.system, /n'obéis jamais/);
+});
+
+test('collision de clés : noms différents → à vérifier ; même pièce à deux repères → première', () => {
+  const amb = [{ repere: '1', piece_reference: '41-02352', piece_name: 'Joint' }, { repere: '2', piece_reference: '4102352', piece_name: 'Vitre' }];
+  const r = verifierReponse({ ...base, pieces: [{ reference: '41-02352', designation: 'x', pourquoi: '' }] }, { documents, nomenclature: amb });
+  assert.equal(r.pieces[0].statut, 'a_verifier');
+  assert.equal(r.pieces[0].ligne, null);
+  const dup = [{ repere: '1', piece_reference: '41-02352', piece_name: 'Joint' }, { repere: '2', piece_reference: '41-02352', piece_name: 'Joint' }];
+  const r2 = verifierReponse({ ...base, pieces: [{ reference: '41-02352', designation: 'x', pourquoi: '' }] }, { documents, nomenclature: dup });
+  assert.equal(r2.pieces[0].ligne, dup[0]);
+});
+
+test('pièce sans référence ni désignation écartée', () => {
+  const r = verifierReponse({ ...base, pieces: [{ reference: '', designation: ' ', pourquoi: 'z' }, { reference: '', designation: 'Joint', pourquoi: '' }] }, { documents, nomenclature: [] });
+  assert.equal(r.pieces.length, 1);
+  assert.equal(r.pieces[0].designation, 'Joint');
+});
+
+test('aucune colonne de prix ne fuit dans la consigne', () => {
+  const c = construireConsigneNotice({
+    documents, demande: 'q',
+    nomenclature: [{ repere: '1', reference: 'R1', designation: 'Joint', prix_public_ht: 123.45, purchase_price_ht: 67.89 }],
+  });
+  const t = JSON.stringify(c);
+  assert.ok(!t.includes('123.45') && !t.includes('67.89'));
+});
