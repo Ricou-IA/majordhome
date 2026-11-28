@@ -98,7 +98,7 @@ test('modulesVisibles : la tuile Fournisseurs & catalogue suit le droit articles
 
 test('modulesEffectifs : état de chaque module du catalogue, défauts appliqués', () => {
   assert.deepEqual(modulesEffectifs({ modules: { maintenance: true, crm: false } }), {
-    crm: false, entretiens: true, communication: false, telephonie: false, solaire: true, thermique: true, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, assistant: false,
+    crm: false, entretiens: true, communication: false, telephonie: false, solaire: true, thermique: true, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, assistant: false, ia: false, ia_service: false,
   });
 });
 
@@ -172,4 +172,15 @@ test('une tuile « si » ne s’affiche que si son réglage sert : Plan comptabl
   assert.ok(!tuiles({ pennylane: { enabled: false } }).includes('plan-comptable'));
   assert.ok(tuiles({ pennylane: { enabled: true } }).includes('plan-comptable'));
   assert.ok(tuiles({}).includes('pennylane'), 'la tuile Facturation, qui porte le lien Pennylane, reste visible');
+});
+
+test('modules IA : palier `ia` et interrupteur `ia_service` fermés par défaut', () => {
+  assert.equal(moduleActif({}, 'ia'), false);
+  assert.equal(moduleActif({}, 'ia_service'), false);
+  assert.equal(moduleActif({ modules: { ia_service: true } }, 'ia_service'), true);
+  for (const k of ['ia', 'ia_service']) {
+    const m = CATALOGUE.find((x) => x.key === k);
+    assert.ok(m, `${k} absent du catalogue`);
+    assert.equal(m.parDefaut, false);
+  }
 });

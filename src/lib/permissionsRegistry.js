@@ -103,7 +103,7 @@ export const REGISTRY = {
   } },
   // Assistant pièces (module `assistant`, opt-in) : recherche web d'une pièce depuis la fiche
   // d'un appareil. Aucune table gouvernée ; ouvert à tous les rôles par défaut.
-  assistant_pieces: { label: 'Assistant pièces (recherche web)', tables: {}, actions: {
+  assistant_pieces: { label: 'Recherche de pièces et pannes', tables: {}, actions: {
     use: { sql: null, default: d([1, 1, 1]) },
   } },
   // Module Maintenance (opt-in) : suivi/historique ouverts à tous (le compte borne est un

@@ -152,6 +152,10 @@ export const CATALOGUE = [
   { key: 'dpe', label: 'MonsieurDPE', description: 'DPE du client retrouvé depuis sa fiche et analyse complète du logement.', parDefaut: false, accueil: null, sansReglage: true },
   // Assistant pièces (fiche appareil) : rien à régler côté Paramètres, donc pas de groupe (`sansReglage`).
   { key: 'assistant', label: 'Assistant pièces', description: "Recherche d'une pièce détachée sur le web depuis la fiche d'un appareil.", parDefaut: false, accueil: null, sansReglage: true },
+  // Socle IA : `ia` = palier de l'abonnement (plus de crédits) ; `ia_service` = interrupteur de mise en service
+  // des nouvelles fonctions IA. Pas encore de tuile de réglage (`sansReglage`) : elle arrive avec l'écran d'usage.
+  { key: 'ia', label: 'Version IA', description: "Palier de l'abonnement : beaucoup plus de crédits IA chaque mois.", parDefaut: false, accueil: null, sansReglage: true },
+  { key: 'ia_service', label: 'Fonctions IA, mise en service', description: 'Rend visibles les nouvelles fonctions IA pendant leur mise en service.', parDefaut: false, accueil: null, sansReglage: true },
 ];
 
 const PAR_CLE = new Map(CATALOGUE.map((m) => [m.key, m]));
