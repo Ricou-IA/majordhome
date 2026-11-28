@@ -8,8 +8,8 @@ export const SEUIL_LISIBLE = 0.08;
 /** Part minimale de mots français, après décalage, pour juger le texte décalé exploitable. */
 export const SEUIL_DECALAGE = 0.15;
 
-/** Longueur (après trim) en dessous de laquelle une page est comptée vide. */
-const LONGUEUR_PAGE_VIDE = 20;
+/** Longueur (après trim) en dessous de laquelle une page est comptée vide (et donc à lire par l'image). */
+export const LONGUEUR_PAGE_VIDE = 20;
 
 /** Mots français fréquents et du métier (chauffage, entretien), en minuscules. */
 const LEXIQUE = new Set((
@@ -49,7 +49,8 @@ export function partMotsFrancais(texte) {
 
 /**
  * Corrige les polices à lettres décalées : +31 sur les points de code 0x21–0x5F,
- * tout autre caractère est conservé tel quel.
+ * `` devient une espace (c'est l'espace de ces polices), tout autre caractère est conservé.
+ * Limite connue : les accents restent faux (`Ï` pour `é`).
  * @param {string} texte
  * @returns {string}
  */
@@ -57,32 +58,54 @@ export function decaler(texte) {
   let sortie = '';
   for (const c of String(texte ?? '')) {
     const p = c.codePointAt(0);
-    sortie += p >= 0x21 && p <= 0x5f ? String.fromCodePoint(p + 31) : c;
+    if (p === 1) sortie += ' ';
+    else sortie += p >= 0x21 && p <= 0x5f ? String.fromCodePoint(p + 31) : c;
   }
   return sortie;
 }
 
 /**
- * Choisit la méthode de lecture d'un document d'après le texte extrait de ses pages.
- * - `texte` : le texte extrait est lisible tel quel ;
- * - `decalage` : lisible une fois les lettres décalées corrigées ;
- * - `lecture_image` : sinon (pages vides, texte illisible) ; il faut lire les pages comme des images.
+ * Choisit, page par page, comment lire un document d'après le texte extrait de ses pages.
+ * Pour chaque page : vide (moins de `LONGUEUR_PAGE_VIDE` caractères) → à lire par l'image ;
+ * sinon texte brut si sa part de mots français dépasse `SEUIL_LISIBLE` ; sinon texte décalé
+ * si sa part décalée atteint `SEUIL_DECALAGE` (décalage gardé pour cette page seulement) ;
+ * sinon à lire par l'image. Une page vide d'un PDF peut être une image : elle est donc à lire aussi.
+ * `methode` : `lecture_image` dès qu'une page est à lire ; sinon `decalage` si une page est décalée ; sinon `texte`.
+ * Entrée vide : `lecture_image` sans aucune page à lire — rien à lire, l'appelant la traite comme un échec définitif.
  * @param {string[]} pages texte extrait, une entrée par page
- * @returns {{ methode: 'texte' | 'decalage' | 'lecture_image', pages: string[], qualite: { part: number, pagesVides: number } }}
+ * @returns {{ methode: 'texte' | 'decalage' | 'lecture_image', pages: string[], pagesALire: number[], qualite: { part: number, pagesVides: number, pagesDecalees: number, pagesALire: number } }}
+ *   `pages` : texte retenu par page ('' si vide ou à lire par l'image), même longueur que l'entrée ;
+ *   `pagesALire` : numéros de page (à partir de 1) à transcrire par l'image ;
+ *   `qualite.part` : part moyenne de mots français des pages retenues (0 si aucune).
  */
 export function choisirMethode(pages) {
   const liste = Array.isArray(pages) ? pages.map((p) => String(p ?? '')) : [];
-  const pagesVides = liste.filter((p) => p.trim().length < LONGUEUR_PAGE_VIDE).length;
-  const pleines = liste.filter((p) => p.trim().length >= LONGUEUR_PAGE_VIDE);
-  if (pleines.length === 0) {
-    return { methode: 'lecture_image', pages: liste, qualite: { part: 0, pagesVides } };
-  }
-  const part = partMotsFrancais(pleines.join(' '));
-  if (part >= SEUIL_LISIBLE) return { methode: 'texte', pages: liste, qualite: { part, pagesVides } };
-  const decalees = liste.map(decaler);
-  const partDecalee = partMotsFrancais(decalees.filter((p) => p.trim().length >= LONGUEUR_PAGE_VIDE).join(' '));
-  if (partDecalee >= SEUIL_DECALAGE) {
-    return { methode: 'decalage', pages: decalees, qualite: { part: partDecalee, pagesVides } };
-  }
-  return { methode: 'lecture_image', pages: liste, qualite: { part: Math.max(part, partDecalee), pagesVides } };
+  const retenues = [];
+  const pagesALire = [];
+  let pagesVides = 0;
+  let pagesDecalees = 0;
+  let sommePart = 0;
+  let nbRetenues = 0;
+  liste.forEach((brut, i) => {
+    if (brut.trim().length < LONGUEUR_PAGE_VIDE) {
+      pagesVides += 1; pagesALire.push(i + 1); retenues.push(''); return;
+    }
+    const part = partMotsFrancais(brut);
+    if (part > SEUIL_LISIBLE) { retenues.push(brut); sommePart += part; nbRetenues += 1; return; }
+    const decalee = decaler(brut);
+    const partDecalee = partMotsFrancais(decalee);
+    if (partDecalee >= SEUIL_DECALAGE) {
+      retenues.push(decalee); pagesDecalees += 1; sommePart += partDecalee; nbRetenues += 1; return;
+    }
+    pagesALire.push(i + 1); retenues.push('');
+  });
+  let methode = 'texte';
+  if (liste.length === 0 || pagesALire.length > 0) methode = 'lecture_image';
+  else if (pagesDecalees > 0) methode = 'decalage';
+  return {
+    methode,
+    pages: retenues,
+    pagesALire,
+    qualite: { part: nbRetenues ? sommePart / nbRetenues : 0, pagesVides, pagesDecalees, pagesALire: pagesALire.length },
+  };
 }
