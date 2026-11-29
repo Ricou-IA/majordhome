@@ -52,7 +52,7 @@ const ASPIRATEUR = ['codes', 'domaine', 'recette', 'lecture', 'propositions', 'r
 const IA = ['credits', 'lisibilite', 'codes', 'reponseNotice'];
 
 // Outil Documents (RAG) → edges documents-ingestion, documents-rechercher. Copiés dans _shared/documents/.
-const DOCUMENTS = ['motsCles', 'poidsCouche', 'reglages', 'decoupage', 'vecteursLots'];
+const DOCUMENTS = ['motsCles', 'poidsCouche', 'reglages', 'decoupage', 'vecteursLots', 'ingestion'];
 
 export const FICHIERS = [
   ...ORGANISATION.map((n) => ({

@@ -455,8 +455,8 @@ GRANT EXECUTE ON FUNCTION public.rag_rattraper_sources(int) TO service_role;
 -- 7.2 Prendre des documents à traiter : bail de 3 minutes, jeton, génération de travail.
 --     Pris : en_attente ; en_cours à bail expiré ; echec de plus de 24 h et de moins de 3 essais.
 CREATE OR REPLACE FUNCTION public.rag_document_prendre(p_couches text[], p_limite int DEFAULT 1, p_priorite_min int DEFAULT 1)
-RETURNS TABLE (id uuid, empreinte text, couche text, org_id uuid, source_bucket text, source_path text, storage_path text,
-               titre text, document_type text, jeton uuid, generation int)
+RETURNS TABLE (id uuid, empreinte text, couche text, org_id uuid, apporte_par_org uuid, source_bucket text, source_path text,
+               storage_path text, titre text, document_type text, jeton uuid, generation int)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = majordhome, public
@@ -491,8 +491,8 @@ BEGIN
     WHERE d.id = c.id
     RETURNING d.*
   )
-  SELECT p.id, p.empreinte, p.couche, p.org_id, p.source_bucket, p.source_path, p.storage_path, p.titre, p.document_type,
-         p.bail_jeton, p.generation_en_cours
+  SELECT p.id, p.empreinte, p.couche, p.org_id, p.apporte_par_org, p.source_bucket, p.source_path, p.storage_path, p.titre,
+         p.document_type, p.bail_jeton, p.generation_en_cours
   FROM pris p;
 END;
 $$;

@@ -277,6 +277,13 @@ verify_jwt = true
 [functions.ia-notice]
 verify_jwt = true
 
+# Outil Documents (RAG) : ingestion en tâche de fond (cron, MDH_CRON_SECRET) et recherche (jeton de l'utilisateur).
+[functions.documents-ingestion]
+verify_jwt = false
+
+[functions.documents-rechercher]
+verify_jwt = true
+
 # Relais TEMPORAIRE du banc de la notice (MDH_IMPORT_SECRET), à supprimer après le banc.
 [functions.ia-banc-relais]
 verify_jwt = false
