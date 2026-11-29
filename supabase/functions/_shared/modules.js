@@ -91,6 +91,15 @@ export const MODULES = [
     ],
   },
   {
+    // Fonctions IA (mise en service) : écran de consommation des crédits.
+    key: 'ia_service',
+    label: 'Fonctions IA',
+    description: "Crédits IA du mois et leur utilisation.",
+    tiles: [
+      { key: 'ia', title: "Utilisation de l'IA", description: 'Crédits du mois, consommation par usage et par personne', icon: 'Sparkles', href: '/settings/ia', adminOnly: true },
+    ],
+  },
+  {
     key: 'solaire',
     label: 'Solaire',
     description: 'Simulateur photovoltaïque et dossiers PV.',
@@ -152,10 +161,10 @@ export const CATALOGUE = [
   { key: 'dpe', label: 'MonsieurDPE', description: 'DPE du client retrouvé depuis sa fiche et analyse complète du logement.', parDefaut: false, accueil: null, sansReglage: true },
   // Assistant pièces (fiche appareil) : rien à régler côté Paramètres, donc pas de groupe (`sansReglage`).
   { key: 'assistant', label: 'Assistant pièces', description: "Recherche d'une pièce détachée sur le web depuis la fiche d'un appareil.", parDefaut: false, accueil: null, sansReglage: true },
-  // Socle IA : `ia` = palier de l'abonnement (plus de crédits) ; `ia_service` = interrupteur de mise en service
-  // des nouvelles fonctions IA. Pas encore de tuile de réglage (`sansReglage`) : elle arrive avec l'écran d'usage.
+  // Socle IA : `ia` = palier de l'abonnement (plus de crédits, rien à régler : `sansReglage`) ; `ia_service` =
+  // interrupteur de mise en service des fonctions IA, il porte la tuile « Utilisation de l'IA ».
   { key: 'ia', label: 'Version IA', description: "Palier de l'abonnement : beaucoup plus de crédits IA chaque mois.", parDefaut: false, accueil: null, sansReglage: true },
-  { key: 'ia_service', label: 'Fonctions IA, mise en service', description: 'Rend visibles les nouvelles fonctions IA pendant leur mise en service.', parDefaut: false, accueil: null, sansReglage: true },
+  { key: 'ia_service', label: 'Fonctions IA, mise en service', description: 'Rend visibles les nouvelles fonctions IA pendant leur mise en service.', parDefaut: false, accueil: null },
 ];
 
 const PAR_CLE = new Map(CATALOGUE.map((m) => [m.key, m]));
@@ -243,6 +252,7 @@ const ROUTES_PAR_MODULE = {
   geogrid: ['geogrid'],
   meta_ads: ['meta-ads'],
   maintenance: ['maintenance', 'settings/maintenance'],
+  ia_service: ['settings/ia'],
 };
 const MODULE_PAR_ROUTE = new Map(
   Object.entries(ROUTES_PAR_MODULE).flatMap(([module, chemins]) => chemins.map((c) => [c, module])),

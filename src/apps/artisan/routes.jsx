@@ -38,6 +38,7 @@ const CommunicationSettings = lazy(() => import('./pages/settings/CommunicationS
 const TelephonieSettings = lazy(() => import('./pages/settings/TelephonieSettings'));
 const PennylaneSettings = lazy(() => import('./pages/settings/PennylaneSettings'));
 const PlanComptableSettings = lazy(() => import('./pages/settings/PlanComptableSettings'));
+const IaSettings = lazy(() => import('./pages/settings/IaSettings'));
 
 // Certificat
 const CertificatEntretien = lazy(() => import('./pages/CertificatEntretien'));
@@ -515,6 +516,16 @@ export const artisanRoutes = [
   // Anciennes adresses (e-mails et SMS réunis le 2026-11-21).
   { path: 'settings/emails', element: <Navigate to="/settings/communication" replace /> },
   { path: 'settings/sms', element: <Navigate to="/settings/communication?tab=sms" replace /> },
+  {
+    path: 'settings/ia',
+    element: (
+      <SuspenseWrapper>
+        <RouteGuard resource="settings">
+          <IaSettings />
+        </RouteGuard>
+      </SuspenseWrapper>
+    ),
+  },
   {
     path: 'settings/telephonie',
     element: (

@@ -184,3 +184,18 @@ test('modules IA : palier `ia` et interrupteur `ia_service` fermés par défaut'
     assert.equal(m.parDefaut, false);
   }
 });
+
+test('Fonctions IA : tuile « Utilisation de l’IA » dans le groupe ia_service, route rattachée, visible seulement module ouvert', () => {
+  const groupe = MODULES.find((m) => m.key === 'ia_service');
+  assert.ok(groupe, 'groupe ia_service absent');
+  const tuile = groupe.tiles.find((t) => t.key === 'ia');
+  assert.ok(tuile, 'tuile ia absente');
+  assert.equal(tuile.href, '/settings/ia');
+  assert.equal(tuile.adminOnly, true);
+  assert.equal(moduleDeRoute('settings/ia'), 'ia_service');
+  assert.ok(!CATALOGUE.find((m) => m.key === 'ia_service').sansReglage, 'ia_service a maintenant sa tuile');
+  const cles = (settings) => modulesVisibles(settings, { isOrgAdmin: true }).flatMap((m) => m.tiles.map((t) => t.key));
+  assert.ok(!cles({}).includes('ia'), 'tuile cachée quand ia_service est fermé');
+  assert.ok(cles({ modules: { ia_service: true } }).includes('ia'), 'tuile visible quand ia_service est ouvert');
+  assert.ok(!modulesVisibles({ modules: { ia_service: true } }, { isOrgAdmin: false }).flatMap((m) => m.tiles).some((t) => t.key === 'ia'), 'réservée à l’admin');
+});
