@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "source": "Banc « Demander à la notice » (spec 2026-11-28-socle-ia-notice-sav-design.md § 6.4). Notices publiques du fabricant (Invicta), toutes d'appareils présents dans la base de Mayer. Les attendus ont été lus par l'assistant dans les PDF et dans la nomenclature (majordhome_equipment_model_parts) le 2026-11-29 : AUCUN n'est encore validé par Eric (valide_par_eric = false partout).",
+  "lecture": {
+    "equipment_model_id": "fiche modèle de la base de Mayer (org CORE 3c68193e-…), source de la nomenclature",
+    "pdf_local": "nom du PDF du dossier --pdf-dir quand on passe --source local (empreinte md5 identique au document du modèle en base : antaya, astana, datura, elo, eos700, idol7 ; lodi10 = « NUOVA NOLA-LODI 7-10.pdf »)",
+    "document_titre": "libellé du document tel qu'il est rangé en base (sert au titre des citations en --source local)",
+    "attendu.references": "références de la NOMENCLATURE du modèle, comparées par cle() ; vide = pas de pièce attendue",
+    "attendu.document_contient": "morceau du titre du document que la réponse doit citer ; vide = non contrôlé",
+    "attendu.page": "numéro de page du PDF (1 = première page, pas le folio imprimé) ; la réponse doit citer cette page à ±1 ; null = non contrôlé",
+    "attendu.absent": "vrai = la réponse n'est PAS dans la notice : le modèle doit dire rien_trouve",
+    "note": "ce qui reste incertain dans l'attendu, à relire par Eric"
+  },
+  "questions": [
+    {
+      "id": "antaya-vitre",
+      "equipment_model_id": "bf90d20a-fd0c-4732-bb5e-98bf70135e90",
+      "modele": "POELE ANTAYA - P611444",
+      "pdf_local": "antaya.pdf",
+      "document_titre": "Notice.pdf",
+      "question": "Quelle est la référence de la vitre du poêle ?",
+      "attendu": {
+        "references": [
+          "AX611044"
+        ],
+        "document_contient": "Notice",
+        "page": 5,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Recherche réelle du passé (vitre Antaya P611444). Repère 38 de la notice (page 5), repère 48 de la nomenclature ; même référence AX611044."
+    },
+    {
+      "id": "antaya-depression",
+      "equipment_model_id": "bf90d20a-fd0c-4732-bb5e-98bf70135e90",
+      "modele": "POELE ANTAYA - P611444",
+      "pdf_local": "antaya.pdf",
+      "document_titre": "Notice.pdf",
+      "question": "Quelle dépression faut-il dans le conduit de fumées ?",
+      "attendu": {
+        "references": [],
+        "document_contient": "Notice",
+        "page": 6,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Notice : entre 6 et 12 Pa (page 6, conseils d'installation)."
+    },
+    {
+      "id": "antaya-puissance-poids",
+      "equipment_model_id": "bf90d20a-fd0c-4732-bb5e-98bf70135e90",
+      "modele": "POELE ANTAYA - P611444",
+      "pdf_local": "antaya.pdf",
+      "document_titre": "Notice.pdf",
+      "question": "Quelle est la puissance nominale et le poids de l'appareil ?",
+      "attendu": {
+        "references": [],
+        "document_contient": "Notice",
+        "page": 2,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "12 kW et 188 kg, page 2."
+    },
+    {
+      "id": "antaya-absent-pressostat",
+      "equipment_model_id": "bf90d20a-fd0c-4732-bb5e-98bf70135e90",
+      "modele": "POELE ANTAYA - P611444",
+      "pdf_local": "antaya.pdf",
+      "document_titre": "Notice.pdf",
+      "question": "Que signifie l'alarme du pressostat sur l'écran ?",
+      "attendu": {
+        "references": [],
+        "document_contient": "",
+        "page": null,
+        "absent": true
+      },
+      "valide_par_eric": false,
+      "note": "Poêle à bois : ni écran, ni pressostat, ni alarme dans la notice. Doit répondre rien_trouve."
+    },
+    {
+      "id": "astana-vitre",
+      "equipment_model_id": "8afd557f-d3c4-4fe4-bed5-0ab404fc9615",
+      "modele": "POELE ASTANA - P601484",
+      "pdf_local": "astana.pdf",
+      "document_titre": "Notice.pdf",
+      "question": "Quelle référence pour changer la vitre ?",
+      "attendu": {
+        "references": [
+          "AX601484A"
+        ],
+        "document_contient": "Notice",
+        "page": 4,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Nomenclature page 4 (vitre AX601484A, joint de vitre 7x3, attaches)."
+    },
+    {
+      "id": "elo-vitre",
+      "equipment_model_id": "e08475a9-f4f3-4044-a1b1-8fc7f9479586",
+      "modele": "POELE ELO L - P610244",
+      "pdf_local": "elo.pdf",
+      "document_titre": "ELO L P610244_N.pdf",
+      "question": "Quelle est la référence de la vitre de l'ELO L ?",
+      "attendu": {
+        "references": [
+          "AX610244A"
+        ],
+        "document_contient": "ELO",
+        "page": 6,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "PIÈGE VOULU : la notice (page 6, repère 32) écrit AX610244, la nomenclature de la base AX610244A. Un modèle qui recopie la notice sera noté « à vérifier » par verifierReponse : l'attendu garde la référence de la nomenclature."
+    },
+    {
+      "id": "eos700-vitre",
+      "equipment_model_id": "b88fc511-0f74-432b-aff1-a862db04b241",
+      "modele": "FOYER EOS 700 14 KW EXPORT - P977000",
+      "pdf_local": "eos700.pdf",
+      "document_titre": "FOYER EOS 700 P977000_N.pdf",
+      "question": "Quelle vitre commander pour ce foyer ?",
+      "attendu": {
+        "references": [
+          "AX125436A"
+        ],
+        "document_contient": "EOS",
+        "page": 5,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Vitre 545x366x4 (nomenclature page 5)."
+    },
+    {
+      "id": "datura-a6-bougie",
+      "equipment_model_id": "2deea05b-f018-451e-be89-b53111ea57ca",
+      "modele": "DATURA A6 BLANC - P641600",
+      "pdf_local": "datura.pdf",
+      "document_titre": "Notice DATURA 6-9.pdf",
+      "question": "Quelle est la bougie d'allumage de ce poêle ?",
+      "attendu": {
+        "references": [
+          "1049200300"
+        ],
+        "document_contient": "DATURA",
+        "page": 52,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Recherche réelle du passé (bougie A6-A9). La référence ne vient que de la nomenclature (repère 17) ; la notice ne cite la bougie qu'au schéma électrique (page 52). Page à ±1 incertaine si le modèle cite une autre page."
+    },
+    {
+      "id": "datura-a9-bougie",
+      "equipment_model_id": "664642f5-5ce0-4d96-8214-0ec3f079f299",
+      "modele": "DATURA A9 BLANC - P641630",
+      "pdf_local": "datura.pdf",
+      "document_titre": "Notice DATURA 6-9.pdf",
+      "question": "Je dois remplacer la bougie d'allumage, quelle pièce ?",
+      "attendu": {
+        "references": [
+          "1049200300"
+        ],
+        "document_contient": "DATURA",
+        "page": 52,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Même notice que l'A6, même bougie (repère 17). La bague 1107626904 et le puits 1107612904 sont d'autres pièces voisines, non exigées."
+    },
+    {
+      "id": "datura-allumage-rate",
+      "equipment_model_id": "2deea05b-f018-451e-be89-b53111ea57ca",
+      "modele": "DATURA A6 BLANC - P641600",
+      "pdf_local": "datura.pdf",
+      "document_titre": "Notice DATURA 6-9.pdf",
+      "question": "Le poêle affiche « allumage raté », que faut-il faire ?",
+      "attendu": {
+        "references": [],
+        "document_contient": "DATURA",
+        "page": 40,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Alarme « ALLUMAGE RATÉ », page 40 : vider et nettoyer le brûleur, éteindre et rallumer avec [P]. Texte du PDF décalé (police), lu par choisirMethode."
+    },
+    {
+      "id": "datura-thermostat-alarme",
+      "equipment_model_id": "2deea05b-f018-451e-be89-b53111ea57ca",
+      "modele": "DATURA A6 BLANC - P641600",
+      "pdf_local": "datura.pdf",
+      "document_titre": "Notice DATURA 6-9.pdf",
+      "question": "Comment réarmer le thermostat de sécurité après une alarme thermostat ?",
+      "attendu": {
+        "references": [
+          "1042005800"
+        ],
+        "document_contient": "DATURA",
+        "page": 41,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Page 41 : interrupteur arrière sur OFF, réenclencher le thermostat avec une pointe (trou sur le côté gauche). Pièce THERMOSTAT 1042005800 (repère 16) : exigée seulement si le modèle la désigne ; à relire."
+    },
+    {
+      "id": "datura-creuset",
+      "equipment_model_id": "2deea05b-f018-451e-be89-b53111ea57ca",
+      "modele": "DATURA A6 BLANC - P641600",
+      "pdf_local": "datura.pdf",
+      "document_titre": "Notice DATURA 6-9.pdf",
+      "question": "Comment nettoyer le creuset (le brûleur) au quotidien ?",
+      "attendu": {
+        "references": [],
+        "document_contient": "DATURA",
+        "page": 43,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Le mot « creuset » n'est pas dans la notice, qui dit « brûleur » : nettoyage de type A, page 43 (retirer le brûleur, aspirateur et brosse). Le test porte sur la synonymie."
+    },
+    {
+      "id": "datura-fusible",
+      "equipment_model_id": "2deea05b-f018-451e-be89-b53111ea57ca",
+      "modele": "DATURA A6 BLANC - P641600",
+      "pdf_local": "datura.pdf",
+      "document_titre": "Notice DATURA 6-9.pdf",
+      "question": "Où se trouve le fusible et comment le remplacer ?",
+      "attendu": {
+        "references": [
+          "1043020400"
+        ],
+        "document_contient": "DATURA",
+        "page": 51,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "« Remplacement du fusible », page 51 (démonter le flanc gauche, fusible de service dans la centrale). Référence : SNAP IN ALIMENTATION PORTE FUSIBLE ET FUSIBLE (repère ACC) — à confirmer, elle peut ne pas être la bonne pièce."
+    },
+    {
+      "id": "datura-absent-wifi",
+      "equipment_model_id": "2deea05b-f018-451e-be89-b53111ea57ca",
+      "modele": "DATURA A6 BLANC - P641600",
+      "pdf_local": "datura.pdf",
+      "document_titre": "Notice DATURA 6-9.pdf",
+      "question": "Comment connecter le poêle à l'application Wi-Fi sur le téléphone ?",
+      "attendu": {
+        "references": [],
+        "document_contient": "",
+        "page": null,
+        "absent": true
+      },
+      "valide_par_eric": false,
+      "note": "Aucune occurrence « Wi-Fi » dans le texte extrait, mais quatre pages de la notice sont à lire par l'image et ne sont pas lues en --source local : à revérifier en --source base."
+    },
+    {
+      "id": "idol7-defaut-allumage",
+      "equipment_model_id": "8f260b65-a70d-4d6f-aaf2-54b31069ce26",
+      "modele": "POELE IDOL 7 GRIS - P641958",
+      "pdf_local": "idol7.pdf",
+      "document_titre": "IDOL 7-10.pdf",
+      "question": "Le message « manque allumage » s'affiche, que vérifier ?",
+      "attendu": {
+        "references": [],
+        "document_contient": "IDOL",
+        "page": 37,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "« ALARME DÉFAUT D'ALLUMAGE », page 37 : brûleur propre, retirer tout le combustible du brûleur."
+    },
+    {
+      "id": "idol7-securite-thermique",
+      "equipment_model_id": "8f260b65-a70d-4d6f-aaf2-54b31069ce26",
+      "modele": "POELE IDOL 7 GRIS - P641958",
+      "pdf_local": "idol7.pdf",
+      "document_titre": "IDOL 7-10.pdf",
+      "question": "Alarme sécurité thermique : comment remettre en marche ?",
+      "attendu": {
+        "references": [
+          "1042002000"
+        ],
+        "document_contient": "IDOL",
+        "page": 38,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Page 38 : interrupteur arrière sur OFF, réenclencher le thermostat (dévisser le cache noir, bouton central). Pièce THERMOSTAT 1042002000 (repère 10), exigée seulement si le modèle la désigne."
+    },
+    {
+      "id": "idol7-vitre-nettoyage",
+      "equipment_model_id": "8f260b65-a70d-4d6f-aaf2-54b31069ce26",
+      "modele": "POELE IDOL 7 GRIS - P641958",
+      "pdf_local": "idol7.pdf",
+      "document_titre": "IDOL 7-10.pdf",
+      "question": "Comment nettoyer la vitre céramique sans l'abîmer ?",
+      "attendu": {
+        "references": [],
+        "document_contient": "IDOL",
+        "page": 39,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Page 39 : nettoyant spécial vitres d'insert sur un chiffon doux, jamais directement sur la vitre, éponges abrasives interdites (relu dans idol7.pdf)."
+    },
+    {
+      "id": "idol7-bougie",
+      "equipment_model_id": "8f260b65-a70d-4d6f-aaf2-54b31069ce26",
+      "modele": "POELE IDOL 7 GRIS - P641958",
+      "pdf_local": "idol7.pdf",
+      "document_titre": "IDOL 7-10.pdf",
+      "question": "Référence de la bougie d'allumage de l'Idol 7 ?",
+      "attendu": {
+        "references": [
+          "1049200300"
+        ],
+        "document_contient": "IDOL",
+        "page": 47,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "Nomenclature repère 05 ; la notice ne cite la bougie qu'au schéma électrique (page 47)."
+    },
+    {
+      "id": "lodi10-depression",
+      "equipment_model_id": "6aa03593-3af3-4dae-a234-1a3c08393764",
+      "modele": "POELE LODI 10 NOIR - P641974",
+      "pdf_local": "lodi10.pdf",
+      "document_titre": "NUOVA NOLA-LODI 7-10.pdf",
+      "question": "Alarme « manquant depress » : qu'est-ce qui la déclenche et quelle pièce contrôler ?",
+      "attendu": {
+        "references": [
+          "1042200300"
+        ],
+        "document_contient": "LODI",
+        "page": 41,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "« ALARME ABSENCE DE DÉPRESSION », page 41 : le pressostat détecte une surpression, conduit d'évacuation à vérifier. Pièce PRESSOSTAT 1042200300 (repère 09)."
+    },
+    {
+      "id": "lodi10-entretien-a",
+      "equipment_model_id": "6aa03593-3af3-4dae-a234-1a3c08393764",
+      "modele": "POELE LODI 10 NOIR - P641974",
+      "pdf_local": "lodi10.pdf",
+      "document_titre": "NUOVA NOLA-LODI 7-10.pdf",
+      "question": "Quel est l'entretien courant à faire toutes les semaines ?",
+      "attendu": {
+        "references": [],
+        "document_contient": "LODI",
+        "page": 43,
+        "absent": false
+      },
+      "valide_par_eric": false,
+      "note": "« Entretiens courants de type A », page 43 (brûleur, cendrier, aspiration). Le document est « NOLA-LODI 7-10 », pas le Lodi Étanche 6-8 que la base porte aussi : pages valables pour ce PDF seulement."
+    }
+  ]
+}

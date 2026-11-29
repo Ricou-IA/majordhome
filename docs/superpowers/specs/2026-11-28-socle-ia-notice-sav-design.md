@@ -130,7 +130,7 @@ modules, pas seulement l'IA, et se vérifie en se mettant à la place d'un org_a
 **Crédits.** Règles pures dans `src/lib/ia/credits.js` (testé, copié pour Deno par
 `sync:tournee-engine`) :
 - **Valeur** : 1 crédit = 0,01 $ de coût réel d'appel au modèle, arrondi au crédit supérieur.
-  *Choix du cadrage*, pour que le crédit suive le coût réel (une recherche web Hermes ≈ 45 crédits,
+  *Choix du cadrage*, pour que le crédit suive le coût réel (une recherche web Hermes ≈ 120 crédits (≈ 45 à l'origine, corrigé le 2026-11-29 : réglée aux jetons du relais au prix de `claude-opus-4-8`),
   une question à une notice ≈ quelques crédits).
 - **Dotation mensuelle par palier** : constantes du module. **Valeurs provisoires à fixer par Eric**
   (§ 9) : simple 300 crédits (≈ 3 $), IA 5 000 crédits (≈ 50 $).
@@ -216,7 +216,7 @@ d'un appareil (`EquipmentPartsSection`). Même fenêtre, trois étages dans l'or
    (`PiecesCatalogueBloc`).
 2. **Demander à la notice** (nouveau, IA) : un bouton, avec le prix estimé en crédits.
 3. **Chercher sur le web** (Hermes, existant, IA) : seulement sur clic, avec son prix estimé
-   (≈ 45 crédits). *Choix du cadrage* : le bouton n'apparaît qu'une fois l'étage 2 répondu (ou
+   (≈ 120 crédits, corrigé le 2026-11-29 : ≈ 45 à l'origine). *Choix du cadrage* : le bouton n'apparaît qu'une fois l'étage 2 répondu (ou
    impossible : appareil sans modèle ni document), pour que l'on cherche dans le bon ordre. On ne
    paie donc jamais une question à la notice « pour rien » : elle aurait été posée de toute façon.
 
@@ -297,7 +297,7 @@ consigne.
 
 La recherche web garde son chemin (`assistant-pieces`, relais, cron). Pour une entreprise où
 `ia_service` est allumé, son plafond de 10 par jour (`increment_assistant_quota`) est remplacé par
-une réservation de crédits (≈ 45 crédits estimés, réglés sur `usage.cost_usd` du relais) ; ailleurs
+une réservation de crédits (120 crédits estimés — ≈ 45 à l'origine, corrigé le 2026-11-29 —, réglés aux jetons du relais au prix de `claude-opus-4-8`) ; ailleurs
 le plafond reste. Les deux chemins coexistent le temps de la mise en service, puis le plafond est
 retiré. Une seule mesure de consommation pour l'entreprise.
 

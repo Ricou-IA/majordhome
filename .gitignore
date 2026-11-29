@@ -95,3 +95,6 @@ fabdis-payload.json
 
 # Image de signature personnelle : ne se commite pas
 /signature-eric-pudebat.png
+
+# Banc d evaluation IA (rapports generes)
+scripts/ia/out/
