@@ -299,7 +299,8 @@ BEGIN
   v_res := public.document_texte_prendre('assert-socle-ia-2', 'organisation', v_mayer);
   IF v_res->>'etat' IS DISTINCT FROM 'pris' THEN RAISE EXCEPTION '(f) prise organisation inattendue : %', v_res; END IF;
   v_doc2 := (v_res->>'id')::uuid;
-  PERFORM public.document_texte_avancer(v_doc2, '[{"page":1,"texte":"a"}]'::jsonb, NULL, NULL, NULL, 'echec', 'illisible', (v_res->>'jeton')::uuid);
+  PERFORM public.document_texte_avancer(v_doc2, '[{"page":1,"texte":"a"}]'::jsonb, NULL,
+    '{"essais_sans_texte":2,"lot_essai":3,"abandon":"refus_modele"}'::jsonb, NULL, 'echec', 'illisible', (v_res->>'jeton')::uuid);
   v_res := public.document_texte_prendre('assert-socle-ia-2', 'organisation', v_mayer);
   IF v_res->>'etat' IS DISTINCT FROM 'echec' OR v_res->>'erreur' IS DISTINCT FROM 'illisible' THEN RAISE EXCEPTION '(f) echec récent non rendu : %', v_res; END IF;
   -- un échec de plus de 24 h est remis à zéro : nouvelle prise, pages vidées, erreur effacée
@@ -315,6 +316,8 @@ BEGIN
   IF v_row.statut IS DISTINCT FROM 'en_cours' OR v_row.pages <> '[]'::jsonb OR v_row.erreur IS NOT NULL OR v_row.termine_at IS NOT NULL OR v_row.bail_jusqu_a < now() + interval '2 minutes' THEN
     RAISE EXCEPTION '(f) remise à zéro incomplète : %', row_to_json(v_row);
   END IF;
+  -- les compteurs de la tentative précédente (essais sans texte, lot, abandon) ne sont pas hérités
+  IF v_row.qualite IS NOT NULL THEN RAISE EXCEPTION '(f) qualite héritée de l''échec : %', v_row.qualite; END IF;
   -- même empreinte, autre portée / autre org : lignes distinctes
   v_res := public.document_texte_prendre('assert-socle-ia-2', 'commun', NULL);
   IF v_res->>'etat' IS DISTINCT FROM 'pris' OR (v_res->>'id')::uuid = v_doc2 THEN RAISE EXCEPTION '(f) portée commune confondue avec l''organisation : %', v_res; END IF;

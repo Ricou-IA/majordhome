@@ -379,9 +379,9 @@ BEGIN
     IF COALESCE(v_row.termine_at, '-infinity'::timestamptz) >= now() - interval '24 hours' THEN
       RETURN jsonb_build_object('etat', 'echec', 'erreur', v_row.erreur);
     END IF;
-    -- échec de plus de 24 h : remis à zéro, nouvelle tentative
+    -- échec de plus de 24 h : remis à zéro, nouvelle tentative (qualite comprise : compteurs d'essais, lot, abandon)
     UPDATE majordhome.document_textes t
-    SET statut = 'en_cours', pages = '[]'::jsonb, erreur = NULL, termine_at = NULL, prepare_at = NULL,
+    SET statut = 'en_cours', pages = '[]'::jsonb, erreur = NULL, termine_at = NULL, prepare_at = NULL, qualite = NULL,
         bail_jusqu_a = now() + interval '3 minutes', bail_jeton = v_jeton
     WHERE t.id = v_row.id;
     RETURN jsonb_build_object('etat', 'pris', 'id', v_row.id, 'pages_faites', 0, 'jeton', v_jeton);
