@@ -122,6 +122,10 @@ GRANT EXECUTE ON FUNCTION public.rag_passages_a_vectoriser(text, uuid, int, int)
 --    ET permises (rag_peut_lire) — jamais un paramètre d'accès. Seule la génération active de chaque document et les
 --    vecteurs du modèle nommé sont lus.
 --    p_vecteur NULL (service de vecteurs en panne) : recherche par mots seule.
+--    `similarite` est NULL pour un passage trouvé par les mots seuls (v15 y rendait le rang plein texte) : l'appelant
+--    ne filtre ni ne trie sur elle, seulement sur `score`.
+--    Le seuil de similarité s'applique APRÈS la réserve des plus proches voisins (v15 le posait avant) : même
+--    résultat, et l'index n'est jamais poussé à balayer loin quand peu de passages dépassent le seuil.
 --    Filtres : p_equipment_model_id (documents rattachés à ce modèle ou à sa marque PAR LES LIGNES DE p_org_id) ;
 --    p_client_id (documents de son dossier et de ses appareils). Avec un filtre, le tri vectoriel est exact (sans
 --    index) : l'ensemble est petit, et un index approché perdrait des voisins derrière le filtre.
@@ -188,9 +192,21 @@ BEGIN
 
   -- Filtres : documents permis, calculés à partir des lignes de p_org_id seulement.
   IF v_filtre THEN
+    -- « Quels documents s'appliquent à un équipement » n'a qu'une définition : la vue
+    -- public.majordhome_equipment_model_documents (relevés du modèle, dépôts par marque + modèle, par marque, par
+    -- appareil). On passe par elle, puis par rag_sources, toujours pour les lignes de p_org_id.
     SELECT COALESCE(array_agg(DISTINCT x.id), ARRAY[]::uuid[]) INTO v_docs
     FROM (
+      -- modèle : par les équipements de l'org rattachés à ce modèle
       SELECT s.rag_document_id AS id
+      FROM majordhome.equipments e
+      JOIN public.majordhome_equipment_model_documents vd ON vd.equipment_id = e.id AND vd.org_id = p_org_id
+      JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = vd.id AND s.org_id = p_org_id
+      WHERE p_equipment_model_id IS NOT NULL AND e.equipment_model_id = p_equipment_model_id
+        AND EXISTS (SELECT 1 FROM majordhome.equipment_models m WHERE m.id = p_equipment_model_id AND m.org_id = p_org_id)
+      UNION ALL
+      -- modèle : directement (un modèle sans équipement), documents relevés du modèle et documents de sa marque
+      SELECT s.rag_document_id
       FROM majordhome.equipment_models m
       JOIN majordhome.equipment_documents ed
         ON ed.org_id = p_org_id
@@ -198,17 +214,18 @@ BEGIN
       JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = ed.id AND s.org_id = p_org_id
       WHERE p_equipment_model_id IS NOT NULL AND m.id = p_equipment_model_id AND m.org_id = p_org_id
       UNION ALL
+      -- client : son dossier
       SELECT d.id
       FROM majordhome.rag_documents d
       JOIN majordhome.clients c ON c.id = d.client_id AND c.org_id = p_org_id
       WHERE p_client_id IS NOT NULL AND d.client_id = p_client_id AND d.org_id = p_org_id
       UNION ALL
+      -- client : les documents de ses appareils
       SELECT s.rag_document_id
       FROM majordhome.clients c
       JOIN majordhome.equipments e ON e.project_id = c.project_id
-      JOIN majordhome.equipment_documents ed
-        ON ed.org_id = p_org_id AND (ed.equipment_id = e.id OR (e.equipment_model_id IS NOT NULL AND ed.equipment_model_id = e.equipment_model_id))
-      JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = ed.id AND s.org_id = p_org_id
+      JOIN public.majordhome_equipment_model_documents vd ON vd.equipment_id = e.id AND vd.org_id = p_org_id
+      JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = vd.id AND s.org_id = p_org_id
       WHERE p_client_id IS NOT NULL AND c.id = p_client_id AND c.org_id = p_org_id
     ) x;
   END IF;
@@ -233,14 +250,20 @@ BEGIN
   RETURN QUERY EXECUTE format($q$
     WITH
     -- ÉTAPE 1 : recherche vectorielle (réserve × 4)
+    -- Le tri et la limite sont faits d'abord, seuls (c'est la forme que l'index sait servir) ; le rang est numéroté
+    -- ensuite, ce qui remet aussi en ordre exact les voisins rendus par le balayage itératif « relaxed_order ».
     par_vecteur AS (
-      SELECT p.id, (1 - %1$s)::double precision AS sim, ROW_NUMBER() OVER (ORDER BY %1$s) AS rn
-      FROM majordhome.rag_vecteurs v
-      JOIN majordhome.rag_passages p ON p.id = v.passage_id
-      JOIN majordhome.rag_documents d ON d.id = p.document_id AND p.generation = d.generation_active
-      WHERE $11 AND v.modele = %2$L AND p.niveau = 1 AND %3$s AND (1 - %1$s) >= $12
-      ORDER BY %1$s
-      LIMIT $13
+      SELECT t.id, (1 - t.dist)::double precision AS sim, ROW_NUMBER() OVER (ORDER BY t.dist, t.id) AS rn
+      FROM (
+        SELECT p.id, %1$s AS dist
+        FROM majordhome.rag_vecteurs v
+        JOIN majordhome.rag_passages p ON p.id = v.passage_id
+        JOIN majordhome.rag_documents d ON d.id = p.document_id AND p.generation = d.generation_active
+        WHERE $11 AND v.modele = %2$L AND v.dimension = %4$s AND p.niveau = 1 AND %3$s
+        ORDER BY %1$s
+        LIMIT $13
+      ) t
+      WHERE (1 - t.dist) >= $12
     ),
     -- ÉTAPE 2 : plein texte (réserve × 4) — la requête arrive déjà en « ou »
     par_mots AS (
@@ -276,7 +299,7 @@ BEGIN
     JOIN majordhome.rag_documents d ON d.id = p.document_id
     ORDER BY rrf DESC, p.document_id, p.page_debut, p.ordre
     LIMIT $18
-  $q$, v_distance, p_modele, v_acces)
+  $q$, v_distance, p_modele, v_acces, COALESCE(v_dim, 0))
   USING p_vecteur, v_mots, p_org_id, v_commune, v_entreprise, v_dossier, v_personnel, v_uid, v_filtre, v_docs,
         v_avec_vecteur, v_seuil, v_reserve, v_avec_mots, k_rrf, bonus_intersection, v_poids, v_nombre;
 END;

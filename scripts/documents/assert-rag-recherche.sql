@@ -2,6 +2,7 @@
 -- pgvector est absent du harnais local : ce fichier se joue EN PRODUCTION dans une transaction annulée, par
 -- scripts/documents/essai-en-prod.mjs (migrations + ce bloc dans une seule requête ; le bloc se termine par une
 -- exception « ESSAI_OK », qui annule tout — rien n'est conservé).
+-- Les résultats sont lus dans une variable jsonb (aucune table créée sous le rôle authenticated).
 DO $$
 DECLARE
   v_mayer uuid := '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';
@@ -10,13 +11,15 @@ DECLARE
   v_admin_mayer uuid;
   v_membre_autre uuid;
   v_client uuid;
-  v_c1 uuid; v_d1 uuid; v_e1 uuid;
+  v_eqm uuid;
+  v_c1 uuid; v_d1 uuid; v_e1 uuid; v_cm uuid;
   v_p1 uuid := gen_random_uuid(); v_p2 uuid := gen_random_uuid(); v_p3 uuid := gen_random_uuid();
   v_p4 uuid := gen_random_uuid(); v_p5 uuid := gen_random_uuid(); v_p6 uuid := gen_random_uuid();
+  v_p7 uuid := gen_random_uuid();
   v_va public.vector; v_vb public.vector; v_proche public.vector; v_moins_proche public.vector;
+  v_res jsonb; v_res2 jsonb;
   v_n int;
   v_ok boolean;
-  r record;
   f text := 'public.rag_rechercher(uuid, text, public.vector, text, integer, text[], uuid, uuid, double precision, double precision)';
 BEGIN
   -- Vecteurs de 1 536 composantes : A = (1, 0, 0…), B = (0, 1, 0…), proches de A = (0,95 ; 0,05…) et (0,8 ; 0,2…).
@@ -33,7 +36,9 @@ BEGIN
   SELECT om.user_id INTO v_membre_autre FROM core.organization_members om
     WHERE om.org_id = v_autre AND om.status = 'active'
       AND NOT EXISTS (SELECT 1 FROM core.organization_members m2 WHERE m2.user_id = om.user_id AND m2.org_id = v_mayer) LIMIT 1;
-  SELECT c.id INTO v_client FROM majordhome.clients c WHERE c.org_id = v_mayer LIMIT 1;
+  -- un client de Mayer sans équipement : son filtre ne ramène que son dossier
+  SELECT c.id INTO v_client FROM majordhome.clients c
+    WHERE c.org_id = v_mayer AND NOT EXISTS (SELECT 1 FROM majordhome.equipments e WHERE e.project_id = c.project_id) LIMIT 1;
   IF v_autre IS NULL OR v_admin_mayer IS NULL OR v_membre_autre IS NULL OR v_client IS NULL THEN
     RAISE EXCEPTION 'fixtures : autre org %, admin %, membre autre %, client %', v_autre, v_admin_mayer, v_membre_autre, v_client;
   END IF;
@@ -46,69 +51,102 @@ BEGIN
   INSERT INTO majordhome.rag_documents (couche, org_id, empreinte, source_path, titre, document_type, statut, generation_active)
     VALUES ('entreprise', v_mayer, 'assert:e1', v_mayer || '/x/maison.pdf', 'Procédure maison', 'autre', 'pret', 1) RETURNING id INTO v_e1;
 
+  -- Un modèle de Mayer et sa notice relevée : le déclencheur de 20261201_1 crée le document commun et sa source.
+  INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name)
+    VALUES (v_mayer, 'ASSERT', 'assert', 'assert-rag-recherche', 'R1', 'r1', 'Modèle assert', 'Assert') RETURNING id INTO v_eqm;
+  INSERT INTO majordhome.equipment_documents (org_id, brand, document_type, label, file_name, storage_path, mime_type, equipment_model_id, source, scope)
+    VALUES (v_mayer, 'ASSERT', 'notice', 'Notice du modèle assert', 'n.pdf', v_mayer || '/equipment-models/site/doc-assertm1.pdf', 'application/pdf', v_eqm, '{"site":"x"}', 'modele');
+  SELECT d.id INTO v_cm FROM majordhome.rag_documents d WHERE d.couche = 'commune' AND d.empreinte = 'etag:assertm1';
+  IF v_cm IS NULL THEN RAISE EXCEPTION 'fixtures : le déclencheur de mise en file n''a pas créé le document du modèle'; END IF;
+  UPDATE majordhome.rag_documents SET statut = 'pret', generation_active = 1, storage_path = 'etag_assertm1.pdf' WHERE id = v_cm;
+
   INSERT INTO majordhome.rag_passages (id, document_id, couche, org_id, client_id, generation, ordre, page_debut, page_fin, contenu, contenu_indexe) VALUES
     (v_p1, v_c1, 'commune', NULL, NULL, 1, 0, 12, 12, 'Remplacement de la vitre du poêle', '[Document : Notice assert] [Page 12]' || E'\n' || 'Remplacement de la vitre du poêle'),
     (v_p2, v_c1, 'commune', NULL, NULL, 1, 1, 52, 52, 'Joint référence 1251114300', 'Joint référence 1251114300'),
     (v_p3, v_c1, 'commune', NULL, NULL, 1, 2, 13, 14, 'Vitre vitrocéramique fêlée', 'Vitre vitrocéramique fêlée'),
     (v_p4, v_c1, 'commune', NULL, NULL, 0, 0, 1, 1, 'Ancienne génération vitre', 'Ancienne génération vitre'),
     (v_p5, v_d1, 'dossier', v_mayer, v_client, 1, 0, 1, 1, 'Plaque du client, vitre remplacée', 'Plaque du client, vitre remplacée'),
-    (v_p6, v_e1, 'entreprise', v_mayer, NULL, 1, 0, 1, 1, 'Procédure maison de pose de vitre', 'Procédure maison de pose de vitre');
+    (v_p6, v_e1, 'entreprise', v_mayer, NULL, 1, 0, 1, 1, 'Procédure maison de pose de vitre', 'Procédure maison de pose de vitre'),
+    (v_p7, v_cm, 'commune', NULL, NULL, 1, 0, 3, 3, 'Vitre du modèle assert', 'Vitre du modèle assert');
   INSERT INTO majordhome.rag_vecteurs (passage_id, modele, dimension, embedding) VALUES
     (v_p1, v_modele, 1536, v_va), (v_p2, v_modele, 1536, v_vb), (v_p3, v_modele, 1536, v_proche),
     (v_p4, v_modele, 1536, v_va), (v_p5, v_modele, 1536, v_moins_proche), (v_p6, v_modele, 1536, v_vb),
-    (v_p2, 'autre/modele', 1536, v_va);
+    (v_p7, v_modele, 1536, v_moins_proche),
+    -- un autre modèle, d'une AUTRE dimension, pour le même passage : il ne compte pas et ne casse rien
+    (v_p2, 'essai/trois', 3, '[1,0,0]'::public.vector);
 
   -- ── (a) administrateur de Mayer : vecteurs + mots, provenance ; (b) génération inactive et autre modèle ignorés ──
   PERFORM set_config('request.jwt.claim.sub', v_admin_mayer::text, true);
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_admin_mayer, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  CREATE TEMP TABLE res ON COMMIT DROP AS
-    SELECT * FROM public.rag_rechercher(v_mayer, v_modele, v_va, '"1251114300" OR "vitre"', 8);
+  SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]'::jsonb) INTO v_res
+    FROM public.rag_rechercher(v_mayer, v_modele, v_va, '"1251114300" OR "vitre"', 20) x;
   RESET ROLE;
-  IF (SELECT provenance FROM res WHERE passage_id = v_p1) IS DISTINCT FROM 'intersection' THEN RAISE EXCEPTION '(a) P1 : intersection attendue'; END IF;
-  IF (SELECT provenance FROM res WHERE passage_id = v_p2) IS DISTINCT FROM 'fulltext' THEN
-    RAISE EXCEPTION '(a)(b) P2 : trouvé par les mots seulement (son vecteur du modèle actif est loin, celui d''un autre modèle ne compte pas) : %', (SELECT provenance FROM res WHERE passage_id = v_p2);
+  IF (SELECT e->>'provenance' FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' = v_p1::text) IS DISTINCT FROM 'intersection' THEN
+    RAISE EXCEPTION '(a) P1 : intersection attendue : %', v_res;
   END IF;
-  IF (SELECT provenance FROM res WHERE passage_id = v_p3) IS DISTINCT FROM 'intersection' THEN RAISE EXCEPTION '(a) P3 : intersection attendue'; END IF;
-  IF EXISTS (SELECT 1 FROM res WHERE passage_id = v_p4) THEN RAISE EXCEPTION '(b) un passage d''une génération inactive ne sort jamais'; END IF;
-  IF (SELECT count(*) FROM res WHERE passage_id IN (v_p5, v_p6)) <> 2 THEN RAISE EXCEPTION '(a) dossier et entreprise visibles de l''administrateur'; END IF;
-  SELECT * INTO r FROM res WHERE passage_id = v_p1;
-  IF r.titre <> 'Notice assert' OR r.page_debut <> 12 OR r.bucket <> 'documents-communs' OR r.storage_path <> 'assert_c1.pdf' OR r.similarite < 0.99 THEN
-    RAISE EXCEPTION '(a) colonnes de P1 inattendues : %', r;
+  IF (SELECT e->>'provenance' FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' = v_p2::text) IS DISTINCT FROM 'fulltext' THEN
+    RAISE EXCEPTION '(a)(b) P2 : trouvé par les mots seulement (son vecteur du modèle actif est loin, celui d''un autre modèle ne compte pas)';
   END IF;
-  IF (SELECT passage_id FROM res ORDER BY score DESC LIMIT 1) <> v_p1 THEN RAISE EXCEPTION '(a) P1 (le plus proche, trouvé des deux côtés) doit être premier'; END IF;
-  DROP TABLE res;
+  IF (SELECT e->>'provenance' FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' = v_p3::text) IS DISTINCT FROM 'intersection' THEN
+    RAISE EXCEPTION '(a) P3 : intersection attendue';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' = v_p4::text) THEN
+    RAISE EXCEPTION '(b) un passage d''une génération inactive ne sort jamais';
+  END IF;
+  IF (SELECT count(*) FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' IN (v_p5::text, v_p6::text)) <> 2 THEN
+    RAISE EXCEPTION '(a) dossier et entreprise visibles de l''administrateur';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' = v_p1::text AND e->>'titre' = 'Notice assert'
+                 AND (e->>'page_debut')::int = 12 AND e->>'bucket' = 'documents-communs' AND e->>'storage_path' = 'assert_c1.pdf'
+                 AND (e->>'similarite')::float8 > 0.99) THEN
+    RAISE EXCEPTION '(a) colonnes de P1 inattendues';
+  END IF;
+  IF (SELECT e->>'passage_id' FROM jsonb_array_elements(v_res) e ORDER BY (e->>'score')::float8 DESC LIMIT 1) <> v_p1::text THEN
+    RAISE EXCEPTION '(a) P1 (le plus proche, trouvé des deux côtés) doit être premier';
+  END IF;
 
   -- ── (d) poids de la couche commune : à 0,5, le passage du dossier passe devant ───────────────────────────
   SET LOCAL ROLE authenticated;
-  CREATE TEMP TABLE res ON COMMIT DROP AS
-    SELECT * FROM public.rag_rechercher(v_mayer, v_modele, v_va, '"vitre"', 8, ARRAY['commune', 'dossier'], NULL, NULL, 0.5);
+  SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]'::jsonb) INTO v_res
+    FROM public.rag_rechercher(v_mayer, v_modele, v_va, '"vitre"', 20, ARRAY['commune', 'dossier'], NULL, NULL, 0.5) x;
   RESET ROLE;
-  IF (SELECT passage_id FROM res ORDER BY score DESC LIMIT 1) <> v_p5 THEN RAISE EXCEPTION '(d) poids 0,5 : le dossier d''abord'; END IF;
-  IF EXISTS (SELECT 1 FROM res WHERE passage_id = v_p6) THEN RAISE EXCEPTION '(d) couche non demandée rendue'; END IF;
-  DROP TABLE res;
+  IF (SELECT e->>'passage_id' FROM jsonb_array_elements(v_res) e ORDER BY (e->>'score')::float8 DESC LIMIT 1) <> v_p5::text THEN
+    RAISE EXCEPTION '(d) poids 0,5 : le dossier d''abord';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' = v_p6::text) THEN RAISE EXCEPTION '(d) couche non demandée rendue'; END IF;
 
-  -- ── (f) filtre par client : son dossier, pas les documents communs sans lien ; (g) sans vecteur : mots seuls ──
+  -- ── (f) filtres : client → son dossier ; modèle → ses documents ; (g) sans vecteur : mots seuls ──────────
   SET LOCAL ROLE authenticated;
-  CREATE TEMP TABLE res ON COMMIT DROP AS
-    SELECT * FROM public.rag_rechercher(v_mayer, v_modele, v_va, '"vitre"', 8, ARRAY['commune', 'entreprise', 'dossier'], v_client);
-  CREATE TEMP TABLE res2 ON COMMIT DROP AS
-    SELECT * FROM public.rag_rechercher(v_mayer, v_modele, NULL, '"1251114300"', 8);
+  SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]'::jsonb) INTO v_res
+    FROM public.rag_rechercher(v_mayer, v_modele, v_va, '"vitre"', 20, ARRAY['commune', 'entreprise', 'dossier'], v_client) x;
+  SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]'::jsonb) INTO v_res2
+    FROM public.rag_rechercher(v_mayer, v_modele, v_va, '"vitre"', 20, ARRAY['commune', 'entreprise', 'dossier'], NULL, v_eqm) x;
   RESET ROLE;
-  IF NOT EXISTS (SELECT 1 FROM res WHERE passage_id = v_p5) OR EXISTS (SELECT 1 FROM res WHERE passage_id IN (v_p1, v_p6)) THEN
-    RAISE EXCEPTION '(f) filtre client : seul son dossier attendu';
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' = v_p5::text)
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' <> v_p5::text) THEN
+    RAISE EXCEPTION '(f) filtre client : seul son dossier attendu : %', v_res;
   END IF;
-  IF (SELECT count(*) FROM res2) <> 1 OR (SELECT provenance FROM res2 LIMIT 1) <> 'fulltext' OR (SELECT passage_id FROM res2 LIMIT 1) <> v_p2 THEN
-    RAISE EXCEPTION '(g) sans vecteur : la référence se trouve par les mots';
+  IF jsonb_array_length(v_res2) <> 1 OR v_res2->0->>'passage_id' <> v_p7::text THEN
+    RAISE EXCEPTION '(f) filtre modèle : seul le document du modèle attendu : %', v_res2;
   END IF;
-  DROP TABLE res; DROP TABLE res2;
+  SET LOCAL ROLE authenticated;
+  SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]'::jsonb) INTO v_res
+    FROM public.rag_rechercher(v_mayer, v_modele, NULL, '"1251114300"', 20) x;
+  RESET ROLE;
+  IF jsonb_array_length(v_res) <> 1 OR v_res->0->>'provenance' <> 'fulltext' OR v_res->0->>'passage_id' <> v_p2::text THEN
+    RAISE EXCEPTION '(g) sans vecteur : la référence se trouve par les mots : %', v_res;
+  END IF;
 
   -- ── (c) membre d'une autre entreprise : la couche commune, jamais Mayer ; refus s'il nomme Mayer ──────────
   PERFORM set_config('request.jwt.claim.sub', v_membre_autre::text, true);
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_membre_autre, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  CREATE TEMP TABLE res ON COMMIT DROP AS
-    SELECT * FROM public.rag_rechercher(v_autre, v_modele, v_va, '"vitre"', 20, ARRAY['commune', 'entreprise', 'dossier', 'personnel']);
+  SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]'::jsonb) INTO v_res
+    FROM public.rag_rechercher(v_autre, v_modele, v_va, '"vitre"', 20, ARRAY['commune', 'entreprise', 'dossier', 'personnel']) x;
+  -- un client et un modèle de Mayer nommés par un membre d'une autre entreprise : aucun document
+  SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]'::jsonb) INTO v_res2
+    FROM public.rag_rechercher(v_autre, v_modele, v_va, '"vitre"', 20, ARRAY['commune', 'entreprise', 'dossier'], v_client, v_eqm) x;
   v_ok := false;
   BEGIN
     PERFORM public.rag_rechercher(v_mayer, v_modele, v_va, '"vitre"', 8);
@@ -116,10 +154,16 @@ BEGIN
   END;
   RESET ROLE;
   IF NOT v_ok THEN RAISE EXCEPTION '(c) un membre d''une autre entreprise ne cherche pas au nom de Mayer'; END IF;
-  IF EXISTS (SELECT 1 FROM res WHERE passage_id IN (v_p5, v_p6)) THEN RAISE EXCEPTION '(c) passages de Mayer visibles d''une autre entreprise'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM res WHERE passage_id = v_p1) THEN RAISE EXCEPTION '(c) la couche commune est visible de toute entreprise'; END IF;
-  IF EXISTS (SELECT 1 FROM res WHERE storage_path LIKE '%' || v_mayer || '%') THEN RAISE EXCEPTION '(c) un chemin de Mayer est rendu'; END IF;
-  DROP TABLE res;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' IN (v_p5::text, v_p6::text)) THEN
+    RAISE EXCEPTION '(c) passages de Mayer visibles d''une autre entreprise';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_res) e WHERE e->>'passage_id' = v_p1::text) THEN
+    RAISE EXCEPTION '(c) la couche commune est visible de toute entreprise';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_res) e WHERE e->>'storage_path' LIKE '%' || v_mayer || '%') THEN
+    RAISE EXCEPTION '(c) un chemin de Mayer est rendu';
+  END IF;
+  IF jsonb_array_length(v_res2) <> 0 THEN RAISE EXCEPTION '(c) client et modèle d''une autre entreprise : aucun résultat attendu : %', v_res2; END IF;
 
   -- ── (e) sans utilisateur : refus ; anon n'exécute pas ───────────────────────────────────────────────────
   PERFORM set_config('request.jwt.claim.sub', '', true);
@@ -139,13 +183,15 @@ BEGIN
   END IF;
 
   -- ── (h) ajout d'un autre modèle à côté : passages à vectoriser, écriture sans bail sur un document prêt ───
-  SELECT count(*) INTO v_n FROM public.rag_passages_a_vectoriser('essai/modele', NULL, NULL, 500) x WHERE x.document_id = v_c1;
-  IF v_n <> 3 THEN RAISE EXCEPTION '(h) 3 passages actifs de la couche commune à vectoriser, %', v_n; END IF;
+  SELECT count(*) INTO v_n FROM public.rag_passages_a_vectoriser('essai/modele', v_c1, 1, 500);
+  IF v_n <> 3 THEN RAISE EXCEPTION '(h) 3 passages actifs du document à vectoriser, %', v_n; END IF;
   v_n := public.rag_vecteurs_ecrire(v_c1, NULL, 'essai/modele', 3,
     jsonb_build_array(jsonb_build_object('passage_id', v_p1, 'embedding', jsonb_build_array(0.1, 0.2, 0.3)),
                       jsonb_build_object('passage_id', v_p4, 'embedding', jsonb_build_array(0.1, 0.2, 0.3)),
                       jsonb_build_object('passage_id', v_p5, 'embedding', jsonb_build_array(0.1, 0.2, 0.3))));
   IF v_n <> 1 THEN RAISE EXCEPTION '(h) seul le passage actif du document nommé est écrit (% écrits)', v_n; END IF;
+  SELECT count(*) INTO v_n FROM public.rag_passages_a_vectoriser('essai/modele', v_c1, 1, 500);
+  IF v_n <> 2 THEN RAISE EXCEPTION '(h) 2 passages restent à vectoriser, %', v_n; END IF;
   v_ok := false;
   BEGIN
     PERFORM public.rag_vecteurs_ecrire(v_c1, gen_random_uuid(), 'essai/modele', 3, '[]'::jsonb);
