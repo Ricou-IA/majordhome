@@ -117,6 +117,12 @@ const ALLOW_ORPHAN = new Set([
   // Socle IA : consommés par l'edge ia-notice via leurs copies _shared/ia (sync-tournee-engine), jamais importés depuis src/.
   'src/lib/ia/lisibilite.js',
   'src/lib/ia/reponseNotice.js',
+  // Outil Documents (RAG) : consommés par les edges documents-ingestion et documents-rechercher via leurs copies
+  // _shared/documents (sync-tournee-engine) et par scripts/documents/, jamais importés depuis src/.
+  'src/lib/documents/decoupage.js',
+  'src/lib/documents/ingestion.js',
+  'src/lib/documents/reponseRecherche.js',
+  'src/lib/documents/poidsCouche.js',
 ]);
 
 const allFiles = walk(SRC);

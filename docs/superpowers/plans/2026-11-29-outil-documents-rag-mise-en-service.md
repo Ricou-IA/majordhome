@@ -1,0 +1,89 @@
+# Outil Documents (RAG) — mise en service
+
+> Construit du 2026-11-29 au 2026-11-30 (commits `222e538` → dernier commit `docs(rag)`), relu tâche par tâche pour
+> les migrations A et B et pour les edges, puis en entier. **Rien n'est appliqué, déployé ni poussé.**
+> **Chaque geste ci-dessous se fait sur le oui d'Eric, un geste à la fois.**
+> Plan : `2026-11-29-outil-documents-rag.md`. Spec : `../specs/2026-11-29-outil-documents-rag-design.md`.
+
+## Ce qui est prouvé, ce qui ne l'est pas
+
+| Pièce | Preuve aujourd'hui |
+|---|---|
+| Règles pures (`src/lib/documents/*`) | 54 tests (`node --test "scripts/documents/*.test.mjs"`) |
+| Migration A `20261201_1` (tables, file, couches, déclencheurs) | harnais local, `assert-rag-documents.sql` (a) à (k) |
+| Migration C `20261201_3` (mesure, état de la file, cron) | harnais local, `assert-rag-ingestion.sql` (a) à (d) ; `cron.schedule` et le coffre y sont des bouchons |
+| Migration B `20261201_2` (vecteurs, `rag_rechercher`) | **jamais exécutée** : pgvector est absent du harnais. Seule preuve possible : l'essai annulé en production (étape 1) |
+| Edges `documents-ingestion`, `documents-rechercher`, `ia-notice` (refactor) | typage Deno (`deno check`) ; **jamais exécutées** |
+| Écran (plus de bouton « Préparer la notice », mention de partage) | build ; **jamais vu dans un navigateur** |
+
+## Ordre des gestes
+
+1. **Essai annulé en production** (rien n'est conservé ; quelques secondes de verrous sur `equipment_documents` et
+   `storage.objects`, hors des passages des crons lourds) :
+
+   ```
+   node scripts/documents/essai-en-prod.mjs --absent majordhome.rag_documents,majordhome.rag_vecteurs,public.rag_rechercher supabase/migrations/20261201_1_rag_documents.sql supabase/migrations/20261201_2_rag_vecteurs_recherche.sql supabase/migrations/20261201_3_rag_ingestion_cron.sql scripts/documents/assert-rag-recherche.sql
+   ```
+
+   Attendu : `ESSAI_OK assert-rag-recherche (a)-(h)`, puis le constat que les trois objets n'existent plus. Toute
+   autre erreur = défaut à corriger avant d'aller plus loin (la migration B n'a jamais tourné : en attendre un).
+2. **Harnais local** rejoué sur une photo du jour : `20261130_2`, `20261130_3`, `20261201_1`, `20261201_3` avec
+   `assert-rag-documents.sql` et `assert-rag-ingestion.sql`.
+3. **Secret du service de vecteurs** : `OPENAI_API_KEY` présent dans les secrets des edges (vérifié par son NOM,
+   jamais par sa valeur). S'il manque, Eric crée la clé chez le fournisseur et la pose lui-même. Sans lui,
+   l'ingestion rend les documents à la file (`vecteurs_indisponibles`) et la recherche tourne par mots seuls.
+4. **Migrations en production**, dans l'ordre `20261201_1`, `_2`, `_3`, inscrites au registre. Puis constater :
+   - `has_function_privilege('anon' | 'authenticated', …)` faux pour toutes les RPC `rag_*`, sauf
+     `public.rag_rechercher` et `majordhome.rag_peut_lire` (ouvertes à `authenticated`, fermées à `anon`) ;
+   - `has_table_privilege('anon', …)` faux sur `rag_documents`, `rag_sources`, `rag_passages`, `rag_vecteurs`,
+     `rag_ingestion_runs`, `rag_copies_a_purger` ;
+   - `node scripts/permissions-coherence.mjs --env .env.local` § 6 ;
+   - `SELECT priorite, statut, count(*) FROM majordhome.rag_documents GROUP BY 1, 2` : le stock est en priorité 0,
+     en attente — **rien ne part tout seul** ;
+   - `SELECT jobname, schedule FROM cron.job WHERE jobname = 'documents-ingestion'`.
+5. `npm run sync:tournee-engine` (diff vide attendu, hors fins de ligne), `npm run audit:quality`.
+6. **Déployer** `ia-notice`, puis `documents-ingestion`, puis `documents-rechercher` (`--use-api`). Contrôle :
+   appel sans jeton → 401 ; `documents-ingestion` action `etat` (secret d'import) rend la file ; journaux sans erreur.
+   `ia-notice` ne se déploie jamais avant les migrations (elle appelle `rag_document_prioriser`).
+7. **Pousser `main`** ; déploiement Vercel `READY`. Rien de visible hors d'un appareil dont le module `ia_service` est
+   ouvert (Mayer).
+8. **Les 8 notices du banc en priorité 1** (une requête d'écriture ciblée, montrée à Eric avant envoi) → le cron les
+   prépare. Suivre : `rag_ingestion_runs`, `rag_documents.statut`, `ia_usages` (usage `preparation_document`).
+   Coût attendu : nul pour les notices déjà préparées par la recette (leur texte existe), environ 0,01 $ par page à
+   lire par l'image sinon, plus les vecteurs (≈ 0,02 $ le million de jetons).
+9. **Banc de recherche** : `node scripts/documents/banc-recherche.mjs`, puis `--mots-seuls` et `--sans-filtre`.
+   Rapport dans `scripts/ia/out/`. C'est le premier passage réel de `rag_rechercher` : relire les passages rendus
+   avant de regarder le taux.
+10. **Choix du modèle de vecteurs** (Eric : « repartir sur autre chose c'est compliqué après ») : le changement est
+    prévu (vecteurs rangés par modèle), mais l'action qui calcule un second modèle à côté n'est pas écrite. Si la
+    comparaison est voulue avant de traiter le stock : écrire cette action (index du modèle par migration, calcul par
+    `rag_passages_a_vectoriser`), clé d'un fournisseur hébergé en Europe créée par Eric, banc sur les 8 notices avec
+    chaque modèle. Sinon : départ sur `openai/text-embedding-3-small`, bascule possible plus tard au prix d'un
+    recalcul des vecteurs (pas des textes ni des passages).
+11. **Mesure du stock** : `documents-ingestion` action `mesurer` (aucun appel payant) jusqu'à ce que `etat` n'annonce
+    plus de document à mesurer ; présenter à Eric le nombre de documents, de pages à lire par l'image et le montant
+    estimé. **Sur son oui seulement**, le stock passe en priorité 1 (par tranches : un document scanné avance
+    d'environ 8 pages par minute).
+12. **Recette dans le navigateur** (skill `recette-navigateur`) : déposer une notice sur un appareil (mention de
+    partage affichée, type « Autre » sans mention), ouvrir « Trouver la pièce ou la panne » (pas de bouton
+    « Préparer la notice », « en préparation » puis prête sans recharger), poser une question, vérifier en base
+    `rag_documents`, `rag_passages`, `rag_vecteurs`, `rag_ingestion_runs`.
+
+## À trancher par Eric
+
+- **Texte de la mention de dépôt** : « Document de produit : son contenu sera consultable par toutes les entreprises.
+  Pour un document propre à ce client, choisissez « Autre ». »
+- **Type par défaut du formulaire de dépôt = « notice »**, donc partagé par défaut : le garder, ou partir de « Autre ».
+- **Couche dossier** (documents propres à un client) : construite, rien n'y est ingéré.
+- **Un document commun déposé à la main part avec sa dernière source** (le cadrage disait « reste ») : un document mal
+  classé ne doit pas rester partagé, mais un document déposé par A et retiré par A disparaît pour B.
+- **Question d'une recherche sans client nommé** : elle part au service de vecteurs sans contrôle du nom d'un client.
+- **Accents faux du texte « décalage »** (« G²N²RALES » sur la notice Lodi 10) : à corriger dans `lisibilite.js`,
+  puis re-préparer les notices concernées — sans quoi la recherche par mots ne retrouve pas ces mots.
+
+## Après la mise en service
+
+- Retirer de `CLAUDE.md` la mention « rien d'appliqué » de la section « Outil Documents (RAG) » et y noter ce qui a été
+  mesuré (banc, coût du stock).
+- Suite du découpage accepté : l'assistant lui-même, puis l'outil Base (question → SQL) et le choix de l'outil Web
+  (Hermes : à trancher par la mesure).
