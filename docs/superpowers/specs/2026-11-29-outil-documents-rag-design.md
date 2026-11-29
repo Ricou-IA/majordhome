@@ -107,8 +107,18 @@ Eric a laissé le choix technique (« idem » pour modèles, vecteurs, lecture) 
   filtres), `niveau` (1 = détail ; 0 = résumé, réservé), `parent_id` (réservé), `ordre`, `page_debut`, `page_fin`,
   `titre_section`, `contenu` (texte tel quel, montré et cité), `contenu_indexe` (en-tête
   « [Document : …] [Page N] [Section : …] » + contenu, c'est lui qui est vectorisé et indexé), `fts` (tsvector
-  `french`, généré, sur `contenu_indexe`), `embedding` (vector, dimension du modèle choisi), `created_at`.
-  Index : HNSW cosinus sur `embedding`, GIN sur `fts`.
+  `french`, généré, sur `contenu_indexe`), `created_at`. Index GIN sur `fts`.
+- **`rag_vecteurs`** — **les vecteurs sont rangés à part**, une ligne par passage **et par modèle** :
+  `passage_id` (cascade), `modele` (ex. `openai/text-embedding-3-small`), `dimension`, `embedding` (vector sans
+  dimension fixe), `created_at` ; clé (`passage_id`, `modele`). Un index HNSW cosinus **par modèle** (index partiel
+  `WHERE modele = '…'` sur l'expression `embedding::vector(N)`), créé par la migration qui introduit ce modèle.
+  Raison (Eric, 2026-11-29 : « repartir sur autre chose c'est compliqué après ») : la taille d'un vecteur est figée
+  par modèle (1 536, 1 024, 3 072…) ; rangés à part, deux modèles coexistent. Changer de modèle = calculer les
+  vecteurs du nouveau à côté (le texte et les passages ne bougent pas : c'est la lecture des PDF qui coûte, pas les
+  vecteurs), basculer la recherche d'un réglage, puis supprimer l'ancien. Aucune interruption.
+- **Le modèle actif** est un réglage unique (module pur `src/lib/documents/reglages.js`, copié pour Deno) lu à
+  l'ingestion ET à la recherche : la question est toujours vectorisée **avec le même modèle** que les passages
+  cherchés (sinon les résultats sont faux sans erreur). La recherche ne lit que les vecteurs du modèle actif.
 - Pas d'écriture pour `authenticated` sur ces tables : seules des RPC `service_role` écrivent (même règle que
   `document_textes`). Toute table temporaire jointe dans une fonction reçoit index + `ANALYZE` (gotcha du 2026-10-25).
 
@@ -164,10 +174,10 @@ Eric a laissé le choix technique (« idem » pour modèles, vecteurs, lecture) 
      un passage ne chevauche jamais deux documents ; une page plus courte que le minimum est jointe à la suivante en
      gardant `page_debut` / `page_fin` exacts ; tableaux gardés entiers quand ils tiennent. Version `decoupage_version`
      (changer la règle = ré-indexer).
-  3. **Vecteurs** : un appel groupé par lot de passages. Modèle par défaut : OpenAI `text-embedding-3-small`
-     (1 536 dimensions, celui d'Arpet ; clé `OPENAI_API_KEY` déjà sur le serveur). Le modèle et sa dimension sont des
-     constantes du code (`src/lib/ia/credits.js` ou un module `src/lib/documents/reglages.js`) ; en changer = migration de
-     la colonne + ré-indexation, prévue par `vecteurs_modele`.
+  3. **Vecteurs** : un appel groupé par lot de passages, au modèle actif (§ 5.1). Chaque fournisseur est un petit
+     adaptateur (appel, découpage en lots, lecture de l'usage) derrière une même signature. Le modèle actif est **choisi
+     par la mesure** avant le stock (§ 6) ; d'ici là, le modèle d'Arpet (OpenAI `text-embedding-3-small`, 1 536
+     dimensions, clé `OPENAI_API_KEY` déjà sur le serveur) sert de départ.
   4. **Écriture** : une RPC `service_role` remplace les passages du document en une transaction (pas de passages
      mélangés de deux versions), puis passe la ligne `pret`.
 - Durée bornée par appel (sous les 150 s d'une edge) ; un gros document avance lot par lot sur plusieurs passages.
@@ -180,9 +190,11 @@ Eric a laissé le choix technique (« idem » pour modèles, vecteurs, lecture) 
 ### 5.5 Recherche
 
 - Edge **`documents-rechercher`** (`verify_jwt = true`, `requireOrgMembership`) : reçoit une question, des couches, un
-  client facultatif, un modèle d'appareil facultatif ; calcule le vecteur de la question ; appelle une RPC
-  **SECURITY INVOKER** au jeton de l'utilisateur (la RLS fait le tri des couches) ; rend les passages avec document,
-  page, couche, score et provenance (`vecteur`, `mots`, `les_deux`).
+  client facultatif, un modèle d'appareil facultatif ; calcule le vecteur de la question (modèle actif) et la requête
+  par mots (`motsCles.js`) ; appelle **au jeton de l'utilisateur** la fonction de recherche reprise d'Arpet (§ 5.6),
+  qui dérive les couches permises d'`auth.uid()` (jamais d'un paramètre) — filtres d'accès dans la requête elle-même,
+  comme Arpet, pour que l'index vectoriel reste utilisable ; `anon` n'exécute rien. Rend les passages avec document,
+  page, couche, score et provenance (`vector`, `fulltext`, `intersection`).
 - Recherche mixte comme Arpet : vecteurs (cosinus) + mots français, **la requête par mots en « ou »** sur les mots
   utiles (leçon d'Arpet : en « et », la recherche par mots ne trouve presque rien ; les références et numéros ne passent
   que par les mots), fusion par rang réciproque (k = 60), bonus quand un passage sort des deux côtés, poids réglable de
@@ -193,7 +205,25 @@ Eric a laissé le choix technique (« idem » pour modèles, vecteurs, lecture) 
 - Coût : le vecteur de la question est négligeable ; il est journalisé (`ia_usages`, usage `recherche_documents`,
   0 crédit) pour la mesure.
 
-### 5.6 Fenêtre « Trouver la pièce ou la panne »
+### 5.6 Reprise du mécanisme d'Arpet
+
+Eric (2026-11-29) : « garder la logique d'Arpet dans le mécanisme, il y a eu beaucoup de travail dessus, je ne veux pas
+tout refaire ». Le code d'Arpet est dans le dépôt `C:\Dev\Frontend-Baikal` ; on le **reprend et on l'adapte**, on ne le
+réécrit pas de mémoire. Chaque module repris garde en tête de fichier sa provenance (fichier et version d'Arpet).
+
+| Pièce d'Arpet | Fichier source | Reprise dans Majord'home |
+|---|---|---|
+| Mots-clés de la question, requête en « ou » | `supabase/functions/baikal-retrieval/search/keywords.ts` (+ `keywords.test.ts`) | module pur `src/lib/documents/motsCles.js`, tests repris. Adaptations : codes du métier en plus des normes (références de pièces : `1251114300`, `AT610136A`, `P641974` ; modèles « Lodi 10 »), mots-outils du SAV (« commander », « changer »…), ceux d'Arpet gardés |
+| Poids de la couche commune | `search/layer-weight.ts` (+ test) | `src/lib/documents/poidsCouche.js` : poids réduit de la couche commune quand la recherche porte sur un client et que la question n'est pas normative ; 1,0 sinon. Motif « normatif » repris et complété (notice, fiche technique sont commune par nature) |
+| Recherche hybride | migration `20260914100000_rag_match_documents_v15.sql` | une fonction SQL de même structure : vecteurs (réserve = 4 × le nombre voulu, au moins 8 ; seuil de similarité 0,35), mots (`websearch_to_tsquery('french', …)` sur la requête déjà en « ou », `ts_rank_cd`), fusion RRF k = 60, bonus × 1,5 pour un passage sorti des deux côtés, pondération de couche, provenance (`vector` / `fulltext` / `intersection`), enfants de niveau 1 rendus hors limite (dormant tant qu'il n'y a pas de niveau 0). **Retirés** : expansion par concepts (GraphRAG), `target_apps`, `filter_filenames`. **Changé** : l'accès n'est jamais un paramètre — la fonction le dérive d'`auth.uid()` (membre actif, `role_can` pour `dossier`), garde écrite en positif |
+| En-tête de contexte vectorisé | spec Arpet `docs/SPEC_RAG_OPTIM_V1.md` (« [Document: …] [Page N] [Chemin: …] [Type: …] ») | même en-tête, en français, dans `contenu_indexe` |
+| Écriture par lots | `supabase/functions/ingest-documents/chunk-rows.ts` (`UPSERT_BATCH_SIZE = 100`, v8.2.0) | même découpage en lots de 100 pour l'écriture des passages et des vecteurs (limite de 8 s de PostgREST, vécue par Arpet avec un index HNSW) |
+| Banc d'évaluation | `eval/run-eval.ts`, `eval/golden-set.json`, métriques de `SPEC_RAG_OPTIM_V1.md` § 4 | même forme de jeu (question, documents et pages attendus, classe), mêmes mesures de recherche : rappel documentaire, page retrouvée, rang (MRR), coût, durée |
+
+Ce qui n'est **pas** repris : n8n, LlamaParse (la lecture de Majord'home est déjà éprouvée), le découpage et
+l'enrichissement par un modèle (Gemini), la mémoire de questions, le reranker. Ils pourront venir plus tard, un par un.
+
+### 5.7 Fenêtre « Trouver la pièce ou la panne »
 
 - Le bouton « Préparer la notice » disparaît. Tant que les documents de l'appareil ne sont pas prêts, l'étage notice
   dit « Documents en cours de préparation, prêts dans quelques minutes » (avec l'avancement si on le connaît) ; un
@@ -201,7 +231,7 @@ Eric a laissé le choix technique (« idem » pour modèles, vecteurs, lecture) 
   file.
 - « Demander à la notice » continue de lire `document_textes` en entier (inchangé).
 
-### 5.7 Coût et crédits
+### 5.8 Coût et crédits
 
 - **La plateforme paie l'ingestion de la couche commune** (Eric, 2026-11-29), une seule fois par document, lecture
   par l'image comprise, journalisée. C'est la seule couche traitée dans ce projet ; le jour où `dossier` ou
@@ -212,8 +242,14 @@ Eric a laissé le choix technique (« idem » pour modèles, vecteurs, lecture) 
 
 1. Mesure sans appel payant : compter les pages à lire par l'image sur les ≈ 614 fichiers (même règle `choisirMethode`)
    et estimer lecture + vecteurs.
-2. Eric dit oui au montant.
-3. Ouverture de la file du stock (la priorité des documents ouverts par un technicien passe devant).
+2. **Choix du modèle de vecteurs par la mesure** (quelques centimes) : sur les documents du banc (8 notices déjà
+   préparées), calculer les vecteurs avec 2 ou 3 modèles et rejouer le banc avec chacun. Candidats : OpenAI
+   `text-embedding-3-small` (celui d'Arpet), OpenAI `text-embedding-3-large` (plus précis, ≈ 6 fois plus cher, reste
+   négligeable), un modèle **hébergé en Europe** (Mistral). Le critère : la page attendue remonte ; à égalité, le moins
+   cher, puis l'hébergement en Europe (il comptera pour la couche `dossier`, décision d'Eric en attente). Une clé d'un
+   nouveau fournisseur se pose sur le oui d'Eric.
+3. Eric dit oui au montant et au modèle.
+4. Ouverture de la file du stock (la priorité des documents ouverts par un technicien passe devant).
 
 ## 7. Mesure du succès
 
