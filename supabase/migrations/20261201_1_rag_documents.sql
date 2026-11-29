@@ -611,6 +611,8 @@ GRANT EXECUTE ON FUNCTION public.rag_document_terminer(uuid, uuid, text, int, te
 
 -- 7.5 Relever la priorité des documents d'un appareil ouvert par un technicien : ils passent devant la file.
 --     p_source_ids = lignes equipment_documents que l'edge vient de lire POUR CETTE ORG ; les autres sont ignorées.
+--     Rend le nombre de ces documents que la file va traiter (en attente ou en cours) : 0 = rien n'arrivera tout seul
+--     (document absent de la file, ou en échec), l'écran garde alors son bouton de préparation.
 CREATE OR REPLACE FUNCTION public.rag_document_prioriser(p_org_id uuid, p_source_ids uuid[])
 RETURNS int
 LANGUAGE plpgsql
@@ -628,7 +630,11 @@ BEGIN
   WHERE d.priorite < 2 AND d.statut IN ('en_attente', 'en_cours', 'echec')
     AND d.id IN (SELECT s.rag_document_id FROM majordhome.rag_sources s
                  WHERE s.source_type = 'equipment_document' AND s.org_id = p_org_id AND s.source_id = ANY (p_source_ids));
-  GET DIAGNOSTICS v_n = ROW_COUNT;
+  SELECT count(*) INTO v_n
+  FROM majordhome.rag_documents d
+  WHERE d.statut IN ('en_attente', 'en_cours') AND d.priorite >= 1
+    AND d.id IN (SELECT s.rag_document_id FROM majordhome.rag_sources s
+                 WHERE s.source_type = 'equipment_document' AND s.org_id = p_org_id AND s.source_id = ANY (p_source_ids));
   RETURN v_n;
 END;
 $$;

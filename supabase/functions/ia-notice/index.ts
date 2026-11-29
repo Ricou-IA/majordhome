@@ -33,7 +33,7 @@ import { OUTIL_REPONSE, construireConsigneNotice, verifierReponse } from "../_sh
 import { annulerCredits, appelerClaude, detailsAppel, iaConfiguree, reglerCredits, reserverCredits } from "../_shared/ia.ts";
 import {
   COLONNES_NOMENCLATURE, MAX_TOKENS_TRANSCRIPTION, OCTETS_MAX, PLAFOND_CARACTERES, assemblerDocuments, codeRefusReservation, creditsMaxPreparation, creditsMaxQuestion, documentTropLourd,
-  documentsUtilisables, empreinteManuelle, empreinteReleve, etatPreparation, gardesAppareil, ordreDesGardes, reponseAGarder, statutDocument, stockageIntrouvable,
+  documentsUtilisables, empreinteCommuneDepot, empreinteManuelle, empreinteReleve, modePreparation, etatPreparation, gardesAppareil, ordreDesGardes, reponseAGarder, statutDocument, stockageIntrouvable,
 } from "./gardes.js";
 import { preparerUnLot } from "../_shared/ia/preparationDocument.ts";
 
@@ -128,6 +128,10 @@ Deno.serve(async (req) => {
       return { identite: null, raison: stockageIntrouvable(error) ? "introuvable" : "stockage" };
     }
     if (typeof info.size === "number" && info.size > OCTETS_MAX) return { identite: null, raison: "trop_lourd" };
+    // Un document de produit (notice, fiche technique, procédure, vue éclatée) déposé à la main est mutualisé : même
+    // clé commune que la file du RAG, qui range son texte sous elle.
+    const commune = empreinteCommuneDepot(d.document_type, info);
+    if (commune) return { identite: { empreinte: commune, portee: "commun" }, raison: null };
     const empreinte = empreinteManuelle(info);
     if (!empreinte) {
       console.error(`[ia-notice] document ${d.id} : ni etag ni taille et date dans les métadonnées de l'objet`);
@@ -288,7 +292,17 @@ Deno.serve(async (req) => {
         if (!consigne.documents.length) raison = "document_illisible";
         else if (solde < reserve) raison = "credits_epuises";
       }
-      return ok({ palier, solde, estimation, reserve, documents, peutDemander: raison === null, raison });
+      // Documents pas encore prêts : la file du RAG les prépare en tâche de fond ; ouvrir la fenêtre les fait passer
+      // devant. Si la file ne répond pas ou ne les contient pas, l'écran garde son bouton (`manuelle`).
+      let preparation = "manuelle";
+      if (raison === "preparation_en_cours") {
+        const { data: enFile, error: errFile } = await admin.rpc("rag_document_prioriser", {
+          p_org_id: orgId, p_source_ids: parDoc.map((x) => x.doc.id),
+        });
+        if (errFile) console.error(`[ia-notice] file des documents indisponible (code ${errFile.code ?? "inconnu"})`);
+        preparation = modePreparation({ fileDisponible: !errFile && Number(enFile ?? 0) > 0, documents });
+      }
+      return ok({ palier, solde, estimation, reserve, documents, peutDemander: raison === null, raison, preparation });
     }
 
     // ---------------------------------------------------------------- historique

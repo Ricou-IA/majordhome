@@ -3,6 +3,7 @@
 // de src/lib. Spec : docs/superpowers/specs/2026-11-28-socle-ia-notice-sav-design.md §§ 6.2 et 6.3.
 import { controlerDemande } from '../_shared/assistantPieces.js';
 import { USAGES, coutUsd, creditsDepuisCout } from '../_shared/ia/credits.js';
+import { TYPES_MUTUALISES } from '../_shared/documents/reglages.js';
 
 /**
  * Gardes communes aux actions, dans l'ordre : module, droit, équipement de l'org, puis modèle fabricant si exigé.
@@ -121,6 +122,38 @@ export function empreinteReleve(chemin) {
  * sera alors préparé une seconde fois). Portée `organisation` dans les deux cas. Ni l'un ni l'autre : null.
  * @param {{ etag?: unknown, size?: unknown, lastModified?: unknown, last_modified?: unknown } | null | undefined} info
  * @returns {string | null}
+ */
+/**
+ * Empreinte COMMUNE d'un document déposé à la main dont le type est mutualisé (notice, fiche technique, procédure, vue
+ * éclatée) : `md5:<etag de l'objet>`, la même clé que la mise en file du RAG (majordhome.rag_enfiler_equipment_document)
+ * — c'est sous elle que l'ingestion range son texte. `null` : type non mutualisé, ou pas d'etag (l'appelant retombe
+ * sur l'empreinte propre à l'entreprise).
+ * @param {string|null|undefined} documentType
+ * @param {{ etag?: string }|null|undefined} info métadonnées de l'objet Storage
+ * @returns {string|null}
+ */
+export function empreinteCommuneDepot(documentType, info) {
+  if (!TYPES_MUTUALISES.includes(documentType)) return null;
+  const etag = typeof info?.etag === 'string' ? info.etag.trim().replace(/^W\//i, '').replace(/^"+|"+$/g, '').toLowerCase() : '';
+  return /^[a-z0-9-]{1,180}$/.test(etag) ? `md5:${etag}` : null;
+}
+
+/**
+ * Qui prépare les documents d'un appareil ? `automatique` : la file du RAG (ingestion en tâche de fond) s'en charge,
+ * l'écran attend sans bouton. `manuelle` : le bouton « Préparer la notice » reste — la file n'a pas répondu, ne
+ * contient pas ces documents, ou un document à préparer n'est pas d'un type mutualisé (la file ne le traite pas).
+ * @param {{ fileDisponible: boolean, documents: Array<{ type?: string, statut?: string }> }} p
+ * @returns {'automatique'|'manuelle'}
+ */
+export function modePreparation({ fileDisponible, documents }) {
+  if (fileDisponible !== true) return 'manuelle';
+  const aFaire = (documents || []).filter((d) => d?.statut !== 'pret' && d?.statut !== 'echec');
+  return aFaire.every((d) => TYPES_MUTUALISES.includes(d?.type)) ? 'automatique' : 'manuelle';
+}
+
+/**
+ * Empreinte d'un document déposé à la main, lue dans les MÉTADONNÉES de son objet Storage (`info()`), sans le
+ * télécharger — voir le commentaire d'origine ci-dessous.
  */
 export function empreinteManuelle(info) {
   const etag = typeof info?.etag === 'string' ? info.etag.trim().replace(/^W\//i, '').replace(/^"+|"+$/g, '').toLowerCase() : '';

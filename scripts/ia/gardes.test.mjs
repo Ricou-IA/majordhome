@@ -310,7 +310,7 @@ test('stockageIntrouvable : 404 sous ses diverses formes ; autre erreur = panne'
   assert.equal(stockageIntrouvable(null), false);
 });
 
-import { empreinteManuelle } from '../../supabase/functions/ia-notice/gardes.js';
+import { empreinteManuelle, empreinteCommuneDepot, modePreparation } from '../../supabase/functions/ia-notice/gardes.js';
 
 test('empreinteManuelle : etag des métadonnées Storage (guillemets, W/, casse), sans téléchargement', () => {
   assert.equal(empreinteManuelle({ etag: '"9A0364B9E99BB480DD25E1F0284C8555"', size: 12, lastModified: '2026-11-28T10:00:00Z' }),
@@ -346,4 +346,24 @@ test('codeRefusReservation : P0002 / 42501 de ia_credit_reserver traduits, le re
   assert.equal(codeRefusReservation({ code: '22023', message: 'parametres_invalides' }), null);
   assert.equal(codeRefusReservation(new Error('fetch failed')), null);
   assert.equal(codeRefusReservation(null), null);
+});
+
+test('empreinteCommuneDepot : même clé que la mise en file du RAG (md5 + etag de l’objet), type mutualisé seulement', () => {
+  assert.equal(empreinteCommuneDepot('notice', { etag: '"9A0364B9E99BB480DD25E1F0284C8555"' }), 'md5:9a0364b9e99bb480dd25e1f0284c8555');
+  assert.equal(empreinteCommuneDepot('fiche_technique', { etag: 'W/"abc-3"' }), 'md5:abc-3');
+  assert.equal(empreinteCommuneDepot('procedure', { etag: 'abc' }), 'md5:abc');
+  assert.equal(empreinteCommuneDepot('vue_eclatee', { etag: 'abc' }), 'md5:abc');
+  // un document « autre » reste propre à l'entreprise ; sans etag, pas de clé commune
+  assert.equal(empreinteCommuneDepot('autre', { etag: 'abc' }), null);
+  assert.equal(empreinteCommuneDepot('notice', { size: 12, lastModified: '2026-11-28T10:00:00Z' }), null);
+  assert.equal(empreinteCommuneDepot('notice', null), null);
+});
+
+test('modePreparation : automatique seulement si la file a bien pris les documents', () => {
+  assert.equal(modePreparation({ fileDisponible: true, documents: [{ type: 'notice', statut: 'a_preparer' }, { type: 'procedure', statut: 'pret' }] }), 'automatique');
+  // la file n'a pas répondu (migration absente, erreur) : le bouton reste
+  assert.equal(modePreparation({ fileDisponible: false, documents: [{ type: 'notice', statut: 'a_preparer' }] }), 'manuelle');
+  // un document « autre » à préparer n'est pas traité par la file : le bouton reste
+  assert.equal(modePreparation({ fileDisponible: true, documents: [{ type: 'autre', statut: 'a_preparer' }] }), 'manuelle');
+  assert.equal(modePreparation({ fileDisponible: true, documents: [{ type: 'autre', statut: 'pret' }, { type: 'notice', statut: 'en_cours' }] }), 'automatique');
 });

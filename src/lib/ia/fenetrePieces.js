@@ -119,10 +119,35 @@ export function noticeARepondu({ reponseCourante, questions } = {}) {
  * @param {string} etatNotice
  * @returns {'demander'|'preparer'|null}
  */
-export function actionNotice(etatNotice) {
+export function actionNotice(etatNotice, etat = null) {
   if (etatNotice === 'pret') return 'demander';
-  if (etatNotice === 'preparation_en_cours') return 'preparer';
+  // Préparation automatique (file du RAG) : l'écran attend, sans bouton. Sinon le bouton « Préparer la notice » reste.
+  if (etatNotice === 'preparation_en_cours') return etat?.preparation === 'automatique' ? 'attendre' : 'preparer';
   return null;
+}
+
+/**
+ * Texte d'attente pendant une préparation automatique : combien de documents sont prêts, et s'il y en a un d'illisible.
+ * @param {{ documents?: Array<{ statut?: string }> }|null} etat
+ * @returns {string}
+ */
+export function libelleAttente(etat) {
+  const base = 'Documents en cours de préparation, prêts dans quelques minutes.';
+  const documents = Array.isArray(etat?.documents) ? etat.documents : [];
+  if (!documents.length) return base;
+  const prets = documents.filter((d) => d?.statut === 'pret').length;
+  if (prets > 0) return `${base} ${prets} document${prets > 1 ? 's' : ''} sur ${documents.length} ${prets > 1 ? 'sont prêts' : 'est prêt'}.`;
+  if (documents.some((d) => d?.statut === 'echec')) return `${base} Un document n’a pas pu être lu.`;
+  return base;
+}
+
+/**
+ * Intervalle de relecture de l'état (ms), ou false : on ne relit tout seul que pendant une préparation automatique.
+ * @param {{ raison?: string|null, preparation?: string }|null|undefined} etat
+ * @returns {number|false}
+ */
+export function relectureAutomatique(etat) {
+  return etat?.raison === 'preparation_en_cours' && etat?.preparation === 'automatique' ? 10000 : false;
 }
 
 /**

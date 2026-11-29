@@ -14,6 +14,7 @@ import { Upload, Loader2, X } from 'lucide-react';
 import { EQUIPMENT_DOCUMENT_TYPES, equipmentHasBrand, equipmentHasModel } from '@services/equipmentDocuments.service';
 import { MODAL_PANEL_PHONE, MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
 import { porteesProposees, destinatairesPortee, typeParDefautPourFichier } from '@/lib/catalogue/documentsAppareil';
+import { mentionPartage } from '@/lib/documents/reglages';
 
 const ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp';
 const MAX_SIZE = 20 * 1024 * 1024; // limite du bucket product-documents
@@ -107,6 +108,9 @@ export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isS
                 </button>
               ))}
             </div>
+            {mentionPartage(documentType) && (
+              <p className="mt-1.5 text-xs text-secondary-600" role="note">{mentionPartage(documentType)}</p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium text-secondary-700 mb-1.5">Fichier <span className="text-secondary-400 font-normal">(PDF ou image, 20 Mo max)</span></label>

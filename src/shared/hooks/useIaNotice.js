@@ -16,6 +16,7 @@ import { iaKeys } from '@hooks/cacheKeys';
 import { messageIa } from '@/lib/ia/codes';
 import { moisParis } from '@/lib/ia/credits';
 import { prochaineEtape, PREPARER_APPELS_MAX, ATTENTE_OCCUPE_MS } from '@/lib/ia/preparation';
+import { relectureAutomatique } from '@/lib/ia/fenetrePieces';
 
 const lire = (promesse) => async () => {
   const { data, error } = await promesse();
@@ -33,6 +34,8 @@ export function useEtatNotice(equipmentId) {
     queryKey: iaKeys.etat(orgId, equipmentId),
     queryFn: lire(() => iaNoticeService.etat(orgId, equipmentId)),
     enabled: !!orgId && !!equipmentId,
+    // Préparation automatique des documents en cours : l'état est relu seul jusqu'à ce qu'ils soient prêts.
+    refetchInterval: (query) => relectureAutomatique(query.state.data),
   });
   return { etat: data || null, isLoading, error, refetch };
 }

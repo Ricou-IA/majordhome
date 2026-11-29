@@ -18,7 +18,7 @@ import { usePreparerNotice, useDemanderNotice } from '@hooks/useIaNotice';
 import { useEquipmentModelDocuments } from '@hooks/useEquipmentDocuments';
 import { messageIa } from '@/lib/ia/codes';
 import {
-  actionNotice, libelleProgression, messageEpuise, messageErreurNotice, prixQuestion, refusDemande,
+  actionNotice, libelleProgression, messageEpuise, messageErreurNotice, prixQuestion, refusDemande, libelleAttente,
 } from '@/lib/ia/fenetrePieces';
 import { formatDateTimeFR } from '@/lib/utils';
 import LecteurEnLigne from '../equipements/LecteurEnLigne';
@@ -113,7 +113,7 @@ export default function EtageNotice({
     );
   }
 
-  const action = actionNotice(etatNotice);
+  const action = actionNotice(etatNotice, etat);
   let corps = null;
   if (etatNotice === 'chargement') corps = <LignesSquelette nombre={2} libelle="Lecture de la notice de l'appareil" />;
   else if (etatNotice === 'erreur') {
@@ -124,7 +124,14 @@ export default function EtageNotice({
       </div>
     );
   } else if (etatNotice === 'credits_epuises') corps = <p className="text-sm text-secondary-700">{messageEpuise(palier)}</p>;
-  else if (action === 'preparer') {
+  else if (action === 'attendre') {
+    // Les documents sont préparés en tâche de fond dès leur arrivée : rien à lancer, l'état est relu tout seul.
+    corps = (
+      <p className="flex items-start gap-2 text-sm text-secondary-800" role="status">
+        <Loader2 className="w-4 h-4 animate-spin mt-0.5 shrink-0" aria-hidden="true" />{libelleAttente(etat)}
+      </p>
+    );
+  } else if (action === 'preparer') {
     corps = enCours ? (
       <p className="flex items-start gap-2 text-sm text-secondary-800" role="status">
         <Loader2 className="w-4 h-4 animate-spin mt-0.5 shrink-0" aria-hidden="true" />{libelleProgression(progression)}

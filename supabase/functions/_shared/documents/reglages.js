@@ -37,3 +37,14 @@ export function coucheDuDocument(documentType, scope) {
   if (TYPES_MUTUALISES.includes(documentType)) return 'commune';
   return scope === 'appareil' ? 'dossier' : 'entreprise';
 }
+
+/** Mention affichée au dépôt d'un document de type mutualisé : son contenu rejoint la couche commune. */
+export const MENTION_PARTAGE = 'Document de produit : son contenu sera consultable par toutes les entreprises. Pour un document propre à ce client, choisissez « Autre ».';
+
+/**
+ * @param {string|null|undefined} documentType
+ * @returns {string|null} la mention de partage, ou null pour un type qui reste dans l'entreprise
+ */
+export function mentionPartage(documentType) {
+  return TYPES_MUTUALISES.includes(documentType) ? MENTION_PARTAGE : null;
+}

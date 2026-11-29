@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   boutonRecherche, rechercheWebOuverte, etatDeLaNotice, etagesVisibles, noticeARepondu, actionNotice, libellePrix, prixQuestion, prixWeb,
   messageEpuise, messageErreurNotice, refusDemande, libelleProgression, lignesNomenclature, designationPiece,
-  estSurLaCarte, gestePiece, documentCite, webPayable, etapeFermeture, etatNomenclature, MESSAGE_NOMENCLATURE_INDISPONIBLE, libelleCitation, lireReponse, NOMENCLATURE_MAX,
+  estSurLaCarte, gestePiece, libelleAttente, relectureAutomatique, documentCite, webPayable, etapeFermeture, etatNomenclature, MESSAGE_NOMENCLATURE_INDISPONIBLE, libelleCitation, lireReponse, NOMENCLATURE_MAX,
 } from '../../src/lib/ia/fenetrePieces.js';
 
 const iaOn = { modules: { ia_service: true, assistant: true } };
@@ -58,6 +58,30 @@ test('actionNotice : préparer, demander, ou rien', () => {
   assert.equal(actionNotice('preparation_en_cours'), 'preparer');
   assert.equal(actionNotice('credits_epuises'), null);
   assert.equal(actionNotice('chargement'), null);
+});
+
+test('actionNotice : préparation automatique → attendre (plus de bouton), sinon préparer', () => {
+  assert.equal(actionNotice('preparation_en_cours', { preparation: 'automatique' }), 'attendre');
+  assert.equal(actionNotice('preparation_en_cours', { preparation: 'manuelle' }), 'preparer');
+  assert.equal(actionNotice('preparation_en_cours', null), 'preparer');
+  assert.equal(actionNotice('pret', { preparation: 'automatique' }), 'demander');
+});
+
+test('libelleAttente : où en est la préparation automatique', () => {
+  assert.equal(libelleAttente(null), 'Documents en cours de préparation, prêts dans quelques minutes.');
+  assert.equal(libelleAttente({ documents: [{ statut: 'pret' }, { statut: 'a_preparer' }, { statut: 'en_cours' }] }),
+    'Documents en cours de préparation, prêts dans quelques minutes. 1 document sur 3 est prêt.');
+  assert.equal(libelleAttente({ documents: [{ statut: 'pret' }, { statut: 'pret' }, { statut: 'a_preparer' }] }),
+    'Documents en cours de préparation, prêts dans quelques minutes. 2 documents sur 3 sont prêts.');
+  assert.equal(libelleAttente({ documents: [{ statut: 'echec' }, { statut: 'a_preparer' }] }),
+    'Documents en cours de préparation, prêts dans quelques minutes. Un document n’a pas pu être lu.');
+});
+
+test('relectureAutomatique : on relit l’état toutes les 10 s seulement pendant une préparation automatique', () => {
+  assert.equal(relectureAutomatique({ raison: 'preparation_en_cours', preparation: 'automatique' }), 10000);
+  assert.equal(relectureAutomatique({ raison: 'preparation_en_cours', preparation: 'manuelle' }), false);
+  assert.equal(relectureAutomatique({ peutDemander: true, raison: null, preparation: 'automatique' }), false);
+  assert.equal(relectureAutomatique(null), false);
 });
 
 test('libellePrix', () => {
