@@ -36,6 +36,20 @@ export function ordreDesGardes({ moduleOuvert, droit, appareil, demande, client 
 }
 
 /**
+ * Code d'écran d'une erreur levée par `ia_credit_reserver` (via `reserverCredits`) : objet hors de l'organisation
+ * (`ia_objet_verifier`, P0002) ou membre inactif (42501 `not_authorized`). Une autre erreur n'est pas un refus : null,
+ * l'appelant la relève (500).
+ * @param {unknown} erreur
+ * @returns {'intervention_introuvable' | 'equipement_introuvable' | 'droit_requis' | null}
+ */
+export function codeRefusReservation(erreur) {
+  const e = /** @type {{ code?: unknown, message?: unknown } | null} */ (erreur && typeof erreur === 'object' ? erreur : null);
+  if (e?.code === 'P0002') return e.message === 'intervention_introuvable' ? 'intervention_introuvable' : 'equipement_introuvable';
+  if (e?.code === '42501' && e.message === 'not_authorized') return 'droit_requis';
+  return null;
+}
+
+/**
  * État de préparation de l'ensemble des documents d'un appareil. Un document en échec est écarté (l'écran le dit) ;
  * parmi les autres : un document à préparer (ou de statut inconnu) prime, puis un document en cours ; sinon tout est prêt.
  * Aucun document : `a_preparer`. Tous en échec : `echec`.

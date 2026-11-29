@@ -334,3 +334,16 @@ test('issueFichierAbsent : copie absente d’un document relevé → échec de l
   assert.equal(issueFichierAbsent('commun'), 'echec_appel');
   assert.equal(issueFichierAbsent('organisation'), 'echec_definitif');
 });
+
+import { codeRefusReservation } from '../../supabase/functions/ia-notice/gardes.js';
+
+test('codeRefusReservation : P0002 / 42501 de ia_credit_reserver traduits, le reste relevé (500)', () => {
+  assert.equal(codeRefusReservation({ code: 'P0002', message: 'intervention_introuvable' }), 'intervention_introuvable');
+  assert.equal(codeRefusReservation({ code: 'P0002', message: 'equipement_introuvable' }), 'equipement_introuvable');
+  assert.equal(codeRefusReservation({ code: 'P0002', message: 'modele_introuvable' }), 'equipement_introuvable');
+  assert.equal(codeRefusReservation({ code: '42501', message: 'not_authorized' }), 'droit_requis');
+  assert.equal(codeRefusReservation({ code: '42501', message: 'permission denied for function x' }), null);
+  assert.equal(codeRefusReservation({ code: '22023', message: 'parametres_invalides' }), null);
+  assert.equal(codeRefusReservation(new Error('fetch failed')), null);
+  assert.equal(codeRefusReservation(null), null);
+});

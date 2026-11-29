@@ -35,7 +35,7 @@ import {
 } from "../_shared/ia.ts";
 import {
   COLONNES_NOMENCLATURE, MAX_TOKENS_TRANSCRIPTION, OCTETS_MAX, PAGES_PAR_LOT, PLAFOND_CARACTERES, SYSTEM_TRANSCRIPTION,
-  assemblerDocuments, consigneTranscription, creditsMaxPreparation, creditsMaxQuestion, decisionApresEchec, documentTropLourd,
+  assemblerDocuments, codeRefusReservation, consigneTranscription, creditsMaxPreparation, creditsMaxQuestion, decisionApresEchec, documentTropLourd,
   documentsUtilisables, empreinteManuelle, empreinteReleve, essaisSansTexte, etatPreparation, gardesAppareil, issueDuLot, lireTranscription,
   issueFichierAbsent, ordreDesGardes, pagesRestantes, reponseAGarder, statutDocument, stockageIntrouvable,
 } from "./gardes.js";
@@ -437,10 +437,18 @@ Deno.serve(async (req) => {
       const objet = { equipment_id: eq.id, equipment_model_id: eq.equipment_model_id };
       let reservation: string | null = null;
       if (id.portee === "organisation") {
-        const r = await reserverCredits(admin, {
-          orgId, userId, usage: "preparation_document", settings, objet,
-          creditsMax: creditsMaxPreparation(lot.length, MAX_TOKENS_TRANSCRIPTION),
-        });
+        let r;
+        try {
+          r = await reserverCredits(admin, {
+            orgId, userId, usage: "preparation_document", settings, objet,
+            creditsMax: creditsMaxPreparation(lot.length, MAX_TOKENS_TRANSCRIPTION),
+          });
+        } catch (e) {
+          // Objet hors de l'org ou membre inactif : un refus, pas une panne (le bail expire, rien n'est marqué).
+          const code = codeRefusReservation(e);
+          if (code) return refus(code);
+          throw e;
+        }
         if (!r.ok) return refus("credits_epuises", { solde: r.solde });
         reservation = r.id;
       }
@@ -547,10 +555,8 @@ Deno.serve(async (req) => {
         objet: { equipment_id: eq.id, equipment_model_id: modeleId, intervention_id: interventionId },
       });
     } catch (e) {
-      if (codeDe(e) === "P0002") {
-        return refus(messageDe(e) === "intervention_introuvable" ? "intervention_introuvable" : "equipement_introuvable");
-      }
-      if (codeDe(e) === "42501" && messageDe(e) === "not_authorized") return refus("droit_requis");
+      const code = codeRefusReservation(e);
+      if (code) return refus(code);
       throw e;
     }
     if (!reservation.ok) return refus("credits_epuises", { solde: reservation.solde });

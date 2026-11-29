@@ -161,11 +161,21 @@ Deno.serve(async (req) => {
       const surCredits = moduleActif((org?.settings as Record<string, unknown> | null) ?? {}, "ia_service");
       let reservation: string | null = null;
       if (surCredits) {
-        const r = await reserverCredits(admin, {
-          orgId, userId: auth.userId, usage: "recherche_web", creditsMax: USAGES.recherche_web.estimation,
-          settings: (org?.settings as Record<string, unknown> | null) ?? {},
-          objet: { equipment_id: equipmentId, intervention_id: interventionId },
-        });
+        let r;
+        try {
+          r = await reserverCredits(admin, {
+            orgId, userId: auth.userId, usage: "recherche_web", creditsMax: USAGES.recherche_web.estimation,
+            settings: (org?.settings as Record<string, unknown> | null) ?? {},
+            objet: { equipment_id: equipmentId, intervention_id: interventionId },
+          });
+        } catch (e) {
+          // Équipement ou intervention hors de l'org (P0002), membre inactif (42501 not_authorized) : un refus, pas une
+          // panne — mêmes codes qu'à l'ouverture de la ligne ci-dessous.
+          const code = (e as { code?: string })?.code;
+          if (code === "P0002") return refus("equipement_introuvable");
+          if (code === "42501" && (e as { message?: string })?.message === "not_authorized") return refus("droit_requis");
+          throw e;
+        }
         if (!r.ok) return refus("credits_epuises");
         reservation = r.id;
       } else {
