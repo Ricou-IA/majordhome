@@ -134,26 +134,34 @@ export const PAGES_PAR_LOT = 4;
 export const MAX_TOKENS_TRANSCRIPTION = 8000;
 
 /**
- * Que faire d'un lot quand l'appel au modèle a échoué ? `abandonner_pages` : le modèle a refusé, ou l'API a refusé la
- * requête elle-même (400, 413, 422, non passager) — relancer referait le même refus, facturé : les pages DU LOT sont
- * notées vides et comptées, les autres lots continuent (voir `issueDuLot`). `reessayer_plus_tard` : panne passagère
- * (réseau, délai, 408, 429, 5xx), clé absente (statut null) ou 401 / 403 (configuration) — rien n'est marqué, le bail
- * expire.
- * @param {{ transitoire: boolean, refus?: boolean, statut: number | null }} echec
- * @returns {'abandonner_pages' | 'reessayer_plus_tard'}
+ * Que faire d'un lot quand l'appel au modèle a échoué ?
+ * - `abandonner_pages` : le modèle a refusé, ou l'API a refusé le CONTENU de la requête (413 trop grand, 422) —
+ *   relancer referait le même refus, facturé : les pages DU LOT sont notées vides et comptées, les autres lots
+ *   continuent (voir `issueDuLot`).
+ * - `compter_essai` : délai dépassé sans aucun texte reçu, ou 400. Un 400 peut venir d'une erreur de CONFIGURATION
+ *   (forme d'un bloc, paramètre refusé par le modèle) qui touche tous les documents de toutes les organisations :
+ *   abandonner tout de suite figerait des pages vides pour toujours. Il compte donc comme un essai raté, sur le même
+ *   compteur que les délais (`essaisSansTexte`, abandon au `ESSAIS_SANS_TEXTE_MAX`ᵉ essai consécutif du même lot).
+ * - `reessayer_plus_tard` : panne passagère (réseau, délai avec du texte, 408, 429, 5xx), clé absente (statut null)
+ *   ou 401 / 403 / 404 (configuration) — rien n'est marqué, le bail expire.
+ * @param {{ transitoire: boolean, refus?: boolean, delaiSansTexte?: boolean, statut: number | null }} echec
+ * @returns {'abandonner_pages' | 'compter_essai' | 'reessayer_plus_tard'}
  */
-export function decisionApresEchec({ transitoire, refus, statut }) {
-  if (transitoire) return 'reessayer_plus_tard';
+export function decisionApresEchec({ transitoire, refus, delaiSansTexte, statut }) {
   if (refus === true) return 'abandonner_pages';
-  return statut === 400 || statut === 413 || statut === 422 ? 'abandonner_pages' : 'reessayer_plus_tard';
+  if (delaiSansTexte === true) return 'compter_essai';
+  if (transitoire) return 'reessayer_plus_tard';
+  if (statut === 413 || statut === 422) return 'abandonner_pages';
+  if (statut === 400) return 'compter_essai';
+  return 'reessayer_plus_tard';
 }
 
 /** Essais consécutifs sans aucun texte reçu (délai) sur un même lot au-delà desquels le lot est abandonné. */
 export const ESSAIS_SANS_TEXTE_MAX = 3;
 
 /**
- * Compteur des appels abandonnés par délai sans AUCUN texte reçu, gardé dans `qualite` (`essais_sans_texte`,
- * `lot_essai` = première page du lot). Même lot qu'avant : +1 ; autre lot : 1. Au `ESSAIS_SANS_TEXTE_MAX`ᵉ essai, le lot
+ * Compteur des essais ratés d'un lot — délai sans AUCUN texte reçu, ou requête refusée en 400 (voir
+ * `decisionApresEchec`) —, gardé dans `qualite` (`essais_sans_texte`, `lot_essai` = première page du lot). Même lot qu'avant : +1 ; autre lot : 1. Au `ESSAIS_SANS_TEXTE_MAX`ᵉ essai, le lot
  * est traité comme un refus non passager (ses pages abandonnées). Un lot qui rend du texte remet le compteur à 0.
  * @param {{ essais_sans_texte?: unknown, lot_essai?: unknown } | null | undefined} qualitePrecedente
  * @param {number[]} lot

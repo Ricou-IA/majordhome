@@ -185,11 +185,29 @@ test("reponseAGarder : la ligne de nomenclature ne garde que les colonnes autori
 
 // ── Correctif round 1 ─────────────────────────────────────────────────────────────────────────────────────────
 
-test('decisionApresEchec : refus du modèle ou requête refusée → pages abandonnées ; le reste → réessayer', () => {
+test('decisionApresEchec : refus du modèle, 413, 422 → pages abandonnées ; délai sans texte, 400 → essai compté ; le reste → réessayer', () => {
   assert.equal(decisionApresEchec({ transitoire: false, refus: true, statut: null }), 'abandonner_pages');
-  for (const statut of [400, 413, 422]) assert.equal(decisionApresEchec({ transitoire: false, refus: false, statut }), 'abandonner_pages', String(statut));
+  for (const statut of [413, 422]) assert.equal(decisionApresEchec({ transitoire: false, refus: false, statut }), 'abandonner_pages', String(statut));
+  // 400 : peut-être une erreur de configuration commune à tous les documents → jamais un abandon d'emblée
+  assert.equal(decisionApresEchec({ transitoire: false, refus: false, statut: 400 }), 'compter_essai');
+  assert.equal(decisionApresEchec({ transitoire: true, refus: false, delaiSansTexte: true, statut: null }), 'compter_essai');
   for (const statut of [401, 403, 404, null]) assert.equal(decisionApresEchec({ transitoire: false, refus: false, statut }), 'reessayer_plus_tard', String(statut));
   for (const statut of [408, 429, 500, 529, null]) assert.equal(decisionApresEchec({ transitoire: true, refus: false, statut }), 'reessayer_plus_tard', String(statut));
+  // délai AVEC du texte reçu (sans garderPartiel) : passager, pas un essai raté
+  assert.equal(decisionApresEchec({ transitoire: true, refus: false, delaiSansTexte: false, statut: null }), 'reessayer_plus_tard');
+});
+
+test('decisionApresEchec + essaisSansTexte : trois 400 consécutifs sur le même lot → abandon au 3e', () => {
+  let qualite = null;
+  const lot = [3, 4];
+  const issues = [];
+  for (let i = 0; i < 3; i++) {
+    assert.equal(decisionApresEchec({ transitoire: false, refus: false, statut: 400 }), 'compter_essai');
+    const c = essaisSansTexte(qualite, lot);
+    issues.push(c.abandonner);
+    qualite = { essais_sans_texte: c.essais, lot_essai: c.lotEssai };
+  }
+  assert.deepEqual(issues, [false, false, true]);
 });
 
 test('lireTranscription : séparateurs décorés en Markdown, casse indifférente', () => {

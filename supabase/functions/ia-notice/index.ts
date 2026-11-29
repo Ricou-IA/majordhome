@@ -451,12 +451,15 @@ Deno.serve(async (req) => {
         ],
       });
       if (!appel.ok) {
-        const codeErreur = appel.refus ? "refus_modele" : appel.delaiSansTexte ? "delai_sans_texte" : "ia_indisponible";
+        const codeErreur = appel.refus ? "refus_modele" : appel.delaiSansTexte ? "delai_sans_texte"
+          : appel.statut === 400 ? "requete_refusee" : "ia_indisponible";
         if (reservation) await annulerCredits(admin, reservation, modele, appel.dureeMs, codeErreur, appel.usage);
         await journaliserCommun(appel.usage, appel.dureeMs, codeErreur);
-        // Refus non passager : seules les pages DU LOT sont abandonnées, les autres lots continuent.
-        if (decisionApresEchec(appel) === "abandonner_pages") return await terminerLot(pagesVides(lot), lot.length, "document_refuse", codeErreur);
-        if (appel.delaiSansTexte) {
+        const decision = decisionApresEchec(appel);
+        // Refus du contenu (modèle, 413, 422) : seules les pages DU LOT sont abandonnées, les autres lots continuent.
+        if (decision === "abandonner_pages") return await terminerLot(pagesVides(lot), lot.length, "document_refuse", codeErreur);
+        // Délai sans texte ou 400 (peut-être une erreur de configuration commune) : un essai raté de plus, abandon au 3ᵉ.
+        if (decision === "compter_essai") {
           const compte = essaisSansTexte(qualiteAvant, lot);
           if (compte.abandonner) return await terminerLot(pagesVides(lot), lot.length, "document_refuse", codeErreur);
           const e = await avancer([], "en_cours", {
