@@ -39,11 +39,13 @@ export async function reserverCredits(admin: SupabaseClient, opts: {
 }
 
 /** Détails d'un appel pour le journal (ia_usages) : jamais le texte envoyé ni la réponse. */
-export function detailsAppel(modele: string, usage: Jetons | null, dureeMs: number, codeErreur?: string | null) {
+export function detailsAppel(
+  modele: string, usage: Jetons | null, dureeMs: number, codeErreur?: string | null, fournisseur = "anthropic",
+) {
   const cout = usage ? coutUsd(modele, usage) : null;
   return {
     cout_usd: cout,
-    fournisseur: "anthropic",
+    fournisseur,
     modele,
     jetons: usage
       ? {
@@ -62,7 +64,7 @@ export function detailsAppel(modele: string, usage: Jetons | null, dureeMs: numb
  * Déjà réglée : { ok: false, code: 'deja_reglee' } rendu sans erreur. Une erreur de la RPC est levée.
  */
 export async function reglerCredits(admin: SupabaseClient, id: string, opts: {
-  modele: string; usage: Jetons | null; dureeMs: number; codeErreur?: string | null;
+  modele: string; usage: Jetons | null; dureeMs: number; codeErreur?: string | null; fournisseur?: string;
 }): Promise<{ ok: boolean; statut?: string; credits_reels?: number | null; code?: string }> {
   let credits: number | null = null;
   if (!opts.codeErreur) {
@@ -71,7 +73,7 @@ export async function reglerCredits(admin: SupabaseClient, id: string, opts: {
     credits = cout == null ? CREDITS_RESERVE_ENTIERE : creditsDepuisCout(cout);
   }
   const { data, error } = await admin.rpc("ia_credit_regler", {
-    p_id: id, p_credits_reels: credits, p_details: detailsAppel(opts.modele, opts.usage, opts.dureeMs, opts.codeErreur),
+    p_id: id, p_credits_reels: credits, p_details: detailsAppel(opts.modele, opts.usage, opts.dureeMs, opts.codeErreur, opts.fournisseur),
   });
   if (error) throw error;
   return (data ?? { ok: false }) as { ok: boolean };
@@ -80,9 +82,10 @@ export async function reglerCredits(admin: SupabaseClient, id: string, opts: {
 /** Annule une réservation sans jamais masquer l'erreur d'origine (un échec d'annulation est seulement journalisé). */
 export async function annulerCredits(
   admin: SupabaseClient, id: string, modele: string, dureeMs: number, codeErreur: string, usage: Jetons | null = null,
+  fournisseur = "anthropic",
 ) {
   try {
-    await reglerCredits(admin, id, { modele, usage, dureeMs, codeErreur });
+    await reglerCredits(admin, id, { modele, usage, dureeMs, codeErreur, fournisseur });
   } catch (e) {
     const code = (e as { code?: string })?.code ?? "inconnu";
     console.error(`[ia] annulation de la réservation ${id} impossible (code ${code}) : elle expirera dans 15 minutes`);

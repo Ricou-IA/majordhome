@@ -19,7 +19,7 @@
 //
 // Crédits IA (module `ia_service` ouvert pour l'org) : `lancer` réserve USAGES.recherche_web.estimation crédits à la place
 // du plafond journalier, lie la réservation à la ligne (ia_usage_id) ; la clôture (suivre ou cron) règle au coût réel du
-// relais (usage.cost_usd) ou annule en échec. Sans le module : plafond journalier, comportement inchangé.
+// relais (jetons × tarif de USAGES.recherche_web.modele) ou annule en échec. Sans le module : plafond journalier, comportement inchangé.
 //
 // Secrets / env : MDH_HERMES_URL, MDH_HERMES_KEY, ASSISTANT_PIECES_DAILY_LIMIT (défaut 10),
 // ASSISTANT_PIECES_PLAQUE (`on` = la photo de la plaque est envoyée par lien signé 15 min ; sinon jamais).
@@ -182,7 +182,7 @@ Deno.serve(async (req) => {
       const debutLancement = performance.now();
       const rendre = async (code: string) => {
         if (reservation) {
-          await annulerCredits(admin, reservation, USAGES.recherche_web.modele ?? "", performance.now() - debutLancement, code);
+          await annulerCredits(admin, reservation, USAGES.recherche_web.modele ?? "", performance.now() - debutLancement, code, null, "hermes");
         }
       };
       try {
@@ -278,7 +278,13 @@ Deno.serve(async (req) => {
       let ligne = await lire();
       if (!ligne) return refus("recherche_introuvable");
       if (ligne.statut === "en_cours") {
-        await suivreRecherche(admin, { id: ligne.id, run_id: ligne.run_id, created_at: ligne.created_at });
+        try {
+          await suivreRecherche(admin, { id: ligne.id, run_id: ligne.run_id, created_at: ligne.created_at });
+        } catch (e) {
+          // Règlement ou lecture du lien en échec : la ligne reste en_cours (le cron réessaie) ; l'écran la reçoit telle quelle.
+          const code = e && typeof e === "object" && typeof (e as { code?: unknown }).code === "string" ? (e as { code: string }).code : "inconnu";
+          console.error(`[assistant-pieces] suivi impossible pour la recherche ${ligne.id} (code ${code})`);
+        }
         ligne = await lire();
         if (!ligne) return refus("recherche_introuvable");
       }

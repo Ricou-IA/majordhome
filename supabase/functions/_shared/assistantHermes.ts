@@ -90,7 +90,7 @@ async function regler(
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   try {
     await reglerCredits(admin, idUsage, {
-      modele: USAGES.recherche_web.modele ?? "", dureeMs: opts.dureeMs, codeErreur: opts.codeErreur ?? null,
+      modele: USAGES.recherche_web.modele ?? "", dureeMs: opts.dureeMs, codeErreur: opts.codeErreur ?? null, fournisseur: "hermes",
       usage: u && (n(u.input_tokens) > 0 || n(u.output_tokens) > 0)
         ? { input_tokens: n(u.input_tokens), output_tokens: n(u.output_tokens) } : null,
     });
