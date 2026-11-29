@@ -49,6 +49,7 @@ BEGIN
   SELECT d.id INTO v_commun FROM majordhome.rag_documents d
     WHERE d.couche = 'commune' AND d.empreinte = 'etag:abc123' AND d.org_id IS NULL AND d.statut = 'en_attente'
       AND d.priorite = 0 AND d.origine = 'releve' AND d.apporte_par_org = v_mayer AND d.titre = 'Notice assert';
+  -- (un document relevé garde son libellé : il vient du site du fabricant)
   IF v_commun IS NULL THEN RAISE EXCEPTION '(a) document commun attendu pour la notice relevée'; END IF;
   IF NOT EXISTS (SELECT 1 FROM majordhome.rag_sources s WHERE s.source_id = v_d1 AND s.rag_document_id = v_commun AND s.org_id = v_mayer) THEN
     RAISE EXCEPTION '(a) source attendue';
@@ -67,11 +68,15 @@ BEGIN
     WHERE d.couche = 'entreprise' AND d.org_id = v_mayer AND d.client_id IS NULL AND d.empreinte = 'md5:bbb222';
   IF v_entreprise IS NULL THEN RAISE EXCEPTION '(b) document d''entreprise attendu'; END IF;
 
-  INSERT INTO majordhome.equipment_documents (org_id, document_type, file_name, storage_path, mime_type, scope, equipment_id)
-    VALUES (v_mayer, 'notice', 'notice-deposee.pdf', v_mayer || '/equipments/' || v_eq || '/notice-deposee.pdf', 'application/pdf', 'appareil', v_eq) RETURNING id INTO v_d4;
+  INSERT INTO majordhome.equipment_documents (org_id, brand, model, document_type, label, file_name, storage_path, mime_type, scope, equipment_id)
+    VALUES (v_mayer, 'ASSERT', 'Modèle 9', 'notice', 'Notice de M. DUPONT', 'notice DUPONT.pdf', v_mayer || '/equipments/' || v_eq || '/notice-deposee.pdf', 'application/pdf', 'appareil', v_eq) RETURNING id INTO v_d4;
   SELECT d.id INTO v_depot FROM majordhome.rag_documents d
     WHERE d.couche = 'commune' AND d.org_id IS NULL AND d.client_id IS NULL AND d.empreinte = 'md5:ccc333' AND d.priorite = 1 AND d.origine = 'depot';
   IF v_depot IS NULL THEN RAISE EXCEPTION '(b) une notice déposée pour un appareil va en couche commune, priorité 1'; END IF;
+  -- titre d'un dépôt commun : type + marque + modèle, jamais le libellé ni le nom de fichier saisis
+  IF (SELECT titre FROM majordhome.rag_documents WHERE id = v_depot) <> 'Notice ASSERT Modèle 9' THEN
+    RAISE EXCEPTION '(b) titre d''un dépôt commun : %', (SELECT titre FROM majordhome.rag_documents WHERE id = v_depot);
+  END IF;
 
   -- pas un PDF : rien ; objet introuvable : echec « objet_introuvable »
   INSERT INTO majordhome.equipment_documents (org_id, document_type, file_name, storage_path, mime_type, scope, equipment_id)
@@ -151,6 +156,20 @@ BEGIN
     END IF;
   END LOOP;
   IF has_table_privilege('authenticated', 'majordhome.rag_ingestion_runs', 'SELECT') THEN RAISE EXCEPTION '(e) journal lisible'; END IF;
+  IF has_table_privilege('authenticated', 'majordhome.rag_copies_a_purger', 'SELECT') OR has_table_privilege('anon', 'majordhome.rag_copies_a_purger', 'SELECT') THEN
+    RAISE EXCEPTION '(e) liste des copies à purger lisible';
+  END IF;
+  -- une ligne commune ne montre ni qui l'a apportée, ni son chemin d'origine, ni l'erreur, ni le coût
+  FOREACH f IN ARRAY ARRAY['apporte_par_org', 'source_path', 'source_bucket', 'erreur', 'cout_usd', 'empreinte', 'origine'] LOOP
+    IF has_column_privilege('authenticated', 'majordhome.rag_documents', f, 'SELECT') THEN
+      RAISE EXCEPTION '(e) colonne % de rag_documents lisible par authenticated', f;
+    END IF;
+  END LOOP;
+  IF NOT has_column_privilege('authenticated', 'majordhome.rag_documents', 'titre', 'SELECT') THEN RAISE EXCEPTION '(e) titre doit rester lisible'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'documents_communs_lecture'
+             AND ('anon' = ANY (roles) OR 'public' = ANY (roles))) THEN
+    RAISE EXCEPTION '(e) l''espace commun ne doit pas être lisible sans compte';
+  END IF;
 
   -- ── (f) prendre : bail, priorité, couches, échecs ───────────────────────────────────────────────────────
   IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_commun) THEN
@@ -243,6 +262,32 @@ BEGIN
     RAISE EXCEPTION '(d) un document de dossier part avec sa source';
   END IF;
 
+  -- ── (k) type corrigé : le document change de couche ; dépôt commun supprimé : il part, sa copie est à purger ──
+  UPDATE majordhome.rag_documents SET statut = 'pret', essais = 0, storage_path = 'md5_ccc333.pdf' WHERE id = v_depot;
+  UPDATE majordhome.equipment_documents SET document_type = 'autre' WHERE id = v_d4;
+  IF EXISTS (SELECT 1 FROM majordhome.rag_documents WHERE id = v_depot) THEN
+    RAISE EXCEPTION '(k) une notice déposée reclassée « autre » ne reste pas en couche commune';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_copies_a_purger WHERE storage_path = 'md5_ccc333.pdf') THEN
+    RAISE EXCEPTION '(k) la copie commune d''un document retiré doit être notée à purger';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d JOIN majordhome.rag_sources s ON s.rag_document_id = d.id
+                 WHERE s.source_id = v_d4 AND d.couche = 'dossier' AND d.client_id = v_client AND d.titre = 'Notice de M. DUPONT') THEN
+    RAISE EXCEPTION '(k) le document reclassé doit entrer dans le dossier du client';
+  END IF;
+  UPDATE majordhome.equipment_documents SET document_type = 'notice' WHERE id = v_d4;
+  SELECT d.id INTO v_depot FROM majordhome.rag_documents d JOIN majordhome.rag_sources s ON s.rag_document_id = d.id
+    WHERE s.source_id = v_d4 AND d.couche = 'commune';
+  IF v_depot IS NULL OR EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.couche = 'dossier' AND d.empreinte = 'md5:ccc333') THEN
+    RAISE EXCEPTION '(k) retour en « notice » : de nouveau commun, plus rien au dossier';
+  END IF;
+  IF public.rag_copies_purger(NULL, 10) IS DISTINCT FROM ARRAY['md5_ccc333.pdf'] THEN RAISE EXCEPTION '(k) liste des copies à purger attendue'; END IF;
+  IF cardinality(public.rag_copies_purger(ARRAY['md5_ccc333.pdf'], 10)) <> 0 THEN RAISE EXCEPTION '(k) copie confirmée supprimée : liste vide attendue'; END IF;
+  DELETE FROM majordhome.equipment_documents WHERE id = v_d4;
+  IF EXISTS (SELECT 1 FROM majordhome.rag_documents WHERE id = v_depot) THEN
+    RAISE EXCEPTION '(k) un document commun déposé à la main part avec sa dernière source';
+  END IF;
+
   -- ── (j) retrait de la couche commune ; journal ─────────────────────────────────────────────────────────
   IF public.rag_document_retirer_commun(v_commun) IS DISTINCT FROM 'etag_abc123.pdf' THEN
     RAISE EXCEPTION '(j) retrait commun : chemin de la copie attendu';
@@ -262,6 +307,7 @@ BEGIN
     'public.rag_passages_ecrire(uuid, uuid, integer, jsonb, boolean)',
     'public.rag_document_terminer(uuid, uuid, text, integer, text, numeric, text, integer, text)',
     'public.rag_document_prioriser(uuid, uuid[])', 'public.rag_document_retirer_commun(uuid)',
+    'public.rag_copies_purger(text[], integer)', 'majordhome.rag_detacher_source(text, uuid)',
     'public.rag_ingestion_noter(timestamp with time zone, integer, integer, jsonb)',
     'majordhome.rag_enfiler_equipment_document(majordhome.equipment_documents, integer)'] LOOP
     IF has_function_privilege('anon', f, 'EXECUTE') OR has_function_privilege('authenticated', f, 'EXECUTE') THEN
@@ -274,10 +320,11 @@ BEGIN
   END IF;
 
   -- ── Nettoyage ──────────────────────────────────────────────────────────────────────────────────────────
-  DELETE FROM majordhome.equipment_documents WHERE id IN (v_d3, v_d4, v_d5, v_d6);
-  DELETE FROM majordhome.rag_documents WHERE id IN (v_depot, v_entreprise) OR empreinte LIKE 'chemin:%absente.pdf';
+  DELETE FROM majordhome.equipment_documents WHERE id IN (v_d3, v_d5, v_d6);
+  DELETE FROM majordhome.rag_documents WHERE id = v_entreprise OR empreinte LIKE 'chemin:%absente.pdf';
+  DELETE FROM majordhome.rag_copies_a_purger WHERE storage_path IN ('md5_ccc333.pdf', 'etag_abc123.pdf');
   DELETE FROM majordhome.equipment_models WHERE id IN (v_modele, v_modele_autre);
   DELETE FROM storage.objects WHERE bucket_id = 'product-documents' AND name LIKE v_mayer || '/equip%' AND metadata->>'eTag' IN ('"AAA111"', '"bbb222"', '"ccc333"');
   DELETE FROM majordhome.rag_ingestion_runs WHERE detail = '{"x":1}'::jsonb;
-  RAISE NOTICE 'assert-rag-documents : OK (a)-(j)';
+  RAISE NOTICE 'assert-rag-documents : OK (a)-(k)';
 END $$;

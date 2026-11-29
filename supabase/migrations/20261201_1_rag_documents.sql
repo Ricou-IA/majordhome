@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS majordhome.rag_documents (
   CONSTRAINT rag_documents_personnel_auteur CHECK (couche <> 'personnel' OR created_by IS NOT NULL)
 );
 COMMENT ON TABLE majordhome.rag_documents IS 'Outil Documents (RAG) : un document indexé dans une couche, et sa place dans la file d''ingestion. commune = org_id NULL (bien de la plateforme) ; dossier = client_id. Écrite par les déclencheurs de mise en file et les RPC rag_* (service_role) seulement.';
-COMMENT ON COLUMN majordhome.rag_documents.empreinte IS 'Clé de contenu, celle de document_textes : etag:<etag> pour un fichier relevé (…/equipment-models/site/doc-<etag>.pdf), md5:<eTag de l''objet Storage> sinon. Un même PDF apporté deux fois n''est indexé qu''une fois par couche.';
+COMMENT ON COLUMN majordhome.rag_documents.empreinte IS 'Clé de contenu, et clé du texte dans document_textes (portée commun) : etag:<etag> pour un fichier relevé (…/equipment-models/site/doc-<etag>.pdf, même clé que l''edge ia-notice) ; md5:<eTag de l''objet Storage> sinon (clé nouvelle : les textes etag-org: de portée organisation d''ia-notice ne sont pas repris). Un même PDF apporté deux fois n''est indexé qu''une fois par couche.';
 COMMENT ON COLUMN majordhome.rag_documents.source_path IS 'Fichier d''origine (compartiment source_bucket), celui de la première entreprise qui l''a apporté.';
 COMMENT ON COLUMN majordhome.rag_documents.storage_path IS 'Couche commune : copie dans le compartiment documents-communs, posée par l''ingestion ; c''est elle que l''on cite et ouvre.';
 COMMENT ON COLUMN majordhome.rag_documents.priorite IS '0 = en file sans traitement automatique (stock, relevé en masse) ; ≥ 1 = traité par le cron. Ouvrir la fenêtre d''un appareil la relève.';
@@ -134,6 +134,13 @@ CREATE TABLE IF NOT EXISTS majordhome.rag_ingestion_runs (
 );
 COMMENT ON TABLE majordhome.rag_ingestion_runs IS 'Outil Documents : une ligne par passage de l''edge documents-ingestion (écrite par rag_ingestion_noter, service_role).';
 
+-- Copies de l'espace commun à supprimer du stockage (document commun retiré) : l'ingestion les purge à chaque passage.
+CREATE TABLE IF NOT EXISTS majordhome.rag_copies_a_purger (
+  storage_path text PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE majordhome.rag_copies_a_purger IS 'Outil Documents : copies du compartiment documents-communs dont le document a été retiré ; supprimées du stockage par l''edge documents-ingestion (rag_copies_purger).';
+
 -- ---------------------------------------------------------------------------------------------------------------
 -- 5. Accès en lecture (RLS). Gardes en positif ; `anon` n'a rien.
 -- ---------------------------------------------------------------------------------------------------------------
@@ -168,7 +175,13 @@ DROP POLICY IF EXISTS rag_documents_select ON majordhome.rag_documents;
 CREATE POLICY rag_documents_select ON majordhome.rag_documents FOR SELECT
   USING ((majordhome.rag_peut_lire(couche, org_id, created_by)) IS TRUE);
 REVOKE ALL ON majordhome.rag_documents FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON majordhome.rag_documents TO authenticated, service_role;
+-- Lecture PAR COLONNE : une ligne commune est visible de toutes les entreprises, elle ne montre ni qui l'a apportée
+-- (apporte_par_org), ni son chemin d'origine (source_path porte l'identifiant d'une entreprise, parfois d'un
+-- équipement), ni l'erreur, ni le coût. Ne jamais réémettre un GRANT SELECT de table entière à authenticated.
+GRANT SELECT (id, couche, org_id, client_id, created_by, titre, document_type, marque, storage_path, statut,
+              generation_active, nb_passages, created_at)
+  ON majordhome.rag_documents TO authenticated;
+GRANT SELECT ON majordhome.rag_documents TO service_role;
 
 ALTER TABLE majordhome.rag_passages ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rag_passages_select ON majordhome.rag_passages;
@@ -187,6 +200,10 @@ GRANT SELECT ON majordhome.rag_sources TO authenticated, service_role;
 ALTER TABLE majordhome.rag_ingestion_runs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON majordhome.rag_ingestion_runs FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON majordhome.rag_ingestion_runs TO service_role;
+
+ALTER TABLE majordhome.rag_copies_a_purger ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON majordhome.rag_copies_a_purger FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON majordhome.rag_copies_a_purger TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 6. Mise en file d'un document d'appareil. Rend l'id du document indexé, ou NULL s'il n'est pas indexable
@@ -207,6 +224,7 @@ DECLARE
   v_origine text;
   v_statut text := 'en_attente';
   v_erreur text;
+  v_titre text;
   v_id uuid;
 BEGIN
   IF p_doc.id IS NULL OR p_doc.org_id IS NULL OR p_doc.storage_path IS NULL THEN
@@ -242,7 +260,7 @@ BEGIN
   IF v_etag IS NOT NULL THEN
     v_empreinte := 'etag:' || lower(v_etag);
   ELSE
-    SELECT lower(btrim(replace(o.metadata->>'eTag', '"', ''))) INTO v_etag
+    SELECT lower(btrim(replace(regexp_replace(btrim(o.metadata->>'eTag'), '^W/', '', 'i'), '"', ''))) INTO v_etag
     FROM storage.objects o
     WHERE o.bucket_id = 'product-documents' AND o.name = p_doc.storage_path
     LIMIT 1;
@@ -255,14 +273,28 @@ BEGIN
     END IF;
   END IF;
 
+  -- Titre. Un document commun déposé à la main est visible de toutes les entreprises : son titre est bâti du type,
+  -- de la marque et du modèle, jamais du libellé ni du nom de fichier saisis (ils peuvent nommer un client).
+  IF v_couche = 'commune' AND v_origine = 'depot' THEN
+    SELECT btrim(concat_ws(' ',
+             CASE p_doc.document_type WHEN 'notice' THEN 'Notice' WHEN 'fiche_technique' THEN 'Fiche technique'
+                                      WHEN 'procedure' THEN 'Procédure' ELSE 'Vue éclatée' END,
+             NULLIF(btrim(COALESCE(p_doc.brand, e.brand)), ''), NULLIF(btrim(COALESCE(p_doc.model, e.model)), '')))
+      INTO v_titre
+    FROM (SELECT 1) un
+    LEFT JOIN majordhome.equipments e ON e.id = p_doc.equipment_id;
+  ELSE
+    v_titre := COALESCE(NULLIF(btrim(p_doc.label), ''), NULLIF(btrim(p_doc.file_name), ''), 'Document');
+  END IF;
+
   INSERT INTO majordhome.rag_documents AS d
     (couche, org_id, client_id, origine, apporte_par_org, empreinte, source_path, titre, document_type, marque,
      statut, erreur, essais, termine_at, priorite)
   VALUES
     (v_couche,
      CASE WHEN v_couche = 'commune' THEN NULL ELSE p_doc.org_id END,
-     v_client, v_origine, p_doc.org_id, v_empreinte, p_doc.storage_path,
-     COALESCE(NULLIF(btrim(p_doc.label), ''), NULLIF(btrim(p_doc.file_name), ''), 'Document'),
+     v_client, v_origine, p_doc.org_id, left(v_empreinte, 700), p_doc.storage_path,
+     left(COALESCE(NULLIF(v_titre, ''), 'Document'), 300),
      p_doc.document_type, NULLIF(btrim(p_doc.brand), ''),
      v_statut, v_erreur, CASE WHEN v_statut = 'echec' THEN 1 ELSE 0 END,
      CASE WHEN v_statut = 'echec' THEN now() ELSE NULL END,
@@ -300,25 +332,48 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION majordhome.rag_sur_equipment_document() FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION majordhome.rag_retrait_equipment_document()
-RETURNS trigger
+-- Détache une ligne d'origine de son document indexé. Le document part avec sa dernière source s'il est d'entreprise
+-- ou de dossier, ou s'il est commun mais apporté par une entreprise (dépôt à la main, document du web) : celui qui
+-- l'a déposé l'a retiré, et un document mal classé ne doit pas rester partagé. Un document commun RELEVÉ chez un
+-- fabricant reste (public, partagé ; un relevé supprime puis recrée ses lignes). La copie de l'espace commun d'un
+-- document supprimé est notée pour être purgée du stockage.
+CREATE OR REPLACE FUNCTION majordhome.rag_detacher_source(p_source_type text, p_source_id uuid)
+RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = majordhome, public
 AS $$
 DECLARE
   v_doc uuid;
+  v_copie text;
+BEGIN
+  DELETE FROM majordhome.rag_sources s
+  WHERE s.source_type = p_source_type AND s.source_id = p_source_id
+  RETURNING s.rag_document_id INTO v_doc;
+  IF v_doc IS NULL THEN
+    RETURN;
+  END IF;
+  DELETE FROM majordhome.rag_documents d
+  WHERE d.id = v_doc
+    AND (d.couche IN ('entreprise', 'dossier') OR (d.couche = 'commune' AND d.origine IN ('depot', 'web')))
+    AND NOT EXISTS (SELECT 1 FROM majordhome.rag_sources s WHERE s.rag_document_id = d.id)
+  RETURNING d.storage_path INTO v_copie;
+  IF v_copie IS NOT NULL THEN
+    INSERT INTO majordhome.rag_copies_a_purger (storage_path) VALUES (v_copie) ON CONFLICT DO NOTHING;
+  END IF;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION majordhome.rag_detacher_source(text, uuid) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION majordhome.rag_retrait_equipment_document()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, public
+AS $$
 BEGIN
   BEGIN
-    DELETE FROM majordhome.rag_sources s
-    WHERE s.source_type = 'equipment_document' AND s.source_id = OLD.id
-    RETURNING s.rag_document_id INTO v_doc;
-    -- Un document d'entreprise ou de dossier part avec sa dernière source ; un document commun reste (partagé).
-    IF v_doc IS NOT NULL THEN
-      DELETE FROM majordhome.rag_documents d
-      WHERE d.id = v_doc AND d.couche IN ('entreprise', 'dossier')
-        AND NOT EXISTS (SELECT 1 FROM majordhome.rag_sources s WHERE s.rag_document_id = d.id);
-    END IF;
+    PERFORM majordhome.rag_detacher_source('equipment_document', OLD.id);
   EXCEPTION WHEN OTHERS THEN
     RAISE WARNING 'rag_retrait_equipment_document % : %', OLD.id, SQLERRM;
   END;
@@ -326,6 +381,26 @@ BEGIN
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION majordhome.rag_retrait_equipment_document() FROM PUBLIC, anon, authenticated;
+
+-- Le type d'un document est corrigé (« notice » → « autre ») : il change de couche. La ligne est détachée puis remise
+-- en file selon son nouveau type — un document de client classé « notice » par erreur ne reste pas partagé.
+CREATE OR REPLACE FUNCTION majordhome.rag_maj_equipment_document()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, public
+AS $$
+BEGIN
+  BEGIN
+    PERFORM majordhome.rag_detacher_source('equipment_document', OLD.id);
+    PERFORM majordhome.rag_enfiler_equipment_document(NEW);
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'rag_maj_equipment_document % : %', NEW.id, SQLERRM;
+  END;
+  RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION majordhome.rag_maj_equipment_document() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS trg_rag_sur_equipment_document ON majordhome.equipment_documents;
 CREATE TRIGGER trg_rag_sur_equipment_document
@@ -335,6 +410,11 @@ DROP TRIGGER IF EXISTS trg_rag_retrait_equipment_document ON majordhome.equipmen
 CREATE TRIGGER trg_rag_retrait_equipment_document
   AFTER DELETE ON majordhome.equipment_documents
   FOR EACH ROW EXECUTE FUNCTION majordhome.rag_retrait_equipment_document();
+DROP TRIGGER IF EXISTS trg_rag_maj_equipment_document ON majordhome.equipment_documents;
+CREATE TRIGGER trg_rag_maj_equipment_document
+  AFTER UPDATE OF document_type ON majordhome.equipment_documents
+  FOR EACH ROW WHEN (OLD.document_type IS DISTINCT FROM NEW.document_type)
+  EXECUTE FUNCTION majordhome.rag_maj_equipment_document();
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 7. RPC de l'ingestion (service_role seul)
@@ -354,6 +434,11 @@ BEGIN
     SELECT d.* FROM majordhome.equipment_documents d
     WHERE NOT EXISTS (SELECT 1 FROM majordhome.rag_sources s WHERE s.source_type = 'equipment_document' AND s.source_id = d.id)
       AND (lower(d.storage_path) LIKE '%.pdf' OR d.mime_type = 'application/pdf')
+      -- un document de dossier sans client retrouvé ne se met pas en file : il ne doit pas occuper la limite
+      AND (d.document_type IN ('notice', 'fiche_technique', 'procedure', 'vue_eclatee') OR d.scope <> 'appareil'
+           OR EXISTS (SELECT 1 FROM majordhome.equipments e
+                      JOIN majordhome.clients c ON c.project_id = e.project_id AND c.org_id = d.org_id
+                      WHERE e.id = d.equipment_id))
     ORDER BY d.created_at
     LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 200), 5000))
   LOOP
@@ -566,11 +651,42 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'document_introuvable' USING ERRCODE = 'P0002';
   END IF;
+  IF v_chemin IS NOT NULL THEN
+    INSERT INTO majordhome.rag_copies_a_purger (storage_path) VALUES (v_chemin) ON CONFLICT DO NOTHING;
+  END IF;
   RETURN v_chemin;
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.rag_document_retirer_commun(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_document_retirer_commun(uuid) TO service_role;
+
+-- 7.6 bis Copies à purger du stockage : l'edge lit la liste, supprime les objets, puis confirme ceux qu'elle a supprimés.
+CREATE OR REPLACE FUNCTION public.rag_copies_purger(p_supprimees text[] DEFAULT NULL, p_limite int DEFAULT 50)
+RETURNS text[]
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, public
+AS $$
+DECLARE
+  v_reste text[];
+BEGIN
+  IF p_supprimees IS NOT NULL AND cardinality(p_supprimees) > 0 THEN
+    -- Une copie qu'un document vivant cite encore (même contenu redéposé entre-temps) n'aurait pas dû partir :
+    -- l'appelant ne confirme que ce que cette fonction lui a rendu.
+    DELETE FROM majordhome.rag_copies_a_purger c WHERE c.storage_path = ANY (p_supprimees);
+  END IF;
+  SELECT COALESCE(array_agg(x.storage_path), ARRAY[]::text[]) INTO v_reste
+  FROM (SELECT c.storage_path FROM majordhome.rag_copies_a_purger c
+        WHERE NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.couche = 'commune' AND d.storage_path = c.storage_path)
+        ORDER BY c.created_at LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 50), 500))) x;
+  -- Les copies de nouveau citées par un document sont retirées de la liste sans être supprimées.
+  DELETE FROM majordhome.rag_copies_a_purger c
+  WHERE EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.couche = 'commune' AND d.storage_path = c.storage_path);
+  RETURN v_reste;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.rag_copies_purger(text[], int) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.rag_copies_purger(text[], int) TO service_role;
 
 -- 7.7 Journal d'un passage de l'ingestion.
 CREATE OR REPLACE FUNCTION public.rag_ingestion_noter(p_debut timestamptz, p_traites int, p_erreurs int, p_detail jsonb DEFAULT NULL)
@@ -605,6 +721,10 @@ DECLARE
   v_doc majordhome.equipment_documents%ROWTYPE;
 BEGIN
   FOR v_doc IN SELECT * FROM majordhome.equipment_documents ORDER BY created_at LOOP
-    PERFORM majordhome.rag_enfiler_equipment_document(v_doc, 0);
+    BEGIN
+      PERFORM majordhome.rag_enfiler_equipment_document(v_doc, 0);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'mise en file du stock, document % : %', v_doc.id, SQLERRM; -- repris par rag_rattraper_sources
+    END;
   END LOOP;
 END $$;
