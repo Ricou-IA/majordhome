@@ -46,6 +46,12 @@ export type ParametresPreparation = {
   /** Préfixe des lignes de journal : « ia-notice », « documents-ingestion ». */
   journal: string;
   credits: CreditsPreparation | null;
+  /**
+   * Une lecture par l'image peut-elle encore commencer ? (tâche de fond : un appel au modèle peut durer 2 minutes,
+   * l'edge est coupée avant.) Faux : le bail est rendu et l'appel répond `refus('budget')`, rien n'est payé.
+   * Absent : toujours permis (ia-notice, un lot par appel de l'écran).
+   */
+  peutLireParImage?: () => boolean;
   /** Journal IA d'un appel payé par la plateforme (texte commun). Ne lève jamais. */
   journaliserCommun: (modele: string, usage: Jetons | null, dureeMs: number, codeErreur: string | null) => Promise<void>;
 };
@@ -193,6 +199,12 @@ export async function preparerUnLot(admin: SupabaseClient, p: ParametresPreparat
     return await terminerLot(pagesVides(restantes), restantes.length, "pdf_illisible", "extraction_impossible");
   }
   const consigne = consigneTranscription(lot);
+
+  if (p.peutLireParImage && !p.peutLireParImage()) {
+    const { error: errLib } = await admin.rpc("document_texte_liberer", { p_id: texteId, p_jeton: jeton });
+    if (errLib) console.error(`[${p.journal}] bail non rendu pour ${texteId} (code ${errLib.code ?? "inconnu"})`);
+    return refus("budget");
+  }
 
   // Le texte déjà lu est écrit avant l'appel : il renouvelle le bail (3 minutes) pour la durée de l'appel.
   const eAvant = await avancer(pagesTexte, "en_cours", {

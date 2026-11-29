@@ -27,8 +27,13 @@ import { extraireTermes, requeteMots } from "../_shared/documents/motsCles.js";
 import { DECOUPAGE, MODELE_VECTEURS_ACTIF } from "../_shared/documents/reglages.js";
 import { ErreurVecteurs, vectoriser } from "../_shared/documents/vecteurs.ts";
 
-/** Aucune étape n'est commencée au-delà : un appel au modèle dure ~15 s (120 s au pire), l'edge est coupée à 150 s. */
+/** Aucune étape sans modèle n'est commencée au-delà (l'edge est coupée à 150 s). */
 const BUDGET_MS = 90_000;
+/**
+ * Aucune lecture par l'image n'est commencée au-delà : l'appel au modèle peut durer 120 s (DELAI_IA_MS) et l'edge est
+ * coupée à 150 s. Un lot coupé en plein appel serait payé sans être écrit ni journalisé, puis refait.
+ */
+const BUDGET_LECTURE_MS = 25_000;
 const BUCKET_COMMUN = "documents-communs";
 const LOTS_PAR_DOCUMENT_MAX = 60;
 const VECTEURS_PAR_ECRITURE = 50;
@@ -55,11 +60,14 @@ function secretValide(req: Request, noms: string[]): Response | null {
   return refus ?? jsonResponse({ error: "secret non configuré" }, 500);
 }
 
-/** Org pour lire les textes communs et journaliser : celle qui a apporté le document, sinon la première venue. */
-async function orgDe(admin: SupabaseClient, doc: Pris): Promise<string | null> {
-  if (doc.apporte_par_org) return doc.apporte_par_org;
-  const { data } = await admin.schema("core").from("organizations").select("id").order("created_at", { ascending: true }).limit(1).maybeSingle();
-  return (data as { id?: string } | null)?.id ?? null;
+/**
+ * La copie commune existe-t-elle encore ? (true / false / null = stockage indisponible.) Une copie peut avoir été
+ * purgée par un passage concurrent : on la refait plutôt que d'échouer sur un chemin mort.
+ */
+async function copiePresente(admin: SupabaseClient, chemin: string): Promise<boolean | null> {
+  const { data, error } = await admin.storage.from(BUCKET_COMMUN).info(chemin);
+  if (data && !error) return true;
+  return stockageIntrouvable(error) ? false : null;
 }
 
 async function telecharger(admin: SupabaseClient, bucket: string, chemin: string): Promise<Uint8Array> {
@@ -70,7 +78,9 @@ async function telecharger(admin: SupabaseClient, bucket: string, chemin: string
 }
 
 /** Un document, de bout en bout ou jusqu'au budget. Ne lève que sur une erreur de base inattendue. */
-async function traiterDocument(admin: SupabaseClient, doc: Pris, tempsRestant: () => number): Promise<{ issue: Issue; raison?: string }> {
+async function traiterDocument(
+  admin: SupabaseClient, doc: Pris, tempsRestant: () => number, tempsLecture: () => number,
+): Promise<{ issue: Issue; raison?: string }> {
   let cout = 0;
   const terminer = async (statut: "en_cours" | "en_attente" | "pret" | "echec", extra: { erreur?: string; chemin?: string | null } = {}) => {
     const { error } = await admin.rpc("rag_document_terminer", {
@@ -79,19 +89,32 @@ async function traiterDocument(admin: SupabaseClient, doc: Pris, tempsRestant: (
       p_decoupage_version: statut === "pret" ? DECOUPAGE.version : null,
       p_vecteurs_modele: statut === "pret" ? MODELE_VECTEURS_ACTIF.cle : null,
     });
-    cout = 0; // le coût est cumulé en base à chaque appel
     if (error) throw error;
+    cout = 0; // le coût est cumulé en base à chaque appel réussi
   };
   const echec = async (raison: string): Promise<{ issue: Issue; raison: string }> => { await terminer("echec", { erreur: raison }); return { issue: "echec", raison }; };
-  const rendre = async (raison: string): Promise<{ issue: Issue; raison: string }> => { await terminer("en_attente"); return { issue: "rendu", raison }; };
+  // La raison d'un rendu est notée en base (colonne erreur) : « budget » = suite normale, toute autre = panne
+  // passagère, comptée et repoussée (rag_document_terminer).
+  const rendre = async (raison: string): Promise<{ issue: Issue; raison: string }> => { await terminer("en_attente", { erreur: raison }); return { issue: "rendu", raison }; };
 
   try {
     if (etapeSuivante({ couche: doc.couche, copieCommune: true, texte: "absent" }) === "ignorer") return await rendre("couche_non_traitee");
-    const org = await orgDe(admin, doc);
+    // Org de lecture des textes et du journal : celle qui a apporté le document (jamais une org prise au hasard,
+    // core.organizations est partagée avec d'autres applications).
+    const org = doc.apporte_par_org;
     if (!org) return await echec("sans_organisation");
 
     // ── Copie dans l'espace commun (une fois) : c'est elle qu'on lit, qu'on cite et qu'on ouvre.
     let copie = doc.storage_path;
+    if (copie) {
+      const presente = await copiePresente(admin, copie);
+      if (presente === null) return await rendre("stockage_indisponible");
+      if (presente === false) {
+        console.error(`[documents-ingestion] ${doc.id} : copie commune disparue, refaite`);
+        await terminer("en_cours", { chemin: "" });
+        copie = null;
+      }
+    }
     if (!copie) {
       const chemin = cheminCopieCommune(doc.empreinte);
       if (!chemin) return await echec("empreinte_invalide");
@@ -118,6 +141,7 @@ async function traiterDocument(admin: SupabaseClient, doc: Pris, tempsRestant: (
       const r = await preparerUnLot(admin, {
         empreinte: doc.empreinte, portee: "commun", orgLecture: org, orgTexte: null,
         bucket: BUCKET_COMMUN, storagePath: copie, documentId: doc.id, journal: "documents-ingestion", credits: null,
+        peutLireParImage: () => tempsLecture() > 0,
         journaliserCommun: async (modele, usage, dureeMs, codeErreur) => {
           const details = detailsAppel(modele, usage, dureeMs, codeErreur);
           cout += details.cout_usd ?? 0;
@@ -127,6 +151,11 @@ async function traiterDocument(admin: SupabaseClient, doc: Pris, tempsRestant: (
       });
       if (r.issue === "refus") return await rendre(r.code);
       if (r.statut === "pret") break;
+      // « echec » sans ligne en échec = la copie vient de disparaître : on la refera au passage suivant.
+      if (r.statut === "echec" && (await copiePresente(admin, copie)) === false) {
+        await terminer("en_cours", { chemin: "" });
+        return await rendre("copie_disparue");
+      }
       if (r.statut === "echec") return await echec("texte_illisible");
       // « en cours » sans avancement chiffré : un autre processus prépare ce texte (bail). On repassera.
       if (r.statut === "en_cours" && r.pagesFaites === null) return await rendre("texte_occupe");
@@ -176,10 +205,12 @@ async function traiterDocument(admin: SupabaseClient, doc: Pris, tempsRestant: (
     }
     const avecVecteur = lignes.map((l, i) => ({ passage_id: l.id, embedding: calcul.vecteurs[i] }));
     for (const lot of enLots(avecVecteur, VECTEURS_PAR_ECRITURE)) {
-      const { error } = await admin.rpc("rag_vecteurs_ecrire", {
+      const { data: ecrits, error } = await admin.rpc("rag_vecteurs_ecrire", {
         p_document_id: doc.id, p_jeton: doc.jeton, p_modele: MODELE_VECTEURS_ACTIF.cle, p_dimension: MODELE_VECTEURS_ACTIF.dimension, p_lignes: lot,
       });
       if (error) throw error;
+      // Un passage sans vecteur ne sortirait jamais par la recherche vectorielle : le document n'est pas dit « prêt ».
+      if (Number(ecrits) !== lot.length) return await rendre("vecteurs_incomplets");
     }
 
     await terminer("pret", { chemin: copie });
@@ -194,6 +225,7 @@ async function traiterDocument(admin: SupabaseClient, doc: Pris, tempsRestant: (
 async function actionTraiter(admin: SupabaseClient) {
   const debut = Date.now();
   const tempsRestant = () => BUDGET_MS - (Date.now() - debut);
+  const tempsLecture = () => BUDGET_LECTURE_MS - (Date.now() - debut);
   const detail: Array<{ id: string; issue: string; raison?: string }> = [];
   let erreurs = 0;
 
@@ -215,11 +247,12 @@ async function actionTraiter(admin: SupabaseClient) {
     const doc = (Array.isArray(data) ? data[0] : null) as Pris | null;
     if (!doc) break;
     try {
-      const r = await traiterDocument(admin, doc, tempsRestant);
+      const r = await traiterDocument(admin, doc, tempsRestant, tempsLecture);
       detail.push({ id: doc.id, issue: r.issue, raison: r.raison });
       if (r.issue === "echec") erreurs += 1;
-      // Rendu à la file pour une raison passagère : inutile de le reprendre tout de suite dans ce passage.
-      if (r.issue === "rendu" && r.raison !== "budget") break;
+      // Un document rendu n'est pas repris dans ce passage (reprendre_apres) : la boucle passe au suivant, une panne
+      // sur un document ne bloque pas les autres. Garde-fou : au plus 30 documents vus par passage.
+      if (detail.length >= 30) break;
     } catch (e) {
       erreurs += 1;
       detail.push({ id: doc.id, issue: "erreur", raison: codeDe(e) ?? "inattendue" });

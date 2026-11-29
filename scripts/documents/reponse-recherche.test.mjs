@@ -64,7 +64,7 @@ test('mettreEnForme : la forme rendue à l’assistant, classée par score', () 
 });
 
 test('codes de refus : chacun a son message', () => {
-  for (const code of ['question_requise', 'question_trop_longue', 'couches_invalides', 'nombre_invalide', 'identifiant_invalide', 'non_autorise', 'module_ferme', 'recherche_indisponible']) {
+  for (const code of ['question_requise', 'question_trop_longue', 'couches_invalides', 'nombre_invalide', 'identifiant_invalide', 'non_autorise', 'donnee_client', 'module_ferme', 'recherche_indisponible']) {
     assert.ok(typeof CODES_RECHERCHE[code] === 'string' && CODES_RECHERCHE[code].length > 5, code);
   }
 });

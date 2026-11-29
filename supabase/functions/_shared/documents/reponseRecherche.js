@@ -17,6 +17,7 @@ export const CODES_RECHERCHE = Object.freeze({
   nombre_invalide: `Le nombre de résultats doit être compris entre 1 et ${NOMBRE_MAX}.`,
   identifiant_invalide: 'Un identifiant de la demande n’est pas valide.',
   non_autorise: 'Vous n’avez pas accès à ces documents.',
+  donnee_client: 'Décrivez ce que vous cherchez, sans nommer le client.',
   module_ferme: 'La recherche dans les documents n’est pas ouverte pour votre entreprise.',
   recherche_indisponible: 'La recherche dans les documents est indisponible pour le moment.',
 });

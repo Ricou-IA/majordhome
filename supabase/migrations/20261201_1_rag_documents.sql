@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS majordhome.rag_documents (
   bail_jusqu_a timestamptz NULL,
   bail_jeton uuid NULL,
   termine_at timestamptz NULL,
+  rendus int NOT NULL DEFAULT 0,
+  reprendre_apres timestamptz NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT rag_documents_commune_sans_org CHECK ((couche = 'commune') = (org_id IS NULL)),
@@ -67,6 +69,8 @@ COMMENT ON COLUMN majordhome.rag_documents.empreinte IS 'Clé de contenu, et cl�
 COMMENT ON COLUMN majordhome.rag_documents.source_path IS 'Fichier d''origine (compartiment source_bucket), celui de la première entreprise qui l''a apporté.';
 COMMENT ON COLUMN majordhome.rag_documents.storage_path IS 'Couche commune : copie dans le compartiment documents-communs, posée par l''ingestion ; c''est elle que l''on cite et ouvre.';
 COMMENT ON COLUMN majordhome.rag_documents.priorite IS '0 = en file sans traitement automatique (stock, relevé en masse) ; ≥ 1 = traité par le cron. Ouvrir la fenêtre d''un appareil la relève.';
+COMMENT ON COLUMN majordhome.rag_documents.rendus IS 'Nombre de fois où le document a été rendu à la file pour une panne passagère depuis son dernier succès : au 12ᵉ, il passe en échec (jamais « en préparation » sans fin, sans que personne le voie).';
+COMMENT ON COLUMN majordhome.rag_documents.reprendre_apres IS 'Le document n''est pas repris avant cette heure : une panne qui dure ne bloque pas la tête de la file, les autres documents passent.';
 COMMENT ON COLUMN majordhome.rag_documents.generation_active IS 'Seuls les passages de cette génération sont cherchés ; une ré-indexation écrit generation_en_cours puis bascule en une transaction.';
 
 CREATE UNIQUE INDEX IF NOT EXISTS rag_documents_contenu_uidx ON majordhome.rag_documents
@@ -154,7 +158,11 @@ AS $$
   SELECT CASE
     WHEN auth.uid() IS NULL THEN false
     WHEN p_couche = 'commune' THEN
-      EXISTS (SELECT 1 FROM core.organization_members om WHERE om.user_id = auth.uid() AND om.status = 'active')
+      -- membre actif d'une entreprise DE MAJORD'HOME : core.organization_members est partagée avec les autres
+      -- applications de l'instance, dont les utilisateurs n'ont rien à lire ici
+      EXISTS (SELECT 1 FROM core.organization_members om
+              JOIN majordhome.organizations mo ON mo.core_org_id = om.org_id
+              WHERE om.user_id = auth.uid() AND om.status = 'active')
     WHEN p_couche = 'entreprise' THEN
       EXISTS (SELECT 1 FROM core.organization_members om
               WHERE om.user_id = auth.uid() AND om.status = 'active' AND om.org_id = p_org_id)
@@ -166,7 +174,7 @@ AS $$
     ELSE false
   END;
 $$;
-COMMENT ON FUNCTION majordhome.rag_peut_lire(text, uuid, uuid) IS 'Outil Documents : l''utilisateur connecté peut-il lire cette couche ? commune = membre actif d''une entreprise ; entreprise = membre actif de l''org ; dossier = membre actif de l''org qui voit les clients (role_can clients.view) ; personnel = son auteur. Seule définition, lue par les règles d''accès et par la recherche.';
+COMMENT ON FUNCTION majordhome.rag_peut_lire(text, uuid, uuid) IS 'Outil Documents : l''utilisateur connecté peut-il lire cette couche ? commune = membre actif d''une entreprise de Majord''home ; entreprise = membre actif de l''org ; dossier = membre actif de l''org qui voit les clients (role_can clients.view) ; personnel = son auteur. Seule définition, lue par les règles d''accès et par la recherche.';
 REVOKE EXECUTE ON FUNCTION majordhome.rag_peut_lire(text, uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION majordhome.rag_peut_lire(text, uuid, uuid) TO authenticated, service_role;
 
@@ -471,6 +479,7 @@ BEGIN
     FROM majordhome.rag_documents d
     WHERE d.couche = ANY (p_couches)
       AND d.priorite >= COALESCE(p_priorite_min, 1)
+      AND (d.reprendre_apres IS NULL OR d.reprendre_apres <= now())
       AND (
         d.statut = 'en_attente'
         OR (d.statut = 'en_cours' AND COALESCE(d.bail_jusqu_a, '-infinity'::timestamptz) <= now())
@@ -547,8 +556,12 @@ REVOKE EXECUTE ON FUNCTION public.rag_passages_ecrire(uuid, uuid, int, jsonb, bo
 GRANT EXECUTE ON FUNCTION public.rag_passages_ecrire(uuid, uuid, int, jsonb, boolean) TO service_role;
 
 -- 7.4 Avancer ou terminer (porteur du jeton, bail non expiré).
---     en_cours   : prolonge le bail (étape longue), garde copie et coût ;
---     en_attente : rend le document à la file (panne passagère, budget de temps épuisé), progrès gardé ;
+--     en_cours   : prolonge le bail (étape longue), garde copie et coût ; p_storage_path = '' efface la copie notée
+--                  (copie disparue du stockage : elle sera refaite) ;
+--     en_attente : rend le document à la file, progrès gardé. p_erreur NULL ou 'budget' = suite normale (temps du
+--                  passage épuisé) : repris au passage suivant. Autre raison = panne passagère : la raison est notée
+--                  dans `erreur`, la reprise est repoussée (5 min × nombre de rendus, 60 min au plus) pour ne pas
+--                  bloquer la tête de la file, et au 12ᵉ rendu le document passe en échec ;
 --     pret       : bascule la génération active et supprime les autres passages, en une transaction ;
 --     echec      : échec définitif de cet essai (repris après 24 h, 3 essais au plus) ; la génération active reste.
 CREATE OR REPLACE FUNCTION public.rag_document_terminer(
@@ -586,22 +599,30 @@ BEGIN
         erreur = NULL, essais = 0, termine_at = now(), bail_jusqu_a = NULL, bail_jeton = NULL,
         cout_usd = d.cout_usd + COALESCE(p_cout_usd, 0), storage_path = COALESCE(p_storage_path, d.storage_path),
         decoupage_version = COALESCE(p_decoupage_version, d.decoupage_version),
-        vecteurs_modele = COALESCE(p_vecteurs_modele, d.vecteurs_modele), updated_at = now()
+        vecteurs_modele = COALESCE(p_vecteurs_modele, d.vecteurs_modele), rendus = 0, reprendre_apres = NULL, updated_at = now()
     WHERE d.id = p_document_id;
-  ELSIF p_statut = 'echec' THEN
+  ELSIF p_statut = 'echec' OR (p_statut = 'en_attente' AND COALESCE(p_erreur, 'budget') <> 'budget' AND v_doc.rendus >= 11) THEN
     DELETE FROM majordhome.rag_passages p
     WHERE p.document_id = p_document_id AND p.generation = v_doc.generation_en_cours AND p.generation <> v_doc.generation_active;
     UPDATE majordhome.rag_documents d
     SET statut = 'echec', erreur = left(COALESCE(p_erreur, 'erreur'), 300), essais = d.essais + 1, termine_at = now(),
-        generation_en_cours = NULL, bail_jusqu_a = NULL, bail_jeton = NULL,
-        cout_usd = d.cout_usd + COALESCE(p_cout_usd, 0), storage_path = COALESCE(p_storage_path, d.storage_path), updated_at = now()
+        generation_en_cours = NULL, bail_jusqu_a = NULL, bail_jeton = NULL, rendus = 0, reprendre_apres = NULL,
+        cout_usd = d.cout_usd + COALESCE(p_cout_usd, 0), storage_path = COALESCE(NULLIF(p_storage_path, ''), d.storage_path), updated_at = now()
+    WHERE d.id = p_document_id;
+  ELSIF p_statut = 'en_attente' THEN
+    UPDATE majordhome.rag_documents d
+    SET statut = 'en_attente', bail_jusqu_a = NULL, bail_jeton = NULL,
+        erreur = CASE WHEN COALESCE(p_erreur, 'budget') = 'budget' THEN d.erreur ELSE left(p_erreur, 300) END,
+        rendus = CASE WHEN COALESCE(p_erreur, 'budget') = 'budget' THEN d.rendus ELSE d.rendus + 1 END,
+        reprendre_apres = CASE WHEN COALESCE(p_erreur, 'budget') = 'budget' THEN now() + interval '20 seconds'
+                               ELSE now() + LEAST((d.rendus + 1) * 5, 60) * interval '1 minute' END,
+        cout_usd = d.cout_usd + COALESCE(p_cout_usd, 0), storage_path = COALESCE(NULLIF(p_storage_path, ''), d.storage_path), updated_at = now()
     WHERE d.id = p_document_id;
   ELSE
     UPDATE majordhome.rag_documents d
-    SET statut = p_statut,
-        bail_jusqu_a = CASE WHEN p_statut = 'en_cours' THEN now() + interval '3 minutes' ELSE NULL END,
-        bail_jeton = CASE WHEN p_statut = 'en_cours' THEN d.bail_jeton ELSE NULL END,
-        cout_usd = d.cout_usd + COALESCE(p_cout_usd, 0), storage_path = COALESCE(p_storage_path, d.storage_path), updated_at = now()
+    SET statut = 'en_cours', bail_jusqu_a = now() + interval '3 minutes',
+        cout_usd = d.cout_usd + COALESCE(p_cout_usd, 0),
+        storage_path = CASE WHEN p_storage_path = '' THEN NULL ELSE COALESCE(p_storage_path, d.storage_path) END, updated_at = now()
     WHERE d.id = p_document_id;
   END IF;
 END;
@@ -716,8 +737,7 @@ ON CONFLICT (id) DO NOTHING;
 
 DROP POLICY IF EXISTS documents_communs_lecture ON storage.objects;
 CREATE POLICY documents_communs_lecture ON storage.objects FOR SELECT TO authenticated
-  USING (bucket_id = 'documents-communs'
-         AND EXISTS (SELECT 1 FROM core.organization_members om WHERE om.user_id = auth.uid() AND om.status = 'active'));
+  USING (bucket_id = 'documents-communs' AND (majordhome.rag_peut_lire('commune', NULL, NULL)) IS TRUE);
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 9. Mise en file du stock existant, sans traitement : priorité 0 (le cron ne prend que la priorité ≥ 1).

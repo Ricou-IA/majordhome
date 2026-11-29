@@ -97,6 +97,7 @@ SELECT cron.schedule('documents-ingestion', '* * * * *', $$
       body := '{"action":"traiter"}'::jsonb, timeout_milliseconds := 140000)
     WHERE EXISTS (SELECT 1 FROM majordhome.rag_documents d
                   WHERE d.couche = 'commune' AND d.priorite >= 1
+                    AND (d.reprendre_apres IS NULL OR d.reprendre_apres <= now())
                     AND (d.statut = 'en_attente'
                          OR (d.statut = 'en_cours' AND COALESCE(d.bail_jusqu_a, '-infinity'::timestamptz) <= now())
                          OR (d.statut = 'echec' AND d.essais < 3 AND COALESCE(d.termine_at, '-infinity'::timestamptz) < now() - interval '24 hours')))

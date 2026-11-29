@@ -14,10 +14,14 @@
 // des passages) et la requête par mots (reprise d'Arpet), puis met la réponse en forme.
 // Service de vecteurs en panne : la recherche continue par les mots seuls (`par_mots_seulement`), jamais d'erreur.
 // Rien de la question n'est journalisé (ia_usages ne porte que le modèle, les jetons, le coût et la durée).
+// La question part chez le service de vecteurs : quand la recherche porte sur un client, elle est d'abord contrôlée
+// (controlerDemande, comme l'assistant pièces et la notice) — nom de famille, société, téléphone ou e-mail du client
+// refusés. Sans client nommé, rien ne permet ce contrôle : la question est celle d'un document de produit.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
 import { moduleActif } from "../_shared/modules.js";
+import { controlerDemande } from "../_shared/assistantPieces.js";
 import { extraireTermes, requeteMots } from "../_shared/documents/motsCles.js";
 import { poidsCoucheCommune } from "../_shared/documents/poidsCouche.js";
 import { MODELE_VECTEURS_ACTIF, RECHERCHE } from "../_shared/documents/reglages.js";
@@ -54,6 +58,18 @@ Deno.serve(async (req) => {
     const { data: org, error: errOrg } = await admin.schema("core").from("organizations").select("settings").eq("id", orgId).maybeSingle();
     if (errOrg) throw errOrg;
     if (moduleActif(((org?.settings as Record<string, unknown> | null) ?? {}), "ia_service") !== true) return refus("module_ferme");
+
+    // Recherche sur un client : il doit être de cette entreprise, et la question ne doit rien porter de lui.
+    if (p.clientId) {
+      const { data: c, error: errClient } = await admin.from("majordhome_clients")
+        .select("first_name, last_name, company_name, phone, phone_secondary, email").eq("id", p.clientId).eq("org_id", orgId).maybeSingle();
+      if (errClient) throw errClient;
+      if (!c) return refus("non_autorise");
+      const cl = c as { first_name: string | null; last_name: string | null; company_name: string | null; phone: string | null; phone_secondary: string | null; email: string | null };
+      if (controlerDemande(p.question, {
+        nom: cl.last_name, prenom: cl.first_name, societe: cl.company_name, telephone: cl.phone, telephone2: cl.phone_secondary, email: cl.email,
+      }) === "donnee_client") return refus("donnee_client");
+    }
 
     const termes: string[] = extraireTermes(p.question);
     const requete: string = requeteMots(termes);

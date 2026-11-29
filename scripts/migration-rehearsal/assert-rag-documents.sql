@@ -5,6 +5,7 @@ DO $$
 DECLARE
   v_mayer uuid := '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';
   v_autre uuid;
+  v_hors uuid;
   v_admin_mayer uuid;
   v_membre_autre uuid;
   v_eq uuid;
@@ -142,6 +143,24 @@ BEGIN
   IF v_n <> 3 THEN RAISE EXCEPTION '(e) un administrateur de Mayer voit ses trois couches (% vu)', v_n; END IF;
   RESET ROLE;
 
+  -- Membre d'une organisation d'une AUTRE application de l'instance (aucune ligne majordhome.organizations) :
+  -- la couche commune ne lui est pas ouverte. Sans une telle personne dans la photo, l'assertion est sautée, et dite.
+  SELECT om.user_id INTO v_hors FROM core.organization_members om
+    WHERE om.status = 'active'
+      AND NOT EXISTS (SELECT 1 FROM core.organization_members m2
+                      JOIN majordhome.organizations mo ON mo.core_org_id = m2.org_id
+                      WHERE m2.user_id = om.user_id AND m2.status = 'active') LIMIT 1;
+  IF v_hors IS NULL THEN
+    RAISE NOTICE '(e) aucun membre hors Majord''home dans la photo : assertion « couche commune fermée aux autres applications » sautée';
+  ELSE
+    PERFORM set_config('request.jwt.claim.sub', v_hors::text, true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_hors, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    SELECT count(*) INTO v_n FROM majordhome.rag_passages p WHERE p.document_id = v_commun;
+    IF v_n <> 0 THEN RAISE EXCEPTION '(e) un membre d''une autre application voit la couche commune (% vu)', v_n; END IF;
+    RESET ROLE;
+  END IF;
+
   PERFORM set_config('request.jwt.claim.sub', '', true);
   PERFORM set_config('request.jwt.claims', '', true);
   SET LOCAL ROLE authenticated;
@@ -235,6 +254,35 @@ BEGIN
   IF v_pris.id IS NULL THEN RAISE EXCEPTION '(g) échec de plus de 24 h : repris'; END IF;
   PERFORM public.rag_document_terminer(v_depot, v_pris.jeton, 'en_attente');
   IF (SELECT statut FROM majordhome.rag_documents WHERE id = v_depot) <> 'en_attente' THEN RAISE EXCEPTION '(g) rendu à la file attendu'; END IF;
+  -- rendu pour le budget : suite normale, ni raison ni compteur, repris 20 s plus tard (pas dans le même passage)
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_depot AND d.rendus = 0
+                 AND d.reprendre_apres BETWEEN now() AND now() + interval '30 seconds') THEN
+    RAISE EXCEPTION '(g) rendu « budget » : reprise 20 s plus tard, sans compter';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot) THEN
+    RAISE EXCEPTION '(g) un document rendu n''est pas repris avant son heure';
+  END IF;
+  -- panne passagère : raison notée, reprise repoussée de 5 min × rendus ; au 12ᵉ rendu, échec visible
+  UPDATE majordhome.rag_documents SET reprendre_apres = NULL WHERE id = v_depot;
+  SELECT * INTO v_pris FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot;
+  PERFORM public.rag_document_terminer(v_depot, v_pris.jeton, 'en_attente', NULL, 'vecteurs_indisponibles');
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_depot AND d.statut = 'en_attente' AND d.rendus = 1
+                 AND d.erreur = 'vecteurs_indisponibles' AND d.reprendre_apres > now() + interval '4 minutes') THEN
+    RAISE EXCEPTION '(g) panne passagère : raison, compteur et report attendus';
+  END IF;
+  UPDATE majordhome.rag_documents SET reprendre_apres = NULL, rendus = 11 WHERE id = v_depot;
+  SELECT * INTO v_pris FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot;
+  PERFORM public.rag_document_terminer(v_depot, v_pris.jeton, 'en_attente', NULL, 'vecteurs_indisponibles');
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_depot AND d.statut = 'echec' AND d.erreur = 'vecteurs_indisponibles' AND d.rendus = 0) THEN
+    RAISE EXCEPTION '(g) 12ᵉ rendu : le document passe en échec';
+  END IF;
+  -- copie disparue : p_storage_path = '' l'efface (elle sera refaite)
+  UPDATE majordhome.rag_documents SET statut = 'en_attente', essais = 0, termine_at = NULL, storage_path = 'md5_ccc333.pdf' WHERE id = v_depot;
+  SELECT * INTO v_pris FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot;
+  PERFORM public.rag_document_terminer(v_depot, v_pris.jeton, 'en_cours', NULL, NULL, NULL, '');
+  IF (SELECT storage_path FROM majordhome.rag_documents WHERE id = v_depot) IS NOT NULL THEN RAISE EXCEPTION '(g) copie notée non effacée'; END IF;
+  PERFORM public.rag_document_terminer(v_depot, v_pris.jeton, 'en_attente');
+  UPDATE majordhome.rag_documents SET reprendre_apres = NULL WHERE id = v_depot;
   UPDATE majordhome.rag_documents SET statut = 'echec', essais = 3, termine_at = now() - interval '25 hours' WHERE id = v_depot;
   IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot) THEN RAISE EXCEPTION '(g) 3 essais : plus de reprise'; END IF;
 
