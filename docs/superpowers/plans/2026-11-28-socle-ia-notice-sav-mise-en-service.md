@@ -18,6 +18,9 @@
   `ia-notice` déployées dans cet ordre (`--use-api`). Contrôle : appel sans jeton → 401 sur les quatre ; `ia-notice` et
   `assistant-pieces` démarrent et répondent depuis leur code (« org_id requis ») ; journaux : démarrages seuls, aucune
   erreur. À constater par Eric : les clés `ia` et `ia_service` dans la console Baikal.
+- Étape 8 : `main` poussé (`758c6acc`), déploiement Vercel de production `READY` en ~45 s, servi sur
+  `majordhome.vercel.app` (la route `settings/ia` est dans le paquet en ligne). Rien de visible tant que `ia_service`
+  est éteint.
 
 ## Ordre des gestes
 
