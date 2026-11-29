@@ -20,6 +20,7 @@ export const USAGES = Object.freeze({
   question_notice: { libelle: 'Question à la notice', estimation: 3, modele: 'claude-haiku-5-5' },
   recherche_web: { libelle: 'Recherche sur le web', estimation: 120, modele: 'claude-opus-4-8' },
   preparation_document: { libelle: 'Préparation d’un document', estimation: 0, modele: 'claude-sonnet-5-5' },
+  recherche_documents: { libelle: 'Recherche dans les documents', estimation: 0, modele: null },
 });
 
 /**
