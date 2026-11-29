@@ -58,6 +58,7 @@ const TABLES = [
   // planifie toute la condition, même sans modèle) — sans elle, aucun INSERT d'équipement ne se répète
   { schema: 'majordhome', table: 'equipment_models', columns: null, data: false },
   { schema: 'majordhome', table: 'equipments', columns: null },
+  { schema: 'majordhome', table: 'equipment_documents', columns: null, data: false }, // 20261201_1 : file du RAG (déclencheurs de mise en file sur les documents d'appareil)
   // contracts / interventions / leads : toutes les colonnes (DDL seul), les vues
   // majordhome_entretien_sav / majordhome_chantiers (20260922_1) en citent des dizaines.
   { schema: 'majordhome', table: 'contracts', columns: null, data: false },

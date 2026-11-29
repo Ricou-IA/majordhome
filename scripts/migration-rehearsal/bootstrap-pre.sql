@@ -81,8 +81,11 @@ CREATE TABLE IF NOT EXISTS storage.buckets (
   file_size_limit bigint, allowed_mime_types text[]
 );
 CREATE TABLE IF NOT EXISTS storage.objects (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text, name text, owner uuid, created_at timestamptz DEFAULT now()
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text, name text, owner uuid, created_at timestamptz DEFAULT now(),
+  metadata jsonb -- 20261201_1 : l'empreinte d'un document du RAG se lit dans metadata->>'eTag'
 );
+-- 20261201_1 : configuration de recherche plein texte sans accent du RAG (extension dans public, comme en prod)
+CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA public;
 CREATE OR REPLACE FUNCTION storage.foldername(name text) RETURNS text[]
 LANGUAGE sql IMMUTABLE AS $$ SELECT (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;

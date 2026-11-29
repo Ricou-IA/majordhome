@@ -1,0 +1,283 @@
+-- assert-rag-documents.sql — vérifie 20261201_1_rag_documents.sql.
+-- Mise en file par déclencheur (couche par nature du document, empreinte, dédoublonnage, priorité), retrait, accès
+-- par couche sous un autre membre, RPC de l'ingestion (bail, générations, échecs), droits. Fixtures supprimées.
+DO $$
+DECLARE
+  v_mayer uuid := '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';
+  v_autre uuid;
+  v_admin_mayer uuid;
+  v_membre_autre uuid;
+  v_eq uuid;
+  v_client uuid;
+  v_modele uuid;
+  v_modele_autre uuid;
+  v_d1 uuid; v_d2 uuid; v_d3 uuid; v_d4 uuid; v_d5 uuid; v_d6 uuid; v_d7 uuid; v_d8 uuid;
+  v_commun uuid; v_dossier uuid; v_entreprise uuid; v_depot uuid;
+  v_n int;
+  v_pris record;
+  v_jeton uuid;
+  v_gen int;
+  v_ok boolean;
+  f text;
+BEGIN
+  -- ── Fixtures ──────────────────────────────────────────────────────────────────────────────────────────────
+  SELECT o.id INTO v_autre FROM core.organizations o WHERE o.id <> v_mayer
+    AND EXISTS (SELECT 1 FROM core.organization_members om WHERE om.org_id = o.id AND om.status = 'active') LIMIT 1;
+  SELECT om.user_id INTO v_admin_mayer FROM core.organization_members om
+    WHERE om.org_id = v_mayer AND om.status = 'active' AND om.role = 'org_admin' LIMIT 1;
+  SELECT om.user_id INTO v_membre_autre FROM core.organization_members om
+    WHERE om.org_id = v_autre AND om.status = 'active'
+      AND NOT EXISTS (SELECT 1 FROM core.organization_members m2 WHERE m2.user_id = om.user_id AND m2.org_id = v_mayer) LIMIT 1;
+  SELECT e.id, c.id INTO v_eq, v_client FROM majordhome.equipments e
+    JOIN majordhome.clients c ON c.project_id = e.project_id AND c.org_id = v_mayer LIMIT 1;
+  IF v_autre IS NULL OR v_admin_mayer IS NULL OR v_membre_autre IS NULL OR v_eq IS NULL THEN
+    RAISE EXCEPTION 'fixtures : autre org %, admin %, membre autre %, équipement %', v_autre, v_admin_mayer, v_membre_autre, v_eq;
+  END IF;
+  INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name)
+    VALUES (v_mayer, 'ASSERT', 'assert', 'assert-rag-1', 'R1', 'r1', 'Modèle assert', 'Assert') RETURNING id INTO v_modele;
+  INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name)
+    VALUES (v_autre, 'ASSERT', 'assert', 'assert-rag-2', 'R1', 'r1', 'Modèle assert', 'Assert') RETURNING id INTO v_modele_autre;
+  INSERT INTO storage.objects (bucket_id, name, metadata) VALUES
+    ('product-documents', v_mayer || '/equipments/' || v_eq || '/plaque.pdf', '{"eTag":"\"AAA111\""}'),
+    ('product-documents', v_mayer || '/equipment-models/manuel/maison.pdf', '{"eTag":"\"bbb222\""}'),
+    ('product-documents', v_mayer || '/equipments/' || v_eq || '/notice-deposee.pdf', '{"eTag":"\"ccc333\""}');
+
+  -- ── (a) notice relevée → commune, empreinte etag, priorité 0, origine releve ─────────────────────────────
+  INSERT INTO majordhome.equipment_documents (org_id, brand, document_type, label, file_name, storage_path, mime_type, equipment_model_id, source, scope)
+    VALUES (v_mayer, 'ASSERT', 'notice', 'Notice assert', 'n.pdf', v_mayer || '/equipment-models/site/doc-ABC123.pdf', 'application/pdf', v_modele, '{"site":"x"}', 'modele')
+    RETURNING id INTO v_d1;
+  SELECT d.id INTO v_commun FROM majordhome.rag_documents d
+    WHERE d.couche = 'commune' AND d.empreinte = 'etag:abc123' AND d.org_id IS NULL AND d.statut = 'en_attente'
+      AND d.priorite = 0 AND d.origine = 'releve' AND d.apporte_par_org = v_mayer AND d.titre = 'Notice assert';
+  IF v_commun IS NULL THEN RAISE EXCEPTION '(a) document commun attendu pour la notice relevée'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_sources s WHERE s.source_id = v_d1 AND s.rag_document_id = v_commun AND s.org_id = v_mayer) THEN
+    RAISE EXCEPTION '(a) source attendue';
+  END IF;
+
+  -- ── (b) autre + appareil → dossier du client ; autre + modèle → entreprise ; notice déposée → commune, priorité 1
+  INSERT INTO majordhome.equipment_documents (org_id, document_type, file_name, storage_path, mime_type, scope, equipment_id)
+    VALUES (v_mayer, 'autre', 'plaque.pdf', v_mayer || '/equipments/' || v_eq || '/plaque.pdf', 'application/pdf', 'appareil', v_eq) RETURNING id INTO v_d2;
+  SELECT d.id INTO v_dossier FROM majordhome.rag_documents d
+    WHERE d.couche = 'dossier' AND d.client_id = v_client AND d.org_id = v_mayer AND d.empreinte = 'md5:aaa111' AND d.priorite = 1 AND d.origine = 'depot';
+  IF v_dossier IS NULL THEN RAISE EXCEPTION '(b) document de dossier attendu (client de l''équipement, empreinte md5)'; END IF;
+
+  INSERT INTO majordhome.equipment_documents (org_id, brand, brand_key, document_type, file_name, storage_path, mime_type, scope)
+    VALUES (v_mayer, 'ASSERT', 'assert', 'autre', 'maison.pdf', v_mayer || '/equipment-models/manuel/maison.pdf', 'application/pdf', 'marque') RETURNING id INTO v_d3;
+  SELECT d.id INTO v_entreprise FROM majordhome.rag_documents d
+    WHERE d.couche = 'entreprise' AND d.org_id = v_mayer AND d.client_id IS NULL AND d.empreinte = 'md5:bbb222';
+  IF v_entreprise IS NULL THEN RAISE EXCEPTION '(b) document d''entreprise attendu'; END IF;
+
+  INSERT INTO majordhome.equipment_documents (org_id, document_type, file_name, storage_path, mime_type, scope, equipment_id)
+    VALUES (v_mayer, 'notice', 'notice-deposee.pdf', v_mayer || '/equipments/' || v_eq || '/notice-deposee.pdf', 'application/pdf', 'appareil', v_eq) RETURNING id INTO v_d4;
+  SELECT d.id INTO v_depot FROM majordhome.rag_documents d
+    WHERE d.couche = 'commune' AND d.org_id IS NULL AND d.client_id IS NULL AND d.empreinte = 'md5:ccc333' AND d.priorite = 1 AND d.origine = 'depot';
+  IF v_depot IS NULL THEN RAISE EXCEPTION '(b) une notice déposée pour un appareil va en couche commune, priorité 1'; END IF;
+
+  -- pas un PDF : rien ; objet introuvable : echec « objet_introuvable »
+  INSERT INTO majordhome.equipment_documents (org_id, document_type, file_name, storage_path, mime_type, scope, equipment_id)
+    VALUES (v_mayer, 'autre', 'photo.jpg', v_mayer || '/equipments/' || v_eq || '/photo.jpg', 'image/jpeg', 'appareil', v_eq) RETURNING id INTO v_d5;
+  IF EXISTS (SELECT 1 FROM majordhome.rag_sources s WHERE s.source_id = v_d5) THEN RAISE EXCEPTION '(b) une image ne se met pas en file'; END IF;
+  INSERT INTO majordhome.equipment_documents (org_id, document_type, file_name, storage_path, mime_type, scope, equipment_id)
+    VALUES (v_mayer, 'notice', 'absente.pdf', v_mayer || '/equipments/' || v_eq || '/absente.pdf', 'application/pdf', 'appareil', v_eq) RETURNING id INTO v_d6;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d JOIN majordhome.rag_sources s ON s.rag_document_id = d.id
+                 WHERE s.source_id = v_d6 AND d.statut = 'echec' AND d.erreur = 'objet_introuvable' AND d.empreinte LIKE 'chemin:%') THEN
+    RAISE EXCEPTION '(b) objet introuvable : echec attendu';
+  END IF;
+
+  -- ── (c) même fichier, deux lignes et deux entreprises → un seul document, trois sources ─────────────────
+  INSERT INTO majordhome.equipment_documents (org_id, brand, document_type, label, file_name, storage_path, mime_type, equipment_model_id, source, scope)
+    VALUES (v_mayer, 'ASSERT', 'procedure', 'Autre libellé', 'n.pdf', v_mayer || '/equipment-models/site/doc-abc123.pdf', 'application/pdf', v_modele, '{"site":"x"}', 'modele')
+    RETURNING id INTO v_d7;
+  INSERT INTO majordhome.equipment_documents (org_id, brand, document_type, file_name, storage_path, mime_type, equipment_model_id, source, scope)
+    VALUES (v_autre, 'ASSERT', 'notice', 'n.pdf', v_autre || '/equipment-models/site/doc-abc123.pdf', 'application/pdf', v_modele_autre, '{"site":"x"}', 'modele')
+    RETURNING id INTO v_d8;
+  SELECT count(*) INTO v_n FROM majordhome.rag_documents d WHERE d.empreinte = 'etag:abc123';
+  IF v_n <> 1 THEN RAISE EXCEPTION '(c) un seul document attendu pour le même fichier, % trouvés', v_n; END IF;
+  SELECT count(*) INTO v_n FROM majordhome.rag_sources s WHERE s.rag_document_id = v_commun;
+  IF v_n <> 3 THEN RAISE EXCEPTION '(c) trois sources attendues, %', v_n; END IF;
+  IF (SELECT apporte_par_org FROM majordhome.rag_documents WHERE id = v_commun) IS DISTINCT FROM v_mayer THEN
+    RAISE EXCEPTION '(c) apporte_par_org ne change pas';
+  END IF;
+
+  -- ── (e) accès par couche (avant les retraits) ────────────────────────────────────────────────────────────
+  INSERT INTO majordhome.rag_passages (document_id, couche, org_id, client_id, generation, ordre, page_debut, page_fin, contenu, contenu_indexe)
+  VALUES (v_commun, 'commune', NULL, NULL, 0, 0, 1, 1, 'commun fêlée', '[Document : n] [Page 1]' || E'\n' || 'commun fêlée'),
+         (v_dossier, 'dossier', v_mayer, v_client, 0, 0, 1, 1, 'dossier', 'dossier'),
+         (v_entreprise, 'entreprise', v_mayer, NULL, 0, 0, 1, 1, 'entreprise', 'entreprise');
+  -- recherche sans accent : « felee » retrouve « fêlée »
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_passages p WHERE p.document_id = v_commun
+                 AND p.fts @@ websearch_to_tsquery('majordhome.rag_fr', '"felee"')) THEN
+    RAISE EXCEPTION '(e) la recherche par mots doit ignorer les accents';
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub', v_membre_autre::text, true); -- stub auth.uid() du harnais
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_membre_autre, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_n FROM majordhome.rag_passages p WHERE p.document_id IN (v_dossier, v_entreprise);
+  IF v_n <> 0 THEN RAISE EXCEPTION '(e) un membre d''une autre entreprise voit % passage(s) de Mayer', v_n; END IF;
+  SELECT count(*) INTO v_n FROM majordhome.rag_documents d WHERE d.id IN (v_dossier, v_entreprise);
+  IF v_n <> 0 THEN RAISE EXCEPTION '(e) un membre d''une autre entreprise voit % document(s) de Mayer', v_n; END IF;
+  SELECT count(*) INTO v_n FROM majordhome.rag_passages p WHERE p.document_id = v_commun;
+  IF v_n <> 1 THEN RAISE EXCEPTION '(e) la couche commune est visible de tout membre (% vu)', v_n; END IF;
+  SELECT count(*) INTO v_n FROM majordhome.rag_sources s WHERE s.org_id = v_mayer;
+  IF v_n <> 0 THEN RAISE EXCEPTION '(e) sources de Mayer visibles d''une autre entreprise'; END IF;
+  v_ok := false;
+  BEGIN
+    INSERT INTO majordhome.rag_passages (document_id, couche, generation, ordre, page_debut, page_fin, contenu, contenu_indexe)
+      VALUES (v_commun, 'commune', 0, 9, 1, 1, 'x', 'x');
+  EXCEPTION WHEN insufficient_privilege THEN v_ok := true;
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION '(e) authenticated ne doit pas écrire de passage'; END IF;
+  RESET ROLE;
+
+  PERFORM set_config('request.jwt.claim.sub', v_admin_mayer::text, true); -- stub auth.uid() du harnais
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_admin_mayer, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_n FROM majordhome.rag_passages p WHERE p.document_id IN (v_commun, v_dossier, v_entreprise);
+  IF v_n <> 3 THEN RAISE EXCEPTION '(e) un administrateur de Mayer voit ses trois couches (% vu)', v_n; END IF;
+  RESET ROLE;
+
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  PERFORM set_config('request.jwt.claims', '', true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_n FROM majordhome.rag_passages;
+  IF v_n <> 0 THEN RAISE EXCEPTION '(e) sans utilisateur, aucun passage (% vu)', v_n; END IF;
+  RESET ROLE;
+
+  FOREACH f IN ARRAY ARRAY['majordhome.rag_documents', 'majordhome.rag_passages', 'majordhome.rag_sources', 'majordhome.rag_ingestion_runs'] LOOP
+    IF has_table_privilege('anon', f, 'SELECT') OR has_table_privilege('authenticated', f, 'INSERT')
+       OR has_table_privilege('authenticated', f, 'UPDATE') OR has_table_privilege('authenticated', f, 'DELETE') THEN
+      RAISE EXCEPTION '(e) droits trop larges sur %', f;
+    END IF;
+  END LOOP;
+  IF has_table_privilege('authenticated', 'majordhome.rag_ingestion_runs', 'SELECT') THEN RAISE EXCEPTION '(e) journal lisible'; END IF;
+
+  -- ── (f) prendre : bail, priorité, couches, échecs ───────────────────────────────────────────────────────
+  IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_commun) THEN
+    RAISE EXCEPTION '(f) priorité 0 : jamais pris par défaut';
+  END IF;
+  UPDATE majordhome.rag_documents SET statut = 'en_attente', bail_jusqu_a = NULL WHERE id = v_depot; -- pris ci-dessus
+  SELECT * INTO v_pris FROM public.rag_document_prendre(ARRAY['commune'], 20, 0) p WHERE p.id = v_commun;
+  IF v_pris.id IS NULL OR v_pris.jeton IS NULL OR v_pris.generation <> 1 THEN RAISE EXCEPTION '(f) prise attendue, génération 1 : %', v_pris; END IF;
+  v_jeton := v_pris.jeton; v_gen := v_pris.generation;
+  IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20, 0) p WHERE p.id = v_commun) THEN
+    RAISE EXCEPTION '(f) un document sous bail n''est pas repris';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20, 0) p WHERE p.couche <> 'commune') THEN
+    RAISE EXCEPTION '(f) seules les couches demandées sont prises';
+  END IF;
+  UPDATE majordhome.rag_documents SET bail_jusqu_a = now() - interval '1 second' WHERE id = v_commun;
+  SELECT * INTO v_pris FROM public.rag_document_prendre(ARRAY['commune'], 20, 0) p WHERE p.id = v_commun;
+  IF v_pris.id IS NULL OR v_pris.jeton = v_jeton OR v_pris.generation <> v_gen THEN
+    RAISE EXCEPTION '(f) bail expiré : repris avec un nouveau jeton et la même génération : %', v_pris;
+  END IF;
+  v_jeton := v_pris.jeton;
+
+  -- ── (g) écrire, terminer, générations ───────────────────────────────────────────────────────────────────
+  v_ok := false;
+  BEGIN
+    PERFORM public.rag_passages_ecrire(v_commun, gen_random_uuid(), v_gen, '[]'::jsonb);
+  EXCEPTION WHEN SQLSTATE '55000' THEN v_ok := true;
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION '(g) mauvais jeton : bail_perdu attendu'; END IF;
+  v_n := public.rag_passages_ecrire(v_commun, v_jeton, v_gen,
+    '[{"ordre":0,"page_debut":1,"page_fin":1,"contenu":"a","contenu_indexe":"a"},{"ordre":1,"page_debut":2,"page_fin":3,"titre_section":"S","contenu":"b","contenu_indexe":"b"}]'::jsonb, true);
+  IF v_n <> 2 THEN RAISE EXCEPTION '(g) 2 passages écrits attendus, %', v_n; END IF;
+  -- rejouer le même lot ne duplique rien
+  PERFORM public.rag_passages_ecrire(v_commun, v_jeton, v_gen, '[{"ordre":1,"page_debut":2,"page_fin":3,"contenu":"b2","contenu_indexe":"b2"}]'::jsonb);
+  SELECT count(*) INTO v_n FROM majordhome.rag_passages p WHERE p.document_id = v_commun AND p.generation = v_gen;
+  IF v_n <> 2 THEN RAISE EXCEPTION '(g) lot rejoué : toujours 2 passages, %', v_n; END IF;
+  -- tant que le document n'est pas prêt, l'ancienne génération reste la seule active
+  IF (SELECT generation_active FROM majordhome.rag_documents WHERE id = v_commun) <> 0 THEN RAISE EXCEPTION '(g) génération active changée trop tôt'; END IF;
+  PERFORM public.rag_document_terminer(v_commun, v_jeton, 'pret', v_gen, NULL, 0.01, 'etag_abc123.pdf', 1, 'openai/text-embedding-3-small');
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_commun AND d.statut = 'pret' AND d.generation_active = v_gen
+                 AND d.generation_en_cours IS NULL AND d.nb_passages = 2 AND d.bail_jeton IS NULL AND d.cout_usd = 0.01
+                 AND d.storage_path = 'etag_abc123.pdf' AND d.decoupage_version = 1) THEN
+    RAISE EXCEPTION '(g) état « pret » inattendu';
+  END IF;
+  IF EXISTS (SELECT 1 FROM majordhome.rag_passages p WHERE p.document_id = v_commun AND p.generation <> v_gen) THEN
+    RAISE EXCEPTION '(g) les passages de l''ancienne génération doivent disparaître';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20, 0) p WHERE p.id = v_commun) THEN
+    RAISE EXCEPTION '(g) un document prêt n''est pas repris';
+  END IF;
+
+  -- échec : essais + 1, repris après 24 h seulement, plus du tout au 3ᵉ ; la génération active reste
+  UPDATE majordhome.rag_documents SET statut = 'en_attente', bail_jusqu_a = NULL WHERE id = v_depot; -- pris par les appels de (f)
+  SELECT * INTO v_pris FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot;
+  IF v_pris.id IS NULL THEN RAISE EXCEPTION '(g) le document déposé (priorité 1) doit être pris'; END IF;
+  PERFORM public.rag_document_terminer(v_depot, v_pris.jeton, 'echec', NULL, 'pdf_illisible');
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_depot AND d.statut = 'echec' AND d.essais = 1 AND d.erreur = 'pdf_illisible') THEN
+    RAISE EXCEPTION '(g) échec attendu';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot) THEN RAISE EXCEPTION '(g) échec récent repris'; END IF;
+  UPDATE majordhome.rag_documents SET termine_at = now() - interval '25 hours' WHERE id = v_depot;
+  SELECT * INTO v_pris FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot;
+  IF v_pris.id IS NULL THEN RAISE EXCEPTION '(g) échec de plus de 24 h : repris'; END IF;
+  PERFORM public.rag_document_terminer(v_depot, v_pris.jeton, 'en_attente');
+  IF (SELECT statut FROM majordhome.rag_documents WHERE id = v_depot) <> 'en_attente' THEN RAISE EXCEPTION '(g) rendu à la file attendu'; END IF;
+  UPDATE majordhome.rag_documents SET statut = 'echec', essais = 3, termine_at = now() - interval '25 hours' WHERE id = v_depot;
+  IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot) THEN RAISE EXCEPTION '(g) 3 essais : plus de reprise'; END IF;
+
+  -- ── (i) priorité relevée par les sources de l'org ; rattrapage ──────────────────────────────────────────
+  UPDATE majordhome.rag_documents SET statut = 'en_attente', priorite = 0 WHERE id = v_commun;
+  IF public.rag_document_prioriser(v_autre, ARRAY[v_d1]) <> 0 THEN RAISE EXCEPTION '(i) une source d''une autre org ne relève rien'; END IF;
+  -- (l'appel et la relecture sont deux instructions : dans la même, la relecture verrait l'état d'avant)
+  v_n := public.rag_document_prioriser(v_mayer, ARRAY[v_d1]);
+  IF v_n <> 1 OR (SELECT priorite FROM majordhome.rag_documents WHERE id = v_commun) <> 2 THEN
+    RAISE EXCEPTION '(i) priorité 2 attendue (% relevé)', v_n;
+  END IF;
+  DELETE FROM majordhome.rag_sources WHERE source_id = v_d7;
+  v_n := public.rag_rattraper_sources(5000);
+  IF v_n < 1 OR NOT EXISTS (SELECT 1 FROM majordhome.rag_sources WHERE source_id = v_d7 AND rag_document_id = v_commun) THEN
+    RAISE EXCEPTION '(i) rattrapage attendu (% rattrapé)', v_n;
+  END IF;
+
+  -- ── (d) retraits ────────────────────────────────────────────────────────────────────────────────────────
+  DELETE FROM majordhome.equipment_documents WHERE id = v_d7;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents WHERE id = v_commun) THEN RAISE EXCEPTION '(d) un document commun reste'; END IF;
+  DELETE FROM majordhome.equipment_documents WHERE id IN (v_d1, v_d8);
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents WHERE id = v_commun) THEN RAISE EXCEPTION '(d) un document commun reste, même sans source'; END IF;
+  DELETE FROM majordhome.equipment_documents WHERE id = v_d2;
+  IF EXISTS (SELECT 1 FROM majordhome.rag_documents WHERE id = v_dossier) OR EXISTS (SELECT 1 FROM majordhome.rag_passages WHERE document_id = v_dossier) THEN
+    RAISE EXCEPTION '(d) un document de dossier part avec sa source';
+  END IF;
+
+  -- ── (j) retrait de la couche commune ; journal ─────────────────────────────────────────────────────────
+  IF public.rag_document_retirer_commun(v_commun) IS DISTINCT FROM 'etag_abc123.pdf' THEN
+    RAISE EXCEPTION '(j) retrait commun : chemin de la copie attendu';
+  END IF;
+  IF EXISTS (SELECT 1 FROM majordhome.rag_passages WHERE document_id = v_commun) THEN
+    RAISE EXCEPTION '(j) retrait commun : passages supprimés attendus';
+  END IF;
+  v_ok := false;
+  BEGIN PERFORM public.rag_document_retirer_commun(v_entreprise); EXCEPTION WHEN SQLSTATE 'P0002' THEN v_ok := true; END;
+  IF NOT v_ok THEN RAISE EXCEPTION '(j) retirer_commun ne touche pas une autre couche'; END IF;
+  PERFORM public.rag_ingestion_noter(now(), 2, 1, '{"x":1}'::jsonb);
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_ingestion_runs WHERE traites = 2 AND erreurs = 1) THEN RAISE EXCEPTION '(j) journal attendu'; END IF;
+
+  -- ── (h) droits des fonctions ───────────────────────────────────────────────────────────────────────────
+  FOREACH f IN ARRAY ARRAY[
+    'public.rag_rattraper_sources(integer)', 'public.rag_document_prendre(text[], integer, integer)',
+    'public.rag_passages_ecrire(uuid, uuid, integer, jsonb, boolean)',
+    'public.rag_document_terminer(uuid, uuid, text, integer, text, numeric, text, integer, text)',
+    'public.rag_document_prioriser(uuid, uuid[])', 'public.rag_document_retirer_commun(uuid)',
+    'public.rag_ingestion_noter(timestamp with time zone, integer, integer, jsonb)',
+    'majordhome.rag_enfiler_equipment_document(majordhome.equipment_documents, integer)'] LOOP
+    IF has_function_privilege('anon', f, 'EXECUTE') OR has_function_privilege('authenticated', f, 'EXECUTE') THEN
+      RAISE EXCEPTION '(h) % ouverte à anon ou authenticated', f;
+    END IF;
+  END LOOP;
+  IF has_function_privilege('anon', 'majordhome.rag_peut_lire(text, uuid, uuid)', 'EXECUTE') THEN RAISE EXCEPTION '(h) rag_peut_lire ouverte à anon'; END IF;
+  IF NOT has_function_privilege('service_role', 'public.rag_document_prendre(text[], integer, integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION '(h) service_role doit exécuter les RPC';
+  END IF;
+
+  -- ── Nettoyage ──────────────────────────────────────────────────────────────────────────────────────────
+  DELETE FROM majordhome.equipment_documents WHERE id IN (v_d3, v_d4, v_d5, v_d6);
+  DELETE FROM majordhome.rag_documents WHERE id IN (v_depot, v_entreprise) OR empreinte LIKE 'chemin:%absente.pdf';
+  DELETE FROM majordhome.equipment_models WHERE id IN (v_modele, v_modele_autre);
+  DELETE FROM storage.objects WHERE bucket_id = 'product-documents' AND name LIKE v_mayer || '/equip%' AND metadata->>'eTag' IN ('"AAA111"', '"bbb222"', '"ccc333"');
+  DELETE FROM majordhome.rag_ingestion_runs WHERE detail = '{"x":1}'::jsonb;
+  RAISE NOTICE 'assert-rag-documents : OK (a)-(j)';
+END $$;
