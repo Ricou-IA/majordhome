@@ -602,6 +602,14 @@ export const assistantPiecesKeys = {
   detail: (orgId, id) => [...assistantPiecesKeys.all(orgId), 'detail', id],
 };
 
+// --- IA : « Demander à la notice » et consommation de crédits ---
+export const iaKeys = {
+  all: (orgId) => ['ia', orgId],
+  etat: (orgId, equipmentId) => [...iaKeys.all(orgId), 'etat', equipmentId],
+  historique: (orgId, equipmentId) => [...iaKeys.all(orgId), 'historique', equipmentId],
+  consommation: (orgId, mois) => [...iaKeys.all(orgId), 'consommation', mois],
+};
+
 export const savPieceKeys = {
   all: (orgId) => ['sav-pieces', orgId],
   byCard: (orgId, interventionId) => [...savPieceKeys.all(orgId), 'card', interventionId],
