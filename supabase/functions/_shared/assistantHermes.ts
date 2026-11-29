@@ -100,10 +100,31 @@ async function regler(
   }
 }
 
-/** Ligne de journal IA d'une recherche (RPC service_role), null si elle n'est pas sur les crédits. Lève si la lecture échoue. */
+/** Signalé une fois par instance : la RPC du lien recherche ↔ journal IA n'existe pas encore en base. */
+let lienAbsentSignale = false;
+
+/** La RPC appelée n'existe pas (migration pas encore appliquée) : PostgREST PGRST202, ou Postgres 42883. */
+function fonctionAbsente(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "PGRST202" || error?.code === "42883";
+}
+
+/**
+ * Ligne de journal IA d'une recherche (RPC service_role), null si elle n'est pas sur les crédits. Lève si la lecture
+ * échoue. RPC absente (edge déployée avant la migration 20261130_4) : null, comme une recherche hors crédits — aucune
+ * réservation n'a pu être liée sans elle — et signalé une fois ; sinon plus aucune recherche ne se clôturerait.
+ */
 async function usageDe(admin: SupabaseClient, id: string): Promise<string | null> {
   const { data, error } = await admin.rpc("assistant_recherche_usage_lire", { p_id: id });
-  if (error) throw error;
+  if (error) {
+    if (fonctionAbsente(error)) {
+      if (!lienAbsentSignale) {
+        lienAbsentSignale = true;
+        console.error("[assistant-pieces] assistant_recherche_usage_lire absente (migration 20261130_4 non appliquée) : clôture sans règlement de crédits");
+      }
+      return null;
+    }
+    throw error;
+  }
   return typeof data === "string" ? data : null;
 }
 
