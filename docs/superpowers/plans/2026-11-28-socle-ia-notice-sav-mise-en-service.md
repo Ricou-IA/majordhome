@@ -21,6 +21,14 @@
 - Étape 8 : `main` poussé (`758c6acc`), déploiement Vercel de production `READY` en ~45 s, servi sur
   `majordhome.vercel.app` (la route `settings/ia` est dans le paquet en ligne). Rien de visible tant que `ia_service`
   est éteint.
+- Étape 9 : banc par le relais temporaire `ia-banc-relais` (clé `ANTHROPIC_API_KEY` du serveur, garde `MDH_IMPORT_SECRET`,
+  supprimé après usage) : **18/20**, références 11/11, refus justes 20/20, p50 3,5 s, p95 5 s, 0,0017 $ par question
+  (`claude-haiku-5-5`, outil `repondre` forcé accepté). Les 2 échecs : page citée pour les bougies du Datura (56 et 50
+  au lieu de 52) — attendu signalé incertain, à relire. Attendus toujours non validés par Eric.
+- Étape 10 : préparation éprouvée hors base (`scripts/ia/essai-preparation.ts`, même code que l'action `preparer`) sur
+  la notice Lodi 10 (56 pages, police décalée, PDF chiffré) : 9 pages à lire par l'image en 3 lots, 35 s, 0,08 $
+  (`claude-sonnet-5-5`, bloc PDF et format `=== PAGE n ===` acceptés), aucune page manquante, page 9 (marquage CE)
+  transcrite mot pour mot. Reste à voir une vraie préparation en base (`document_textes.qualite`) après l'étape 11.
 
 ## Ordre des gestes
 
