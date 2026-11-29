@@ -21,3 +21,10 @@ test('progrès : continuer ; sans progrès ou occupé : attendre', () => {
   assert.equal(prochaineEtape({ statut: 'occupe' }, 4), 'attendre');
   assert.equal(prochaineEtape(null, null), 'attendre');
 });
+
+test('borne atteinte : limite (jamais d attente), sauf document terminé', () => {
+  assert.equal(prochaineEtape({ statut: 'en_cours', pages_faites: null }, 4, 0), 'limite');
+  assert.equal(prochaineEtape({ statut: 'en_cours', pages_faites: 8 }, 4, 0), 'limite');
+  assert.equal(prochaineEtape({ statut: 'pret', pages_faites: 8 }, 4, 0), 'suivant');
+  assert.equal(prochaineEtape({ statut: 'en_cours', pages_faites: null }, 4, 1), 'attendre');
+});

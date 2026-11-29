@@ -13,6 +13,7 @@ import { useAuth } from '@contexts/AuthContext';
 import { iaNoticeService } from '@services/iaNotice.service';
 import { unwrapResult } from '@/lib/serviceHelpers';
 import { iaKeys } from '@hooks/cacheKeys';
+import { messageIa } from '@/lib/ia/codes';
 import { moisParis } from '@/lib/ia/credits';
 import { prochaineEtape, PREPARER_APPELS_MAX, ATTENTE_OCCUPE_MS } from '@/lib/ia/preparation';
 
@@ -50,6 +51,7 @@ export function usePreparerNotice(equipmentId) {
   const [progression, setProgression] = useState(null);
   const [erreur, setErreur] = useState(null);
   const actif = useRef(true);
+  const jeton = useRef(0); // change à chaque appareil : une boucle d'un autre appareil s'arrête
   const enVol = useRef(false);
 
   useEffect(() => {
@@ -57,36 +59,51 @@ export function usePreparerNotice(equipmentId) {
     return () => { actif.current = false; };
   }, []);
 
+  useEffect(() => {
+    jeton.current += 1;
+    enVol.current = false;
+    setEnCours(false);
+    setProgression(null);
+    setErreur(null);
+  }, [equipmentId]);
+
   const preparer = useCallback(async () => {
     if (!orgId || !equipmentId || enVol.current) return;
+    const monJeton = jeton.current;
+    const vivant = () => actif.current && jeton.current === monJeton;
     enVol.current = true;
     setEnCours(true);
     setErreur(null);
     setProgression(null);
+    let limite = false;
     try {
       const etat = await unwrapResult(iaNoticeService.etat(orgId, equipmentId));
       const aPreparer = (etat?.documents || []).filter((d) => d.statut !== 'pret' && d.statut !== 'echec');
       let appels = 0;
       for (const doc of aPreparer) {
         let pagesAvant = null;
-        while (actif.current && appels < PREPARER_APPELS_MAX) {
+        while (vivant() && !limite) {
+          if (appels >= PREPARER_APPELS_MAX) { limite = true; break; }
           appels += 1;
           const res = await unwrapResult(iaNoticeService.preparer(orgId, equipmentId, doc.id));
-          if (!actif.current) break;
-          const etape = prochaineEtape(res, pagesAvant);
+          if (!vivant()) break;
+          const etape = prochaineEtape(res, pagesAvant, PREPARER_APPELS_MAX - appels);
           pagesAvant = typeof res?.pages_faites === 'number' ? res.pages_faites : pagesAvant;
           setProgression({ document: doc.titre, pagesFaites: res?.pages_faites ?? null, nbPages: res?.nb_pages ?? null });
           if (etape === 'suivant') break;
+          if (etape === 'limite') { limite = true; break; }
           if (etape === 'attendre') await attendre(ATTENTE_OCCUPE_MS);
-          if (!actif.current) break;
         }
-        if (!actif.current || appels >= PREPARER_APPELS_MAX) break;
+        if (!vivant() || limite) break;
       }
+      if (limite && vivant()) setErreur({ code: 'preparation_limite', message: messageIa('preparation_limite') });
     } catch (e) {
-      if (actif.current) setErreur({ code: e?.code || null, message: e?.message || '' });
+      if (vivant()) setErreur({ code: e?.code || null, message: e?.message || '' });
     } finally {
-      enVol.current = false;
-      if (actif.current) setEnCours(false);
+      if (jeton.current === monJeton) {
+        enVol.current = false;
+        if (actif.current) setEnCours(false);
+      }
       queryClient.invalidateQueries({ queryKey: iaKeys.etat(orgId, equipmentId) });
     }
   }, [orgId, equipmentId, queryClient]);

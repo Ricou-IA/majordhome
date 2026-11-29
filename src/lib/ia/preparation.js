@@ -11,14 +11,17 @@ export const ATTENTE_OCCUPE_MS = 5000;
  * Que faire après un appel `preparer` ?
  *  - `suivant` : document terminé (`pret` ou `echec`), passer au document suivant ;
  *  - `continuer` : le document a avancé (nouvelles pages lues), rappeler tout de suite ;
- *  - `attendre` : occupé (un autre appel tient le document) ou aucun progrès, réessayer après `ATTENTE_OCCUPE_MS`.
+ *  - `attendre` : occupé (un autre appel tient le document) ou aucun progrès, réessayer après `ATTENTE_OCCUPE_MS` ;
+ *  - `limite` : document pas terminé et plus aucun appel permis (inutile d'attendre).
  * @param {{ statut?: string, pages_faites?: number|null } | null | undefined} resultat réponse de `preparer`
  * @param {number|null} pagesAvant pages faites connues avant l'appel (null = inconnu)
- * @returns {'suivant' | 'continuer' | 'attendre'}
+ * @param {number} [appelsRestants] appels encore permis après celui-ci (défaut : illimité)
+ * @returns {'suivant' | 'continuer' | 'attendre' | 'limite'}
  */
-export function prochaineEtape(resultat, pagesAvant) {
+export function prochaineEtape(resultat, pagesAvant, appelsRestants = Infinity) {
   const statut = resultat?.statut;
   if (statut === 'pret' || statut === 'echec') return 'suivant';
+  if (appelsRestants <= 0) return 'limite';
   if (statut === 'occupe') return 'attendre';
   const faites = resultat?.pages_faites;
   if (typeof faites !== 'number') return 'attendre';
