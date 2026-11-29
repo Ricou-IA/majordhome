@@ -9,6 +9,8 @@
 //   - preparer { equipment_id, document_id }            → { statut, pages_faites, nb_pages } (UN document, ≤ 4 pages lues par l'image)
 //   - demander { equipment_id, intervention_id?, demande } → { question_id, reponse }
 //   - historique { equipment_id }                       → les 20 dernières questions de cet appareil
+//   - solde {}                                          → { palier, dotation, solde } (org_admin ; écran « Utilisation
+//       de l'IA ») : public.ia_solde, la seule définition du solde (réservations de moins de 15 min déduites), borné à 0
 //
 // Ce qui part au modèle : marque, nom et référence du modèle, texte vérifié des documents, nomenclature (repère,
 // référence, désignation — jamais un prix), la demande contrôlée. Le client est lu pour le SEUL contrôle de la demande.
@@ -44,7 +46,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ACTIONS = new Set(["etat", "preparer", "demander", "historique"]);
+const ACTIONS = new Set(["etat", "preparer", "demander", "historique", "solde"]);
 const BUCKET = "product-documents";
 const MAX_TOKENS_QUESTION = 4096;
 const BRUT_MAX = 20000;
@@ -249,6 +251,13 @@ Deno.serve(async (req) => {
     const settings = ((org?.settings as Record<string, unknown> | null) ?? {});
     const moduleOuvert = moduleActif(settings, "ia_service");
     if (!moduleOuvert) return refus("module_ferme");
+
+    // ---------------------------------------------------------------- solde (administrateur, sans appareil)
+    if (action === "solde") {
+      if (auth.membershipRole !== "org_admin") return refus("droit_requis");
+      const palier = palierDe(settings);
+      return ok({ palier, dotation: DOTATIONS[palier], solde: await soldeDuMois(settings) });
+    }
 
     // Droit au jeton de l'utilisateur (grille des droits de l'org) ; garde positive.
     const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

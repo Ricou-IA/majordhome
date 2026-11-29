@@ -608,6 +608,7 @@ export const iaKeys = {
   etat: (orgId, equipmentId) => [...iaKeys.all(orgId), 'etat', equipmentId],
   historique: (orgId, equipmentId) => [...iaKeys.all(orgId), 'historique', equipmentId],
   consommation: (orgId, mois) => [...iaKeys.all(orgId), 'consommation', mois],
+  solde: (orgId) => [...iaKeys.all(orgId), 'solde'],
 };
 
 export const savPieceKeys = {

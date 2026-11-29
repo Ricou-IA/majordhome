@@ -2,7 +2,8 @@
 // node --test scripts/ia/consommation.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { regrouper, bilanDuMois, derniersAppels, NOM_ANCIEN_MEMBRE } from '../../src/lib/ia/consommation.js';
+import * as consommation from '../../src/lib/ia/consommation.js';
+import { regrouper, derniersAppels, NOM_ANCIEN_MEMBRE } from '../../src/lib/ia/consommation.js';
 
 const l = (o) => ({ id: Math.random().toString(36), usage: 'question_notice', statut: 'reglee', credits_reels: 3, user_id: 'u1', user_name: 'Alice', ...o });
 
@@ -41,11 +42,8 @@ test('liste vide : tout à zéro', () => {
   assert.deepEqual(regrouper([]), { parUsage: [], parPersonne: [], total: 0, appels: 0, annulees: 0 });
 });
 
-test('bilanDuMois : dotation du palier moins les crédits réglés ; réservations ignorées', () => {
-  const b = bilanDuMois([l({ credits_reels: 100 }), l({ statut: 'reservee', credits_reels: null, credits_reserves: 200 })], 'simple');
-  assert.deepEqual(b, { palier: 'simple', dotation: 300, consomme: 100, restant: 200, part: 100 / 300 });
-  assert.equal(bilanDuMois([l({ credits_reels: 9000 })], 'ia').restant, 0);
-  assert.equal(bilanDuMois([], 'ia').restant, 5000);
+test('le solde n’est jamais calculé ici (une seule définition : ia_solde, action « solde » de ia-notice)', () => {
+  assert.deepEqual(Object.keys(consommation).sort(), ['NOM_ANCIEN_MEMBRE', 'derniersAppels', 'regrouper']);
 });
 
 test('derniersAppels : n premières lignes, toutes statuts confondus, ordre conservé', () => {

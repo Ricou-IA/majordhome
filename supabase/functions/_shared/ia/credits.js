@@ -114,15 +114,3 @@ export function moisParis(date) {
     fin: new Date(debutMoisParis(suivant.getUTCFullYear(), suivant.getUTCMonth())).toISOString(),
   };
 }
-
-/**
- * Solde à afficher.
- * @param {number} dotation crédits du mois
- * @param {number} consomme crédits utilisés
- * @returns {{ restant: number, part: number }} restant ≥ 0 ; part = fraction consommée, entre 0 et 1
- */
-export function soldeAffiche(dotation, consomme) {
-  const d = Number.isFinite(dotation) && dotation > 0 ? dotation : 0;
-  const c = Number.isFinite(consomme) && consomme > 0 ? consomme : 0;
-  return { restant: Math.max(0, d - c), part: d === 0 ? (c > 0 ? 1 : 0) : Math.min(1, c / d) };
-}

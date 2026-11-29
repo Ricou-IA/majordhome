@@ -1,16 +1,18 @@
 // src/apps/artisan/pages/settings/IaSettings.jsx
 // Paramètres → Fonctions IA → Utilisation de l'IA (/settings/ia) : crédits du mois, consommation par usage et par
-// personne, derniers appels. Aucun calcul ici : tout est dans src/lib/ia/consommation.js (journal lu par
-// useConsommationIa, org_admin).
+// personne, derniers appels. Aucun calcul ici : le solde est celui du serveur (public.ia_solde, action `solde` de
+// l'edge ia-notice, useSoldeIa — seule définition) ; les regroupements sont dans src/lib/ia/consommation.js (journal lu
+// par useConsommationIa). Page réservée à l'administrateur : non-admin renvoyé à /settings avant toute lecture.
+import { Navigate } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
+import { useAuth } from '@contexts/AuthContext';
 import SettingsPage from './SettingsPage';
 import { Card, CardHeader } from '@components/ui/card';
 import { KpiCard } from '@components/ui/kpi-card';
 import { LignesSquelette } from '@components/ui/squelette';
-import { useOrgSettings } from '@hooks/useOrgSettings';
-import { useConsommationIa } from '@hooks/useIaNotice';
-import { palierDe, USAGES } from '@/lib/ia/credits';
-import { regrouper, bilanDuMois, derniersAppels, NOM_ANCIEN_MEMBRE } from '@/lib/ia/consommation';
+import { useConsommationIa, useSoldeIa } from '@hooks/useIaNotice';
+import { USAGES } from '@/lib/ia/credits';
+import { regrouper, derniersAppels, NOM_ANCIEN_MEMBRE } from '@/lib/ia/consommation';
 import { formatDateTimeFR } from '@/lib/utils';
 
 const nombre = (n) => new Intl.NumberFormat('fr-FR').format(n);
@@ -43,14 +45,18 @@ function Tableau({ colonnes, lignes, vide }) {
 }
 
 export default function IaSettings() {
-  const { settings, isLoading: reglagesEnChargement } = useOrgSettings();
+  const { isOrgAdmin } = useAuth();
+  // Garde de page : un autre rôle ne lit ni le journal ni le solde (la RLS lui rendrait un journal vide).
+  if (!isOrgAdmin) return <Navigate to="/settings" replace />;
+  return <UtilisationIa />;
+}
+
+function UtilisationIa() {
+  const { solde: lu } = useSoldeIa();
   const { usages, isLoading, error } = useConsommationIa();
 
-  const palier = palierDe(settings);
-  // Solde et chiffres inconnus tant que les réglages ou le journal ne sont pas lus, ou si la lecture a échoué.
-  const connu = !reglagesEnChargement && !isLoading && !error;
-  const bilan = connu ? bilanDuMois(usages, palier) : null;
-  const synthese = connu ? regrouper(usages) : null;
+  // Chiffres inconnus tant que le journal n'est pas lu, ou si la lecture a échoué ; solde inconnu = « — ».
+  const synthese = !isLoading && !error ? regrouper(usages) : null;
 
   return (
     <SettingsPage title="Utilisation de l'IA" description="Crédits IA du mois en cours (heure de Paris), consommation par usage et par personne.">
@@ -64,14 +70,14 @@ export default function IaSettings() {
         <KpiCard
           icon={Sparkles}
           label="Crédits restants ce mois"
-          value={bilan ? nombre(bilan.restant) : null}
-          context={bilan ? `sur ${nombre(bilan.dotation)} · palier ${palier === 'ia' ? 'Version IA' : 'simple'}` : undefined}
-          info="Les demandes en cours ne sont pas encore décomptées : le solde exact est vérifié par le serveur à chaque demande."
+          value={lu ? nombre(lu.solde) : null}
+          context={lu ? `sur ${nombre(lu.dotation)} · palier ${lu.palier === 'ia' ? 'Version IA' : 'simple'}` : undefined}
+          info="Solde tenu par le serveur : les demandes en cours y sont déjà déduites."
         />
         <KpiCard label="Crédits utilisés" value={synthese ? nombre(synthese.total) : null} context={synthese ? `${nombre(synthese.appels)} appel${synthese.appels > 1 ? 's' : ''}` : undefined} />
         <KpiCard label="Appels annulés" value={synthese ? nombre(synthese.annulees) : null} context="rien n'est débité" />
       </div>
-      <p className="text-sm text-secondary-500">Les demandes en cours ne sont pas comptées ici.</p>
+      <p className="text-sm text-secondary-500">Les demandes en cours sont déduites du solde, pas encore des crédits utilisés ni des tableaux.</p>
 
       {isLoading ? (
         <Card className="p-5"><LignesSquelette nombre={4} libelle="Chargement de la consommation" /></Card>

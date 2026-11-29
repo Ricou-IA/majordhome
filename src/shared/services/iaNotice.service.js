@@ -45,6 +45,11 @@ export const iaNoticeService = {
     return withErrorHandling(() => appeler('historique', orgId, { equipment_id: equipmentId }), 'iaNotice.historique');
   },
 
+  /** Solde du mois (org_admin) : `public.ia_solde`, seule définition, lue par l'edge. → { palier, dotation, solde } */
+  solde(orgId) {
+    return withErrorHandling(() => appeler('solde', orgId, {}), 'iaNotice.solde');
+  },
+
   /** Journal des usages IA entre deux instants ISO (fin exclue), en entier (org_admin : RLS). */
   consommation(orgId, { debut, fin }) {
     return withErrorHandling(

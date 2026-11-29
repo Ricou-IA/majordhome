@@ -122,6 +122,7 @@ export function useDemanderNotice(equipmentId) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: iaKeys.etat(orgId, equipmentId) });
       queryClient.invalidateQueries({ queryKey: iaKeys.historique(orgId, equipmentId) });
+      queryClient.invalidateQueries({ queryKey: iaKeys.solde(orgId) });
     },
   });
   return { demander: mutation.mutateAsync, isAsking: mutation.isPending };
@@ -137,6 +138,21 @@ export function useHistoriqueNotice(equipmentId) {
     enabled: !!orgId && !!equipmentId,
   });
   return { questions: data || [], isLoading, error };
+}
+
+/**
+ * `{ solde, isLoading, error }` — solde du mois `{ palier, dotation, solde }` lu par l'edge (`public.ia_solde`, seule
+ * définition : réservations en cours déduites), org_admin. Inconnu (chargement, échec) : `solde` null.
+ */
+export function useSoldeIa() {
+  const { organization } = useAuth();
+  const orgId = organization?.id;
+  const { data, isLoading, error } = useQuery({
+    queryKey: iaKeys.solde(orgId),
+    queryFn: lire(() => iaNoticeService.solde(orgId)),
+    enabled: !!orgId,
+  });
+  return { solde: data || null, isLoading, error };
 }
 
 /** `{ usages, isLoading, error }` — journal des usages IA du mois (Paris) de `date` (défaut : maintenant), org_admin. */

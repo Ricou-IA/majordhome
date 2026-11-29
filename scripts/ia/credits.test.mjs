@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   VALEUR_CREDIT_USD, DOTATIONS, DUREE_RESERVATION_MIN, USAGES, TARIFS_MODELES,
-  palierDe, creditsDepuisCout, coutUsd, moisParis, soldeAffiche,
+  palierDe, creditsDepuisCout, coutUsd, moisParis,
 } from '../../src/lib/ia/credits.js';
 
 test('constantes', () => {
@@ -52,13 +52,6 @@ test('chaque usage à modèle a son tarif', () => {
   for (const [cle, u] of Object.entries(USAGES)) {
     if (u.modele !== null) assert.ok(TARIFS_MODELES[u.modele], cle);
   }
-});
-
-test('soldeAffiche', () => {
-  assert.equal(soldeAffiche(300, 320).restant, 0);
-  assert.equal(soldeAffiche(300, 150).part, 0.5);
-  assert.equal(soldeAffiche(300, 0).part, 0);
-  assert.equal(soldeAffiche(0, 10).part, 1);
 });
 
 test('claude-opus-4-8 : coût d’une recherche de pièce (jetons rangés par le relais)', () => {

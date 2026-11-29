@@ -1,7 +1,8 @@
 // src/lib/ia/consommation.js — lecture du journal des usages IA pour l'écran « Utilisation de l'IA » (module PUR).
-// Seules les lignes `reglee` comptent (crédits réels) ; `annulee` est comptée à part ; `reservee` n'est pas
-// comptée ici : le solde faisant foi à la réservation reste `ia_solde` en base.
-import { DOTATIONS, USAGES, soldeAffiche } from './credits.js';
+// REGROUPEMENT seulement : seules les lignes `reglee` comptent (crédits réels) ; `annulee` est comptée à part ;
+// `reservee` n'est pas comptée ici. Le solde n'est jamais calculé ici : il n'a qu'une définition, `public.ia_solde`,
+// lue par l'action `solde` de l'edge ia-notice (useSoldeIa).
+import { USAGES } from './credits.js';
 
 export const NOM_ANCIEN_MEMBRE = 'Ancien membre';
 
@@ -42,17 +43,6 @@ export function regrouper(lignes) {
   }
   const parCredits = (a, b) => b.credits - a.credits;
   return { parUsage: [...usages.values()].sort(parCredits), parPersonne: [...personnes.values()].sort(parCredits), total, appels, annulees };
-}
-
-/**
- * Crédits du mois : dotation du palier moins les crédits réglés (réservations en vol non comptées).
- * @param {Array<object>} lignes
- * @param {'simple'|'ia'} palier
- */
-export function bilanDuMois(lignes, palier) {
-  const dotation = DOTATIONS[palier] ?? DOTATIONS.simple;
-  const consomme = regrouper(lignes).total;
-  return { palier, dotation, consomme, ...soldeAffiche(dotation, consomme) };
 }
 
 /** Les `n` dernières lignes du journal (déjà triées de la plus récente à la plus ancienne), tous statuts. */
