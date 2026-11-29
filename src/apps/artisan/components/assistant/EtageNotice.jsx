@@ -9,7 +9,7 @@
  * ============================================================================
  */
 
-import { useState } from 'react';
+import { useRef } from 'react';
 import { toast } from 'sonner';
 import { BookOpen, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -65,30 +65,37 @@ function Historique({ questions, courante, onChoisir }) {
  * @param {(piece: object, modeleDeLaReponse?: string|null) => ('carte'|'deja'|'demande'|null)} p.gesteDe
  * @param {(ligne: object) => void} p.onPoser
  * @param {(ligne: object) => void} p.onRanger
+ * @param {{ doc: object, page: number }|null} p.lecture notice ouverte à une page citée (tenue par la fenêtre : Échap la
+ *   ferme avant la fenêtre)
+ * @param {(l: { doc: object, page: number }|null) => void} p.onLecture
  * @param {(() => void)|null} [p.onChoisirModele] « Choisir le modèle fabricant » (appareil sans modèle)
  */
 export default function EtageNotice({
   equipment, interventionId, demande, visible, etat, etatNotice, erreurEtat, onRelire, historique, courante, onCourante,
-  gesteDe, onPoser, onRanger, onChoisirModele = null,
+  gesteDe, onPoser, onRanger, lecture, onLecture, onChoisirModele = null,
 }) {
   const { preparer, enCours, progression, erreur: erreurPreparation } = usePreparerNotice(equipment.id);
   const { demander, isAsking } = useDemanderNotice(equipment.id);
   const { documentsByEquipmentId } = useEquipmentModelDocuments([equipment.id]);
   const documents = documentsByEquipmentId[equipment.id];
-  const [lecture, setLecture] = useState(null); // { doc, page }
+  const envoi = useRef(false); // un seul envoi à la fois : une question est payée
   const palier = etat?.palier;
 
   const poser = async () => {
+    if (envoi.current || isAsking) return;
     const refus = refusDemande(demande);
     if (refus) { toast.error(messageIa(refus)); return; }
     const texte = demande.trim();
-    setLecture(null);
+    envoi.current = true;
+    onLecture(null);
     try {
       const res = await demander({ interventionId, demande: texte });
       onCourante({ id: res?.question_id ?? null, demande: texte, reponse: res?.reponse ?? null, modelId: equipment.equipment_model_id || null });
     } catch (err) {
       if (err?.code === 'reponse_illisible') onCourante({ id: null, demande: texte, reponse: null, brut: err?.data?.brut ?? '' });
       else toast.error(messageErreurNotice(err, palier));
+    } finally {
+      envoi.current = false;
     }
   };
 
@@ -138,7 +145,6 @@ export default function EtageNotice({
           {isAsking ? <Loader2 className="animate-spin" /> : <Sparkles />}Demander à la notice
         </Button>
         <span className="text-xs text-secondary-600">{prixQuestion(etat)}</span>
-        {isAsking && <span className="text-xs text-secondary-600" role="status">Lecture de la notice…</span>}
       </div>
     );
   }
@@ -152,13 +158,13 @@ export default function EtageNotice({
           <ReponseNotice
             courante={courante} documents={documents} gesteDe={(piece) => gesteDe(piece, courante.modelId ?? null)}
             onPoser={onPoser} onRanger={onRanger}
-            onOuvrirPage={(doc, page) => setLecture({ doc, page })}
+            onOuvrirPage={(doc, page) => onLecture({ doc, page })}
           />
         </div>
       )}
       {lecture && (
         <LecteurEnLigne
-          key={`${lecture.doc.id}:${lecture.page}`} doc={lecture.doc} pageInitiale={lecture.page} onClose={() => setLecture(null)}
+          key={`${lecture.doc.id}:${lecture.page}`} doc={lecture.doc} pageInitiale={lecture.page} onClose={() => onLecture(null)}
         />
       )}
       {historique.isLoading ? <LignesSquelette nombre={2} libelle="Chargement des questions déjà posées" />
@@ -166,7 +172,7 @@ export default function EtageNotice({
           : (
             <Historique
               questions={historique.questions} courante={courante}
-              onChoisir={(q) => { setLecture(null); onCourante({ id: q.id, demande: q.demande, reponse: q.reponse, modelId: q.equipment_model_id || null, auteur: q.created_by_name, date: formatDateTimeFR(q.created_at) }); }}
+              onChoisir={(q) => { onLecture(null); onCourante({ id: q.id, demande: q.demande, reponse: q.reponse, modelId: q.equipment_model_id || null, auteur: q.created_by_name, date: formatDateTimeFR(q.created_at) }); }}
             />
           )}
     </section>

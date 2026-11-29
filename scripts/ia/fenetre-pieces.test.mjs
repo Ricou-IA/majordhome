@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   boutonRecherche, rechercheWebOuverte, etatDeLaNotice, etagesVisibles, noticeARepondu, actionNotice, libellePrix, prixQuestion, prixWeb,
   messageEpuise, messageErreurNotice, refusDemande, libelleProgression, lignesNomenclature, designationPiece,
-  estSurLaCarte, gestePiece, documentCite, libelleCitation, lireReponse, NOMENCLATURE_MAX,
+  estSurLaCarte, gestePiece, documentCite, webPayable, etapeFermeture, etatNomenclature, MESSAGE_NOMENCLATURE_INDISPONIBLE, libelleCitation, lireReponse, NOMENCLATURE_MAX,
 } from '../../src/lib/ia/fenetrePieces.js';
 
 const iaOn = { modules: { ia_service: true, assistant: true } };
@@ -73,6 +73,7 @@ test('libellePrix', () => {
 
 test('messageEpuise selon le palier', () => {
   assert.match(messageEpuise('simple'), /version IA/);
+  assert.match(messageEpuise('simple'), /mois prochain/);
   assert.match(messageEpuise('ia'), /mois prochain/);
   assert.doesNotMatch(messageEpuise('ia'), /version IA/);
 });
@@ -141,17 +142,47 @@ test('estSurLaCarte : même appareil, même référence, même repère', () => {
 test('gestePiece : à vérifier = aucun geste ; carte SAV, déjà posée, verrouillée ; demande SAV sans carte', () => {
   const trouvee = { statut: 'trouvee', ligne: parts[0] };
   const aVerifier = { statut: 'a_verifier', ligne: null };
-  assert.equal(gestePiece({ piece: aVerifier, interventionId: 'i', modifiable: true }), null);
-  assert.equal(gestePiece({ piece: trouvee, interventionId: 'i', modifiable: true, dejaSurCarte: false }), 'carte');
-  assert.equal(gestePiece({ piece: trouvee, interventionId: 'i', modifiable: true, dejaSurCarte: true }), 'deja');
-  assert.equal(gestePiece({ piece: trouvee, interventionId: 'i', modifiable: false, dejaSurCarte: true }), 'deja');
-  assert.equal(gestePiece({ piece: trouvee, interventionId: 'i', modifiable: false }), null);
+  const surCarte = [{ equipment_id: 'e1', piece_reference: 'RA-100', repere: '12' }];
+  const base = { interventionId: 'i', equipmentId: 'e1', modeleActuel: 'm1' };
+  assert.equal(gestePiece({ ...base, piece: aVerifier, modifiable: true }), null);
+  assert.equal(gestePiece({ ...base, piece: trouvee, modifiable: true, selections: [] }), 'carte');
+  assert.equal(gestePiece({ ...base, piece: trouvee, modifiable: true, selections: surCarte }), 'deja');
+  assert.equal(gestePiece({ ...base, piece: trouvee, modifiable: false, selections: surCarte }), 'deja');
+  // même pièce posée sur un AUTRE appareil de la carte : pas « déjà sur la carte »
+  assert.equal(gestePiece({ ...base, equipmentId: 'e2', piece: trouvee, modifiable: true, selections: surCarte }), 'carte');
+  assert.equal(gestePiece({ ...base, piece: trouvee, modifiable: false, selections: [] }), null);
   assert.equal(gestePiece({ piece: trouvee, interventionId: null, peutRanger: true }), 'demande');
   assert.equal(gestePiece({ piece: trouvee, interventionId: null, peutRanger: false }), null);
-  assert.equal(gestePiece({ piece: { statut: 'trouvee', ligne: null }, interventionId: 'i', modifiable: true }), null);
-  // réponse gardée pour un autre modèle que celui de l'appareil aujourd'hui
-  assert.equal(gestePiece({ piece: trouvee, interventionId: 'i', modifiable: true, autreModele: true }), null);
-  assert.equal(gestePiece({ piece: trouvee, interventionId: null, peutRanger: true, autreModele: true }), null);
+  assert.equal(gestePiece({ ...base, piece: { statut: 'trouvee', ligne: null }, modifiable: true }), null);
+  // réponse gardée : même modèle = geste ; autre modèle (ou modèle inconnu) = aucun geste
+  assert.equal(gestePiece({ ...base, piece: trouvee, modifiable: true, selections: [], modeleDeLaReponse: 'm1' }), 'carte');
+  assert.equal(gestePiece({ ...base, piece: trouvee, modifiable: true, selections: [], modeleDeLaReponse: 'm0' }), null);
+  assert.equal(gestePiece({ piece: trouvee, interventionId: null, peutRanger: true, modeleActuel: 'm1', modeleDeLaReponse: 'm0' }), null);
+  assert.equal(gestePiece({ piece: trouvee, interventionId: null, peutRanger: true, modeleActuel: 'm1', modeleDeLaReponse: null }), null);
+});
+
+test('webPayable : crédits épuisés ou solde sous l’estimation du web = pas d’action', () => {
+  assert.equal(webPayable({ raison: 'credits_epuises', solde: 500 }), false);
+  assert.equal(webPayable({ raison: null, solde: 119 }), false);
+  assert.equal(webPayable({ raison: null, solde: 120 }), true);
+  assert.equal(webPayable({ raison: 'sans_modele', solde: 4000 }), true);
+  assert.equal(webPayable(null), true);
+});
+
+test('etapeFermeture : sous-calque, puis lecteur, puis fenêtre', () => {
+  assert.equal(etapeFermeture({ sousCalque: 'web', lecture: { doc: {} } }), 'sous_calque');
+  assert.equal(etapeFermeture({ sousCalque: null, lecture: { doc: {} } }), 'lecteur');
+  assert.equal(etapeFermeture({}), 'fenetre');
+});
+
+test('etatNomenclature : une erreur de lecture n’est jamais « rien trouvé »', () => {
+  assert.equal(etatNomenclature({ modelId: null, saisie: 'x' }), 'masque');
+  assert.equal(etatNomenclature({ modelId: 'm', saisie: ' ' }), 'masque');
+  assert.equal(etatNomenclature({ modelId: 'm', saisie: 'x', erreur: new Error('e'), total: 0 }), 'erreur');
+  assert.equal(etatNomenclature({ modelId: 'm', saisie: 'x', chargement: true, total: 0 }), 'chargement');
+  assert.equal(etatNomenclature({ modelId: 'm', saisie: 'x', total: 0 }), 'vide');
+  assert.equal(etatNomenclature({ modelId: 'm', saisie: 'x', total: 2 }), 'liste');
+  assert.doesNotMatch(MESSAGE_NOMENCLATURE_INDISPONIBLE, /rien/i);
 });
 
 test('documentCite : rang de la réponse → id → document de l’appareil', () => {

@@ -64,6 +64,47 @@ export function etagesVisibles({ etatNotice, aRepondu, webOuvert = true }) {
 }
 
 /**
+ * La recherche web peut-elle être proposée comme action ? Non si l'état dit les crédits épuisés, ou si le solde connu
+ * ne couvre pas son estimation (l'edge la refuserait). Solde inconnu : proposée (l'edge tranche à la réservation).
+ * @param {{ raison?: string|null, solde?: number }|null} etat
+ * @returns {boolean}
+ */
+export function webPayable(etat) {
+  if (etat?.raison === 'credits_epuises') return false;
+  const solde = etat?.solde;
+  if (typeof solde === 'number' && Number.isFinite(solde)) return solde >= USAGES.recherche_web.estimation;
+  return true;
+}
+
+/**
+ * Ce qu'Échap (ou le fond) ferme : d'abord un sous-calque ouvert (recherche web, choix du modèle), puis le lecteur de
+ * notice intégré, puis la fenêtre.
+ * @param {{ sousCalque?: string|null, lecture?: object|null }} p
+ * @returns {'sous_calque'|'lecteur'|'fenetre'}
+ */
+export function etapeFermeture({ sousCalque, lecture } = {}) {
+  if (sousCalque) return 'sous_calque';
+  if (lecture) return 'lecteur';
+  return 'fenetre';
+}
+
+/** Message d'une liste de pièces illisible (jamais « rien trouvé » : on monterait aux étages payants à tort). */
+export const MESSAGE_NOMENCLATURE_INDISPONIBLE = 'Liste des pièces indisponible. Réessayez.';
+
+/**
+ * Affichage de l'étage 1 (nomenclature du modèle) : masqué sans modèle ou sans saisie ; chargement ; erreur de
+ * lecture (jamais confondue avec « rien trouvé ») ; vide ; liste.
+ * @param {{ modelId?: string|null, saisie?: string, chargement?: boolean, erreur?: unknown, total?: number }} p
+ * @returns {'masque'|'chargement'|'erreur'|'vide'|'liste'}
+ */
+export function etatNomenclature({ modelId, saisie, chargement, erreur, total }) {
+  if (!modelId || !String(saisie || '').trim()) return 'masque';
+  if (erreur) return 'erreur';
+  if (chargement) return 'chargement';
+  return total > 0 ? 'liste' : 'vide';
+}
+
+/**
  * La notice a-t-elle déjà répondu sur cet appareil ? Une réponse affichée, ou une question gardée dans l'historique.
  * @param {{ reponseCourante?: object|null, questions?: object[] }} p
  * @returns {boolean}
@@ -112,7 +153,7 @@ export function prixWeb() {
 export function messageEpuise(palier) {
   return palier === 'ia'
     ? 'Les crédits IA du mois sont épuisés, jusqu’au mois prochain.'
-    : 'Les crédits IA du mois sont épuisés. La version IA en offre beaucoup plus chaque mois.';
+    : 'Les crédits IA du mois sont épuisés ; ils reviennent le mois prochain. La version IA en offre beaucoup plus chaque mois.';
 }
 
 /**
@@ -199,14 +240,20 @@ export function estSurLaCarte(selections, equipmentId, ligne) {
  * - 'demande' : « Mettre sur la demande SAV » (carte d'un appareil, pas de carte SAV, droit de ranger) ;
  * - null : aucun geste (pièce à vérifier, sans ligne de nomenclature, liste verrouillée, ou réponse gardée d'un
  *   AUTRE modèle que celui rattaché aujourd'hui à l'appareil : sa ligne n'est plus celle de la nomenclature actuelle).
+ * `modeleDeLaReponse` : modèle pour lequel une réponse gardée a été rendue ; `undefined` = ligne de la nomenclature
+ * actuelle (étage 1).
  * @param {{ piece: { statut?: string, ligne?: object|null }, interventionId?: string|null, modifiable?: boolean,
- *   dejaSurCarte?: boolean, peutRanger?: boolean, autreModele?: boolean }} p
+ *   selections?: object[], equipmentId?: string, peutRanger?: boolean, modeleActuel?: string|null,
+ *   modeleDeLaReponse?: string|null }} p
  * @returns {'carte'|'deja'|'demande'|null}
  */
-export function gestePiece({ piece, interventionId, modifiable, dejaSurCarte, peutRanger, autreModele = false }) {
+export function gestePiece({
+  piece, interventionId, modifiable, selections, equipmentId, peutRanger, modeleActuel = null, modeleDeLaReponse,
+}) {
+  const autreModele = modeleDeLaReponse !== undefined && (modeleDeLaReponse ?? null) !== (modeleActuel ?? null);
   if (piece?.statut !== 'trouvee' || !piece.ligne || autreModele) return null;
   if (interventionId) {
-    if (dejaSurCarte) return 'deja';
+    if (estSurLaCarte(selections, equipmentId, piece.ligne)) return 'deja';
     return modifiable === true ? 'carte' : null;
   }
   return peutRanger === true ? 'demande' : null;

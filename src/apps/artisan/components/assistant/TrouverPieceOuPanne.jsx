@@ -28,7 +28,8 @@ import { useSavPieces } from '@hooks/useSavPieces';
 import { DEMANDE_MAX } from '@/lib/assistantPieces';
 import { photoPiece, selectionModifiable } from '@/lib/catalogue/piecesIdentifiees';
 import {
-  boutonRecherche, rechercheWebOuverte, etatDeLaNotice, etagesVisibles, noticeARepondu, lignesNomenclature, estSurLaCarte, gestePiece, prixWeb,
+  boutonRecherche, rechercheWebOuverte, etatDeLaNotice, etagesVisibles, noticeARepondu, lignesNomenclature, gestePiece, prixWeb,
+  webPayable, messageEpuise, etapeFermeture, etatNomenclature, MESSAGE_NOMENCLATURE_INDISPONIBLE,
 } from '@/lib/ia/fenetrePieces';
 import PiecesCatalogueBloc from './PiecesCatalogueBloc';
 import TrouverPieceModal from './TrouverPieceModal';
@@ -38,10 +39,11 @@ import EquipmentModelPicker from '../equipements/EquipmentModelPicker';
 
 const TITRE_ID = 'trouver-piece-panne-titre';
 
-function EtageNomenclature({ modelId, demande, chargement, resultat, gesteDe, onPoser, onRanger }) {
-  if (!modelId || !demande.trim()) return null;
-  if (chargement) return <LignesSquelette nombre={2} libelle="Lecture de la liste des pièces du modèle" />;
-  if (!resultat.total) return <p className="text-sm text-secondary-600">Rien dans la liste des pièces du modèle pour cette saisie.</p>;
+function EtageNomenclature({ etat, resultat, gesteDe, onPoser, onRanger }) {
+  if (etat === 'masque') return null;
+  if (etat === 'erreur') return <p className="text-sm text-secondary-700" role="alert">{MESSAGE_NOMENCLATURE_INDISPONIBLE}</p>;
+  if (etat === 'chargement') return <LignesSquelette nombre={2} libelle="Lecture de la liste des pièces du modèle" />;
+  if (etat === 'vide') return <p className="text-sm text-secondary-600">Rien dans la liste des pièces du modèle pour cette saisie.</p>;
   return (
     <div>
       <h5 className="text-sm font-semibold text-secondary-900 mb-1">Dans la liste des pièces du modèle</h5>
@@ -67,11 +69,12 @@ function Fenetre({ equipment, interventionId, peutIdentifier, onRangerSurDemande
   const [demande, setDemande] = useState('');
   const [courante, setCourante] = useState(null);
   const [sousCalque, setSousCalque] = useState(null); // 'web' | 'modele' | null
+  const [lecture, setLecture] = useState(null); // notice ouverte à une page citée : { doc, page }
   const modelId = equipment.equipment_model_id || null;
 
   const { etat, isLoading, error: erreurEtat, refetch } = useEtatNotice(equipment.id);
   const historique = useHistoriqueNotice(equipment.id);
-  const { parts, isLoading: chargementPieces } = useEquipmentModelParts(modelId);
+  const { parts, isLoading: chargementPieces, error: erreurPieces } = useEquipmentModelParts(modelId);
   const { selections, isLoading: chargementSelections, error: erreurSelections, setQuantity } = useSavPieces(interventionId);
   const { setModel, isSaving } = useSetEquipmentModel();
 
@@ -82,11 +85,11 @@ function Fenetre({ equipment, interventionId, peutIdentifier, onRangerSurDemande
   const modifiable = selectionModifiable({ peutIdentifier, chargement: chargementSelections, erreur: erreurSelections });
   // `modeleDeLaReponse` : modèle pour lequel une réponse gardée a été rendue (undefined = nomenclature actuelle).
   const gesteDe = (piece, modeleDeLaReponse) => gestePiece({
-    piece, interventionId, modifiable,
-    dejaSurCarte: !!interventionId && estSurLaCarte(selections, equipment.id, piece.ligne),
-    peutRanger: !!onRangerSurDemande,
-    autreModele: modeleDeLaReponse !== undefined && modeleDeLaReponse !== modelId,
+    piece, interventionId, modifiable, selections, equipmentId: equipment.id, peutRanger: !!onRangerSurDemande,
+    modeleActuel: modelId, modeleDeLaReponse,
   });
+  const resultat = lignesNomenclature(parts, demande);
+  const etatListe = etatNomenclature({ modelId, saisie: demande, chargement: chargementPieces, erreur: erreurPieces, total: resultat.total });
   const poser = (ligne) => {
     setQuantity(photoPiece(ligne, { equipmentId: equipment.id, equipmentModelId: modelId }, 1)).catch(() => {}); // refus : toast du hook
   };
@@ -105,8 +108,13 @@ function Fenetre({ equipment, interventionId, peutIdentifier, onRangerSurDemande
       toast.error('Le modèle n\'a pas pu être enregistré');
     }
   };
-  // Échap et fond : un sous-calque ouvert se ferme seul, la fenêtre reste.
-  const fermer = () => (sousCalque ? setSousCalque(null) : onClose());
+  // Échap et fond : un sous-calque ouvert se ferme seul, puis le lecteur de notice, puis la fenêtre.
+  const fermer = () => {
+    const etape = etapeFermeture({ sousCalque, lecture });
+    if (etape === 'sous_calque') setSousCalque(null);
+    else if (etape === 'lecteur') setLecture(null);
+    else onClose();
+  };
 
   return createPortal(
     <>
@@ -130,8 +138,7 @@ function Fenetre({ equipment, interventionId, peutIdentifier, onRangerSurDemande
             <section className="space-y-3">
               <h4 className="text-sm font-semibold text-secondary-900">Dans la nomenclature et les catalogues</h4>
               <EtageNomenclature
-                modelId={modelId} demande={demande} chargement={chargementPieces} resultat={lignesNomenclature(parts, demande)}
-                gesteDe={gesteDe} onPoser={poser} onRanger={ranger}
+                etat={etatListe} resultat={resultat} gesteDe={gesteDe} onPoser={poser} onRanger={ranger}
               />
               <PiecesCatalogueBloc equipment={equipment} saisie={demande} />
             </section>
@@ -140,6 +147,7 @@ function Fenetre({ equipment, interventionId, peutIdentifier, onRangerSurDemande
               equipment={equipment} interventionId={interventionId} demande={demande} visible={etages.notice}
               etat={etat} etatNotice={etatNotice} erreurEtat={erreurEtat} onRelire={refetch} historique={historique}
               courante={courante} onCourante={setCourante} gesteDe={gesteDe} onPoser={poser} onRanger={ranger}
+              lecture={lecture} onLecture={setLecture}
               onChoisirModele={peutChoisirModele ? () => setSousCalque('modele') : null}
             />
 
@@ -147,10 +155,12 @@ function Fenetre({ equipment, interventionId, peutIdentifier, onRangerSurDemande
               <section className="space-y-2">
                 <h4 className="text-sm font-semibold text-secondary-900">Chercher sur le web</h4>
                 <p className="text-sm text-secondary-700">Recherche chez les fabricants et les marchands, environ deux minutes.</p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button type="button" variant="secondary" onClick={() => setSousCalque('web')}><Globe />Chercher sur le web</Button>
-                  <span className="text-xs text-secondary-600">{prixWeb()}</span>
-                </div>
+                {webPayable(etat) ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button type="button" variant="secondary" onClick={() => setSousCalque('web')}><Globe />Chercher sur le web</Button>
+                    <span className="text-xs text-secondary-600">{prixWeb()}</span>
+                  </div>
+                ) : <p className="text-sm text-secondary-700">{messageEpuise(etat?.palier)}</p>}
               </section>
             )}
           </div>
