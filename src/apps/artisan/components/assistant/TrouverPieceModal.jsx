@@ -68,9 +68,10 @@ function Historique({ recherches, idAffiche, onChoisir }) {
 }
 
 /**
- * @param {{ equipment: object, interventionId?: string|null, onClose: () => void }} p
+ * @param {{ equipment: object, interventionId?: string|null, demandeInitiale?: string, onClose: () => void }} p
+ *   demandeInitiale : saisie reprise de la fenêtre « Trouver la pièce ou la panne » (recette R303), modifiable.
  */
-export default function TrouverPieceModal({ equipment, interventionId = null, onClose }) {
+export default function TrouverPieceModal({ equipment, interventionId = null, demandeInitiale = '', onClose }) {
   const { organization } = useAuth();
   const orgId = organization?.id;
   const queryClient = useQueryClient();
@@ -78,7 +79,7 @@ export default function TrouverPieceModal({ equipment, interventionId = null, on
   const { recherches, isLoading, error: erreurHistorique } = useRecherchesPieces(equipment.id);
   const { lancer, isLaunching } = useLancerRecherche(equipment.id);
 
-  const [demande, setDemande] = useState('');
+  const [demande, setDemande] = useState(() => String(demandeInitiale || '').slice(0, DEMANDE_MAX));
   // Pièces « citées » des catalogues que le technicien avait sous les yeux (null = lecture non aboutie) : notées avec la recherche web.
   const [nbPiecesBase, setNbPiecesBase] = useState(null);
   // undefined = rien choisi (on reprend une recherche en cours s'il y en a une) ; null = nouvelle recherche ; id = cette recherche.

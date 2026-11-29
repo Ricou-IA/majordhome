@@ -124,6 +124,28 @@ test('lignesNomenclature : rien sans saisie, filtre sinon, plafonné', () => {
   assert.equal(p.lignes.length, NOMENCLATURE_MAX);
 });
 
+test('lignesNomenclature : une phrase se cherche mot par mot (recette R302)', () => {
+  const lodi = [
+    { id: 'v', repere: 'ACC', piece_reference: '1251114300', piece_name: 'VITRE' },
+    { id: 'c', repere: '51', piece_reference: 'AT610136A', piece_name: 'CENDRIER POELE' },
+    { id: 'j1', repere: 'ACC', piece_reference: '1090300100', piece_name: 'JOINT EXTRACTEUR AU METRE' },
+    { id: 'jp', repere: 'ACC', piece_reference: '1090001110', piece_name: 'JOINT D11 PORTE ACIER' },
+    { id: 'j2', repere: 'ACC', piece_reference: '1090811709', piece_name: 'JOINT TRAPPE FUMEE RIGIDE' },
+  ];
+  const ids = (saisie) => lignesNomenclature(lodi, saisie).lignes.map((l) => l.id);
+  // La phrase entière ne figure dans aucune désignation : chaque mot utile est cherché.
+  assert.deepEqual(ids('La vitre est fêlée, quelle pièce commander ?'), ['v']);
+  assert.deepEqual(ids('ma vitre est cassée que faire ?'), ['v']);
+  // Le plus de mots trouvés d'abord ; « poêle » (l'appareil lui-même) n'est pas un mot de recherche.
+  assert.deepEqual(ids('joint de porte du poêle'), ['jp', 'j1', 'j2']);
+  // Une saisie qui trouve déjà quelque chose telle quelle garde le comportement d'avant (repères, mot seul).
+  assert.deepEqual(ids('joint'), ['j1', 'jp', 'j2']);
+  assert.deepEqual(ids('51'), ['c']);
+  // Rien d'utile dans la phrase : rien.
+  assert.deepEqual(ids('comment faire pour le poêle ?'), []);
+  assert.deepEqual(ids('Comment remplacer le ballon d\'eau chaude ?'), []);
+});
+
 test('designationPiece : pièce trouvée = désignation de la nomenclature', () => {
   assert.equal(designationPiece({ statut: 'trouvee', designation: 'résistance', ligne: { piece_name: 'Résistance d’allumage' } }), 'Résistance d’allumage');
   assert.equal(designationPiece({ statut: 'a_verifier', designation: 'Joint de porte', ligne: null }), 'Joint de porte');

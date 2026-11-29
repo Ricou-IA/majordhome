@@ -166,7 +166,7 @@ function Fenetre({ equipment, interventionId, peutIdentifier, onRangerSurDemande
           </div>
         </div>
       </CalqueModal>
-      {sousCalque === 'web' && <TrouverPieceModal equipment={equipment} interventionId={interventionId} onClose={() => setSousCalque(null)} />}
+      {sousCalque === 'web' && <TrouverPieceModal equipment={equipment} interventionId={interventionId} demandeInitiale={demande} onClose={() => setSousCalque(null)} />}
       {sousCalque === 'modele' && (
         <EquipmentModelPicker equipment={equipment} currentModelId={modelId} isSaving={isSaving} onSelect={choisirModele} onClose={() => setSousCalque(null)} />
       )}

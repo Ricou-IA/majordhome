@@ -11,6 +11,11 @@ Le corps transmis à Hermes est RECONSTRUIT à partir de deux champs validés (`
 champ reçu, aucun en-tête reçu n'atteint Hermes. La clé d'Hermes reste dans ce processus ; les appelants
 présentent la clé propre du relais.
 
+Détail des jetons (recette R304, 2026-11-29) : Hermes ne rend dans `usage` que le total des jetons d'entrée, cache
+compris. Pour une recherche lue, le relais lit dans `state.db` d'Hermes (lecture seule) le détail de la session
+(jetons relus et écrits en cache) et le rend dans `usage` sous les noms de l'API d'Anthropic, seulement s'il retombe
+exactement sur le total d'Hermes. Sinon, `usage` sort tel qu'Hermes l'a rendu.
+
 Bibliothèque standard seule (Python 3.11+). Lancement : `python3 relais.py`, configuration par l'environnement
 (voir README.md).
 """
@@ -19,6 +24,7 @@ import hmac
 import json
 import os
 import re
+import sqlite3
 import sys
 import threading
 import time
@@ -123,6 +129,47 @@ def etat_filtre(json_amont: object) -> dict:
         return {}
 
 
+def usage_detaille(usage: object, ligne: object) -> object:
+    """`usage` d'Hermes ({input_tokens, output_tokens, total_tokens}) réécrit avec le détail de la session
+    (entrée hors cache, relue en cache, écrite en cache, sortie), seulement si ce détail retombe exactement sur les
+    totaux d'Hermes. Toute autre forme : `usage` rendu tel quel."""
+    try:
+        if not isinstance(usage, dict) or not isinstance(ligne, tuple) or len(ligne) != 4:
+            return usage
+        if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in ligne):
+            return usage
+        entree, lue, ecrite, sortie = ligne
+        total_entree, total_sortie = usage.get("input_tokens"), usage.get("output_tokens")
+        if not isinstance(total_entree, int) or not isinstance(total_sortie, int):
+            return usage
+        if entree + lue + ecrite != total_entree or sortie != total_sortie:
+            return usage
+        return {"input_tokens": entree, "cache_read_input_tokens": lue, "cache_creation_input_tokens": ecrite,
+                "output_tokens": sortie, "total_tokens": usage.get("total_tokens", total_entree + total_sortie)}
+    except Exception:
+        return usage
+
+
+def lire_usage_session(chemin: str | None, session_id: object) -> tuple | None:
+    """Jetons de la session dans `state.db` d'Hermes, sommés sur ses modèles : (entrée, cache lu, cache écrit,
+    sortie), ou None (base absente, session inconnue, erreur). Lecture seule, jamais d'exception."""
+    try:
+        if not chemin or not isinstance(session_id, str) or not _UUID.fullmatch(session_id):
+            return None
+        if not os.path.isfile(chemin):
+            return None
+        uri = "file:" + urllib.request.pathname2url(os.path.abspath(chemin)) + "?mode=ro"
+        with sqlite3.connect(uri, uri=True, timeout=2) as base:
+            rangee = base.execute(
+                "SELECT count(*), sum(input_tokens), sum(cache_read_tokens), sum(cache_write_tokens), "
+                "sum(output_tokens) FROM session_model_usage WHERE session_id = ?", (session_id,)).fetchone()
+        if not rangee or not rangee[0]:
+            return None
+        return tuple(int(v or 0) for v in rangee[1:])
+    except Exception:
+        return None
+
+
 def cle_idempotence(valeur: str | None, session_id: str) -> str:
     """L'en-tête Idempotency-Key reçu s'il est un UUID canonique, sinon l'identifiant de session (déjà validé)."""
     try:
@@ -133,8 +180,10 @@ def cle_idempotence(valeur: str | None, session_id: str) -> str:
     return session_id
 
 
-def reponse_relayee(statut: int | None, octets: bytes | None) -> tuple[int, dict, str | None]:
-    """Traduit la réponse d'Hermes en (statut, corps, motif de journal). Seuls CHAMPS_ETAT ressortent."""
+def reponse_relayee(statut: int | None, octets: bytes | None,
+                    etat_db: str | None = None) -> tuple[int, dict, str | None]:
+    """Traduit la réponse d'Hermes en (statut, corps, motif de journal). Seuls CHAMPS_ETAT ressortent ; `usage`
+    est détaillé depuis `etat_db` quand la session y est (usage_detaille)."""
     try:
         if statut is None:
             return 502, dict(_INDISPONIBLE), "amont=injoignable"
@@ -151,7 +200,10 @@ def reponse_relayee(statut: int | None, octets: bytes | None) -> tuple[int, dict
             return 502, dict(_INDISPONIBLE), "amont=non_json"
         if not isinstance(objet, dict):
             return 502, dict(_INDISPONIBLE), "amont=non_objet"
-        return int(statut), etat_filtre(objet), None
+        etat = etat_filtre(objet)
+        if etat_db and "usage" in etat:
+            etat["usage"] = usage_detaille(etat["usage"], lire_usage_session(etat_db, objet.get("session_id")))
+        return int(statut), etat, None
     except Exception:
         return 502, dict(_INDISPONIBLE), "amont=erreur"
 
@@ -185,8 +237,9 @@ def charger_config(env) -> tuple[dict | None, str | None]:
         if not re.fullmatch(r"[0-9]{1,2}", texte_delai) or not 1 <= int(texte_delai) <= 60:
             return None, "RELAIS_DELAI invalide (entier de 1 à 60 secondes attendu) : démarrage refusé."
         delai = int(texte_delai)
+    etat_db = env.get("RELAIS_ETAT_DB") or os.path.expanduser("~/.hermes/profiles/majordhome/state.db")
     return {"hote": hote, "port": int(port), "amont": amont.rstrip("/"), "cle_relais": cles["RELAIS_CLE"],
-            "cle_hermes": cles["HERMES_CLE"], "delai": delai}, None
+            "cle_hermes": cles["HERMES_CLE"], "delai": delai, "etat_db": etat_db}, None
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -267,7 +320,7 @@ def appeler_amont(config: dict, methode: str, chemin: str, donnees: bytes | None
     if not fini.wait(delai) or not resultat:
         return 502, dict(_INDISPONIBLE), "amont=delai"
     statut, octets = resultat[0]
-    return reponse_relayee(statut, octets)
+    return reponse_relayee(statut, octets, config.get("etat_db"))
 
 
 # ---------------------------------------------------------------------------------------------------------------

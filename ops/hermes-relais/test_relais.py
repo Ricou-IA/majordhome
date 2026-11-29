@@ -152,6 +152,63 @@ class FonctionsPures(unittest.TestCase):
             self.assertEqual(cle_idempotence(v, U), U)
 
 
+class DetailDesJetons(unittest.TestCase):
+    """Recette R304 : le total d'entrée d'Hermes comprend le cache ; le détail vient de state.db."""
+
+    def base(self, lignes):
+        import sqlite3
+        import tempfile
+        dossier = tempfile.mkdtemp()
+        chemin = os.path.join(dossier, "state.db")
+        with sqlite3.connect(chemin) as b:
+            b.execute("CREATE TABLE session_model_usage (session_id TEXT, model TEXT, input_tokens INT, "
+                      "output_tokens INT, cache_read_tokens INT, cache_write_tokens INT)")
+            b.executemany("INSERT INTO session_model_usage VALUES (?,?,?,?,?,?)", lignes)
+        return chemin
+
+    def test_usage_detaille(self):
+        u = {"input_tokens": 458541, "output_tokens": 5485, "total_tokens": 464026}
+        d = relais.usage_detaille(u, (32, 406445, 52064, 5485))
+        self.assertEqual(d, {"input_tokens": 32, "cache_read_input_tokens": 406445,
+                             "cache_creation_input_tokens": 52064, "output_tokens": 5485, "total_tokens": 464026})
+        # Détail qui ne retombe pas sur les totaux d'Hermes, ou forme inattendue : usage inchangé.
+        self.assertIs(relais.usage_detaille(u, (32, 406445, 52063, 5485)), u)
+        self.assertIs(relais.usage_detaille(u, (32, 406445, 52064, 5000)), u)
+        self.assertIs(relais.usage_detaille(u, None), u)
+        self.assertIs(relais.usage_detaille(u, (1, 2, 3)), u)
+        self.assertIs(relais.usage_detaille(u, (32, -1, 52065, 5485)), u)
+        self.assertIs(relais.usage_detaille(u, (True, 406445, 52064, 5485)), u)
+        self.assertEqual(relais.usage_detaille(None, (1, 2, 3, 4)), None)
+        self.assertIs(relais.usage_detaille({"input_tokens": "x"}, (1, 2, 3, 4)).__class__, dict)
+
+    def test_lire_usage_session(self):
+        chemin = self.base([(U, "claude-opus-4-8", 30, 5000, 400000, 50000),
+                            (U, "claude-haiku-4-5", 2, 485, 6445, 2064),
+                            (U2, "claude-opus-4-8", 9, 9, 9, 9)])
+        self.assertEqual(relais.lire_usage_session(chemin, U), (32, 406445, 52064, 5485))
+        self.assertIsNone(relais.lire_usage_session(chemin, "1b4e28ba-2fa1-4d3b-a3f5-000000000000"))
+        self.assertIsNone(relais.lire_usage_session(chemin, "pas-un-uuid"))
+        self.assertIsNone(relais.lire_usage_session(os.path.join(ICI, "absente.db"), U))
+        self.assertIsNone(relais.lire_usage_session(None, U))
+        self.assertIsNone(relais.lire_usage_session(CHEMIN_RELAIS, U))  # pas une base SQLite
+
+    def test_reponse_relayee_detaille(self):
+        chemin = self.base([(U, "claude-opus-4-8", 32, 5485, 406445, 52064)])
+        corps = json.dumps({"run_id": "run_x", "status": "completed", "session_id": U, "model": "majordhome",
+                            "usage": {"input_tokens": 458541, "output_tokens": 5485, "total_tokens": 464026}}).encode()
+        statut, etat, motif = relais.reponse_relayee(200, corps, chemin)
+        self.assertEqual((statut, motif), (200, None))
+        self.assertEqual(etat["usage"]["cache_read_input_tokens"], 406445)
+        self.assertEqual(etat["usage"]["input_tokens"], 32)
+        self.assertNotIn("session_id", etat)
+        # Sans base : usage d'Hermes tel quel.
+        self.assertEqual(relais.reponse_relayee(200, corps)[1]["usage"]["input_tokens"], 458541)
+
+    def test_config_etat_db(self):
+        self.assertTrue(relais.charger_config(env_valide())[0]["etat_db"].endswith("state.db"))
+        self.assertEqual(relais.charger_config(env_valide(RELAIS_ETAT_DB="/tmp/x.db"))[0]["etat_db"], "/tmp/x.db")
+
+
 def env_valide(**sup):
     env = {"RELAIS_HOTE": "127.0.0.1", "RELAIS_PORT": "0", "HERMES_AMONT": "http://127.0.0.1:8643",
            "RELAIS_CLE": CLE_RELAIS, "HERMES_CLE": CLE_HERMES}

@@ -7,7 +7,7 @@ import { moduleActif } from '../modules.js';
 import { USAGES } from './credits.js';
 import { messageIa } from './codes.js';
 import { DEMANDE_MAX } from '../assistantPieces.js';
-import { chercherDansNomenclature } from '../catalogue/nomenclature.js';
+import { chercherDansNomenclature, cle } from '../catalogue/nomenclature.js';
 
 /** États de la notice où la question est impossible : l'étage web s'ouvre d'office. */
 const NOTICE_IMPOSSIBLE = new Set(['sans_modele', 'sans_document', 'document_illisible']);
@@ -204,8 +204,44 @@ export function libelleProgression(progression) {
  */
 export function lignesNomenclature(parts, saisie, max = NOMENCLATURE_MAX) {
   if (!String(saisie || '').trim()) return { lignes: [], total: 0 };
-  const trouvees = chercherDansNomenclature(parts || [], saisie);
+  let trouvees = chercherDansNomenclature(parts || [], saisie);
+  if (!trouvees.length) trouvees = chercherParMots(parts || [], saisie);
   return { lignes: trouvees.slice(0, max), total: trouvees.length };
+}
+
+/**
+ * Mots qui ne désignent pas une pièce : articles, pronoms, mots de la question, état de la pièce, et l'appareil
+ * lui-même (« poêle » retrouverait le « CENDRIER POELE »). Comparés sous leur forme `cle`.
+ */
+const MOTS_VIDES = new Set([
+  'les', 'des', 'une', 'est', 'son', 'sur', 'par', 'pour', 'dans', 'avec', 'sans', 'mon', 'mes', 'notre', 'votre',
+  'que', 'qui', 'quoi', 'quel', 'quelle', 'quels', 'quelles', 'comment', 'pourquoi', 'faut', 'faire', 'besoin', 'pas',
+  'plus', 'tres', 'peu', 'trop', 'elle', 'ils', 'cela', 'ceci', 'apres', 'avant', 'quand', 'aussi', 'encore', 'bien',
+  'piece', 'pieces', 'reference', 'commander', 'commande', 'changer', 'remplacer', 'remplacement', 'trouver', 'acheter',
+  'casse', 'cassee', 'casses', 'cassees', 'fele', 'felee', 'abime', 'abimee', 'use', 'usee', 'marche', 'fonctionne',
+  'panne', 'probleme', 'defaut', 'poele', 'poeles', 'appareil', 'insert', 'foyer', 'chaudiere',
+]);
+
+/**
+ * Une phrase (« La vitre est fêlée, quelle pièce commander ? ») ne figure telle quelle dans aucune désignation :
+ * chaque mot utile (3 caractères au moins, hors `MOTS_VIDES`) est cherché dans la référence et la désignation, et les
+ * lignes qui en contiennent le plus passent devant (à égalité, l'ordre de la nomenclature). Recette R302, 2026-11-29.
+ * @param {object[]} parts
+ * @param {string} saisie
+ * @returns {object[]}
+ */
+function chercherParMots(parts, saisie) {
+  const mots = [...new Set(String(saisie || '').split(/[^\p{L}\p{N}]+/u).map(cle))]
+    .filter((m) => m.length >= 3 && !MOTS_VIDES.has(m));
+  if (!mots.length) return [];
+  return parts
+    .map((l, i) => {
+      const texte = cle(`${l.piece_reference} ${l.piece_name}`);
+      return { l, i, n: mots.filter((m) => texte.includes(m)).length };
+    })
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .map((x) => x.l);
 }
 
 /**

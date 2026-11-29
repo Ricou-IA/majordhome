@@ -53,6 +53,7 @@ Pourquoi : la clé de l'API d'Hermes permet, par des champs supplémentaires du 
 | `RELAIS_PORT`  | `8644`                  | port d'écoute                                                            |
 | `HERMES_AMONT` | `http://127.0.0.1:8643` | API d'Hermes ; seules `http://127.0.0.1:<port>` et `http://localhost:<port>` sont admises |
 | `RELAIS_DELAI` | `15`                    | délai de l'appel entier à Hermes, en secondes (1 à 60)                   |
+| `RELAIS_ETAT_DB` | `~/.hermes/profiles/majordhome/state.db` | base d'Hermes lue en lecture seule pour détailler `usage` (cache lu / écrit) d'une recherche ; absente = `usage` d'Hermes tel quel |
 
 Le relais refuse de démarrer (code de sortie 2, message sur stderr qui nomme la variable sans jamais citer sa
 valeur) si une clé est vide ou contient autre chose que de l'ASCII visible, si les deux clés sont identiques, si

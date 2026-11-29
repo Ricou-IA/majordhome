@@ -111,10 +111,10 @@
 - **Validés** : C301, C302 (après R301), C302bis, C303, C304, C305, C306, C308.
 - **Partiel** : C307 — la recherche web aboutit, le débit est faux (R304).
 - **Non testable** : C309 (pas de compte Cimaj ni H&E ; vérifié en base).
-- **Anomalies** : R301 corrigée (`6329eb5e`) ; R302, R303, R304 ouvertes.
+- **Anomalies** : R301 corrigée (`6329eb5e`) ; R302, R303, R304 corrigées le même soir (retests C303bis, C307bis).
 - **Améliorations** : A301 (préparation dès l'envoi d'un document, demandée par Eric), A302, A303, A304.
 - Consommation du test : 6 préparations (0,12 $, plateforme), 6 questions (6 crédits), 1 recherche web (120 crédits
-  débités, 0,67 $ réels) ; solde de Mayer 4 874.
+  débités, 0,67 $ réels, ramenés à 67 crédits par la correction de R304) ; solde de Mayer 4 927.
 
 ## Anomalies
 
@@ -130,20 +130,25 @@
   registre, `service_role` seul, harnais `assert-document-texte-liberer.sql` vert avec `assert-socle-ia.sql`) appelée par
   `ia-notice` après un lot qui laisse des pages à lire ; `ia-notice` redéployée. À refaire : C302bis.
 
-- [ ] **R302. L'étage « nomenclature » ne trouve rien sur une phrase (C303).**
+- [x] **R302. L'étage « nomenclature » ne trouve rien sur une phrase (C303).**
   Saisie « La vitre est fêlée, quelle pièce commander ? » : « Rien dans la liste des pièces du modèle pour cette
   saisie », alors que la nomenclature a « VITRE » (et que la notice l'a trouvée). `chercherDansNomenclature` prend la
   saisie entière comme un seul terme (découpe sur `,` et `;` seulement). Correctif proposé : chercher mot par mot, mots
   vides écartés (« la », « est », « quelle », « pièce », « commander »…), dans `src/lib/catalogue/nomenclature.js` avec
   son test.
+  **Corrigé le 2026-11-29** : `lignesNomenclature` (`src/lib/ia/fenetrePieces.js`) garde la recherche d'avant et, quand
+  elle ne trouve rien, cherche chaque mot utile (liste `MOTS_VIDES`, dont « poêle »), les lignes qui en contiennent le
+  plus d'abord ; `chercherDansNomenclature` (filtre de la fiche équipement) n'est pas touché. Test « une phrase se
+  cherche mot par mot ». À refaire : C303bis.
 
-- [ ] **R303. « Chercher sur le web » repart d'un champ vide (C307).**
+- [x] **R303. « Chercher sur le web » repart d'un champ vide (C307).**
   Eric : « rechercher sur le web demande une nouvelle question, ça n'enrichit pas la question actuelle ». Le sous-calque
   est l'ancienne fenêtre « Trouver une pièce » (`TrouverPieceModal`), montée sans la saisie de la fenêtre
   (`TrouverPieceOuPanne.jsx`, `sousCalque === 'web'`) ; son champ démarre à `''`. Correctif proposé : passer la saisie
   courante (`demandeInitiale`) et l'afficher préremplie. Enrichir la recherche de ce que la notice a déjà trouvé : A304.
+  **Corrigé le 2026-11-29** : `TrouverPieceModal demandeInitiale`, passée par `TrouverPieceOuPanne`. À refaire : C307bis.
 
-- [ ] **R304. Une recherche web est débitée 120 crédits au lieu d'environ 67 (C307).**
+- [x] **R304. Une recherche web est débitée 120 crédits au lieu d'environ 67 (C307).**
   `ia_usages` : 458 541 jetons d'entrée tarifés plein pot (5 $ / M, `claude-opus-4-8`) = 2,43 $, ramenés à la réserve
   par `ia_credit_regler` (`LEAST(réels, réservés)`) : 120 crédits, solde 4 874. Coût réel lu dans Hermes
   (`state.db`, `session_model_usage`, session = id de la recherche) : 32 jetons d'entrée, **406 445 relus en cache**,
@@ -152,6 +157,13 @@
   cache. Correctif proposé : le relais lit le détail (cache lu / écrit) de la session dans `state.db` (lecture seule)
   et le rend dans `usage` ; l'edge le passe en `cache_lecture` / `cache_ecriture`. Le plafond à la réserve a masqué
   l'écart : sans lui, 243 crédits. 53 crédits de trop sur le solde de Mayer pour ce test.
+  **Corrigé le 2026-11-29** : le relais (`ops/hermes-relais/relais.py`, `usage_detaille` / `lire_usage_session`, 47
+  tests verts en local et sur le serveur) lit le détail de la session dans `state.db` et le rend sous les noms de l'API,
+  seulement s'il retombe exactement sur les totaux d'Hermes ; installé sur le VPS (ancien fichier gardé en
+  `relais.py.bak.20261129`), service actif, `/health` 200 ; lu par le relais pour la recherche du test : 32 / 406 445 /
+  52 064 / 5 485. `_shared/assistantHermes.ts` transmet le cache au règlement ; `assistant-pieces` et
+  `assistant-pieces-cron` redéployées (avant le relais). Calcul : 0,6659 $ = 67 crédits, comme Hermes. Ligne du test
+  corrigée par la migration `20261130_6` (120 → 67 crédits) : solde de Mayer 4 927. À refaire : C307bis.
 
 ## Améliorations
 
@@ -166,6 +178,20 @@
   (« Raccordement thermostat externe N100, page 1 », pages 3 et 7) — à resserrer dans la consigne.
 
 ## Retest des corrections
+
+- [ ] **C303bis. La nomenclature retrouve une pièce dans une phrase (R302).**
+  Où : BOYER SYLVIE → Équipements → Lodi 10 → « Trouver la pièce ou la panne ».
+  Saisir : « La vitre est fêlée, quelle pièce commander ? » (sans demander à la notice).
+  Attendu : sous « Dans la nomenclature et les catalogues », la ligne VITRE 1251114300 avec son geste, sans crédit.
+  Puis « joint de porte du poêle » : JOINT D11 PORTE ACIER en tête, puis les autres joints.
+  Vérification : `ia_usages` inchangé (aucun appel).
+
+- [ ] **C307bis. Recherche web : saisie reprise, débit au coût réel (R303, R304).**
+  Où : même fenêtre, après une question à la notice, « Chercher sur le web ».
+  Attendu : la fenêtre de recherche s'ouvre avec la saisie déjà remplie ; une fois la recherche finie, le solde baisse
+  du coût réel (≈ 40 à 90 crédits selon la recherche), pas de 120.
+  Vérification : `ia_usages` (usage `recherche_web`, `jetons.cache_lecture` renseigné, `credits_reels` < 120 sauf
+  recherche réellement plus chère), comparé au coût de la session dans `state.db` d'Hermes.
 
 - [x] **C302bis. Préparer une notice d'un seul tenant (R301).** 2026-11-29
   Où : BOYER SYLVIE → Équipements → poêle LODI 10 → « Trouver la pièce ou la panne ».

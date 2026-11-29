@@ -91,8 +91,12 @@ async function regler(
   try {
     await reglerCredits(admin, idUsage, {
       modele: USAGES.recherche_web.modele ?? "", dureeMs: opts.dureeMs, codeErreur: opts.codeErreur ?? null, fournisseur: "hermes",
-      usage: u && (n(u.input_tokens) > 0 || n(u.output_tokens) > 0)
-        ? { input_tokens: n(u.input_tokens), output_tokens: n(u.output_tokens) } : null,
+      // Le relais rend le détail du cache quand il le connaît (recette R304) : relu en cache = un dixième du prix.
+      usage: u && (n(u.input_tokens) > 0 || n(u.output_tokens) > 0 || n(u.cache_read_input_tokens) > 0)
+        ? {
+          input_tokens: n(u.input_tokens), output_tokens: n(u.output_tokens),
+          cache_read_input_tokens: n(u.cache_read_input_tokens), cache_creation_input_tokens: n(u.cache_creation_input_tokens),
+        } : null,
     });
   } catch (e) {
     if ((e as { code?: string })?.code === "P0002") return;
