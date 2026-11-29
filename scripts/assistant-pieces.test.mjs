@@ -136,6 +136,8 @@ test('messageErreurAssistant : Error, code inconnu, service injoignable', () => 
   assert.equal(messageErreurAssistant('nimporte_quoi'), messageErreurAssistant('service_injoignable'));
   assert.ok(!CODES.map(messageErreurAssistant).includes(messageErreurAssistant('service_injoignable')));
   assert.ok(!/\d/.test(messageErreurAssistant('quota_atteint')));
+  assert.ok(CODES.includes('credits_epuises'));
+  assert.equal(messageErreurAssistant('credits_epuises'), 'Plus de crédits IA ce mois-ci.');
 });
 
 test('verdictRun : état du run Hermes + âge de la ligne → issue de la recherche', () => {

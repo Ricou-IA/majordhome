@@ -22,7 +22,7 @@ export const DEMANDE_MAX = 500;
  */
 export const CODES = Object.freeze([
   'module_ferme', 'droit_requis', 'equipement_introuvable', 'appareil_inconnu',
-  'demande_vide', 'demande_trop_longue', 'donnee_client', 'quota_atteint', 'assistant_indisponible',
+  'demande_vide', 'demande_trop_longue', 'donnee_client', 'quota_atteint', 'credits_epuises', 'assistant_indisponible',
   'recherche_introuvable', 'recherche_echouee', 'delai_depasse', 'action_inconnue',
 ]);
 
@@ -85,6 +85,7 @@ const MESSAGES = {
   demande_trop_longue: 'La demande est trop longue : résumez la pièce recherchée en quelques mots.',
   donnee_client: "La demande contient le nom, le téléphone ou l'e-mail du client. Un nom de famille qui est aussi un mot courant (« Petit », « Blanc ») suffit à la bloquer : reformulez sans ce mot.",
   quota_atteint: "La limite de recherches de la journée est atteinte. Réessayez demain.",
+  credits_epuises: 'Plus de crédits IA ce mois-ci.',
   assistant_indisponible: "L'assistant ne répond pas pour le moment. Réessayez dans quelques minutes.",
   recherche_introuvable: "Cette recherche n'a pas été retrouvée.",
   recherche_echouee: "La recherche n'a pas abouti. Relancez-la, et prévenez-nous si cela se reproduit.",

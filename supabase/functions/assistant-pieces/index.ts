@@ -17,6 +17,10 @@
 // Réponses : HTTP 200 { data, error } où `error` est un CODE (assistantPieces.js::CODES), traduit côté écran. Les
 // refus d'authentification gardent leurs 401/403 ; une panne inattendue répond 500 (sanitizeError).
 //
+// Crédits IA (module `ia_service` ouvert pour l'org) : `lancer` réserve USAGES.recherche_web.estimation crédits à la place
+// du plafond journalier, lie la réservation à la ligne (ia_usage_id) ; la clôture (suivre ou cron) règle au coût réel du
+// relais (usage.cost_usd) ou annule en échec. Sans le module : plafond journalier, comportement inchangé.
+//
 // Secrets / env : MDH_HERMES_URL, MDH_HERMES_KEY, ASSISTANT_PIECES_DAILY_LIMIT (défaut 10),
 // ASSISTANT_PIECES_PLAQUE (`on` = la photo de la plaque est envoyée par lien signé 15 min ; sinon jamais).
 
@@ -24,7 +28,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
 import { moduleActif } from "../_shared/modules.js";
 import { appareilConnu, cheminPlaqueValide, controlerDemande, construireConsigne, nbPiecesBaseValide } from "../_shared/assistantPieces.js";
-import { demarrerRun, hermesConfigure, suivreRecherche } from "../_shared/assistantHermes.ts";
+import { demarrerRun, hermesConfigure, reglerRecherche, suivreRecherche } from "../_shared/assistantHermes.ts";
+import { reserverCredits } from "../_shared/ia.ts";
+import { USAGES } from "../_shared/ia/credits.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
@@ -150,73 +156,109 @@ Deno.serve(async (req) => {
         return refus("assistant_indisponible");
       }
 
-      // Tous les contrôles gratuits sont passés : le quota est consommé maintenant, puis la ligne est ouverte.
-      const { error: errQuota } = await admin.rpc("increment_assistant_quota", {
-        p_user_id: auth.userId, p_org_id: orgId, p_daily_limit: LIMITE_JOUR,
-      });
-      if (errQuota) {
-        if (errQuota.code === "P0001") return refus("quota_atteint");
-        throw errQuota;
-      }
-
-      const { data: idRecherche, error: errOuvrir } = await admin.rpc("assistant_recherche_ouvrir", {
-        p_org_id: orgId, p_equipment_id: equipmentId, p_intervention_id: interventionId,
-        p_demande: demande, p_user_id: auth.userId,
-      });
-      if (errOuvrir) {
-        if (errOuvrir.code === "P0002") return refus("equipement_introuvable"); // équipement ou intervention
-        if (errOuvrir.code === "22023") return refus("demande_vide");
-        // Le refus explicite de la RPC (RAISE … 'not_authorized') ; un autre 42501 est un privilège manquant → 500.
-        if (errOuvrir.code === "42501" && errOuvrir.message === "not_authorized") return refus("droit_requis");
-        throw errOuvrir;
-      }
-      if (typeof idRecherche !== "string" || !UUID.test(idRecherche)) throw new Error("assistant_recherche_ouvrir sans id");
-
-      // Combien de pièces des catalogues le technicien avait sous les yeux : une note, jamais une condition. Valeur
-      // hors 0..999 ignorée ; seulement sur la ligne que CETTE requête vient d'ouvrir (la RPC ne contrôle pas l'org) ;
-      // l'erreur est journalisée (code seul) et ne fait ni échouer ni répondre autre chose que le lancement.
-      const nbPiecesBase = nbPiecesBaseValide(body.nb_pieces_base);
-      if (nbPiecesBase !== null) {
-        try {
-          const { error: errNote } = await admin.rpc("assistant_recherche_noter_base", { p_id: idRecherche, p_nb: nbPiecesBase });
-          if (errNote) console.error(`[assistant-pieces] note des pièces de la base impossible (code ${errNote.code ?? "inconnu"})`);
-        } catch {
-          console.error("[assistant-pieces] note des pièces de la base impossible (appel en échec)");
-        }
-      }
-
-      // Photo de la plaque : seulement si la lecture en a été prouvée (ASSISTANT_PIECES_PLAQUE=on) et si le chemin
-      // est celui de CET équipement sous l'org validée (<org>/…/equipements/<equipment_id>-plaque.jpg). Lien signé
-      // 15 min ; un chemin hors de cette forme ou un échec de signature n'empêche pas la recherche (sans plaque).
-      let plaqueUrl: string | null = null;
-      const chemin = equipement.nameplate_photo_path;
-      if (PLAQUE_ACTIVE && chemin) {
-        if (!cheminPlaqueValide(chemin, orgId, equipmentId)) {
-          console.error(`[assistant-pieces] chemin de plaque hors forme attendue, plaque non envoyée (équipement ${equipmentId})`);
-        } else {
-          const { data: signe, error: errSigne } = await admin.storage.from(BUCKET_PLAQUE).createSignedUrl(chemin, DUREE_LIEN_PLAQUE_S);
-          if (errSigne) console.error(`[assistant-pieces] lien de la plaque impossible : ${sanitizeError(errSigne, "erreur storage")}`);
-          plaqueUrl = signe?.signedUrl ?? null;
-        }
-      }
-
-      const consigne = construireConsigne({ appareil, demande, plaqueUrl });
-      const run = await demarrerRun(consigne, idRecherche);
-      if ("indisponible" in run) {
-        // Le quota reste consommé : la ligne en échec garde la trace de la tentative.
-        const { error: errClore } = await admin.rpc("assistant_recherche_clore", {
-          p_id: idRecherche, p_statut: "echec", p_reponse: null, p_texte: null, p_usage: null,
-          p_erreur: "assistant_indisponible",
+      // Tous les contrôles gratuits sont passés. Org sur les crédits IA (module ia_service) : réservation ; sinon le
+      // quota journalier est consommé maintenant (comportement d'origine). Puis la ligne est ouverte.
+      const surCredits = moduleActif((org?.settings as Record<string, unknown> | null) ?? {}, "ia_service");
+      let reservation: string | null = null;
+      if (surCredits) {
+        const r = await reserverCredits(admin, {
+          orgId, userId: auth.userId, usage: "recherche_web", creditsMax: USAGES.recherche_web.estimation,
+          settings: (org?.settings as Record<string, unknown> | null) ?? {},
+          objet: { equipment_id: equipmentId, intervention_id: interventionId },
         });
-        if (errClore) throw errClore;
-        return refus("assistant_indisponible");
+        if (!r.ok) return refus("credits_epuises");
+        reservation = r.id;
+      } else {
+        const { error: errQuota } = await admin.rpc("increment_assistant_quota", {
+          p_user_id: auth.userId, p_org_id: orgId, p_daily_limit: LIMITE_JOUR,
+        });
+        if (errQuota) {
+          if (errQuota.code === "P0001") return refus("quota_atteint");
+          throw errQuota;
+        }
       }
+      // Tant qu'aucun run n'existe, toute sortie rend les crédits (annulation). Run démarré : la clôture règle.
+      let runDemarre = false;
+      const debutLancement = performance.now();
+      const rendre = (code: string) =>
+        reglerRecherche(admin, reservation, { dureeMs: performance.now() - debutLancement, codeErreur: code });
+      try {
+        const { data: idRecherche, error: errOuvrir } = await admin.rpc("assistant_recherche_ouvrir", {
+          p_org_id: orgId, p_equipment_id: equipmentId, p_intervention_id: interventionId,
+          p_demande: demande, p_user_id: auth.userId,
+        });
+        if (errOuvrir) {
+          if (errOuvrir.code === "P0002") { await rendre("equipement_introuvable"); return refus("equipement_introuvable"); } // équipement ou intervention
+          if (errOuvrir.code === "22023") { await rendre("demande_vide"); return refus("demande_vide"); }
+          // Le refus explicite de la RPC (RAISE … 'not_authorized') ; un autre 42501 est un privilège manquant → 500.
+          if (errOuvrir.code === "42501" && errOuvrir.message === "not_authorized") { await rendre("droit_requis"); return refus("droit_requis"); }
+          throw errOuvrir;
+        }
+        if (typeof idRecherche !== "string" || !UUID.test(idRecherche)) throw new Error("assistant_recherche_ouvrir sans id");
 
-      const { error: errAttacher } = await admin.rpc("assistant_recherche_attacher_run", {
-        p_id: idRecherche, p_run_id: run.runId,
-      });
-      if (errAttacher) throw errAttacher; // la ligne sans run_id sera close en delai_depasse par `suivre`
-      return ok({ id: idRecherche });
+        if (reservation) {
+          const { error: errLien } = await admin.rpc("assistant_recherche_lier_usage", { p_id: idRecherche, p_ia_usage_id: reservation });
+          if (errLien) {
+            // La ligne reste ouverte sans lien : rien ne la réglera, les crédits sont rendus tout de suite.
+            const { error: errClore } = await admin.rpc("assistant_recherche_clore", {
+              p_id: idRecherche, p_statut: "echec", p_reponse: null, p_texte: null, p_usage: null, p_erreur: "assistant_indisponible",
+            });
+            if (errClore) console.error(`[assistant-pieces] clôture après lien impossible (code ${errClore.code ?? "inconnu"})`);
+            throw errLien;
+          }
+        }
+
+        // Combien de pièces des catalogues le technicien avait sous les yeux : une note, jamais une condition. Valeur
+        // hors 0..999 ignorée ; seulement sur la ligne que CETTE requête vient d'ouvrir (la RPC ne contrôle pas l'org) ;
+        // l'erreur est journalisée (code seul) et ne fait ni échouer ni répondre autre chose que le lancement.
+        const nbPiecesBase = nbPiecesBaseValide(body.nb_pieces_base);
+        if (nbPiecesBase !== null) {
+          try {
+            const { error: errNote } = await admin.rpc("assistant_recherche_noter_base", { p_id: idRecherche, p_nb: nbPiecesBase });
+            if (errNote) console.error(`[assistant-pieces] note des pièces de la base impossible (code ${errNote.code ?? "inconnu"})`);
+          } catch {
+            console.error("[assistant-pieces] note des pièces de la base impossible (appel en échec)");
+          }
+        }
+
+        // Photo de la plaque : seulement si la lecture en a été prouvée (ASSISTANT_PIECES_PLAQUE=on) et si le chemin
+        // est celui de CET équipement sous l'org validée (<org>/…/equipements/<equipment_id>-plaque.jpg). Lien signé
+        // 15 min ; un chemin hors de cette forme ou un échec de signature n'empêche pas la recherche (sans plaque).
+        let plaqueUrl: string | null = null;
+        const chemin = equipement.nameplate_photo_path;
+        if (PLAQUE_ACTIVE && chemin) {
+          if (!cheminPlaqueValide(chemin, orgId, equipmentId)) {
+            console.error(`[assistant-pieces] chemin de plaque hors forme attendue, plaque non envoyée (équipement ${equipmentId})`);
+          } else {
+            const { data: signe, error: errSigne } = await admin.storage.from(BUCKET_PLAQUE).createSignedUrl(chemin, DUREE_LIEN_PLAQUE_S);
+            if (errSigne) console.error(`[assistant-pieces] lien de la plaque impossible : ${sanitizeError(errSigne, "erreur storage")}`);
+            plaqueUrl = signe?.signedUrl ?? null;
+          }
+        }
+
+        const consigne = construireConsigne({ appareil, demande, plaqueUrl });
+        const run = await demarrerRun(consigne, idRecherche);
+        if ("indisponible" in run) {
+          await rendre("assistant_indisponible");
+          // Le quota journalier reste consommé (hors crédits) ; sur les crédits, la réservation est annulée ci-dessus. La ligne en échec garde la trace.
+          const { error: errClore } = await admin.rpc("assistant_recherche_clore", {
+            p_id: idRecherche, p_statut: "echec", p_reponse: null, p_texte: null, p_usage: null,
+            p_erreur: "assistant_indisponible",
+          });
+          if (errClore) throw errClore;
+          return refus("assistant_indisponible");
+        }
+
+        runDemarre = true;
+        const { error: errAttacher } = await admin.rpc("assistant_recherche_attacher_run", {
+          p_id: idRecherche, p_run_id: run.runId,
+        });
+        if (errAttacher) throw errAttacher; // la ligne sans run_id sera close en delai_depasse par `suivre` (qui annule les crédits)
+        return ok({ id: idRecherche });
+      } catch (e) {
+        if (!runDemarre) await rendre("erreur_interne");
+        throw e;
+      }
     }
 
     // ------------------------------------------------------------------ suivre

@@ -11,6 +11,7 @@
 
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { lireReponse, lireReponseLancement, lireReponseSuivi, verdictRun } from "./assistantPieces.js";
+import { creditsDepuisCout } from "./ia/credits.js";
 
 const HERMES_URL = (Deno.env.get("MDH_HERMES_URL") || "").replace(/\/+$/, "");
 const HERMES_KEY = Deno.env.get("MDH_HERMES_KEY") || "";
@@ -73,6 +74,51 @@ export async function demarrerRun(consigne: string, idRecherche: string): Promis
   return { indisponible: true };
 }
 
+/** Crédits passés à ia_credit_regler quand le coût est inconnu : plafonné à la réserve par la RPC (comme _shared/ia.ts). */
+const CREDITS_RESERVE_ENTIERE = 2147483647;
+
+/**
+ * Règle (coût réel) ou annule (`codeErreur`) la réservation de crédits d'une recherche. Sans `idUsage` (recherche hors
+ * crédits) : rien. `deja_reglee` (l'autre voie — écran ou cron — a réglé en premier) est un succès. Coût réel = le
+ * `cost_usd` en dollars du relais ; absent, non numérique ou nul : la réserve entière est débitée (un coût inconnu ne
+ * se règle jamais à zéro). Ne lève jamais : un échec est journalisé (code seul) et la réservation expire seule après
+ * 15 minutes, sans rien débiter.
+ */
+export async function reglerRecherche(
+  admin: SupabaseClient, idUsage: string | null,
+  opts: { usage?: unknown; dureeMs: number; codeErreur?: string | null },
+): Promise<void> {
+  if (!idUsage) return;
+  try {
+    let credits: number | null = null;
+    let cout: number | null = null;
+    if (!opts.codeErreur) {
+      const brut = opts.usage && typeof opts.usage === "object" ? (opts.usage as { cost_usd?: unknown }).cost_usd : null;
+      cout = typeof brut === "number" && Number.isFinite(brut) && brut > 0 ? brut : null;
+      if (cout === null) console.error("[assistant-pieces] coût du relais inconnu : réserve entière débitée");
+      credits = cout === null ? CREDITS_RESERVE_ENTIERE : creditsDepuisCout(cout);
+    }
+    const { error } = await admin.rpc("ia_credit_regler", {
+      p_id: idUsage, p_credits_reels: credits,
+      p_details: {
+        cout_usd: cout, fournisseur: "hermes", modele: null, jetons: null,
+        duree_ms: Math.max(0, Math.round(opts.dureeMs)), code_erreur: opts.codeErreur ?? null,
+      },
+    });
+    if (error) throw error;
+  } catch (e) {
+    const code = (e as { code?: string })?.code ?? "inconnu";
+    console.error(`[assistant-pieces] règlement des crédits impossible (usage ${idUsage}, code ${code}) : la réservation expirera`);
+  }
+}
+
+/** Ligne de journal IA d'une recherche (RPC service_role), null si elle n'est pas sur les crédits. Lève si la lecture échoue. */
+async function usageDe(admin: SupabaseClient, id: string): Promise<string | null> {
+  const { data, error } = await admin.rpc("assistant_recherche_usage_lire", { p_id: id });
+  if (error) throw error;
+  return typeof data === "string" ? data : null;
+}
+
 /** Clôt la ligne par la RPC (une seule fois : `false` = déjà close par l'autre voie, ce n'est pas une erreur). */
 async function clore(
   admin: SupabaseClient, id: string, statut: "terminee" | "echec",
@@ -94,7 +140,11 @@ export async function suivreRecherche(
   admin: SupabaseClient, r: { id: string; run_id: string | null; created_at: string },
 ): Promise<"en_cours" | "terminee" | "echec"> {
   const ageMin = (Date.now() - new Date(r.created_at).getTime()) / 60_000;
+  const dureeMs = Number.isFinite(ageMin) ? ageMin * 60_000 : 0;
+  // Crédits : réglés (ou annulés) AVANT la clôture de la ligne — rejouables (`deja_reglee`), donc une clôture qui
+  // échoue puis repasse ne débite pas deux fois. Une lecture du lien en échec laisse la ligne ouverte (relevée au passage suivant).
   const delaiDepasse = async () => {
+    await reglerRecherche(admin, await usageDe(admin, r.id), { dureeMs, codeErreur: "delai_depasse" });
     await clore(admin, r.id, "echec", { erreur: "delai_depasse" });
     return "echec" as const;
   };
@@ -123,9 +173,11 @@ export async function suivreRecherche(
   const texte = lu.issue === "lu" ? lu.texte : null;
   const usage = lu.issue === "lu" ? lu.usage : null;
   if (verdict === "terminee") {
+    await reglerRecherche(admin, await usageDe(admin, r.id), { usage, dureeMs });
     await clore(admin, r.id, "terminee", { reponse: lireReponse(texte).structure, texte, usage, erreur: null });
     return "terminee";
   }
+  await reglerRecherche(admin, await usageDe(admin, r.id), { dureeMs, codeErreur: "recherche_echouee" });
   await clore(admin, r.id, "echec", { texte, usage, erreur: "recherche_echouee" });
   return "echec";
 }
