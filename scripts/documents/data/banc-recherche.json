@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "source": "Banc de recherche de l'outil Documents (plan 2026-11-29-outil-documents-rag.md, tâche 10). Les questions du banc « Demander à la notice » sont REPRISES telles quelles (fichier `reprend`, jamais recopiées) : même question, même document attendu, même page. Ce fichier n'ajoute que les questions propres à la recherche.",
+  "reprend": "scripts/ia/data/banc-notice.json",
+  "lecture": {
+    "equipment_model_id": "fiche modèle qui borne la recherche, comme l'écran d'un appareil ; null = recherche dans toute la couche commune",
+    "attendu.document_contient": "morceau du titre du document qui doit sortir ; vide = non contrôlé",
+    "attendu.page": "page du PDF (1 = première page) à retrouver à une page près ; null = seul le document est contrôlé",
+    "attendu.absent": "vrai = la réponse n'est pas dans le document : la question n'est pas notée (une recherche rend toujours des passages)"
+  },
+  "questions": [
+    {
+      "id": "reference-seule",
+      "equipment_model_id": null,
+      "question": "1251114300",
+      "attendu": { "document_contient": "LODI", "page": null, "absent": false },
+      "valide_par_eric": false,
+      "note": "Référence de la vitre du Lodi 10 dans la NOMENCLATURE du modèle (recette du socle IA, C302). On ne sait pas si la notice l'imprime : si elle ne l'imprime pas, cette question échoue à juste titre et doit sortir du banc. À constater au premier passage."
+    },
+    {
+      "id": "modele-nomme",
+      "equipment_model_id": null,
+      "question": "Lodi 10 vitre",
+      "attendu": { "document_contient": "LODI", "page": null, "absent": false },
+      "valide_par_eric": false,
+      "note": "Le modèle est nommé dans la question, sans filtre d'appareil : les mots doivent suffire à sortir la notice NUOVA NOLA-LODI 7-10 parmi toute la couche commune. Page non fixée (nettoyage de la vitre ou vue éclatée)."
+    }
+  ]
+}
