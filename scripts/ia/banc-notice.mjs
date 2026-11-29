@@ -15,6 +15,12 @@
 // Options : --env <fichier .env> (défaut .env.local), --ref <project_ref> (défaut prod), --org <org CORE> (défaut Mayer),
 //           --model <modèle> (défaut USAGES.question_notice.modele), --out <dossier> (défaut scripts/ia/out).
 //
+// Écarts avec la production (le banc ne les reproduit pas) :
+//   - appel en non-flux (l'edge appelle le SDK en flux) ; durées donc comparables à l'ordre de grandeur seulement ;
+//   - nomenclature lue sans filtre org_id (par id de modèle) ;
+//   - --source local : un seul document par question (celui du jeu), pas les autres documents du modèle ;
+//   - le coût de PRÉPARATION d'un document (lecture par l'image) n'est pas mesuré ;
+//   - ANTHROPIC_BASE_URL (essai local) n'est acceptée que vers localhost ou 127.0.0.1.
 // --source local : texte des PDF locaux par PyMuPDF (`python -I scripts/ia/extraire-pdf.py`), puis choisirMethode comme l'edge.
 //   Écarts assumés avec la production : l'edge lit la couche texte avec unpdf (pdf.js), pas PyMuPDF ; les pages à lire par
 //   l'image (pagesALire) ne sont PAS envoyées et sont rapportées « ignorées » (le banc ne transcrit pas) ; seul le document
@@ -58,7 +64,16 @@ const ENV_FICHIER = path.resolve(RACINE, option('--env', '.env.local'));
 const REF = option('--ref', 'ejqqqwudmizqisdkxohw');
 const ORG = option('--org', '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1'); // org CORE de Mayer
 const MODELE = option('--model', USAGES.question_notice.modele);
-const URL_API = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com'; // surchargeable pour un essai local sans clé
+// URL de remplacement (essai sans clé contre un faux serveur) : acceptée seulement vers localhost ou 127.0.0.1, pour que
+// la clé ne parte jamais vers un autre hôte.
+const URL_API = (() => {
+  const brute = process.env.ANTHROPIC_BASE_URL;
+  if (!brute) return 'https://api.anthropic.com';
+  let hote = '';
+  try { hote = new URL(brute).hostname; } catch { /* refusé plus bas */ }
+  if (hote !== 'localhost' && hote !== '127.0.0.1') arreter('ANTHROPIC_BASE_URL n’est acceptée que vers localhost ou 127.0.0.1 (la clé ne part pas ailleurs)');
+  return brute.replace(/\/+$/, '');
+})();
 const SORTIE = path.resolve(RACINE, option('--out', 'scripts/ia/out'));
 
 if (!['local', 'base'].includes(SOURCE)) arreter(`--source doit valoir local ou base (reçu : ${SOURCE})`);
