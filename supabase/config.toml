@@ -276,3 +276,7 @@ verify_jwt = true
 # ia-notice : « Demander à la notice » (texte vérifié des documents, question au modèle, crédits IA). JWT user + module ia_service + user_can(assistant_pieces, use). 2026-11-29.
 [functions.ia-notice]
 verify_jwt = true
+
+# Relais TEMPORAIRE du banc de la notice (MDH_IMPORT_SECRET), à supprimer après le banc.
+[functions.ia-banc-relais]
+verify_jwt = false

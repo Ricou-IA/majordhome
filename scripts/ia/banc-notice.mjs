@@ -10,6 +10,7 @@
 // Usage :
 //   node scripts/ia/banc-notice.mjs --dry-run --source local --pdf-dir <dossier de PDF> [--limit N] [--ids a,b]
 //   node scripts/ia/banc-notice.mjs --source local --pdf-dir <dossier> [--limit N]        (appelle l'API : ANTHROPIC_API_KEY requise)
+//   … --relais : passe par l'edge temporaire ia-banc-relais (clé du serveur, MDH_IMPORT_SECRET de .env.local)
 //   node scripts/ia/banc-notice.mjs --source base [--limit N]                              (après mise en service : texte vérifié
 //                                                                                           de majordhome.document_textes)
 // Options : --env <fichier .env> (défaut .env.local), --ref <project_ref> (défaut prod), --org <org CORE> (défaut Mayer),
@@ -64,9 +65,13 @@ const ENV_FICHIER = path.resolve(RACINE, option('--env', '.env.local'));
 const REF = option('--ref', 'ejqqqwudmizqisdkxohw');
 const ORG = option('--org', '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1'); // org CORE de Mayer
 const MODELE = option('--model', USAGES.question_notice.modele);
+// --relais : l'appel part par l'edge ia-banc-relais, qui utilise le secret ANTHROPIC_API_KEY du serveur (jamais lu ici) ;
+// garde = MDH_IMPORT_SECRET de .env.local.
+const RELAIS = drapeau('--relais');
 // URL de remplacement (essai sans clé contre un faux serveur) : acceptée seulement vers localhost ou 127.0.0.1, pour que
 // la clé ne parte jamais vers un autre hôte.
 const URL_API = (() => {
+  if (RELAIS) return `https://${REF}.supabase.co/functions/v1/ia-banc-relais`;
   const brute = process.env.ANTHROPIC_BASE_URL;
   if (!brute) return 'https://api.anthropic.com';
   let hote = '';
@@ -97,7 +102,9 @@ function lireEnv(fichier) {
 const env = lireEnv(ENV_FICHIER);
 const TOKEN_MGMT = process.env.SUPABASE_ACCESS_TOKEN || env.SUPABASE_ACCESS_TOKEN || '';
 const CLE_ANTHROPIC = process.env.ANTHROPIC_API_KEY || env.ANTHROPIC_API_KEY || '';
-if (!DRY && !CLE_ANTHROPIC) {
+const SECRET_RELAIS = process.env.MDH_IMPORT_SECRET || env.MDH_IMPORT_SECRET || '';
+if (!DRY && RELAIS && !SECRET_RELAIS) arreter(`MDH_IMPORT_SECRET absent (${path.basename(ENV_FICHIER)}) : nécessaire pour --relais`);
+if (!DRY && !RELAIS && !CLE_ANTHROPIC) {
   arreter(`ANTHROPIC_API_KEY absente (environnement ou ${path.basename(ENV_FICHIER)}). Vérifier le script avec --dry-run, qui n'appelle pas l'API.`);
 }
 
@@ -208,9 +215,11 @@ async function appeler({ system, blocs }) {
     const ctrl = new AbortController();
     const minuterie = setTimeout(() => ctrl.abort(), DELAI_MS);
     try {
-      return await fetch(`${URL_API}/v1/messages`, {
+      return await fetch(RELAIS ? URL_API : `${URL_API}/v1/messages`, {
         method: 'POST',
-        headers: { 'x-api-key': CLE_ANTHROPIC, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        headers: RELAIS
+          ? { authorization: `Bearer ${SECRET_RELAIS}`, 'content-type': 'application/json' }
+          : { 'x-api-key': CLE_ANTHROPIC, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({
           model: MODELE, max_tokens: MAX_TOKENS_QUESTION, system,
           messages: [{ role: 'user', content: blocs }],
