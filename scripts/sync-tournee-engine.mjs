@@ -51,6 +51,9 @@ const ASPIRATEUR = ['codes', 'domaine', 'recette', 'lecture', 'propositions', 'r
 // Socle IA (crédits, notice) → edges IA. Copiés dans _shared/ia/ (credits.js importe '../modules.js', déjà copié dans _shared/).
 const IA = ['credits', 'lisibilite', 'codes', 'reponseNotice'];
 
+// Outil Documents (RAG) → edges documents-ingestion, documents-rechercher. Copiés dans _shared/documents/.
+const DOCUMENTS = ['motsCles', 'poidsCouche', 'reglages'];
+
 export const FICHIERS = [
   ...ORGANISATION.map((n) => ({
     source: path.join(racine, 'src', 'lib', 'organisation', `${n}.js`),
@@ -72,6 +75,10 @@ export const FICHIERS = [
   ...IA.map((n) => ({
     source: path.join(racine, 'src', 'lib', 'ia', `${n}.js`),
     cible: path.join(racine, 'supabase', 'functions', '_shared', 'ia', `${n}.js`),
+  })),
+  ...DOCUMENTS.map((n) => ({
+    source: path.join(racine, 'src', 'lib', 'documents', `${n}.js`),
+    cible: path.join(racine, 'supabase', 'functions', '_shared', 'documents', `${n}.js`),
   })),
   ...CATALOGUE.map((n) => ({
     source: path.join(racine, 'src', 'lib', 'catalogue', `${n}.js`),

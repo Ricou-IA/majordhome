@@ -8,6 +8,7 @@ import { USAGES } from './credits.js';
 import { messageIa } from './codes.js';
 import { DEMANDE_MAX } from '../assistantPieces.js';
 import { chercherDansNomenclature, cle } from '../catalogue/nomenclature.js';
+import { MOTS_VIDES_SAV } from '../documents/motsCles.js';
 
 /** États de la notice où la question est impossible : l'étage web s'ouvre d'office. */
 const NOTICE_IMPOSSIBLE = new Set(['sans_modele', 'sans_document', 'document_illisible']);
@@ -211,16 +212,10 @@ export function lignesNomenclature(parts, saisie, max = NOMENCLATURE_MAX) {
 
 /**
  * Mots qui ne désignent pas une pièce : articles, pronoms, mots de la question, état de la pièce, et l'appareil
- * lui-même (« poêle » retrouverait le « CENDRIER POELE »). Comparés sous leur forme `cle`.
+ * lui-même (« poêle » retrouverait le « CENDRIER POELE »). Comparés sous leur forme `cle`. Seule définition :
+ * `MOTS_VIDES_SAV` de `src/lib/documents/motsCles.js` (la recherche dans les documents s'en sert aussi).
  */
-const MOTS_VIDES = new Set([
-  'les', 'des', 'une', 'est', 'son', 'sur', 'par', 'pour', 'dans', 'avec', 'sans', 'mon', 'mes', 'notre', 'votre',
-  'que', 'qui', 'quoi', 'quel', 'quelle', 'quels', 'quelles', 'comment', 'pourquoi', 'faut', 'faire', 'besoin', 'pas',
-  'plus', 'tres', 'peu', 'trop', 'elle', 'ils', 'cela', 'ceci', 'apres', 'avant', 'quand', 'aussi', 'encore', 'bien',
-  'piece', 'pieces', 'reference', 'commander', 'commande', 'changer', 'remplacer', 'remplacement', 'trouver', 'acheter',
-  'casse', 'cassee', 'casses', 'cassees', 'fele', 'felee', 'abime', 'abimee', 'use', 'usee', 'marche', 'fonctionne',
-  'panne', 'probleme', 'defaut', 'poele', 'poeles', 'appareil', 'insert', 'foyer', 'chaudiere',
-]);
+const MOTS_VIDES = new Set(MOTS_VIDES_SAV);
 
 /**
  * Une phrase (« La vitre est fêlée, quelle pièce commander ? ») ne figure telle quelle dans aucune désignation :
