@@ -114,6 +114,9 @@ const ALLOW_ORPHAN = new Set([
   'src/lib/catalogue/cataloguePieces.js', // accord du marchand + mode « boutique publique » : lu par l'edge supplier-catalog-sync via la copie _shared/catalogue
   'src/lib/catalogue/modelKey.js',
   'src/lib/catalogue/mapping.js',
+  // Socle IA : consommés par l'edge ia-notice via leurs copies _shared/ia (sync-tournee-engine), jamais importés depuis src/.
+  'src/lib/ia/lisibilite.js',
+  'src/lib/ia/reponseNotice.js',
 ]);
 
 const allFiles = walk(SRC);

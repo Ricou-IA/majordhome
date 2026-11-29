@@ -41,6 +41,10 @@ import { EquipmentDocumentsSection } from './EquipmentDocumentsSection';
 import { EquipmentPartsSection } from '../equipements/EquipmentPartsSection';
 import PiecesSelectionActions from '../equipements/PiecesSelectionActions';
 import TrouverPieceButton from '../assistant/TrouverPieceButton';
+import TrouverPieceOuPanne from '../assistant/TrouverPieceOuPanne';
+import { useOrgSettings } from '@hooks/useOrgSettings';
+import { useCanAccess } from '@hooks/usePermissions';
+import { boutonRecherche } from '@/lib/ia/fenetrePieces';
 import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
 import { indexReferentiel, libelleEquipement } from '@/lib/equipmentReferential';
 import { formatDateShortFR } from '@/lib/utils';
@@ -208,6 +212,8 @@ const EquipmentCard = ({
   partsSelectionVersion = 0,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
+  const { settings } = useOrgSettings();
+  const { can } = useCanAccess();
   // Mode atelier du bloc « Pièces détachées », ouvert aussi par un clic dans « Documents » (doc:<id>)
   const [atelier, setAtelier] = useState(ATELIER_FERME);
   // Documentation fournisseur dans l'atelier : mêmes lignes que la section Documents (id distincts des documents du modèle)
@@ -403,8 +409,13 @@ const EquipmentCard = ({
           className="mt-3"
         />
 
-        {/* Recherche d'une pièce par l'assistant (module `assistant` + droit) */}
-        <TrouverPieceButton equipment={equipment} className="mt-3" />
+        {/* Recherche d'une pièce : « Trouver la pièce ou la panne » (module `ia_service`), sinon l'assistant web (`assistant`) */}
+        {boutonRecherche(settings, can('assistant_pieces', 'use')) === 'notice' ? (
+          <TrouverPieceOuPanne
+            equipment={equipment} className="mt-3" peutChoisirModele={canUploadDocument}
+            onRangerSurDemande={onPartsToSav ? (choix) => onPartsToSav(equipment, choix) : null}
+          />
+        ) : <TrouverPieceButton equipment={equipment} className="mt-3" />}
 
         {/* Bouton détails */}
         <button

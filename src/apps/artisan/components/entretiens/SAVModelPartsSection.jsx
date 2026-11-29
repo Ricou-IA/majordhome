@@ -16,7 +16,7 @@ import { ShoppingCart, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { moduleActif } from '@lib/modules';
+import { boutonRecherche } from '@/lib/ia/fenetrePieces';
 import { buildDefaultSections } from '@services/devis.service';
 import { buildDevisConfig, famillesActives, tvaFamille } from '@/lib/devisConfig';
 import { lignesDevisAvecPieces } from '@/lib/catalogue/nomenclature';
@@ -31,6 +31,7 @@ import { useEquipmentModelParts, useEquipmentModelPartsMany } from '@hooks/useEq
 import { EquipmentPartsSection } from '../equipements/EquipmentPartsSection';
 import CreateDevisModal from '../devis/CreateDevisModal';
 import TrouverPieceButton from '../assistant/TrouverPieceButton';
+import TrouverPieceOuPanne from '../assistant/TrouverPieceOuPanne';
 import PiecesIdentifieesListe from './PiecesIdentifieesListe';
 
 const nomEquipement = (eq, referentiel) => [libelleEquipement(eq, referentiel), eq.brand, eq.model].filter(Boolean).join(' · ');
@@ -94,6 +95,14 @@ export function SAVModelPartsSection({ item, equipements = [], referentiel, canE
   };
 
   if (!liste.length) return null;
+  // `ia_service` ouvert : « Trouver la pièce ou la panne » ; sinon l'ancien « Trouver une pièce » (module `assistant`).
+  const recherche = boutonRecherche(settings, can('assistant_pieces', 'use'));
+  const boutonAssistant = equipement && (recherche === 'notice' ? (
+    <TrouverPieceOuPanne
+      key={`assistant-${equipement.id}`} equipment={equipement} interventionId={item.id} peutIdentifier={peutIdentifier}
+      peutChoisirModele={canEdit} onModelChanged={(id) => setModeles((prev) => ({ ...prev, [equipement.id]: id }))}
+    />
+  ) : <TrouverPieceButton key={`assistant-${equipement.id}`} equipment={equipement} interventionId={item.id} />);
   const selecteur = liste.length > 1 && (
     <ListeChoix
       value={choisi || ''}
@@ -126,13 +135,13 @@ export function SAVModelPartsSection({ item, equipements = [], referentiel, canE
   // Rien à montrer de la nomenclature à qui ne peut pas choisir un modèle, quand aucun équipement n'en a.
   // L'assistant « Trouver une pièce » n'en dépend pas : module ouvert + droit suffisent (état local, rien d'enregistré).
   if (!canEdit && !liste.some((e) => e.equipment_model_id)) {
-    const assistant = equipement && moduleActif(settings, 'assistant') && can('assistant_pieces', 'use');
+    const assistant = equipement && recherche !== null;
     if (!assistant && !selections.length && !erreurSelections) return null;
     return (
       <div className="space-y-2">
         {identifiees}
         {assistant && selecteur}
-        {assistant && <TrouverPieceButton key={`assistant-${equipement.id}`} equipment={equipement} interventionId={item.id} />}
+        {assistant && boutonAssistant}
       </div>
     );
   }
@@ -159,7 +168,7 @@ export function SAVModelPartsSection({ item, equipements = [], referentiel, canE
           onAtelierChange={(a) => changerAtelier(a.ouvert)}
         />
       )}
-      {equipement && <TrouverPieceButton key={`assistant-${equipement.id}`} equipment={equipement} interventionId={item.id} />}
+      {equipement && boutonAssistant}
       {equipement && !equipement.equipment_model_id && !canEdit && (
         <p className="text-xs text-secondary-500">Le modèle fabricant de cet appareil n&apos;a pas encore été choisi.</p>
       )}

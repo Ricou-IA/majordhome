@@ -7,9 +7,10 @@ import { X } from 'lucide-react';
 import LecteurDocument from './lecteur/LecteurDocument';
 
 /**
- * @param {{ doc: object, onClose: () => void, className?: string }} p
+ * @param {{ doc: object, onClose: () => void, className?: string, pageInitiale?: number }} p
+ *   `pageInitiale` : page ouverte au montage (1 = première ; un PDF seulement).
  */
-export default function LecteurEnLigne({ doc, onClose, className = '' }) {
+export default function LecteurEnLigne({ doc, onClose, className = '', pageInitiale = 1 }) {
   return (
     <div className={`rounded-lg border border-secondary-200 bg-white overflow-hidden ${className}`}>
       <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-secondary-200 bg-secondary-50">
@@ -19,7 +20,7 @@ export default function LecteurEnLigne({ doc, onClose, className = '' }) {
         </button>
       </div>
       <div className="h-[70vh]">
-        <LecteurDocument source={{ kind: 'doc', doc }} />
+        <LecteurDocument source={{ kind: 'doc', doc }} pageInitiale={pageInitiale} />
       </div>
     </div>
   );

@@ -1,0 +1,185 @@
+// node --test scripts/ia/fenetre-pieces.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  boutonRecherche, rechercheWebOuverte, etatDeLaNotice, etagesVisibles, noticeARepondu, actionNotice, libellePrix, prixQuestion, prixWeb,
+  messageEpuise, messageErreurNotice, refusDemande, libelleProgression, lignesNomenclature, designationPiece,
+  estSurLaCarte, gestePiece, documentCite, libelleCitation, lireReponse, NOMENCLATURE_MAX,
+} from '../../src/lib/ia/fenetrePieces.js';
+
+const iaOn = { modules: { ia_service: true, assistant: true } };
+
+test('boutonRecherche : ia_service prime, sinon assistant, sinon rien ; jamais sans le droit', () => {
+  assert.equal(boutonRecherche(iaOn, true), 'notice');
+  assert.equal(boutonRecherche({ modules: { ia_service: true } }, true), 'notice');
+  assert.equal(boutonRecherche({ modules: { assistant: true } }, true), 'web');
+  assert.equal(boutonRecherche({ modules: {} }, true), null);
+  assert.equal(boutonRecherche(iaOn, false), null);
+  assert.equal(boutonRecherche(null, true), null);
+});
+
+test('rechercheWebOuverte : module assistant', () => {
+  assert.equal(rechercheWebOuverte(iaOn), true);
+  assert.equal(rechercheWebOuverte({ modules: { ia_service: true } }), false);
+  assert.equal(rechercheWebOuverte(null), false);
+});
+
+test('etatDeLaNotice : chargement, erreur, prêt, sinon la raison de l’edge', () => {
+  assert.equal(etatDeLaNotice(null, { isLoading: true }), 'chargement');
+  assert.equal(etatDeLaNotice(null, { error: new Error('x') }), 'erreur');
+  assert.equal(etatDeLaNotice(null, {}), 'chargement');
+  assert.equal(etatDeLaNotice({ peutDemander: true, raison: null }, {}), 'pret');
+  assert.equal(etatDeLaNotice({ peutDemander: false, raison: 'sans_modele' }, {}), 'sans_modele');
+  assert.equal(etatDeLaNotice({ peutDemander: false, raison: null }, {}), 'erreur');
+});
+
+test('etagesVisibles : le web seulement après la notice, ou quand elle est impossible', () => {
+  assert.deepEqual(etagesVisibles({ etatNotice: 'pret', aRepondu: false }), { notice: true, web: false });
+  assert.deepEqual(etagesVisibles({ etatNotice: 'pret', aRepondu: true }), { notice: true, web: true });
+  assert.deepEqual(etagesVisibles({ etatNotice: 'sans_modele', aRepondu: false }), { notice: false, web: true });
+  assert.deepEqual(etagesVisibles({ etatNotice: 'sans_document', aRepondu: false }), { notice: false, web: true });
+  assert.deepEqual(etagesVisibles({ etatNotice: 'document_illisible', aRepondu: false }), { notice: false, web: true });
+  assert.deepEqual(etagesVisibles({ etatNotice: 'preparation_en_cours', aRepondu: false }), { notice: true, web: false });
+  assert.deepEqual(etagesVisibles({ etatNotice: 'credits_epuises', aRepondu: false }), { notice: true, web: false });
+  assert.deepEqual(etagesVisibles({ etatNotice: 'chargement', aRepondu: false }), { notice: true, web: false });
+  // module `assistant` fermé : la recherche web serait refusée par son edge
+  assert.deepEqual(etagesVisibles({ etatNotice: 'sans_modele', aRepondu: false, webOuvert: false }), { notice: false, web: false });
+});
+
+test('noticeARepondu : une réponse affichée ou une question gardée', () => {
+  assert.equal(noticeARepondu({ reponseCourante: null, questions: [] }), false);
+  assert.equal(noticeARepondu({ reponseCourante: { reponse: {} }, questions: [] }), true);
+  assert.equal(noticeARepondu({ reponseCourante: null, questions: [{ id: 'q' }] }), true);
+  assert.equal(noticeARepondu({}), false);
+});
+
+test('actionNotice : préparer, demander, ou rien', () => {
+  assert.equal(actionNotice('pret'), 'demander');
+  assert.equal(actionNotice('preparation_en_cours'), 'preparer');
+  assert.equal(actionNotice('credits_epuises'), null);
+  assert.equal(actionNotice('chargement'), null);
+});
+
+test('libellePrix', () => {
+  assert.equal(libellePrix(1), '≈ 1 crédit');
+  assert.equal(libellePrix(3), '≈ 3 crédits');
+  assert.equal(libellePrix(0), '≈ 0 crédit');
+  assert.equal(libellePrix(null), '');
+  assert.equal(libellePrix(Number.NaN), '');
+  assert.equal(prixQuestion({ estimation: 3 }), '≈ 3 crédits');
+  assert.equal(prixQuestion(null), '');
+  assert.equal(prixWeb(), '≈ 120 crédits');
+});
+
+test('messageEpuise selon le palier', () => {
+  assert.match(messageEpuise('simple'), /version IA/);
+  assert.match(messageEpuise('ia'), /mois prochain/);
+  assert.doesNotMatch(messageEpuise('ia'), /version IA/);
+});
+
+test('messageErreurNotice : crédits épuisés selon le palier, sinon messageIa, jamais le code brut', () => {
+  assert.match(messageErreurNotice({ code: 'credits_epuises' }, 'simple'), /version IA/);
+  assert.match(messageErreurNotice({ code: 'donnee_client' }, 'ia'), /donnée du client/);
+  assert.doesNotMatch(messageErreurNotice({ code: 'service_injoignable' }, 'ia'), /service_injoignable/);
+  assert.doesNotMatch(messageErreurNotice(null, 'ia'), /null|undefined/);
+});
+
+test('refusDemande : vide, trop longue, sinon null', () => {
+  assert.equal(refusDemande('  '), 'demande_vide');
+  assert.equal(refusDemande('x'.repeat(501)), 'demande_trop_longue');
+  assert.equal(refusDemande('le poêle s’éteint'), null);
+});
+
+test('libelleProgression', () => {
+  assert.equal(libelleProgression(null), 'Préparation de la notice, une seule fois.');
+  assert.equal(
+    libelleProgression({ document: 'Notice', pagesFaites: 4, nbPages: 12 }),
+    'Préparation de la notice, une seule fois. Notice : 4 pages sur 12.',
+  );
+  assert.equal(
+    libelleProgression({ document: 'Notice', pagesFaites: null, nbPages: null }),
+    'Préparation de la notice, une seule fois. Notice.',
+  );
+  assert.equal(
+    libelleProgression({ document: 'Notice', pagesFaites: 1, nbPages: 3 }),
+    'Préparation de la notice, une seule fois. Notice : 1 page sur 3.',
+  );
+});
+
+const parts = [
+  { id: 'l1', repere: '12', piece_reference: 'RA-100', piece_name: 'Résistance d’allumage' },
+  { id: 'l2', repere: '30', piece_reference: 'MO-7', piece_name: 'Motoréducteur' },
+];
+
+test('lignesNomenclature : rien sans saisie, filtre sinon, plafonné', () => {
+  assert.deepEqual(lignesNomenclature(parts, ''), { lignes: [], total: 0 });
+  const r = lignesNomenclature(parts, 'résistance');
+  assert.equal(r.total, 1);
+  assert.equal(r.lignes[0].id, 'l1');
+  assert.equal(lignesNomenclature(parts, '30').lignes[0].id, 'l2');
+  const beaucoup = Array.from({ length: NOMENCLATURE_MAX + 5 }, (_, i) => ({ id: `x${i}`, repere: '1', piece_reference: `R${i}`, piece_name: 'vis' }));
+  const p = lignesNomenclature(beaucoup, 'vis');
+  assert.equal(p.total, NOMENCLATURE_MAX + 5);
+  assert.equal(p.lignes.length, NOMENCLATURE_MAX);
+});
+
+test('designationPiece : pièce trouvée = désignation de la nomenclature', () => {
+  assert.equal(designationPiece({ statut: 'trouvee', designation: 'résistance', ligne: { piece_name: 'Résistance d’allumage' } }), 'Résistance d’allumage');
+  assert.equal(designationPiece({ statut: 'a_verifier', designation: 'Joint de porte', ligne: null }), 'Joint de porte');
+  assert.equal(designationPiece({ statut: 'trouvee', designation: 'x', ligne: {} }), 'x');
+});
+
+test('estSurLaCarte : même appareil, même référence, même repère', () => {
+  const selections = [{ equipment_id: 'e1', piece_reference: 'RA-100', repere: '12', quantity: 2 }];
+  assert.equal(estSurLaCarte(selections, 'e1', parts[0]), true);
+  assert.equal(estSurLaCarte(selections, 'e2', parts[0]), false);
+  assert.equal(estSurLaCarte(selections, 'e1', parts[1]), false);
+  assert.equal(estSurLaCarte([{ equipment_id: 'e1', piece_reference: 'X', repere: '' }], 'e1', { piece_reference: 'X', repere: null }), true);
+  assert.equal(estSurLaCarte(undefined, 'e1', parts[0]), false);
+});
+
+test('gestePiece : à vérifier = aucun geste ; carte SAV, déjà posée, verrouillée ; demande SAV sans carte', () => {
+  const trouvee = { statut: 'trouvee', ligne: parts[0] };
+  const aVerifier = { statut: 'a_verifier', ligne: null };
+  assert.equal(gestePiece({ piece: aVerifier, interventionId: 'i', modifiable: true }), null);
+  assert.equal(gestePiece({ piece: trouvee, interventionId: 'i', modifiable: true, dejaSurCarte: false }), 'carte');
+  assert.equal(gestePiece({ piece: trouvee, interventionId: 'i', modifiable: true, dejaSurCarte: true }), 'deja');
+  assert.equal(gestePiece({ piece: trouvee, interventionId: 'i', modifiable: false, dejaSurCarte: true }), 'deja');
+  assert.equal(gestePiece({ piece: trouvee, interventionId: 'i', modifiable: false }), null);
+  assert.equal(gestePiece({ piece: trouvee, interventionId: null, peutRanger: true }), 'demande');
+  assert.equal(gestePiece({ piece: trouvee, interventionId: null, peutRanger: false }), null);
+  assert.equal(gestePiece({ piece: { statut: 'trouvee', ligne: null }, interventionId: 'i', modifiable: true }), null);
+  // réponse gardée pour un autre modèle que celui de l'appareil aujourd'hui
+  assert.equal(gestePiece({ piece: trouvee, interventionId: 'i', modifiable: true, autreModele: true }), null);
+  assert.equal(gestePiece({ piece: trouvee, interventionId: null, peutRanger: true, autreModele: true }), null);
+});
+
+test('documentCite : rang de la réponse → id → document de l’appareil', () => {
+  const reponse = { documents: [{ rang: 1, id: 'd-a', titre: 'Notice' }, { rang: 2, id: 'd-b', titre: 'Procédure' }] };
+  const docs = [{ id: 'd-b', storage_path: 'b.pdf' }, { id: 'd-a', storage_path: 'a.pdf' }];
+  assert.equal(documentCite({ document: 1, page: 3 }, reponse, docs).storage_path, 'a.pdf');
+  assert.equal(documentCite({ document: 2, page: 1 }, reponse, docs).storage_path, 'b.pdf');
+  assert.equal(documentCite({ document: 3, page: 1 }, reponse, docs), null);
+  assert.equal(documentCite({ document: 1, page: 1 }, reponse, undefined), null);
+  assert.equal(documentCite({ document: 1, page: 1 }, {}, docs), null);
+});
+
+test('libelleCitation', () => {
+  const reponse = { documents: [{ rang: 1, id: 'd-a', titre: 'Notice' }] };
+  assert.equal(libelleCitation({ document: 1, page: 12 }, reponse), 'Notice, page 12');
+  assert.equal(libelleCitation({ document: 4, page: 2 }, reponse), 'Document 4, page 2');
+});
+
+test('lireReponse : réponse gardée lue sans planter', () => {
+  const r = lireReponse({ reponse: 'Vérifiez la résistance.', rien_trouve: false, citations: [{ document: 1, page: 3 }], pieces: [{ reference: 'RA-100' }], etapes: ['a'], documents: [], tronque: true });
+  assert.equal(r.texte, 'Vérifiez la résistance.');
+  assert.equal(r.rienTrouve, false);
+  assert.equal(r.citations.length, 1);
+  assert.equal(r.pieces.length, 1);
+  assert.deepEqual(r.etapes, ['a']);
+  assert.equal(r.tronque, true);
+  const vide = lireReponse(null);
+  assert.equal(vide.texte, '');
+  assert.deepEqual(vide.pieces, []);
+  assert.equal(lireReponse({ rien_trouve: true, reponse: 'Rien.' }).rienTrouve, true);
+});
