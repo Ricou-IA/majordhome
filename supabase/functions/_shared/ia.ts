@@ -203,9 +203,3 @@ export function versBase64(octets: Uint8Array): string {
   for (let i = 0; i < octets.length; i += tranche) bin += String.fromCharCode(...octets.subarray(i, i + tranche));
   return btoa(bin);
 }
-
-/** Empreinte sha256 (hexadécimal) d'octets. */
-export async function sha256Hex(octets: Uint8Array): Promise<string> {
-  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(octets)));
-  return Array.from(h, (b) => b.toString(16).padStart(2, "0")).join("");
-}

@@ -14,7 +14,8 @@
 // référence, désignation — jamais un prix), la demande contrôlée. Le client est lu pour le SEUL contrôle de la demande.
 // Texte d'un document : préparé une fois par contenu (majordhome.document_textes) — relevé sur le site du fabricant =
 // commun (empreinte etag:… lue dans le chemin, préparation payée par la plateforme et journalisée) ; déposé à la main =
-// propre à l'org (empreinte sha256:…, préparation débitée comme une question).
+// propre à l'org (empreinte etag-org:… lue dans les métadonnées de l'objet Storage, sans téléchargement — à défaut
+// taille-date:… —, préparation débitée comme une question). Seul `preparer` télécharge un document.
 // Échec définitif d'un document (PDF illisible, aucune page) seulement ; une erreur passagère du fournisseur n'écrit
 // rien : le bail expire, la préparation suivante reprend là où elle s'est arrêtée.
 //
@@ -30,13 +31,13 @@ import { choisirMethode } from "../_shared/ia/lisibilite.js";
 import { OUTIL_REPONSE, construireConsigneNotice, verifierReponse } from "../_shared/ia/reponseNotice.js";
 import {
   annulerCredits, appelerClaude, detailsAppel, extrairePages, iaConfiguree, lirePdfTexte, reglerCredits, reserverCredits,
-  sha256Hex, versBase64,
+  versBase64,
 } from "../_shared/ia.ts";
 import {
   COLONNES_NOMENCLATURE, MAX_TOKENS_TRANSCRIPTION, OCTETS_MAX, PAGES_PAR_LOT, PLAFOND_CARACTERES, SYSTEM_TRANSCRIPTION,
   assemblerDocuments, consigneTranscription, creditsMaxPreparation, creditsMaxQuestion, decisionApresEchec, documentTropLourd,
-  documentsUtilisables, empreinteReleve, essaisSansTexte, etatPreparation, gardesAppareil, issueDuLot, lireTranscription,
-  ordreDesGardes, pagesRestantes, reponseAGarder, statutDocument, stockageIntrouvable,
+  documentsUtilisables, empreinteManuelle, empreinteReleve, essaisSansTexte, etatPreparation, gardesAppareil, issueDuLot, lireTranscription,
+  issueFichierAbsent, ordreDesGardes, pagesRestantes, reponseAGarder, statutDocument, stockageIntrouvable,
 } from "./gardes.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -60,7 +61,7 @@ type LigneTexte = {
   nb_pages: number | null; pages: PageTexte[] | null; qualite: Record<string, unknown> | null; erreur: string | null;
   termine_at: string | null;
 };
-type Identite = { empreinte: string; portee: "commun" | "organisation"; octets: Uint8Array | null };
+type Identite = { empreinte: string; portee: "commun" | "organisation" };
 /** Identité d'un document, ou pourquoi elle manque : trop lourd (refusé sans téléchargement) ou stockage illisible. */
 type Identification = { identite: Identite; raison: null } | { identite: null; raison: "trop_lourd" | "introuvable" | "stockage" };
 type Modele = { id: string; brand: string | null; reference: string | null; name: string | null };
@@ -122,28 +123,32 @@ Deno.serve(async (req) => {
   };
 
   /**
-   * Empreinte et portée : relevé = etag du chemin (sans téléchargement), sinon sha256 du contenu (téléchargé). Un
-   * document trop lourd d'après sa taille enregistrée est refusé AVANT téléchargement ; un stockage illisible est rendu
-   * comme tel (jamais levé), l'appelant décide.
+   * Empreinte et portée, SANS téléchargement : relevé = etag du chemin (commun) ; déposé à la main = etag des
+   * métadonnées de l'objet Storage (`info()`, portée organisation, voir empreinteManuelle). Un document trop lourd
+   * d'après sa taille enregistrée ou celle de l'objet est refusé ; un stockage illisible est rendu comme tel (jamais
+   * levé), l'appelant décide.
    */
-  const identifier = async (d: DocVue, garderOctets: boolean): Promise<Identification> => {
+  const identifier = async (d: DocVue): Promise<Identification> => {
     const releve = d.from_site === true ? empreinteReleve(d.storage_path) : null;
-    if (releve) return { identite: { empreinte: releve, portee: "commun", octets: null }, raison: null };
+    if (releve) return { identite: { empreinte: releve, portee: "commun" }, raison: null };
     if (documentTropLourd(d)) return { identite: null, raison: "trop_lourd" };
-    try {
-      const octets = await telecharger(d.storage_path);
-      const empreinte = `sha256:${await sha256Hex(octets)}`;
-      return { identite: { empreinte, portee: "organisation", octets: garderOctets ? octets : null }, raison: null };
-    } catch (e) {
-      if ((e as { tropLourd?: boolean })?.tropLourd === true) return { identite: null, raison: "trop_lourd" };
-      console.error(`[ia-notice] document ${d.id} illisible dans le stockage (${codeDe(e) ?? messageDe(e) ?? "erreur"})`);
-      return { identite: null, raison: stockageIntrouvable(e) ? "introuvable" : "stockage" };
+    const { data: info, error } = await admin.storage.from(BUCKET).info(d.storage_path);
+    if (error || !info) {
+      console.error(`[ia-notice] document ${d.id} illisible dans le stockage (${codeDe(error) ?? messageDe(error) ?? "erreur"})`);
+      return { identite: null, raison: stockageIntrouvable(error) ? "introuvable" : "stockage" };
     }
+    if (typeof info.size === "number" && info.size > OCTETS_MAX) return { identite: null, raison: "trop_lourd" };
+    const empreinte = empreinteManuelle(info);
+    if (!empreinte) {
+      console.error(`[ia-notice] document ${d.id} : ni etag ni taille et date dans les métadonnées de l'objet`);
+      return { identite: null, raison: "stockage" };
+    }
+    return { identite: { empreinte, portee: "organisation" }, raison: null };
   };
-  /** Identifie les documents UN PAR UN (un seul document déposé en mémoire à la fois). */
+  /** Identifie les documents un par un (une requête de métadonnées chacun, aucun téléchargement). */
   const identifierTous = async (docs: DocVue[]): Promise<Identification[]> => {
     const sortie: Identification[] = [];
-    for (const d of docs) sortie.push(await identifier(d, false));
+    for (const d of docs) sortie.push(await identifier(d));
     return sortie;
   };
 
@@ -303,7 +308,7 @@ Deno.serve(async (req) => {
       const documentId = uuidOuVide(body.document_id);
       const doc = (await chargerDocuments(eq.id)).find((d) => d.id === documentId);
       if (!doc) return refus("sans_document");
-      const identification = await identifier(doc, true);
+      const identification = await identifier(doc);
       if (!identification.identite) {
         if (identification.raison === "trop_lourd") return refus("document_illisible");
         // Document déposé introuvable dans le stockage : sans contenu, pas d'empreinte, donc rien à marquer en base ;
@@ -352,17 +357,22 @@ Deno.serve(async (req) => {
         return ok({ statut: "echec", pages_faites: 0, nb_pages: null });
       };
 
+      // Seule action qui télécharge le document (il faut ses octets pour le lire).
       let octets: Uint8Array;
-      if (id.octets) {
-        octets = id.octets;
-      } else {
-        try { octets = await telecharger(doc.storage_path); } catch (e) {
-          // Fichier disparu du stockage : échec définitif (repris après 24 h) ; autre erreur : passagère, bail laissé.
-          if (stockageIntrouvable(e)) return await echecDefinitif("fichier_introuvable");
-          if ((e as { tropLourd?: boolean })?.tropLourd === true) return await echecDefinitif("document_trop_lourd");
-          console.error(`[ia-notice] préparation ${texteId} : stockage indisponible (${codeDe(e) ?? messageDe(e) ?? "erreur"})`);
-          return refus("ia_indisponible");
+      try { octets = await telecharger(doc.storage_path); } catch (e) {
+        if (stockageIntrouvable(e)) {
+          // Document relevé : le texte est COMMUN, mais le fichier téléchargé est la copie de CETTE org. Sa copie absente
+          // ne dit rien du document pour les autres : rien n'est écrit sur la ligne commune (le bail expire), l'échec
+          // ne vaut que pour cet appel. Document déposé : échec définitif de la ligne de l'org (repris après 24 h).
+          if (issueFichierAbsent(id.portee) === "echec_appel") {
+            console.error(`[ia-notice] préparation ${texteId} : copie du document relevé ${doc.id} absente pour cette org, ligne commune intacte`);
+            return ok({ statut: "echec", pages_faites: 0, nb_pages: null });
+          }
+          return await echecDefinitif("fichier_introuvable");
         }
+        if ((e as { tropLourd?: boolean })?.tropLourd === true) return await echecDefinitif("document_trop_lourd");
+        console.error(`[ia-notice] préparation ${texteId} : stockage indisponible (${codeDe(e) ?? messageDe(e) ?? "erreur"})`);
+        return refus("ia_indisponible");
       }
       let brutes: string[];
       try { brutes = await lirePdfTexte(octets); } catch {

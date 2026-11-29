@@ -309,3 +309,28 @@ test('stockageIntrouvable : 404 sous ses diverses formes ; autre erreur = panne'
   assert.equal(stockageIntrouvable(new Error('fetch failed')), false);
   assert.equal(stockageIntrouvable(null), false);
 });
+
+import { empreinteManuelle } from '../../supabase/functions/ia-notice/gardes.js';
+
+test('empreinteManuelle : etag des métadonnées Storage (guillemets, W/, casse), sans téléchargement', () => {
+  assert.equal(empreinteManuelle({ etag: '"9A0364B9E99BB480DD25E1F0284C8555"', size: 12, lastModified: '2026-11-28T10:00:00Z' }),
+    'etag-org:9a0364b9e99bb480dd25e1f0284c8555');
+  assert.equal(empreinteManuelle({ etag: 'W/"abc-2"' }), 'etag-org:abc-2');
+  // jamais confondue avec l'empreinte commune d'un document relevé
+  assert.notEqual(empreinteManuelle({ etag: 'abc' }), empreinteReleve('x/equipment-models/site/doc-abc.pdf'));
+});
+
+test('empreinteManuelle : sans etag, taille et date de dernière modification ; sinon null', () => {
+  assert.equal(empreinteManuelle({ size: 1024, lastModified: '2026-11-28T10:00:00.000Z' }), 'taille-date:1024:2026-11-28T10:00:00.000Z');
+  assert.equal(empreinteManuelle({ etag: '', size: 0, last_modified: '2026-11-28' }), 'taille-date:0:2026-11-28');
+  assert.equal(empreinteManuelle({ etag: '"a b"', size: 5 }), null); // etag hors forme et pas de date
+  assert.equal(empreinteManuelle({ size: 5 }), null);
+  assert.equal(empreinteManuelle(null), null);
+});
+
+import { issueFichierAbsent } from '../../supabase/functions/ia-notice/gardes.js';
+
+test('issueFichierAbsent : copie absente d’un document relevé → échec de l’appel seul, ligne commune intacte', () => {
+  assert.equal(issueFichierAbsent('commun'), 'echec_appel');
+  assert.equal(issueFichierAbsent('organisation'), 'echec_definitif');
+});

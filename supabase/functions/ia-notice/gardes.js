@@ -100,6 +100,23 @@ export function empreinteReleve(chemin) {
   return m ? `etag:${m[1].toLowerCase()}` : null;
 }
 
+/**
+ * Empreinte d'un document déposé à la main, lue dans les MÉTADONNÉES de son objet Storage (`info()`), sans le
+ * télécharger : `etag-org:<etag>` (l'etag de Storage est celui du contenu : deux dépôts identiques d'une même org
+ * partagent leur texte) ; à défaut d'etag, `taille-date:<octets>:<dernière modification>` (un même fichier redéposé
+ * sera alors préparé une seconde fois). Portée `organisation` dans les deux cas. Ni l'un ni l'autre : null.
+ * @param {{ etag?: unknown, size?: unknown, lastModified?: unknown, last_modified?: unknown } | null | undefined} info
+ * @returns {string | null}
+ */
+export function empreinteManuelle(info) {
+  const etag = typeof info?.etag === 'string' ? info.etag.trim().replace(/^W\//i, '').replace(/^"+|"+$/g, '').toLowerCase() : '';
+  if (/^[a-z0-9-]{1,180}$/.test(etag)) return `etag-org:${etag}`;
+  const taille = Number(info?.size);
+  const date = String(info?.lastModified ?? info?.last_modified ?? '').trim();
+  if (Number.isInteger(taille) && taille >= 0 && date && date.length <= 60) return `taille-date:${taille}:${date}`;
+  return null;
+}
+
 const DUREE_ECHEC_MS = 24 * 3600 * 1000;
 
 /**
@@ -204,6 +221,18 @@ export function stockageIntrouvable(erreur) {
   const e = /** @type {{ status?: unknown, statusCode?: unknown, originalError?: { status?: unknown }, message?: unknown }} */ (erreur);
   if (e.status === 404 || String(e.statusCode ?? '') === '404' || e.originalError?.status === 404) return true;
   return typeof e.message === 'string' && /object not found|not_found/i.test(e.message);
+}
+
+/**
+ * Fichier absent du stockage au téléchargement de `preparer`. Texte COMMUN (document relevé) : le fichier téléchargé
+ * est la copie de l'organisation appelante, son absence ne dit rien du document pour les autres — `echec_appel` : rien
+ * n'est écrit sur la ligne commune (le bail expire), l'échec ne vaut que pour cet appel. Texte propre à l'organisation :
+ * `echec_definitif` (`fichier_introuvable`, repris après 24 h).
+ * @param {'commun' | 'organisation'} portee
+ * @returns {'echec_appel' | 'echec_definitif'}
+ */
+export function issueFichierAbsent(portee) {
+  return portee === 'organisation' ? 'echec_definitif' : 'echec_appel';
 }
 
 /**
