@@ -13,6 +13,11 @@
 - Étape 3 : essai annulé par `RAISE` pour un administrateur de Mayer, de Cimaj et de H&E — patch ordinaire passe,
   `modules` renvoyé inchangé passe, ouverture d'un module refusée par la fonction ET par écriture directe, écriture
   sous le rôle `service_role` (chemin de Baikal) acceptée. Rien n'a été conservé.
+- Étapes 4 à 7 : copies Deno à jour (seules des fins de ligne bougeaient), secrets présents (`ANTHROPIC_API_KEY`,
+  `MDH_HERMES_*`, `MDH_BAIKAL_KEY`, `MDH_CRON_SECRET`) ; `baikal-admin`, `assistant-pieces`, `assistant-pieces-cron`,
+  `ia-notice` déployées dans cet ordre (`--use-api`). Contrôle : appel sans jeton → 401 sur les quatre ; `ia-notice` et
+  `assistant-pieces` démarrent et répondent depuis leur code (« org_id requis ») ; journaux : démarrages seuls, aucune
+  erreur. À constater par Eric : les clés `ia` et `ia_service` dans la console Baikal.
 
 ## Ordre des gestes
 
