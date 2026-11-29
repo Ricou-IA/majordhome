@@ -4,6 +4,16 @@
 > en entier. Rien n'est encore appliqué, déployé ni poussé. **Chaque geste ci-dessous se fait sur le oui d'Eric.**
 > Plan : `2026-11-28-socle-ia-notice-sav.md`. Spec : `../specs/2026-11-28-socle-ia-notice-sav-design.md`.
 
+## Fait le 2026-11-29
+
+- Étape 1 : harnais vert sur une photo du schéma prise le 2026-11-29 (4 migrations, 4 assertions).
+- Étape 2 : `20261130_1` → `_4` appliquées en production et inscrites au registre ; droits constatés par
+  `has_function_privilege` / `has_table_privilege` (aucune RPC ni table nouvelle ouverte à `anon` ni à `authenticated`,
+  `org_update_settings` toujours ouverte à `authenticated`) ; `permissions-coherence.mjs` : 0 erreur, `anon` : rien.
+- Étape 3 : essai annulé par `RAISE` pour un administrateur de Mayer, de Cimaj et de H&E — patch ordinaire passe,
+  `modules` renvoyé inchangé passe, ouverture d'un module refusée par la fonction ET par écriture directe, écriture
+  sous le rôle `service_role` (chemin de Baikal) acceptée. Rien n'a été conservé.
+
 ## Ordre des gestes
 
 1. **Harnais** : rejouer `20261130_1` → `_4` sur une photo récente avec `assert-org-settings-cle-reservee.sql`,
