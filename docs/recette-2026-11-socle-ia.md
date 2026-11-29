@@ -111,7 +111,7 @@
 - **Validés** : C301, C302 (après R301), C302bis, C303, C304, C305, C306, C308.
 - **Partiel** : C307 — la recherche web aboutit, le débit est faux (R304).
 - **Non testable** : C309 (pas de compte Cimaj ni H&E ; vérifié en base).
-- **Anomalies** : R301 corrigée (`6329eb5e`) ; R302, R303, R304 corrigées le même soir (retests C303bis, C307bis).
+- **Anomalies** : R301 corrigée (`6329eb5e`) ; R302, R303, R304 corrigées le même soir (`411e5936`), retests C303bis et C307bis validés.
 - **Améliorations** : A301 (préparation dès l'envoi d'un document, demandée par Eric), A302, A303, A304.
 - Consommation du test : 6 préparations (0,12 $, plateforme), 6 questions (6 crédits), 1 recherche web (120 crédits
   débités, 0,67 $ réels, ramenés à 67 crédits par la correction de R304) ; solde de Mayer 4 927.
@@ -179,19 +179,27 @@
 
 ## Retest des corrections
 
-- [ ] **C303bis. La nomenclature retrouve une pièce dans une phrase (R302).**
+- [x] **C303bis. La nomenclature retrouve une pièce dans une phrase (R302).** 2026-11-29
   Où : BOYER SYLVIE → Équipements → Lodi 10 → « Trouver la pièce ou la panne ».
   Saisir : « La vitre est fêlée, quelle pièce commander ? » (sans demander à la notice).
   Attendu : sous « Dans la nomenclature et les catalogues », la ligne VITRE 1251114300 avec son geste, sans crédit.
   Puis « joint de porte du poêle » : JOINT D11 PORTE ACIER en tête, puis les autres joints.
   Vérification : `ia_usages` inchangé (aucun appel).
+  Captures d'Eric : VITRE 1251114300 seule pour la phrase ; pour « joint de porte du poêle », JOINT D11 PORTE ACIER en
+  tête, puis les cinq autres joints et « SNAP IN ALIMENTATION PORTE FUSIBLE » (le mot « porte » de « porte-fusible »).
+  Limites dites à Eric : pas de synonymes (« verre », « hublot »), pas d'abréviations, pluriel non reconnu (« joints »
+  ne trouve pas « JOINT ») — correction du pluriel proposée.
 
-- [ ] **C307bis. Recherche web : saisie reprise, débit au coût réel (R303, R304).**
+- [x] **C307bis. Recherche web : saisie reprise, débit au coût réel (R303, R304).** 2026-11-29
   Où : même fenêtre, après une question à la notice, « Chercher sur le web ».
   Attendu : la fenêtre de recherche s'ouvre avec la saisie déjà remplie ; une fois la recherche finie, le solde baisse
   du coût réel (≈ 40 à 90 crédits selon la recherche), pas de 120.
   Vérification : `ia_usages` (usage `recherche_web`, `jetons.cache_lecture` renseigné, `credits_reels` < 120 sauf
   recherche réellement plus chère), comparé au coût de la session dans `state.db` d'Hermes.
+  Capture d'Eric : « joint de porte du poêle » prérempli. Recherche relancée (22:13 UTC, 1 min 28) : joint D11
+  1090001110, trois vendeurs, et une piste utile — la fiche porte P641974 (Lodi 10 Noir non-Wifi) alors que l'appareil
+  est saisi « lodi 10 wifi » (P941974). Lu en base : usage rendu par le relais avec le détail (12 en entrée, 71 537
+  relus en cache, 29 457 écrits, 3 103 en sortie), 0,2975 $ = **30 crédits** réglés sur 120 réservés, solde 4 896.
 
 - [x] **C302bis. Préparer une notice d'un seul tenant (R301).** 2026-11-29
   Où : BOYER SYLVIE → Équipements → poêle LODI 10 → « Trouver la pièce ou la panne ».
