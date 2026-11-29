@@ -29,18 +29,13 @@ import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } f
 import { moduleActif } from "../_shared/modules.js";
 import { DOTATIONS, USAGES, palierDe } from "../_shared/ia/credits.js";
 import { DEMANDE_MAX } from "../_shared/assistantPieces.js";
-import { choisirMethode } from "../_shared/ia/lisibilite.js";
 import { OUTIL_REPONSE, construireConsigneNotice, verifierReponse } from "../_shared/ia/reponseNotice.js";
+import { annulerCredits, appelerClaude, detailsAppel, iaConfiguree, reglerCredits, reserverCredits } from "../_shared/ia.ts";
 import {
-  annulerCredits, appelerClaude, detailsAppel, extrairePages, iaConfiguree, lirePdfTexte, reglerCredits, reserverCredits,
-  versBase64,
-} from "../_shared/ia.ts";
-import {
-  COLONNES_NOMENCLATURE, MAX_TOKENS_TRANSCRIPTION, OCTETS_MAX, PAGES_PAR_LOT, PLAFOND_CARACTERES, SYSTEM_TRANSCRIPTION,
-  assemblerDocuments, codeRefusReservation, consigneTranscription, creditsMaxPreparation, creditsMaxQuestion, decisionApresEchec, documentTropLourd,
-  documentsUtilisables, empreinteManuelle, empreinteReleve, essaisSansTexte, etatPreparation, gardesAppareil, issueDuLot, lireTranscription,
-  issueFichierAbsent, ordreDesGardes, pagesRestantes, reponseAGarder, statutDocument, stockageIntrouvable,
+  COLONNES_NOMENCLATURE, MAX_TOKENS_TRANSCRIPTION, OCTETS_MAX, PLAFOND_CARACTERES, assemblerDocuments, codeRefusReservation, creditsMaxPreparation, creditsMaxQuestion, documentTropLourd,
+  documentsUtilisables, empreinteManuelle, empreinteReleve, etatPreparation, gardesAppareil, ordreDesGardes, reponseAGarder, statutDocument, stockageIntrouvable,
 } from "./gardes.js";
+import { preparerUnLot } from "../_shared/ia/preparationDocument.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
@@ -115,13 +110,6 @@ Deno.serve(async (req) => {
       .eq("equipment_id", equipmentId).eq("org_id", orgId);
     if (error) throw error;
     return documentsUtilisables((data ?? []) as DocVue[]);
-  };
-
-  const telecharger = async (chemin: string): Promise<Uint8Array> => {
-    const { data, error } = await admin.storage.from(BUCKET).download(chemin);
-    if (error || !data) throw error ?? new Error("document introuvable dans le stockage");
-    if (data.size > OCTETS_MAX) throw Object.assign(new Error("document trop lourd"), { tropLourd: true });
-    return new Uint8Array(await data.arrayBuffer());
   };
 
   /**
@@ -326,199 +314,43 @@ Deno.serve(async (req) => {
         return refus("ia_indisponible");
       }
       const id = identification.identite;
-      const etatDe = async () => {
-        const l = ligneDe(await lireTextes([id.empreinte]), id);
-        const nb = l?.nb_pages ?? 0;
-        const statut = statutDocument(l, Date.now());
-        return { statut, pages_faites: statut === "pret" ? nb : null, nb_pages: l?.nb_pages ?? null };
-      };
-
-      const { data: prise, error: errPrise } = await admin.rpc("document_texte_prendre", {
-        p_empreinte: id.empreinte, p_portee: id.portee, p_org_id: id.portee === "commun" ? null : orgId,
-      });
-      if (errPrise) throw errPrise;
-      const p = (prise ?? {}) as { etat?: string; id?: string; jeton?: string };
-      if (p.etat !== "pris" || !p.id || !p.jeton) return ok(await etatDe()); // prêt, occupé ou échec récent
-      const texteId = p.id;
-      const jeton = p.jeton;
-
-      const avancer = async (pages: PageTexte[], statut: "en_cours" | "pret" | "echec", extra: {
-        methode?: string | null; qualite?: Record<string, unknown> | null; nbPages?: number | null; erreur?: string | null;
-      } = {}) => {
-        const { error } = await admin.rpc("document_texte_avancer", {
-          p_id: texteId, p_pages: pages, p_methode: extra.methode ?? null, p_qualite: extra.qualite ?? null,
-          p_nb_pages: extra.nbPages ?? null, p_statut: statut, p_erreur: extra.erreur ?? null, p_jeton: jeton,
-        });
-        return error;
-      };
-      /** Bail perdu ou document terminé par un autre : rien d'écrit, on rend l'état relu. */
-      const repli = async (error: { code?: string; message?: string }) => {
-        if (error.code === "55000" && (error.message === "bail_perdu" || error.message === "document_deja_termine")) {
-          console.error(`[ia-notice] préparation ${texteId} : ${error.message}, rien d'écrit`);
-          return ok(await etatDe());
-        }
-        throw error;
-      };
-      /** Échec définitif (redevient préparable après 24 h, document_texte_prendre). */
-      const echecDefinitif = async (erreur: string) => {
-        const e = await avancer([], "echec", { erreur });
-        if (e) return await repli(e);
-        return ok({ statut: "echec", pages_faites: 0, nb_pages: null });
-      };
-
-      // Seule action qui télécharge le document (il faut ses octets pour le lire).
-      let octets: Uint8Array;
-      try { octets = await telecharger(doc.storage_path); } catch (e) {
-        if (stockageIntrouvable(e)) {
-          // Document relevé : le texte est COMMUN, mais le fichier téléchargé est la copie de CETTE org. Sa copie absente
-          // ne dit rien du document pour les autres : rien n'est écrit sur la ligne commune (le bail expire), l'échec
-          // ne vaut que pour cet appel. Document déposé : échec définitif de la ligne de l'org (repris après 24 h).
-          if (issueFichierAbsent(id.portee) === "echec_appel") {
-            console.error(`[ia-notice] préparation ${texteId} : copie du document relevé ${doc.id} absente pour cette org, ligne commune intacte`);
-            return ok({ statut: "echec", pages_faites: 0, nb_pages: null });
-          }
-          return await echecDefinitif("fichier_introuvable");
-        }
-        if ((e as { tropLourd?: boolean })?.tropLourd === true) return await echecDefinitif("document_trop_lourd");
-        console.error(`[ia-notice] préparation ${texteId} : stockage indisponible (${codeDe(e) ?? messageDe(e) ?? "erreur"})`);
-        return refus("ia_indisponible");
-      }
-      let brutes: string[];
-      try { brutes = await lirePdfTexte(octets); } catch {
-        return await echecDefinitif("pdf_illisible");
-      }
-      if (!brutes.length) return await echecDefinitif("aucune_page");
-      const choix = choisirMethode(brutes);
-      const nbPages = brutes.length;
-      const pagesTexte: PageTexte[] = choix.pages.flatMap((t, i) => (t ? [{ page: i + 1, texte: t }] : []));
-      const deja = ligneDe(await lireTextes([id.empreinte]), id);
-      const qualiteAvant = (deja?.qualite ?? {}) as Record<string, unknown>;
-      const restantes = pagesRestantes(choix.pagesALire, deja?.pages ?? []);
-      const nonTranscritesAvant = Number(qualiteAvant.pagesNonTranscrites ?? 0) || 0;
-      /** `qualite` complète (document_texte_avancer la remplace en entier) : mesure du texte + compteurs. */
-      const qualite = (o: { nonTranscrites: number; essais?: number; lotEssai?: number | null; abandon?: string | null }) => ({
-        ...choix.qualite, pagesNonTranscrites: o.nonTranscrites,
-        essais_sans_texte: o.essais ?? 0, lot_essai: o.lotEssai ?? null,
-        ...((o.abandon ?? qualiteAvant.abandon) ? { abandon: o.abandon ?? qualiteAvant.abandon } : {}),
-      });
-
-      /**
-       * Écrit le lot (pages transcrites ou abandonnées en pages vides) avec le texte lu, puis l'issue décidée par
-       * issueDuLot : en_cours s'il reste des pages, pret si le document a une page de texte (lots précédents compris),
-       * echec (`erreurSansTexte`) sinon. Compteur de délais remis à 0.
-       */
-      const terminerLot = async (ecrites: PageTexte[], vides: number, erreurSansTexte: string, abandon: string | null) => {
-        const issue = issueDuLot({ restantes, ecrites, pagesTexte, deja: deja?.pages ?? [], erreurSansTexte });
-        if (abandon) console.error(`[ia-notice] préparation ${texteId} : ${abandon}, ${vides} page(s) non transcrite(s)`);
-        if (issue.statut === "echec") return await echecDefinitif(issue.erreur ?? erreurSansTexte);
-        const e = await avancer([...pagesTexte, ...ecrites], issue.statut, {
-          methode: choix.methode, qualite: qualite({ nonTranscrites: nonTranscritesAvant + vides, abandon }), nbPages,
-        });
-        if (e) return await repli(e);
-        // Lot écrit, pages encore à lire : le bail est rendu, sinon l'appel suivant attendrait 3 minutes (recette R301).
-        // Un échec ici ne défait rien : le bail expirera seul.
-        if (issue.statut === "en_cours") {
-          const { error: errLib } = await admin.rpc("document_texte_liberer", { p_id: texteId, p_jeton: jeton });
-          if (errLib) console.error(`[ia-notice] bail non rendu pour ${texteId} (code ${errLib.code ?? "inconnu"})`);
-        }
-        return ok({ statut: issue.statut, pages_faites: nbPages - issue.resteApres.length, nb_pages: nbPages });
-      };
-      const pagesVides = (numeros: number[]): PageTexte[] => numeros.map((n) => ({ page: n, texte: "" }));
-
-      if (!restantes.length) return await terminerLot([], 0, "aucun_texte", null);
-
-      // Pages lues par l'image : un lot de PAGES_PAR_LOT, extrait dans un petit PDF (le fournisseur facture chaque page).
-      // Le document entier ne part jamais (il peut être chiffré, et chaque appel le facturerait en entier).
-      const lot = restantes.slice(0, PAGES_PAR_LOT);
-      let pdfLot: Uint8Array;
-      try {
-        pdfLot = await extrairePages(octets, lot);
-      } catch {
-        // L'extraction échoue pour tout le PDF (et non pour ce lot) : toutes les pages restantes sont abandonnées.
-        return await terminerLot(pagesVides(restantes), restantes.length, "pdf_illisible", "extraction_impossible");
-      }
-      const consigne = consigneTranscription(lot);
-
-      // Le texte déjà lu est écrit avant l'appel : il renouvelle le bail (3 minutes) pour la durée de l'appel.
-      const eAvant = await avancer(pagesTexte, "en_cours", {
-        methode: choix.methode, nbPages,
-        qualite: qualite({ nonTranscrites: nonTranscritesAvant, essais: Number(qualiteAvant.essais_sans_texte) || 0,
-          lotEssai: (qualiteAvant.lot_essai as number | null | undefined) ?? null }),
-      });
-      if (eAvant) return await repli(eAvant);
-
-      // Modèle DEMANDÉ : c'est lui qui est tarifé et journalisé (l'identifiant rendu par l'API peut être daté).
-      const modele = USAGES.preparation_document.modele as string;
+      // Un lot de préparation : code partagé avec l'ingestion en tâche de fond (_shared/ia/preparationDocument.ts).
       const objet = { equipment_id: eq.id, equipment_model_id: eq.equipment_model_id };
-      let reservation: string | null = null;
-      if (id.portee === "organisation") {
-        let r;
-        try {
-          r = await reserverCredits(admin, {
-            orgId, userId, usage: "preparation_document", settings, objet,
-            creditsMax: creditsMaxPreparation(lot.length, MAX_TOKENS_TRANSCRIPTION),
+      const resultat = await preparerUnLot(admin, {
+        empreinte: id.empreinte, portee: id.portee, orgLecture: orgId, orgTexte: id.portee === "commun" ? null : orgId,
+        bucket: BUCKET, storagePath: doc.storage_path, documentId: doc.id, journal: "ia-notice",
+        credits: {
+          reserver: async (nbPages) => {
+            let r;
+            try {
+              r = await reserverCredits(admin, {
+                orgId, userId, usage: "preparation_document", settings, objet,
+                creditsMax: creditsMaxPreparation(nbPages, MAX_TOKENS_TRANSCRIPTION),
+              });
+            } catch (e) {
+              // Objet hors de l'org ou membre inactif : un refus, pas une panne (le bail expire, rien n'est marqué).
+              const code = codeRefusReservation(e);
+              if (code) return { ok: false, refus: code };
+              throw e;
+            }
+            if (!r.ok) return { ok: false, refus: "credits_epuises", extra: { solde: r.solde } };
+            return { ok: true, id: r.id };
+          },
+          regler: async (idReservation, appel) => { await reglerCredits(admin, idReservation, appel); },
+          annuler: async (idReservation, modele, dureeMs, codeErreur, usage) => {
+            await annulerCredits(admin, idReservation, modele, dureeMs, codeErreur, usage);
+          },
+        },
+        journaliserCommun: async (modele, usage, dureeMs, codeErreur) => {
+          const { error } = await admin.rpc("ia_usage_journaliser", {
+            p_org_id: orgId, p_user_id: userId, p_usage: "preparation_document",
+            p_details: { ...detailsAppel(modele, usage, dureeMs, codeErreur), ...objet },
           });
-        } catch (e) {
-          // Objet hors de l'org ou membre inactif : un refus, pas une panne (le bail expire, rien n'est marqué).
-          const code = codeRefusReservation(e);
-          if (code) return refus(code);
-          throw e;
-        }
-        if (!r.ok) return refus("credits_epuises", { solde: r.solde });
-        reservation = r.id;
-      }
-      const journaliserCommun = async (usage: Parameters<typeof detailsAppel>[1], dureeMs: number, codeErreur: string | null) => {
-        if (id.portee !== "commun") return;
-        const { error } = await admin.rpc("ia_usage_journaliser", {
-          p_org_id: orgId, p_user_id: userId, p_usage: "preparation_document",
-          p_details: { ...detailsAppel(modele, usage, dureeMs, codeErreur), ...objet },
-        });
-        if (error) console.error(`[ia-notice] journal de préparation impossible (code ${error.code ?? "inconnu"})`);
-      };
-
-      const appel = await appelerClaude({
-        modele, system: SYSTEM_TRANSCRIPTION, maxTokens: MAX_TOKENS_TRANSCRIPTION, garderPartiel: true,
-        blocs: [
-          { type: "document", source: { type: "base64", media_type: "application/pdf", data: versBase64(pdfLot) } },
-          { type: "text", text: consigne },
-        ],
+          if (error) console.error(`[ia-notice] journal de préparation impossible (code ${error.code ?? "inconnu"})`);
+        },
       });
-      if (!appel.ok) {
-        const codeErreur = appel.refus ? "refus_modele" : appel.delaiSansTexte ? "delai_sans_texte"
-          : appel.statut === 400 ? "requete_refusee" : "ia_indisponible";
-        if (reservation) await annulerCredits(admin, reservation, modele, appel.dureeMs, codeErreur, appel.usage);
-        await journaliserCommun(appel.usage, appel.dureeMs, codeErreur);
-        const decision = decisionApresEchec(appel);
-        // Refus du contenu (modèle, 413, 422) : seules les pages DU LOT sont abandonnées, les autres lots continuent.
-        if (decision === "abandonner_pages") return await terminerLot(pagesVides(lot), lot.length, "document_refuse", codeErreur);
-        // Délai sans texte ou 400 (peut-être une erreur de configuration commune) : un essai raté de plus, abandon au 3ᵉ.
-        if (decision === "compter_essai") {
-          const compte = essaisSansTexte(qualiteAvant, lot);
-          if (compte.abandonner) return await terminerLot(pagesVides(lot), lot.length, "document_refuse", codeErreur);
-          const e = await avancer([], "en_cours", {
-            methode: choix.methode, nbPages,
-            qualite: qualite({ nonTranscrites: nonTranscritesAvant, essais: compte.essais, lotEssai: compte.lotEssai }),
-          });
-          if (e) return await repli(e);
-        }
-        // Panne passagère ou configuration (clé absente, 401 / 403) : rien n'est marqué en échec, le bail expire.
-        return refus("ia_indisponible");
-      }
-      if (reservation) {
-        try { await reglerCredits(admin, reservation, { modele, usage: appel.usage, dureeMs: appel.dureeMs }); } catch (e) {
-          console.error(`[ia-notice] règlement de la préparation impossible (code ${codeDe(e) ?? "inconnu"})`);
-        }
-      }
-      await journaliserCommun(appel.usage, appel.dureeMs, null);
-
-      // Réponse coupée (max_tokens) ou abandonnée par délai (texte arrivé gardé) : la dernière page rendue est retirée.
-      const complet = appel.stopReason !== "max_tokens" && appel.stopReason !== "delai";
-      const lu = lireTranscription(appel.texte, lot, { complet });
-      // Réponse complète : une page non rendue est notée vide (comptée, jamais inventée) pour ne pas la redemander sans fin.
-      // Réponse coupée : les pages non rendues restent à lire ; si aucune ne l'a été, la première est notée vide.
-      let vides = complet ? lu.manquantes : [];
-      if (!complet && !lu.pages.length) vides = [lot[0]];
-      return await terminerLot([...lu.pages, ...pagesVides(vides)], vides.length, "aucun_texte", null);
+      if (resultat.issue === "refus") return refus(resultat.code, resultat.extra ?? null);
+      return ok({ statut: resultat.statut, pages_faites: resultat.pagesFaites, nb_pages: resultat.nbPages });
     }
 
     // ---------------------------------------------------------------- demander
