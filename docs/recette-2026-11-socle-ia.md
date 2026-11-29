@@ -21,11 +21,12 @@
 
 ## Tests
 
-- [ ] **C301. Le bouton apparaît sur l'appareil.**
+- [x] **C301. Le bouton apparaît sur l'appareil.** 2026-11-29
   Où : Clients → BOYER SYLVIE → onglet Équipements → carte du poêle LODI 10.
   Saisir : rien.
   Attendu : un bouton « Trouver la pièce ou la panne » (et plus « Trouver une pièce »).
   Vérification : rien (affichage seul).
+  Retour d'Eric : « oui je le vois ».
 
 - [ ] **C302. Préparer la notice.**
   Où : clic sur « Trouver la pièce ou la panne » → étage « Demander à la notice ».
@@ -76,8 +77,31 @@
 
 ## Anomalies
 
-_Aucune pour l'instant._
+- [ ] **R301. La préparation s'arrête en « prend plus de temps que prévu » (C302).**
+  Constaté le 2026-11-29 sur la notice Lodi 10 : 2 lots sur 3 faits (21:16:30 et 21:19:49 UTC, 0,038 $ + 0,036 $,
+  aucune erreur), 55 pages sur 56 écrites, il reste la page 54. Cause : à la fin d'un lot, l'edge écrit l'avancement
+  en `en_cours` et `document_texte_avancer` prolonge alors le bail de 3 minutes ; l'appel suivant de la même fenêtre
+  reçoit `occupe` et attend que le bail expire. Chaque lot coûte donc 3 minutes d'attente, et la fenêtre abandonne au
+  bout de 40 appels (≈ 200 s). Correctif proposé : libérer le bail à la fin d'un lot (paramètre `p_liberer` de
+  `document_texte_avancer`, migration + redéploiement d'`ia-notice`). A301 (préparation en tâche de fond) rencontrerait
+  le même défaut.
+  **Corrigé le 2026-11-29** : fonction `document_texte_liberer` (migration `20261130_5`, appliquée et inscrite au
+  registre, `service_role` seul, harnais `assert-document-texte-liberer.sql` vert avec `assert-socle-ia.sql`) appelée par
+  `ia-notice` après un lot qui laisse des pages à lire ; `ia-notice` redéployée. À refaire : C302bis.
+
+## Améliorations
+
+- **A301. Plus de bouton « Préparer la notice » : notice préparée dès son arrivée** (Eric 2026-11-29 : « on ne peut
+  pas imaginer que les notices soient ingérées dès l'upload plutôt ? »). Préparation en tâche de fond, sur les mêmes
+  RPC (`document_texte_prendre` / `_avancer`) : après un dépôt manuel, après un relevé du fabricant, et un passage
+  régulier qui rattrape tout document sans texte. Coût du stock à mesurer avant de lancer. Eric confirme : « les
+  documents doivent être ingérés dès l'upload » — chantier à faire après la recette.
 
 ## Retest des corrections
 
-_Rien pour l'instant._
+- [ ] **C302bis. Préparer une notice d'un seul tenant (R301).**
+  Où : BOYER SYLVIE → Équipements → poêle LODI 10 → « Trouver la pièce ou la panne ».
+  Saisir : « Continuer » (la notice Lodi 10 a encore une page à lire).
+  Attendu : la notice devient prête en une quinzaine de secondes, sans message « prend plus de temps que prévu ».
+  Vérification : `document_textes` (statut `pret`, 56 pages), une 3ᵉ ligne `preparation_document` dans `ia_usages`.
+  Le vrai retest du défaut (plusieurs lots enchaînés sans attente) se fera sur la prochaine notice à pages en image.

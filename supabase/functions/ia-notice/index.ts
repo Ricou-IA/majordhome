@@ -415,6 +415,12 @@ Deno.serve(async (req) => {
           methode: choix.methode, qualite: qualite({ nonTranscrites: nonTranscritesAvant + vides, abandon }), nbPages,
         });
         if (e) return await repli(e);
+        // Lot écrit, pages encore à lire : le bail est rendu, sinon l'appel suivant attendrait 3 minutes (recette R301).
+        // Un échec ici ne défait rien : le bail expirera seul.
+        if (issue.statut === "en_cours") {
+          const { error: errLib } = await admin.rpc("document_texte_liberer", { p_id: texteId, p_jeton: jeton });
+          if (errLib) console.error(`[ia-notice] bail non rendu pour ${texteId} (code ${errLib.code ?? "inconnu"})`);
+        }
         return ok({ statut: issue.statut, pages_faites: nbPages - issue.resteApres.length, nb_pages: nbPages });
       };
       const pagesVides = (numeros: number[]): PageTexte[] => numeros.map((n) => ({ page: n, texte: "" }));
