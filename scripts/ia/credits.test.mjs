@@ -12,7 +12,8 @@ test('constantes', () => {
   assert.deepEqual({ ...DOTATIONS }, { simple: 300, ia: 5000 });
   assert.equal(DUREE_RESERVATION_MIN, 15);
   assert.equal(USAGES.question_notice.estimation, 3);
-  assert.equal(USAGES.recherche_web.modele, null);
+  assert.equal(USAGES.recherche_web.modele, 'claude-opus-4-8');
+  assert.equal(USAGES.recherche_web.estimation, 120);
 });
 
 test('creditsDepuisCout arrondit au crédit supérieur, jamais négatif', () => {
@@ -58,4 +59,16 @@ test('soldeAffiche', () => {
   assert.equal(soldeAffiche(300, 150).part, 0.5);
   assert.equal(soldeAffiche(300, 0).part, 0);
   assert.equal(soldeAffiche(0, 10).part, 1);
+});
+
+test('claude-opus-4-8 : coût d’une recherche de pièce (jetons rangés par le relais)', () => {
+  assert.deepEqual({ ...TARIFS_MODELES['claude-opus-4-8'] }, { entree: 5, sortie: 25, cacheEcriture: 6.25, cacheLecture: 0.5 });
+  const cout = coutUsd('claude-opus-4-8', { input_tokens: 99017, output_tokens: 3360, total_tokens: 102377 });
+  assert.ok(Math.abs(cout - 0.579085) < 1e-9);
+  assert.equal(creditsDepuisCout(cout), 58);
+  // les trois dernières recherches de la prod tiennent dans la réserve de 120 crédits
+  for (const [e, o] of [[99017, 3360], [101558, 2968], [152653, 3735]]) {
+    assert.ok(creditsDepuisCout(coutUsd(USAGES.recherche_web.modele, { input_tokens: e, output_tokens: o })) <= USAGES.recherche_web.estimation);
+  }
+  assert.equal(coutUsd('claude-opus-9', { input_tokens: 1 }), null);
 });

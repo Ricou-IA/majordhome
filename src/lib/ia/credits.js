@@ -17,7 +17,7 @@ export const DUREE_RESERVATION_MIN = 15;
  */
 export const USAGES = Object.freeze({
   question_notice: { libelle: 'Question à la notice', estimation: 3, modele: 'claude-haiku-5-5' },
-  recherche_web: { libelle: 'Recherche sur le web', estimation: 45, modele: null },
+  recherche_web: { libelle: 'Recherche sur le web', estimation: 120, modele: 'claude-opus-4-8' },
   preparation_document: { libelle: 'Préparation d’un document', estimation: 0, modele: 'claude-sonnet-5-5' },
 });
 
@@ -33,6 +33,7 @@ export const TARIFS_MODELES = Object.freeze({
     auDela: { entree: 0.50, sortie: 2.50, cacheEcriture: 0.625, cacheLecture: 0.05 },
   },
   'claude-sonnet-5-5': { entree: 2.00, sortie: 10.00, cacheEcriture: 2.50, cacheLecture: 0.10 },
+  'claude-opus-4-8': { entree: 5.00, sortie: 25.00, cacheEcriture: 6.25, cacheLecture: 0.50 },
 });
 
 /**

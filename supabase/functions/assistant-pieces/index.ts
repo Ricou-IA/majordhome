@@ -28,8 +28,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
 import { moduleActif } from "../_shared/modules.js";
 import { appareilConnu, cheminPlaqueValide, controlerDemande, construireConsigne, nbPiecesBaseValide } from "../_shared/assistantPieces.js";
-import { demarrerRun, hermesConfigure, reglerRecherche, suivreRecherche } from "../_shared/assistantHermes.ts";
-import { reserverCredits } from "../_shared/ia.ts";
+import { demarrerRun, hermesConfigure, suivreRecherche } from "../_shared/assistantHermes.ts";
+import { annulerCredits, reserverCredits } from "../_shared/iaCredits.ts";
 import { USAGES } from "../_shared/ia/credits.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -180,8 +180,11 @@ Deno.serve(async (req) => {
       // Tant qu'aucun run n'existe, toute sortie rend les crédits (annulation). Run démarré : la clôture règle.
       let runDemarre = false;
       const debutLancement = performance.now();
-      const rendre = (code: string) =>
-        reglerRecherche(admin, reservation, { dureeMs: performance.now() - debutLancement, codeErreur: code });
+      const rendre = async (code: string) => {
+        if (reservation) {
+          await annulerCredits(admin, reservation, USAGES.recherche_web.modele ?? "", performance.now() - debutLancement, code);
+        }
+      };
       try {
         const { data: idRecherche, error: errOuvrir } = await admin.rpc("assistant_recherche_ouvrir", {
           p_org_id: orgId, p_equipment_id: equipmentId, p_intervention_id: interventionId,

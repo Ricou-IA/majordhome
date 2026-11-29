@@ -47,7 +47,7 @@ BEGIN
   -- (b) inter-org refusé, lien précédent intact
   v_ok := false;
   BEGIN PERFORM public.assistant_recherche_lier_usage(v_rech, v_ua);
-  EXCEPTION WHEN OTHERS THEN v_ok := true; END;
+  EXCEPTION WHEN SQLSTATE '42501' THEN v_ok := true; END;
   IF NOT v_ok THEN RAISE EXCEPTION '(b) lien inter-org accepté'; END IF;
   SELECT ia_usage_id INTO v_lu FROM majordhome.assistant_recherches WHERE id = v_rech;
   IF v_lu IS DISTINCT FROM v_u1 THEN RAISE EXCEPTION '(b) le lien a bougé après un refus'; END IF;
@@ -55,15 +55,15 @@ BEGIN
   -- (c) inconnus refusés
   v_ok := false;
   BEGIN PERFORM public.assistant_recherche_lier_usage(gen_random_uuid(), v_u1);
-  EXCEPTION WHEN OTHERS THEN v_ok := true; END;
+  EXCEPTION WHEN SQLSTATE 'P0002' THEN v_ok := true; END;
   IF NOT v_ok THEN RAISE EXCEPTION '(c) recherche inconnue acceptée'; END IF;
   v_ok := false;
   BEGIN PERFORM public.assistant_recherche_lier_usage(v_rech, gen_random_uuid());
-  EXCEPTION WHEN OTHERS THEN v_ok := true; END;
+  EXCEPTION WHEN SQLSTATE 'P0002' THEN v_ok := true; END;
   IF NOT v_ok THEN RAISE EXCEPTION '(c) usage inconnu accepté'; END IF;
   v_ok := false;
   BEGIN PERFORM public.assistant_recherche_lier_usage(NULL, v_u1);
-  EXCEPTION WHEN OTHERS THEN v_ok := true; END;
+  EXCEPTION WHEN SQLSTATE 'P0002' THEN v_ok := true; END;
   IF NOT v_ok THEN RAISE EXCEPTION '(c) NULL accepté'; END IF;
 
   -- (f) rejouable avec un autre usage de la même org
