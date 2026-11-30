@@ -39,6 +39,18 @@
   - cron `documents-ingestion` actif chaque minute, premier passage réussi sans appel (aucun travail) ;
   - compartiment `documents-communs` privé et sa règle de lecture ; index `rag_vecteurs_openai_3_small_idx` ;
   - `permissions-coherence.mjs` : 0 erreur ; la vue `majordhome_ia_usages` se lit toujours.
+- **Étape 6 — edges déployées, sur le oui d'Eric, 11 h 12 UTC** : `ia-notice`, puis `documents-ingestion`, puis
+  `documents-rechercher` (`--use-api`, copies Deno à jour). Contrôles : appel sans jeton → 401 sur les trois ;
+  `documents-ingestion` action `etat` avec le secret d'import → 200 et la file (299 documents communs en attente,
+  priorité 0, aucun mesuré) ; mauvais secret → 401 ; action `traiter` avec le secret d'import → 401 (réservée au
+  cron) ; journaux : démarrages seuls, aucune erreur. Après déploiement : file inchangée, aucun passage noté, aucun
+  usage IA, cron 114 passages réussis sans appel. **Non éprouvé : un vrai traitement** (copie, découpage, vecteurs)
+  et `ia-notice` / `documents-rechercher` appelées par un utilisateur connecté.
+  À partir de maintenant, ouvrir « Trouver la pièce ou la panne » sur un appareil met ses notices en priorité 2 :
+  le cron les prépare (appels payés par la plateforme).
+  Sept documents de la file ont déjà leur texte préparé (recette du socle IA) : pour eux, seuls les vecteurs sont à
+  payer — dont « RACCORDEMENT THERMOSTAT EXTERNE N100 » (1 page), « datasheet » (2 pages) et la notice
+  « NUOVA NOLA-LODI 7-10 » (56 pages).
 - Les 17 premiers commits sont partis sur `origin/main` à 08 h 21 dans le push d'une autre session : la mention de
   partage au dépôt d'une notice est visible en production avant que le partage existe.
 
