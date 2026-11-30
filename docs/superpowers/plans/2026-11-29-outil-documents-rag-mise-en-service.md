@@ -51,6 +51,20 @@
   Sept documents de la file ont déjà leur texte préparé (recette du socle IA) : pour eux, seuls les vecteurs sont à
   payer — dont « RACCORDEMENT THERMOSTAT EXTERNE N100 » (1 page), « datasheet » (2 pages) et la notice
   « NUOVA NOLA-LODI 7-10 » (56 pages).
+- **Premier vrai traitement, sur le oui d'Eric, 11 h 38 UTC** : « RACCORDEMENT THERMOSTAT EXTERNE N100 » (procédure
+  d'une page, texte déjà prêt) passé en priorité 1 par une écriture ciblée. Pris par le cron à la minute suivante,
+  **prêt en 5 s** : copie dans `documents-communs` (81 600 octets), 2 passages (génération 1), 2 vecteurs de 1 536
+  composantes, bail rendu, passage noté dans `rag_ingestion_runs` (1 traité, 0 erreur), réponse du cron 200,
+  usage `vecteurs_document` journalisé (395 jetons, 0,00001 $, 0 crédit). **La clé OpenAI fonctionne.**
+- **Première recherche réelle** (`node scripts/documents/essai-question.mjs "<question>"`, lecture seule, au nom d'un
+  administrateur de Mayer) : « comment raccorder un thermostat externe » → les 2 passages du document, trouvés par
+  les vecteurs ET par les mots (similarité 0,70 et 0,63), 2 s vecteur compris ; « stand by » en mots seuls → le bon
+  passage, 0,4 s ; « quelle est la capitale de l'Australie » → aucun passage (le seuil écarte le hors-sujet).
+  **Non éprouvé** : l'edge `documents-rechercher` et `ia-notice` appelées par un utilisateur connecté (recette).
+- **Constat de qualité** : ce document est écrit tout en capitales, et le découpage a pris une ligne en capitales pour
+  un titre de section — la page est coupée en deux au milieu d'une phrase (« ACTIVER LA FONCTION STAND BY EN » /
+  « APPUYANT 4 SECONDES SUR TOUCHE 3 »). La recherche le retrouve quand même ; à corriger dans `decoupage.js` (une
+  ligne n'est pas un titre quand toute la page est en capitales), puis ré-indexer (`DECOUPAGE.version`).
 - Les 17 premiers commits sont partis sur `origin/main` à 08 h 21 dans le push d'une autre session : la mention de
   partage au dépôt d'une notice est visible en production avant que le partage existe.
 
