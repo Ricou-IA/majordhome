@@ -88,6 +88,31 @@
     doit sortir du banc de recherche, ou la recherche doit aussi lire la nomenclature (à trancher avec l'assistant) ;
   - « Lodi 10 vitre », sans filtre d'appareil : la notice Lodi au rang 1 ;
   - attendus toujours non validés par Eric.
+- **Étape 8, suite — Datura et Idol 7 terminées, sur le oui d'Eric, 12 h 48 à 13 h 07 UTC** :
+  - Notice DATURA 6-9 : prête, 96 passages, 56 pages dont 38 lues par l'image, **0,71 $** ;
+  - IDOL 7-10 : prête, 90 passages, 52 pages dont 40 lues par l'image, **0,70 $** ;
+  - lecture par l'image : 22 appels à `claude-sonnet-5-5`, 0 erreur, 24 s en moyenne (50 s au plus), 1,40 $ pour
+    78 pages, soit **0,018 $ la page** ; un lot de 4 pages par passage du cron, donc environ 10 minutes par notice ;
+  - aucune page non transcrite sur les 8 documents ; 26 passages du cron, 0 erreur, aucune réponse hors 200 ;
+  - **dépense totale de la journée : 1,41 $** (vecteurs : 0,0025 $ pour les 8 documents), aucun crédit débité à Mayer ;
+  - file : 8 documents prêts, 291 en attente en priorité 0.
+- **Étape 9 — banc complet (22 questions, 20 notées)**, rapports `scripts/ia/out/banc-recherche-2026-11-30-140*.md` :
+
+  | Mode | Trouvées | Rang réciproque moyen | Durée |
+  |---|---|---|---|
+  | vecteurs + mots, borné à l'appareil | **18 / 20 (90 %)** | 0,79 (14 au rang 1) | médiane 0,6 s, 95ᵉ centile 1,6 s |
+  | mots seuls, borné à l'appareil | 17 / 20 (85 %) | 0,54 | ≈ 0,3 s |
+  | vecteurs + mots, toute la couche commune | 15 / 20 (75 %) | 0,49 | ≈ 0,5 s |
+
+  - Les deux manquées du premier mode : « 1251114300 » seule (la référence n'est dans aucune notice) et « Quelle est
+    la bougie d'allumage de ce poêle ? » sur la Datura — le mot « bougie » n'y figure que dans la légende d'un schéma
+    (pages 52-53), et la référence de la pièce n'est pas dans la notice. Ce sont des questions de NOMENCLATURE : la
+    lecture de la notice en entier y répondait (18 / 20 au banc de la notice) parce qu'elle recevait aussi la
+    nomenclature du modèle. **L'assistant devra chercher dans les documents ET dans la nomenclature.**
+  - Sans filtre d'appareil, les notices des poêles à granulés se ressemblent (Datura, Idol, Lodi) : le bon passage
+    sort plus bas ou pas du tout. **Borner la recherche à l'appareil quand on le connaît compte pour 15 points.**
+  - Les vecteurs apportent le classement (0,79 contre 0,54) plus que le rappel (18 contre 17).
+  - Attendus toujours non validés par Eric.
 - Les 17 premiers commits sont partis sur `origin/main` à 08 h 21 dans le push d'une autre session : la mention de
   partage au dépôt d'une notice est visible en production avant que le partage existe.
 
