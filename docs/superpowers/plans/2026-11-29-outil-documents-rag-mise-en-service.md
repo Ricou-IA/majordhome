@@ -12,9 +12,23 @@
 | Règles pures (`src/lib/documents/*`) | 54 tests (`node --test "scripts/documents/*.test.mjs"`) |
 | Migration A `20261201_1` (tables, file, couches, déclencheurs) | harnais local, `assert-rag-documents.sql` (a) à (k) |
 | Migration C `20261201_3` (mesure, état de la file, cron) | harnais local, `assert-rag-ingestion.sql` (a) à (d) ; `cron.schedule` et le coffre y sont des bouchons |
-| Migration B `20261201_2` (vecteurs, `rag_rechercher`) | **jamais exécutée** : pgvector est absent du harnais. Seule preuve possible : l'essai annulé en production (étape 1) |
+| Migration B `20261201_2` (vecteurs, `rag_rechercher`) | essai annulé en production réussi le 2026-11-30 (`assert-rag-recherche.sql`, index HNSW compris) ; pgvector est absent du harnais local |
 | Edges `documents-ingestion`, `documents-rechercher`, `ia-notice` (refactor) | typage Deno (`deno check`) ; **jamais exécutées** |
 | Écran (plus de bouton « Préparer la notice », mention de partage) | build ; **jamais vu dans un navigateur** |
+
+## Fait le 2026-11-30
+
+- Relecture finale par deux relecteurs indépendants, corrections commitées (`201815fd`).
+- **Étape 1 — essai annulé en production, sur le oui d'Eric, 08 h 36** : pgvector 0.8.2 ; transaction unique prouvée
+  sur une table témoin ; `ESSAI_OK assert-rag-recherche (a)-(h)` en 1,9 s, du premier coup — migrations `20261201_1`,
+  `_2` et `_3` jouées à la suite, recherche vectorielle passée par l'index HNSW, accès par couche, filtres, droits.
+  Annulation constatée deux fois : par le script (3 objets absents) et par une lecture indépendante (aucune table ni
+  fonction `rag_*`, aucun déclencheur, pas de cron, pas de compartiment, pas de règle de stockage, pas de table
+  témoin, aucune fixture, aucune migration inscrite).
+- **Étape 3 — secrets** : `OPENAI_API_KEY`, `MDH_CRON_SECRET` et `MDH_IMPORT_SECRET` sont présents (constat par leur
+  nom). La clé OpenAI date du 2026-08-10 : sa validité et son crédit ne seront connus qu'au premier appel.
+- Les 17 premiers commits sont partis sur `origin/main` à 08 h 21 dans le push d'une autre session : la mention de
+  partage au dépôt d'une notice est visible en production avant que le partage existe.
 
 ## Ordre des gestes
 
