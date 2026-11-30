@@ -135,3 +135,71 @@ test('aucune colonne de prix ne fuit dans la consigne', () => {
   const t = JSON.stringify(c);
   assert.ok(!t.includes('123.45') && !t.includes('67.89'));
 });
+
+// ---- Une pièce se DÉSIGNE par sa ligne de nomenclature (comme une citation désigne un document et une page) : le
+// modèle ne recopie plus une référence, c'est la nomenclature qui la donne (recette 2026-11-30, R401).
+const piece = (p) => ({ ligne: 0, reference: '', designation: '', pourquoi: '', ...p });
+
+test('consigne : chaque ligne de nomenclature porte son numéro', () => {
+  const c = construireConsigneNotice({
+    documents, demande: 'q',
+    nomenclature: [{ repere: '12', reference: '41-02352', designation: 'Joint' }, { repere: '13', reference: '41-99999', designation: 'Vitre' }],
+  });
+  const t = c.blocs.slice(1).map((b) => b.text).join('\n');
+  assert.match(t, /ligne \| repère \| référence \| désignation/);
+  assert.match(t, /^1 \| 12 \| 41-02352 \| Joint$/m);
+  assert.match(t, /^2 \| 13 \| 41-99999 \| Vitre$/m);
+  assert.match(c.system, /numéro de ligne/);
+});
+
+test('outil : la pièce porte un numéro de ligne entier', () => {
+  const p = OUTIL_REPONSE.input_schema.properties.pieces.items;
+  assert.equal(p.properties.ligne.type, 'integer');
+  assert.ok(p.required.includes('ligne'));
+});
+
+test('pièce désignée par sa ligne : trouvée, la référence vient de la nomenclature', () => {
+  const r = verifierReponse({ ...base, pieces: [piece({ ligne: 2, designation: 'la vitre' })] }, { documents, nomenclature: lignes });
+  assert.equal(r.pieces[0].statut, 'trouvee');
+  assert.equal(r.pieces[0].ligne, lignes[1]);
+  assert.equal(r.pieces[0].reference, '41-99999');
+});
+
+test('ligne désignée et ligne entière recopiée dans la référence : trouvée, référence seule', () => {
+  const r = verifierReponse({ ...base, pieces: [piece({ ligne: 1, reference: '12 | 41-02352 | Joint de porte' })] }, { documents, nomenclature: lignes });
+  assert.equal(r.pieces[0].statut, 'trouvee');
+  assert.equal(r.pieces[0].ligne, lignes[0]);
+  assert.equal(r.pieces[0].reference, '41-02352');
+});
+
+test('deux variantes au même repère : la ligne désignée tranche', () => {
+  const variantes = [
+    { repere: '11', piece_reference: '1121114601', piece_name: 'BRULEUR' },
+    { repere: '11', piece_reference: '1121107401', piece_name: 'BRULEUR' },
+  ];
+  const r = verifierReponse({ ...base, pieces: [piece({ ligne: 2 })] }, { documents, nomenclature: variantes });
+  assert.equal(r.pieces[0].ligne, variantes[1]);
+  assert.equal(r.pieces[0].reference, '1121107401');
+});
+
+test('ligne désignée mais référence écrite d\'une autre pièce : à vérifier, rien n\'est attaché', () => {
+  const r = verifierReponse({ ...base, pieces: [piece({ ligne: 1, reference: '41-99999', pourquoi: 'p. 4' })] }, { documents, nomenclature: lignes });
+  assert.equal(r.pieces[0].statut, 'a_verifier');
+  assert.equal(r.pieces[0].ligne, null);
+  assert.equal(r.pieces[0].reference, '41-99999');
+});
+
+test('ligne 0 ou hors nomenclature : la référence écrite est cherchée, sinon à vérifier', () => {
+  const ctx = { documents, nomenclature: lignes };
+  const r = verifierReponse({ ...base, pieces: [
+    piece({ ligne: 0, reference: '41-02352' }),
+    piece({ ligne: 99, designation: 'Joint' }),
+    piece({ ligne: 0, reference: 'ZZ-1', pourquoi: 'lue page 4' }),
+    piece({ ligne: 0 }),
+  ] }, ctx);
+  assert.equal(r.pieces.length, 3);
+  assert.equal(r.pieces[0].ligne, lignes[0]);
+  assert.equal(r.pieces[1].statut, 'a_verifier');
+  assert.equal(r.pieces[1].ligne, null);
+  assert.equal(r.pieces[2].statut, 'a_verifier');
+});
