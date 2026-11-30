@@ -462,6 +462,10 @@ GRANT EXECUTE ON FUNCTION public.rag_rattraper_sources(int) TO service_role;
 
 -- 7.2 Prendre des documents à traiter : bail de 3 minutes, jeton, génération de travail.
 --     Pris : en_attente ; en_cours à bail expiré ; echec de plus de 24 h et de moins de 3 essais.
+--     Un bail qui expire = un traitement interrompu sans que personne ait rendu le document (edge tuée, erreur
+--     inattendue). Chaque reprise d'un bail expiré compte 4 dans `rendus` ; à 8 (deux reprises déjà faites), le
+--     document n'est plus repris : il passe en échec « traitement_interrompu » — sinon il serait repris toutes les
+--     3 minutes sans fin, en repayant chaque fois ce qui précède l'erreur.
 CREATE OR REPLACE FUNCTION public.rag_document_prendre(p_couches text[], p_limite int DEFAULT 1, p_priorite_min int DEFAULT 1)
 RETURNS TABLE (id uuid, empreinte text, couche text, org_id uuid, apporte_par_org uuid, source_bucket text, source_path text,
                storage_path text, titre text, document_type text, jeton uuid, generation int)
@@ -473,6 +477,11 @@ BEGIN
   IF p_couches IS NULL OR cardinality(p_couches) = 0 THEN
     RETURN;
   END IF;
+  UPDATE majordhome.rag_documents d
+  SET statut = 'echec', erreur = 'traitement_interrompu', essais = d.essais + 1, termine_at = now(),
+      generation_en_cours = NULL, bail_jusqu_a = NULL, bail_jeton = NULL, rendus = 0, reprendre_apres = NULL, updated_at = now()
+  WHERE d.couche = ANY (p_couches) AND d.statut = 'en_cours'
+    AND COALESCE(d.bail_jusqu_a, '-infinity'::timestamptz) <= now() AND d.rendus >= 8;
   RETURN QUERY
   WITH choisis AS (
     SELECT d.id
@@ -495,6 +504,7 @@ BEGIN
         bail_jeton = gen_random_uuid(),
         generation_en_cours = COALESCE(d.generation_en_cours, d.generation_active + 1),
         erreur = NULL,
+        rendus = d.rendus + CASE WHEN d.statut = 'en_cours' THEN 4 ELSE 0 END, -- reprise d'un bail expiré
         updated_at = now()
     FROM choisis c
     WHERE d.id = c.id

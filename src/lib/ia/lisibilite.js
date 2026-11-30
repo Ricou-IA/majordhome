@@ -192,3 +192,28 @@ export function choisirMethode(pages) {
     },
   };
 }
+
+/**
+ * Texte d'une page de PDF débarrassé de ce que la base refuse ou abîme : caractère nul (une écriture jsonb qui en
+ * porte un est refusée en entier, 22P05), caractères de contrôle (tabulation et saut de ligne gardés), demi-substituts
+ * isolés. Un retour chariot devient un saut de ligne. Rien d'autre n'est touché (accents, symboles, émojis).
+ * @param {string|null|undefined} texte
+ * @returns {string}
+ */
+export function nettoyerTextePdf(texte) {
+  const s = String(texte ?? '').replace(/\r\n?/g, '\n');
+  let propre = '';
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s.charCodeAt(i);
+    if (c === 9 || c === 10) { propre += s[i]; continue; }
+    if (c < 32 || c === 127) continue;
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const suivant = s.charCodeAt(i + 1);
+      if (suivant >= 0xdc00 && suivant <= 0xdfff) { propre += s[i] + s[i + 1]; i += 1; }
+      continue;
+    }
+    if (c >= 0xdc00 && c <= 0xdfff) continue;
+    propre += s[i];
+  }
+  return propre;
+}

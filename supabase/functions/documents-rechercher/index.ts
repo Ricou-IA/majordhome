@@ -59,8 +59,19 @@ Deno.serve(async (req) => {
     if (errOrg) throw errOrg;
     if (moduleActif(((org?.settings as Record<string, unknown> | null) ?? {}), "ia_service") !== true) return refus("module_ferme");
 
-    // Recherche sur un client : il doit être de cette entreprise, et la question ne doit rien porter de lui.
+    // Le reste se fait au jeton de l'utilisateur : la base dérive ses droits d'auth.uid().
+    const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    // Recherche sur un client : il faut le droit de voir les clients (sinon le refus « donnee_client » dirait à
+    // quelqu'un qui n'a pas ce droit si sa question contient le nom du client), le client doit être de cette
+    // entreprise, et la question ne doit rien porter de lui.
     if (p.clientId) {
+      const { data: peutVoir, error: errDroit } = await user.rpc("user_can", { p_org_id: orgId, p_resource: "clients", p_action: "view" });
+      if (errDroit) throw errDroit;
+      if (peutVoir !== true) return refus("non_autorise");
       const { data: c, error: errClient } = await admin.from("majordhome_clients")
         .select("first_name, last_name, company_name, phone, phone_secondary, email").eq("id", p.clientId).eq("org_id", orgId).maybeSingle();
       if (errClient) throw errClient;
@@ -92,10 +103,6 @@ Deno.serve(async (req) => {
     if (!vecteur && !requete) return ok({ passages: [], termes, par_mots_seulement: true });
 
     // La recherche elle-même, au jeton de l'utilisateur : la fonction dérive ses couches d'auth.uid().
-    const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
     const { data: lignes, error: errRecherche } = await user.rpc("rag_rechercher", {
       p_org_id: orgId,
       p_modele: MODELE_VECTEURS_ACTIF.cle,

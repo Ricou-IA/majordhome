@@ -20,6 +20,9 @@ DECLARE
   v_res jsonb; v_res2 jsonb;
   v_n int;
   v_ok boolean;
+  v_avant bigint;
+  v_plan text := '';
+  v_ligne text;
   f text := 'public.rag_rechercher(uuid, text, public.vector, text, integer, text[], uuid, uuid, double precision, double precision)';
 BEGIN
   -- Vecteurs de 1 536 composantes : A = (1, 0, 0…), B = (0, 1, 0…), proches de A = (0,95 ; 0,05…) et (0,8 ; 0,2…).
@@ -28,9 +31,12 @@ BEGIN
   v_proche := ('[0.95,0.05,' || array_to_string(array_fill(0, ARRAY[1534]), ',') || ']')::public.vector;
   v_moins_proche := ('[0.8,0.2,' || array_to_string(array_fill(0, ARRAY[1534]), ',') || ']')::public.vector;
 
-  SELECT o.id INTO v_autre FROM core.organizations o WHERE o.id <> v_mayer
-    AND EXISTS (SELECT 1 FROM core.organization_members om WHERE om.org_id = o.id AND om.status = 'active'
-                AND NOT EXISTS (SELECT 1 FROM core.organization_members m2 WHERE m2.user_id = om.user_id AND m2.org_id = v_mayer)) LIMIT 1;
+  -- une autre entreprise DE MAJORD'HOME (core.organizations porte aussi les organisations d'autres applications,
+  -- dont les membres ne lisent pas la couche commune) ; choix stable
+  SELECT mo.core_org_id INTO v_autre FROM majordhome.organizations mo WHERE mo.core_org_id <> v_mayer
+    AND EXISTS (SELECT 1 FROM core.organization_members om WHERE om.org_id = mo.core_org_id AND om.status = 'active'
+                AND NOT EXISTS (SELECT 1 FROM core.organization_members m2 WHERE m2.user_id = om.user_id AND m2.org_id = v_mayer))
+    ORDER BY mo.core_org_id LIMIT 1;
   SELECT om.user_id INTO v_admin_mayer FROM core.organization_members om
     WHERE om.org_id = v_mayer AND om.status = 'active' AND om.role = 'org_admin' LIMIT 1;
   SELECT om.user_id INTO v_membre_autre FROM core.organization_members om
@@ -54,8 +60,10 @@ BEGIN
   -- Un modèle de Mayer et sa notice relevée : le déclencheur de 20261201_1 crée le document commun et sa source.
   INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name)
     VALUES (v_mayer, 'ASSERT', 'assert', 'assert-rag-recherche', 'R1', 'r1', 'Modèle assert', 'Assert') RETURNING id INTO v_eqm;
-  INSERT INTO majordhome.equipment_documents (org_id, brand, document_type, label, file_name, storage_path, mime_type, equipment_model_id, source, scope)
-    VALUES (v_mayer, 'ASSERT', 'notice', 'Notice du modèle assert', 'n.pdf', v_mayer || '/equipment-models/site/doc-assertm1.pdf', 'application/pdf', v_eqm, '{"site":"x"}', 'modele');
+  -- `model` renseigné : le déclencheur de production equipment_documents_set_keys refuse un document de portée
+  -- « modele » sans modèle (equipment_document_model_required) ; le harnais local ne rejoue pas ce déclencheur.
+  INSERT INTO majordhome.equipment_documents (org_id, brand, model, document_type, label, file_name, storage_path, mime_type, equipment_model_id, source, scope)
+    VALUES (v_mayer, 'ASSERT', 'R1', 'notice', 'Notice du modèle assert', 'n.pdf', v_mayer || '/equipment-models/site/doc-assertm1.pdf', 'application/pdf', v_eqm, '{"site":"x"}', 'modele');
   SELECT d.id INTO v_cm FROM majordhome.rag_documents d WHERE d.couche = 'commune' AND d.empreinte = 'etag:assertm1';
   IF v_cm IS NULL THEN RAISE EXCEPTION 'fixtures : le déclencheur de mise en file n''a pas créé le document du modèle'; END IF;
   UPDATE majordhome.rag_documents SET statut = 'pret', generation_active = 1, storage_path = 'etag_assertm1.pdf' WHERE id = v_cm;
@@ -105,6 +113,35 @@ BEGIN
   IF (SELECT e->>'passage_id' FROM jsonb_array_elements(v_res) e ORDER BY (e->>'score')::float8 DESC LIMIT 1) <> v_p1::text THEN
     RAISE EXCEPTION '(a) P1 (le plus proche, trouvé des deux côtés) doit être premier';
   END IF;
+
+  -- ── (a bis) le chemin de production : l'index HNSW du modèle ─────────────────────────────────────────────
+  -- Avec huit vecteurs, le planificateur balaierait la table : l'index et le balayage itératif, qui sont le chemin
+  -- réel en production, ne seraient jamais exécutés. On les force, on vérifie que l'index sert l'expression de la
+  -- fonction, puis que la fonction elle-même est passée par lui (compteur de lectures de l'index dans la transaction).
+  SET LOCAL enable_seqscan = off;
+  SET LOCAL enable_sort = off;
+  FOR v_ligne IN EXECUTE format(
+    'EXPLAIN SELECT v.passage_id FROM majordhome.rag_vecteurs v WHERE v.modele = %L AND v.dimension = 1536 '
+    || 'ORDER BY (v.embedding::public.vector(1536)) <=> (%L::public.vector(1536)) LIMIT 8', v_modele, v_va::text)
+  LOOP v_plan := v_plan || v_ligne || E'\n'; END LOOP;
+  IF v_plan NOT LIKE '%rag_vecteurs_openai_3_small_idx%' THEN
+    RAISE EXCEPTION '(a bis) l''index du modèle ne sert pas l''expression de distance : %', v_plan;
+  END IF;
+  v_avant := COALESCE(pg_stat_get_xact_numscans('majordhome.rag_vecteurs_openai_3_small_idx'::regclass), 0);
+  SET LOCAL ROLE authenticated;
+  SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]'::jsonb) INTO v_res2
+    FROM public.rag_rechercher(v_mayer, v_modele, v_va, '"1251114300" OR "vitre"', 20) x;
+  RESET ROLE;
+  IF COALESCE(pg_stat_get_xact_numscans('majordhome.rag_vecteurs_openai_3_small_idx'::regclass), 0) <= v_avant THEN
+    RAISE EXCEPTION '(a bis) rag_rechercher n''est pas passée par l''index du modèle (balayage forcé coupé)';
+  END IF;
+  IF (SELECT e->>'passage_id' FROM jsonb_array_elements(v_res2) e ORDER BY (e->>'score')::float8 DESC LIMIT 1) <> v_p1::text
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_res2) e WHERE e->>'passage_id' = v_p4::text)
+     OR (SELECT e->>'provenance' FROM jsonb_array_elements(v_res2) e WHERE e->>'passage_id' = v_p3::text) IS DISTINCT FROM 'intersection' THEN
+    RAISE EXCEPTION '(a bis) par l''index : mêmes résultats attendus qu''en (a) : %', v_res2;
+  END IF;
+  SET LOCAL enable_seqscan = on;
+  SET LOCAL enable_sort = on;
 
   -- ── (d) poids de la couche commune : à 0,5, le passage du dossier passe devant ───────────────────────────
   SET LOCAL ROLE authenticated;
@@ -176,6 +213,7 @@ BEGIN
   IF NOT v_ok THEN RAISE EXCEPTION '(e) sans utilisateur : refus attendu'; END IF;
   IF has_function_privilege('anon', f, 'EXECUTE') THEN RAISE EXCEPTION '(e) rag_rechercher ouverte à anon'; END IF;
   IF has_function_privilege('authenticated', 'public.rag_vecteurs_ecrire(uuid, uuid, text, integer, jsonb)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.rag_vecteurs_ecrire(uuid, uuid, text, integer, jsonb)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.rag_passages_a_vectoriser(text, uuid, integer, integer)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.rag_passages_a_vectoriser(text, uuid, integer, integer)', 'EXECUTE')
      OR has_table_privilege('authenticated', 'majordhome.rag_vecteurs', 'SELECT') OR has_table_privilege('anon', 'majordhome.rag_vecteurs', 'SELECT') THEN

@@ -5,8 +5,23 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   SEUIL_LISIBLE, SEUIL_DECALAGE, LONGUEUR_PAGE_VIDE, partMotsFrancais, decaler, choisirMethode,
-  texteNaturel, pageEtrangere, PART_MINUSCULES_MIN, PART_VOYELLES_MIN, PART_VOYELLES_MAX,
+  texteNaturel, pageEtrangere, PART_MINUSCULES_MIN, PART_VOYELLES_MIN, PART_VOYELLES_MAX, nettoyerTextePdf,
 } from '../../src/lib/ia/lisibilite.js';
+
+test('nettoyerTextePdf : retire ce que la base refuse (caractère nul, contrôles, demi-substituts), garde le reste', () => {
+  // un caractère nul dans un jsonb fait refuser toute l'écriture (22P05)
+  assert.equal(nettoyerTextePdf('Vi\u0000tre\u0001 du po\u0008êle'), 'Vitre du poêle');
+  // tabulations et sauts de ligne gardés ; retour chariot ramené au saut de ligne
+  assert.equal(nettoyerTextePdf('a\tb\r\nc\rd\ne'), 'a\tb\nc\nd\ne');
+  // demi-substitut isolé retiré, paire valide (émoji) gardée
+  assert.equal(nettoyerTextePdf('x\uD83Dy'), 'xy');
+  assert.equal(nettoyerTextePdf('x\uDE00y'), 'xy');
+  assert.equal(nettoyerTextePdf('ok \uD83D\uDE00'), 'ok \uD83D\uDE00');
+  // accents, ponctuation typographique et symboles d'une notice intacts
+  assert.equal(nettoyerTextePdf('Dépression « 12 Pa » — Ø 80 mm, 230 V ~ 50 Hz, 85 °C'), 'Dépression « 12 Pa » — Ø 80 mm, 230 V ~ 50 Hz, 85 °C');
+  assert.equal(nettoyerTextePdf(null), '');
+  assert.equal(nettoyerTextePdf(undefined), '');
+});
 
 const notices = JSON.parse(readFileSync(new URL('./data/pages-notices.json', import.meta.url), 'utf8'));
 const joint = (k) => notices[k].join(' ');

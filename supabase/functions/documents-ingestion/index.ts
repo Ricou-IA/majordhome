@@ -32,8 +32,11 @@ const BUDGET_MS = 90_000;
 /**
  * Aucune lecture par l'image n'est commencée au-delà : l'appel au modèle peut durer 120 s (DELAI_IA_MS) et l'edge est
  * coupée à 150 s. Un lot coupé en plein appel serait payé sans être écrit ni journalisé, puis refait.
+ * 15 + 120 = 135 s : il reste de quoi écrire le lot et le journaliser même quand l'appel va au bout de son délai.
  */
-const BUDGET_LECTURE_MS = 25_000;
+const BUDGET_LECTURE_MS = 15_000;
+/** Documents vus par passage, au plus (mémoire : chaque PDF est chargé en entier). */
+const DOCUMENTS_PAR_PASSAGE = 10;
 const BUCKET_COMMUN = "documents-communs";
 const LOTS_PAR_DOCUMENT_MAX = 60;
 const VECTEURS_PAR_ECRITURE = 50;
@@ -80,8 +83,10 @@ async function telecharger(admin: SupabaseClient, bucket: string, chemin: string
 /** Un document, de bout en bout ou jusqu'au budget. Ne lève que sur une erreur de base inattendue. */
 async function traiterDocument(
   admin: SupabaseClient, doc: Pris, tempsRestant: () => number, tempsLecture: () => number,
-): Promise<{ issue: Issue; raison?: string }> {
+): Promise<{ issue: Issue; raison?: string; pagesNonTranscrites?: number }> {
   let cout = 0;
+  const lectureAuDepart = tempsLecture();
+  let lotsFaits = 0;
   const terminer = async (statut: "en_cours" | "en_attente" | "pret" | "echec", extra: { erreur?: string; chemin?: string | null } = {}) => {
     const { error } = await admin.rpc("rag_document_terminer", {
       p_document_id: doc.id, p_jeton: doc.jeton, p_statut: statut, p_generation: statut === "pret" ? doc.generation : null,
@@ -149,7 +154,13 @@ async function traiterDocument(
           if (error) console.error(`[documents-ingestion] journal de préparation impossible (code ${error.code ?? "inconnu"})`);
         },
       });
-      if (r.issue === "refus") return await rendre(r.code);
+      if (r.issue === "refus") {
+        // « budget » sans un seul lot écrit, pour un document pris en tout début de passage : il ne tiendra jamais
+        // dans le temps d'un passage (téléchargement et analyse trop longs). Rendu avec une raison COMPTÉE, pour
+        // finir en échec visible au lieu de revenir « budget » à chaque passage, pour toujours et sans trace.
+        if (r.code === "budget" && lotsFaits === 0 && lectureAuDepart > BUDGET_LECTURE_MS - 5_000) return await rendre("budget_sans_progres");
+        return await rendre(r.code);
+      }
       if (r.statut === "pret") break;
       // « echec » sans ligne en échec = la copie vient de disparaître : on la refera au passage suivant.
       if (r.statut === "echec" && (await copiePresente(admin, copie)) === false) {
@@ -159,6 +170,7 @@ async function traiterDocument(
       if (r.statut === "echec") return await echec("texte_illisible");
       // « en cours » sans avancement chiffré : un autre processus prépare ce texte (bail). On repassera.
       if (r.statut === "en_cours" && r.pagesFaites === null) return await rendre("texte_occupe");
+      lotsFaits += 1;
       await terminer("en_cours"); // prolonge le bail du document entre deux lots
     }
 
@@ -167,8 +179,13 @@ async function traiterDocument(
     const { data: textes, error: errTextes } = await admin.rpc("document_textes_lire", { p_empreintes: [doc.empreinte], p_org_id: org });
     if (errTextes) throw errTextes;
     const ligne = (Array.isArray(textes) ? textes : []).find((l: { empreinte?: string; portee?: string; statut?: string }) =>
-      l.empreinte === doc.empreinte && l.portee === "commun" && l.statut === "pret") as { pages?: Array<{ page: number; texte: string }> } | undefined;
+      l.empreinte === doc.empreinte && l.portee === "commun" && l.statut === "pret") as
+      { pages?: Array<{ page: number; texte: string }>; qualite?: { pagesNonTranscrites?: number } | null } | undefined;
     if (!ligne) return await rendre("texte_absent");
+    // Pages abandonnées par la préparation (extraction impossible, refus du modèle) : le document sera « prêt » sans
+    // elles. Ce n'est pas caché : le nombre part au journal du passage (rag_ingestion_runs) et dans les journaux.
+    const pagesNonTranscrites = Number(ligne.qualite?.pagesNonTranscrites ?? 0) || 0;
+    if (pagesNonTranscrites > 0) console.error(`[documents-ingestion] ${doc.id} : ${pagesNonTranscrites} page(s) non transcrite(s), document prêt sans elles`);
     const pages = [...(ligne.pages ?? [])].sort((a, b) => a.page - b.page);
     const lignes = lignesDePassages(decouperDocument({ titre: doc.titre, pages }), () => crypto.randomUUID());
     if (!lignes.length) return await echec("aucun_texte");
@@ -214,10 +231,15 @@ async function traiterDocument(
     }
 
     await terminer("pret", { chemin: copie });
-    return { issue: "pret" };
+    return { issue: "pret", pagesNonTranscrites };
   } catch (e) {
     // Bail perdu (un autre passage a repris le document) : rien à défaire, il suit son cours ailleurs.
     if (bailPerdu(e)) return { issue: "bail_perdu" };
+    // Erreur inattendue : le document est RENDU avec sa raison (comptée, reprise repoussée) plutôt que laissé à
+    // l'expiration de son bail, qui le ferait reprendre toutes les 3 minutes en repayant ce qui précède l'erreur.
+    // Si ce rendu échoue lui aussi (ou si l'edge est tuée), rag_document_prendre compte les baux expirés et met le
+    // document en échec à la troisième reprise.
+    try { await terminer("en_attente", { erreur: `erreur_${codeDe(e) ?? "inattendue"}` }); } catch { /* filet : baux expirés comptés */ }
     throw e;
   }
 }
@@ -226,16 +248,20 @@ async function actionTraiter(admin: SupabaseClient) {
   const debut = Date.now();
   const tempsRestant = () => BUDGET_MS - (Date.now() - debut);
   const tempsLecture = () => BUDGET_LECTURE_MS - (Date.now() - debut);
-  const detail: Array<{ id: string; issue: string; raison?: string }> = [];
+  const detail: Array<{ id: string; issue: string; raison?: string; pages_non_transcrites?: number }> = [];
   let erreurs = 0;
 
   // Copies de l'espace commun dont le document a été retiré.
-  const { data: aPurger } = await admin.rpc("rag_copies_purger", { p_supprimees: null, p_limite: 50 });
+  const { data: aPurger, error: errPurge } = await admin.rpc("rag_copies_purger", { p_supprimees: null, p_limite: 50 });
+  if (errPurge) console.error(`[documents-ingestion] liste des copies à purger illisible (code ${errPurge.code ?? "inconnu"})`);
   const chemins = (Array.isArray(aPurger) ? aPurger : []) as string[];
   if (chemins.length) {
     const { error } = await admin.storage.from(BUCKET_COMMUN).remove(chemins);
     if (error) console.error(`[documents-ingestion] purge des copies impossible (${codeDe(error) ?? "erreur"})`);
-    else await admin.rpc("rag_copies_purger", { p_supprimees: chemins, p_limite: 1 });
+    else {
+      const { error: errNote } = await admin.rpc("rag_copies_purger", { p_supprimees: chemins, p_limite: 1 });
+      if (errNote) console.error(`[documents-ingestion] purge faite mais non notée (code ${errNote.code ?? "inconnu"}) : elle sera rejouée`);
+    }
   }
   // Documents d'appareil sans ligne de source (déclencheur en échec).
   const { data: rattrapes, error: errRattrapage } = await admin.rpc("rag_rattraper_sources", { p_limite: 200 });
@@ -248,11 +274,13 @@ async function actionTraiter(admin: SupabaseClient) {
     if (!doc) break;
     try {
       const r = await traiterDocument(admin, doc, tempsRestant, tempsLecture);
-      detail.push({ id: doc.id, issue: r.issue, raison: r.raison });
+      detail.push({ id: doc.id, issue: r.issue, raison: r.raison, ...(r.pagesNonTranscrites ? { pages_non_transcrites: r.pagesNonTranscrites } : {}) });
       if (r.issue === "echec") erreurs += 1;
-      // Un document rendu n'est pas repris dans ce passage (reprendre_apres) : la boucle passe au suivant, une panne
-      // sur un document ne bloque pas les autres. Garde-fou : au plus 30 documents vus par passage.
-      if (detail.length >= 30) break;
+      // Rendu pour une panne : repoussé de plusieurs minutes, la boucle passe au suivant (une panne sur un document
+      // ne bloque pas les autres). Rendu « budget » : le temps de ce passage est épuisé pour lui, et il redevient
+      // prenable 20 s plus tard — on s'arrête là, sinon il serait retéléchargé dans le même passage.
+      if (r.issue === "rendu" && r.raison === "budget") break;
+      if (detail.length >= DOCUMENTS_PAR_PASSAGE) break;
     } catch (e) {
       erreurs += 1;
       detail.push({ id: doc.id, issue: "erreur", raison: codeDe(e) ?? "inattendue" });

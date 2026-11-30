@@ -172,7 +172,7 @@ DECLARE
   v_acces CONSTANT text := $a$(   ($4 AND p.couche = 'commune')
           OR ($5 AND p.couche = 'entreprise' AND p.org_id = $3)
           OR ($6 AND p.couche = 'dossier' AND p.org_id = $3)
-          OR ($7 AND p.couche = 'personnel' AND p.created_by = $8))
+          OR ($7 AND p.couche = 'personnel' AND p.org_id = $3 AND p.created_by = $8))
          AND (NOT $9 OR p.document_id = ANY ($10))$a$;
 BEGIN
   -- Garde en positif : un appelant sans utilisateur ou hors de l'org est refusé.
@@ -181,6 +181,12 @@ BEGIN
   END IF;
   IF (EXISTS (SELECT 1 FROM core.organization_members om
               WHERE om.user_id = v_uid AND om.org_id = p_org_id AND om.status = 'active')) IS NOT TRUE THEN
+    RAISE EXCEPTION 'non_autorise' USING ERRCODE = '42501';
+  END IF;
+
+  -- Nommer un client, c'est lire son dossier ET la liste de ses appareils (leurs documents communs) : il faut le
+  -- droit de voir les clients, même si la couche « dossier » n'est pas demandée.
+  IF p_client_id IS NOT NULL AND (majordhome.rag_peut_lire('dossier', p_org_id, NULL)) IS NOT TRUE THEN
     RAISE EXCEPTION 'non_autorise' USING ERRCODE = '42501';
   END IF;
 
@@ -203,6 +209,8 @@ BEGIN
       JOIN public.majordhome_equipment_model_documents vd ON vd.equipment_id = e.id AND vd.org_id = p_org_id
       JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = vd.id AND s.org_id = p_org_id
       WHERE p_equipment_model_id IS NOT NULL AND e.equipment_model_id = p_equipment_model_id
+        -- les documents propres à UN appareil (plaque, facture d'un client) ne sont pas des documents du modèle
+        AND vd.scope IS DISTINCT FROM 'appareil'
         AND EXISTS (SELECT 1 FROM majordhome.equipment_models m WHERE m.id = p_equipment_model_id AND m.org_id = p_org_id)
       UNION ALL
       -- modèle : directement (un modèle sans équipement), documents relevés du modèle et documents de sa marque

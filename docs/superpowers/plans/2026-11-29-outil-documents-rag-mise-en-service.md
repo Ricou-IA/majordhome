@@ -25,8 +25,13 @@
    node scripts/documents/essai-en-prod.mjs --absent majordhome.rag_documents,majordhome.rag_vecteurs,public.rag_rechercher supabase/migrations/20261201_1_rag_documents.sql supabase/migrations/20261201_2_rag_vecteurs_recherche.sql supabase/migrations/20261201_3_rag_ingestion_cron.sql scripts/documents/assert-rag-recherche.sql
    ```
 
+   Le script vérifie d'abord la version de pgvector (0.8.2 lue en production le 2026-11-30 ; il en faut 0.8.0), puis
+   **prouve sur une table témoin** que l'API joue plusieurs instructions en une seule transaction (table créée,
+   exception, table absente) — sans cette preuve rien n'est envoyé. L'envoi pose un délai de verrou de 3 s.
    Attendu : `ESSAI_OK assert-rag-recherche (a)-(h)`, puis le constat que les trois objets n'existent plus. Toute
    autre erreur = défaut à corriger avant d'aller plus loin (la migration B n'a jamais tourné : en attendre un).
+   L'essai force le passage par l'index HNSW (`(a bis)`) : un échec à cet endroit dit que la recherche balaierait
+   toute la table en production.
 2. **Harnais local** rejoué sur une photo du jour : `20261130_2`, `20261130_3`, `20261201_1`, `20261201_3` avec
    `assert-rag-documents.sql` et `assert-rag-ingestion.sql`.
 3. **Secret du service de vecteurs** : `OPENAI_API_KEY` présent dans les secrets des edges (vérifié par son NOM,
@@ -47,8 +52,13 @@
    `ia-notice` ne se déploie jamais avant les migrations (elle appelle `rag_document_prioriser`).
 7. **Pousser `main`** ; déploiement Vercel `READY`. Rien de visible hors d'un appareil dont le module `ia_service` est
    ouvert (Mayer).
-8. **Les 8 notices du banc en priorité 1** (une requête d'écriture ciblée, montrée à Eric avant envoi) → le cron les
-   prépare. Suivre : `rag_ingestion_runs`, `rag_documents.statut`, `ia_usages` (usage `preparation_document`).
+8. **Les 8 notices du banc en priorité 1**, une par une (requête d'écriture ciblée, montrée à Eric avant envoi ;
+   moins de 10 Mo chacune, une seule à lire par l'image pour commencer) → le cron les prépare. Suivre, chaque minute :
+   la ligne de `rag_ingestion_runs` (une par passage ; `pages_non_transcrites` dans son détail), `rag_documents`
+   (`statut`, `erreur`, `rendus`), les codes de `net._http_response` (546 ou 504 = edge tuée), `ia_usages` (usages
+   `preparation_document` et `vecteurs_document` : c'est LUI le coût, `rag_documents.cout_usd` n'est qu'un plancher),
+   `document_textes.qualite` de chaque document dit prêt. **Retirer le cron** (`cron.unschedule('documents-ingestion')`)
+   si un document reste `en_cours` plus de 10 minutes.
    Coût attendu : nul pour les notices déjà préparées par la recette (leur texte existe), environ 0,01 $ par page à
    lire par l'image sinon, plus les vecteurs (≈ 0,02 $ le million de jetons).
 9. **Banc de recherche** : `node scripts/documents/banc-recherche.mjs`, puis `--mots-seuls` et `--sans-filtre`.
@@ -78,6 +88,11 @@
 - **Un document commun déposé à la main part avec sa dernière source** (le cadrage disait « reste ») : un document mal
   classé ne doit pas rester partagé, mais un document déposé par A et retiré par A disparaît pour B.
 - **Question d'une recherche sans client nommé** : elle part au service de vecteurs sans contrôle du nom d'un client.
+- **Module `ia_service`** : contrôlé par l'edge de recherche seulement. La fonction `rag_rechercher` s'appelle aussi
+  en direct par un membre connecté d'une entreprise sans le module (il n'y lit que la couche commune et ses propres
+  couches, rien d'une autre entreprise). Le contrôler aussi en base, ou l'assumer.
+- **Le même PDF relevé chez le fabricant puis déposé à la main** fait deux documents communs (deux empreintes), donc
+  des passages en double dans la recherche : à dédoublonner par le contenu si le cas se présente.
 - **Accents faux du texte « décalage »** (« G²N²RALES » sur la notice Lodi 10) : à corriger dans `lisibilite.js`,
   puis re-préparer les notices concernées — sans quoi la recherche par mots ne retrouve pas ces mots.
 

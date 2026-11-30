@@ -283,6 +283,24 @@ BEGIN
   IF (SELECT storage_path FROM majordhome.rag_documents WHERE id = v_depot) IS NOT NULL THEN RAISE EXCEPTION '(g) copie notée non effacée'; END IF;
   PERFORM public.rag_document_terminer(v_depot, v_pris.jeton, 'en_attente');
   UPDATE majordhome.rag_documents SET reprendre_apres = NULL WHERE id = v_depot;
+  -- traitement interrompu (edge tuée, erreur inattendue : personne ne rend le document, le bail expire) : chaque
+  -- reprise d'un bail expiré compte ; à la troisième, le document n'est plus repris, il passe en échec avec sa raison.
+  FOR v_n IN 1..3 LOOP
+    SELECT * INTO v_pris FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot;
+    IF v_pris.id IS NULL THEN RAISE EXCEPTION '(g) bail expiré : reprise % attendue', v_n; END IF;
+    IF (SELECT rendus FROM majordhome.rag_documents WHERE id = v_depot) <> (v_n - 1) * 4 THEN
+      RAISE EXCEPTION '(g) bail expiré : la reprise % doit compter (rendus = %)', v_n, (SELECT rendus FROM majordhome.rag_documents WHERE id = v_depot);
+    END IF;
+    UPDATE majordhome.rag_documents SET bail_jusqu_a = now() - interval '1 minute' WHERE id = v_depot;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot) THEN
+    RAISE EXCEPTION '(g) un document interrompu trois fois ne doit plus être repris';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_depot AND d.statut = 'echec'
+                 AND d.erreur = 'traitement_interrompu' AND d.essais = 1 AND d.bail_jeton IS NULL AND d.rendus = 0) THEN
+    RAISE EXCEPTION '(g) document interrompu trois fois : échec « traitement_interrompu » attendu';
+  END IF;
+  UPDATE majordhome.rag_documents SET statut = 'en_attente', essais = 0, termine_at = NULL, erreur = NULL WHERE id = v_depot;
   UPDATE majordhome.rag_documents SET statut = 'echec', essais = 3, termine_at = now() - interval '25 hours' WHERE id = v_depot;
   IF EXISTS (SELECT 1 FROM public.rag_document_prendre(ARRAY['commune'], 20) p WHERE p.id = v_depot) THEN RAISE EXCEPTION '(g) 3 essais : plus de reprise'; END IF;
 
