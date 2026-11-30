@@ -65,6 +65,29 @@
   un titre de section — la page est coupée en deux au milieu d'une phrase (« ACTIVER LA FONCTION STAND BY EN » /
   « APPUYANT 4 SECONDES SUR TOUCHE 3 »). La recherche le retrouve quand même ; à corriger dans `decoupage.js` (une
   ligne n'est pas un titre quand toute la page est en capitales), puis ré-indexer (`DECOUPAGE.version`).
+- **Étape 8 — notices du banc, sur le oui d'Eric, 11 h 55 à 12 h 05 UTC**, une par une :
+  - prêtes, chacune en 3 à 5 s de traitement : NUOVA NOLA-LODI 7-10 (87 passages, 0,0008 $ — texte déjà prêt),
+    Antaya (12), Astana (9), ELO L (16), FOYER EOS 700 (13) — texte lisible directement, aucune lecture par
+    l'image, 0,0001 $ de vecteurs chacune ;
+  - **Notice DATURA 6-9 : mise en PAUSE (priorité 0) à 12 h 05**, traitement non terminé. Elle a 56 pages dont 18
+    décodées (police décalée) et **38 à lire par l'image** (j'en attendais une dizaine, par analogie avec la Lodi).
+    Le chemin payant fonctionne : un lot de 4 pages par passage du cron (20 à 26 s l'appel, `claude-sonnet-5-5`),
+    rendu « budget » puis repris à la minute suivante, 5 lots écrits et journalisés, aucune erreur. Coût : 0,336 $
+    pour 20 pages, soit **≈ 0,017 $ la page lue par l'image** ; il reste 18 pages (≈ 0,30 $).
+    **`COUT_LECTURE_PAGE_USD` (0,0095 $) sous-estime donc de près de moitié** : à corriger avant la mesure du stock.
+  - IDOL 7-10 : pas commencée (police décalée elle aussi, coût inconnu tant qu'elle n'est pas mesurée).
+  - Dépense du jour : 0,337 $ (lecture par l'image 0,336 $, vecteurs 0,001 $). J'avais annoncé moins de 0,50 $ pour
+    les sept notices : l'estimation était fausse, d'où la pause.
+- **Étape 9 — banc partiel** (11 questions dont la notice est prête ; Datura et Idol 7 exclues), rapports dans
+  `scripts/ia/out/banc-recherche-2026-11-30-1305*.md` :
+  - vecteurs + mots : **9 trouvées sur 10 notées**, rang réciproque moyen 0,80 (7 au rang 1, 2 au rang 2), 0,6 à
+    2,4 s par question, vecteur de la question compris ;
+  - mots seuls : 9 sur 10, rang réciproque moyen 0,57, 0,3 à 0,8 s ;
+  - seule question manquée : « 1251114300 » seule → aucun passage. Vérifié : la référence n'est imprimée dans aucun
+    passage (elle vient de la nomenclature du modèle, pas de la notice). La question échoue à juste titre ; elle
+    doit sortir du banc de recherche, ou la recherche doit aussi lire la nomenclature (à trancher avec l'assistant) ;
+  - « Lodi 10 vitre », sans filtre d'appareil : la notice Lodi au rang 1 ;
+  - attendus toujours non validés par Eric.
 - Les 17 premiers commits sont partis sur `origin/main` à 08 h 21 dans le push d'une autre session : la mention de
   partage au dépôt d'une notice est visible en production avant que le partage existe.
 
