@@ -198,3 +198,48 @@ test("page de désignations françaises en minuscules : reste à lire par l'imag
   assert.deepEqual(r.pagesALire, [2]);
   assert.equal(r.qualite.pagesEtrangeres, 0);
 });
+
+// ---- Police décalée : TOUT est décalé de 31, chiffres et ponctuation compris (recette 2026-11-30, R402 : « au moins
+// 2 fois par semaine » était rangé avec un caractère de contrôle à la place du 2, le modèle devinait le chiffre).
+// `police` écrit un texte comme le rend la couche texte d'une telle police (les fins de ligne sont celles de l'extracteur).
+const police = (texte) => [...texte].map((c) => (c === '\n' ? c : String.fromCodePoint(c.codePointAt(0) - 31))).join('');
+/** Vrai si le texte porte un caractère de contrôle autre que tabulation et saut de ligne. @param {string} t */
+const porteUnControle = (t) => [...t].some((c) => { const p = c.codePointAt(0); return (p < 32 && p !== 9 && p !== 10) || p === 127; });
+
+test('decaler : chiffres et ponctuation, suites lues en base (notice Nuova Nola-Lodi, pages 12 et 43)', () => {
+  assert.equal(decaler('\u0013\u0011\u0012\u0012\u0010\u0017\u0016\u0010'), '2011/65/');
+  assert.equal(decaler('\u0015\u000f\u0012\u000f\u0014'), '4.1.3');
+  assert.equal(decaler('DFMVJ\u000eDJ'), 'celui-ci');
+  assert.equal(decaler('"55&/5*0/\u001b'), 'ATTENTION:');
+  assert.equal(decaler('BV\u0001NPJOT\u0001\u0013\u0001GPJT'), 'au moins 2 fois');
+});
+
+test('decaler : toute la plage imprimable revient, sauf ce que l\'extracteur rend en espace', () => {
+  const phrase = 'A effectuer au moins 2 fois par semaine : 6-12 Pa. 230 V = 50 Hz ; 85 % "max" ! <1> #2 $3 &4 0123456789';
+  assert.equal(decaler(police(phrase)), phrase);
+  // espace, saut de ligne, tabulation et retour chariot du texte extrait ne sont pas des signes de la police
+  assert.equal(decaler(' \n\t\r'), ' \n\t\r');
+});
+
+test('choisirMethode : une page décalée garde ses chiffres et ses espaces, sans caractère de contrôle', () => {
+  const page = police('Entretiens courants de type A\nA effectuer au moins 2 fois par semaine ou quotidiennement selon les conditions\n'
+    + 'Nettoyer le cendrier et la vitre de la porte avant chaque allumage de votre appareil. Attention : danger.');
+  const r = choisirMethode([`${page}\u0000`]);
+  assert.equal(r.qualite.pagesDecalees, 1);
+  assert.match(r.pages[0], /au moins 2 fois par semaine/);
+  assert.match(r.pages[0], /Attention : danger\./);
+  assert.equal(porteUnControle(r.pages[0]), false);
+  assert.equal(porteUnControle(page), true);
+});
+
+test('choisirMethode : le texte retenu est nettoyé de ce que la base refuse, page lisible comprise', () => {
+  const r = choisirMethode(['Le poêle\u0000 est un appareil de chauffage au bois pour votre maison.\u0007']);
+  assert.equal(r.methode, 'texte');
+  assert.equal(r.pages[0], 'Le poêle est un appareil de chauffage au bois pour votre maison.');
+});
+
+test('lirePdfTexte rend le texte BRUT : le nettoyage vient après le choix de la méthode (sinon chiffres et espaces d\'une police décalée sont retirés)', () => {
+  const source = readFileSync(new URL('../../supabase/functions/_shared/ia.ts', import.meta.url), 'utf8');
+  const corps = source.slice(source.indexOf('export async function lirePdfTexte'));
+  assert.doesNotMatch(corps.slice(0, corps.indexOf('\n}')), /nettoyerTextePdf/);
+});

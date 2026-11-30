@@ -11,7 +11,6 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 import { extractText, getDocumentProxy } from "npm:unpdf@2.1.0";
 import { PDFDocument } from "npm:@cantoo/pdf-lib@2.11.1";
 import type { Jetons } from "./iaCredits.ts";
-import { nettoyerTextePdf } from "./ia/lisibilite.js";
 
 export {
   annulerCredits, detailsAppel, reglerCredits, reserverCredits,
@@ -178,12 +177,13 @@ export async function appelerClaude(opts: {
 
 /**
  * Texte de la couche texte d'un PDF, une chaîne par page (unpdf / pdf.js). Lève si le PDF ne se lit pas.
- * Chaque page est nettoyée (nettoyerTextePdf) : un caractère nul rendu par pdf.js ferait refuser l'écriture en base.
+ * Texte BRUT, caractères de contrôle compris : ce sont l'espace, les chiffres et la ponctuation d'une police décalée.
+ * Il ne s'écrit jamais tel quel en base : choisirMethode décale puis nettoie le texte qu'il retient (R402, 2026-11-30).
  */
 export async function lirePdfTexte(octets: Uint8Array): Promise<string[]> {
   const pdf = await getDocumentProxy(new Uint8Array(octets));
   const { text } = await extractText(pdf, { mergePages: false });
-  return (Array.isArray(text) ? text : [text]).map((t) => nettoyerTextePdf(String(t ?? "")));
+  return (Array.isArray(text) ? text : [text]).map((t) => String(t ?? ""));
 }
 
 /**

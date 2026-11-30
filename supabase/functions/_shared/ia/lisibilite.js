@@ -47,19 +47,25 @@ export function partMotsFrancais(texte) {
   return connus / mots.length;
 }
 
+/** Espace, tabulation, saut de ligne, retour chariot : posés par l'extracteur entre les mots et les lignes, pas des signes de la police. */
+const BLANCS_EXTRACTEUR = new Set([0x09, 0x0a, 0x0d, 0x20]);
+
 /**
- * Corrige les polices à lettres décalées : +31 sur les points de code 0x21–0x5F,
- * `` devient une espace (c'est l'espace de ces polices), tout autre caractère est conservé.
- * Limite connue : les accents restent faux (`Ï` pour `é`).
+ * Corrige les polices décalées : ces polices rangent TOUT signe imprimable 31 points de code plus bas (0x01–0x5F pour
+ * 0x20–0x7E). Les lettres tombent sur d'autres signes imprimables, mais l'espace (0x01), les chiffres (0x11–0x1A) et
+ * la ponctuation (« . » 0x0F, « - » 0x0E, « / » 0x10, « : » 0x1B…) tombent sur des caractères de contrôle : ils
+ * portent le texte et ne se nettoient qu'APRÈS le décalage (recette 2026-11-30, R402 : « au moins 2 fois par semaine »
+ * rangé sans son 2). Tout autre caractère est conservé.
+ * Limites connues : l'extracteur (pdf.js) rend en espace les signes de la police qui tombent sur un blanc — « ( », « ) »,
+ * « , », « * », « + », « ? » sont perdus ; les accents restent faux (`Ï` pour `é`, `h` pour l'apostrophe).
  * @param {string} texte
  * @returns {string}
  */
 export function decaler(texte) {
   let sortie = '';
   for (const c of String(texte ?? '')) {
-    const p = c.codePointAt(0);
-    if (p === 1) sortie += ' ';
-    else sortie += p >= 0x21 && p <= 0x5f ? String.fromCodePoint(p + 31) : c;
+    const p = /** @type {number} */ (c.codePointAt(0));
+    sortie += p >= 0x01 && p <= 0x5f && !BLANCS_EXTRACTEUR.has(p) ? String.fromCodePoint(p + 31) : c;
   }
   return sortie;
 }
@@ -146,7 +152,9 @@ export function pageEtrangere(page) {
  * police décalée n'est pas `texteNaturel`. Une page en minuscules mais française (désignations) reste à lire par l'image.
  * `methode` : `lecture_image` dès qu'une page est à lire ; sinon `decalage` si une page est décalée ; sinon `texte`.
  * Entrée vide : `lecture_image` sans aucune page à lire — rien à lire, l'appelant la traite comme un échec définitif.
- * @param {string[]} pages texte extrait, une entrée par page
+ * Le texte RETENU est nettoyé ici (`nettoyerTextePdf`), après le décalage : l'entrée doit être le texte BRUT de
+ * l'extracteur, caractères de contrôle compris (ce sont l'espace, les chiffres et la ponctuation d'une police décalée).
+ * @param {string[]} pages texte extrait BRUT, une entrée par page
  * @returns {{ methode: 'texte' | 'decalage' | 'lecture_image', pages: string[], pagesALire: number[], qualite: { part: number, pagesVides: number, pagesDecalees: number, pagesEtrangeres: number, pagesALire: number } }}
  *   `pages` : texte retenu par page ('' si vide, écartée ou à lire par l'image), même longueur que l'entrée ;
  *   `pagesALire` : numéros de page (à partir de 1) à transcrire par l'image ;
@@ -168,11 +176,11 @@ export function choisirMethode(pages) {
       pagesVides += 1; pagesALire.push(i + 1); retenues.push(''); return;
     }
     const part = partMotsFrancais(brut);
-    if (part > SEUIL_LISIBLE) { retenues.push(brut); sommePart += part; nbRetenues += 1; return; }
+    if (part > SEUIL_LISIBLE) { retenues.push(nettoyerTextePdf(brut)); sommePart += part; nbRetenues += 1; return; }
     const decalee = decaler(brut);
     const partDecalee = partMotsFrancais(decalee);
     if (partDecalee >= SEUIL_DECALAGE) {
-      retenues.push(decalee); pagesDecalees += 1; sommePart += partDecalee; nbRetenues += 1; return;
+      retenues.push(nettoyerTextePdf(decalee)); pagesDecalees += 1; sommePart += partDecalee; nbRetenues += 1; return;
     }
     if (pageEtrangere(brut)) { etrangeres.push({ i, brut, part }); retenues.push(''); return; }
     pagesALire.push(i + 1); retenues.push('');
@@ -180,7 +188,7 @@ export function choisirMethode(pages) {
   // nbRetenues ne compte ici que des pages françaises (brutes ou décalées)
   let pagesEtrangeres = 0;
   if (nbRetenues > 0) pagesEtrangeres = etrangeres.length;
-  else for (const e of etrangeres) { retenues[e.i] = e.brut; sommePart += e.part; nbRetenues += 1; }
+  else for (const e of etrangeres) { retenues[e.i] = nettoyerTextePdf(e.brut); sommePart += e.part; nbRetenues += 1; }
   let methode = 'texte';
   if (liste.length === 0 || pagesALire.length > 0) methode = 'lecture_image';
   else if (pagesDecalees > 0) methode = 'decalage';
@@ -198,6 +206,8 @@ export function choisirMethode(pages) {
  * Texte d'une page de PDF débarrassé de ce que la base refuse ou abîme : caractère nul (une écriture jsonb qui en
  * porte un est refusée en entier, 22P05), caractères de contrôle (tabulation et saut de ligne gardés), demi-substituts
  * isolés. Un retour chariot devient un saut de ligne. Rien d'autre n'est touché (accents, symboles, émojis).
+ * Appelé par choisirMethode sur le texte RETENU, jamais sur le texte brut d'un PDF (il en retirerait l'espace, les
+ * chiffres et la ponctuation d'une police décalée).
  * @param {string|null|undefined} texte
  * @returns {string}
  */
