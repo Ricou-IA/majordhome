@@ -27,6 +27,18 @@
   témoin, aucune fixture, aucune migration inscrite).
 - **Étape 3 — secrets** : `OPENAI_API_KEY`, `MDH_CRON_SECRET` et `MDH_IMPORT_SECRET` sont présents (constat par leur
   nom). La clé OpenAI date du 2026-08-10 : sa validité et son crédit ne seront connus qu'au premier appel.
+- **Étape 4 — migrations en production, sur le oui d'Eric, 09 h 19 UTC** : `20261201_1` (2,0 s), `_2` (0,4 s), `_3`
+  (1,2 s), chacune dans une transaction avec son inscription au registre (`20261130091934`, `…36`, `…38`), délai de
+  verrou de 3 s. Constaté ensuite :
+  - 20 fonctions `rag_*` : aucune ouverte à `anon` ; ouvertes à `authenticated` : `public.rag_rechercher` et
+    `majordhome.rag_peut_lire` seulement ; les autres à `service_role` (les cinq fonctions de déclencheur à personne) ;
+  - 6 tables `rag_*`, toutes sous RLS, aucune lisible par `anon`, aucune écriture pour `authenticated` ; lecture de
+    `rag_passages` et `rag_sources` sous leurs règles, `rag_documents` par colonne ;
+  - **299 documents communs en file, priorité 0, en attente** (1 944 sources = les 1 944 documents d'appareil, types
+    notice, fiche technique et procédure) ; 0 passage ; **aucun document en priorité 1 : rien ne part** ;
+  - cron `documents-ingestion` actif chaque minute, premier passage réussi sans appel (aucun travail) ;
+  - compartiment `documents-communs` privé et sa règle de lecture ; index `rag_vecteurs_openai_3_small_idx` ;
+  - `permissions-coherence.mjs` : 0 erreur ; la vue `majordhome_ia_usages` se lit toujours.
 - Les 17 premiers commits sont partis sur `origin/main` à 08 h 21 dans le push d'une autre session : la mention de
   partage au dépôt d'une notice est visible en production avant que le partage existe.
 
