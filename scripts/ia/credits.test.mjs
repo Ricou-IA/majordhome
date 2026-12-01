@@ -48,6 +48,11 @@ test('coutUsd', () => {
   assert.ok(Math.abs(coutUsd('claude-sonnet-5-5', { input_tokens: 0, output_tokens: 1_000_000 }) - 10) < 1e-9);
 });
 
+test('classement d’un document : Haiku, payé par la plateforme (aucune réserve)', () => {
+  assert.equal(USAGES.classement_document.modele, 'claude-haiku-5-5');
+  assert.equal(USAGES.classement_document.estimation, 0);
+});
+
 test('chaque usage à modèle a son tarif', () => {
   for (const [cle, u] of Object.entries(USAGES)) {
     if (u.modele !== null) assert.ok(TARIFS_MODELES[u.modele], cle);
