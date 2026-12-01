@@ -79,3 +79,11 @@ test('cee : verdict BAR-TH-112 d’un poêle (src/lib/cee/barTh112.js)', () => {
   assert.equal(toneFor('cee', 'incomplet'), 'attente');
   assert.equal(toneFor('cee', 'inconnu'), 'neutre');
 });
+
+test('document : état d’un document de la bibliothèque', () => {
+  assert.equal(toneFor('document', 'pret'), 'ok');
+  assert.equal(toneFor('document', 'en_attente'), 'attente');
+  assert.equal(toneFor('document', 'en_cours'), 'attente');
+  assert.equal(toneFor('document', 'echec'), 'alerte');
+  assert.equal(toneFor('document', 'non_indexe'), 'neutre');
+});

@@ -192,3 +192,11 @@ test('données absentes ou abîmées : un tableau vide, jamais une erreur', () =
   const t = construireTableau({ documents: [null, { id: 'x' }, { id: 'x' }], liens: [null, { document_id: 'x' }], modeles: [{ id: 'm' }] }, FILTRES_VIDES);
   assert.equal(t.total, 1); // un identifiant en double ne compte qu'une fois
 });
+
+test('identifiant d’une case : marque, ligne et type, vides quand absents', async () => {
+  const { idDeCase } = await import('../../src/lib/documents/bibliotheque.js');
+  assert.equal(idDeCase({ marque: 'invicta', ligne: 'm1', type: 'notice' }), 'invicta|m1|notice');
+  assert.equal(idDeCase({ marque: 'invicta' }), 'invicta||');
+  assert.equal(idDeCase({ marque: '', type: 'autre' }), '||autre');
+  assert.equal(idDeCase(null), '||');
+});

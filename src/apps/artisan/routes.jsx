@@ -58,6 +58,7 @@ const PipelineContrats = lazy(() => import('./pages/PipelineContrats'));
 
 // Explorateur de devis Pennylane
 const Devis = lazy(() => import('./pages/Devis'));
+const Bibliotheque = lazy(() => import('./pages/Bibliotheque'));
 
 // Webshop (commandes site web + tarifs produits)
 const Webshop = lazy(() => import('./pages/Webshop'));
@@ -236,6 +237,17 @@ export const artisanRoutes = [
     element: (
       <SuspenseWrapper>
         <PipelineContrats />
+      </SuspenseWrapper>
+    ),
+  },
+  {
+    // Bibliothèque des documents d'appareil : partagés et de l'entreprise, en tableau croisé (droit documents.view)
+    path: 'bibliotheque',
+    element: (
+      <SuspenseWrapper>
+        <RouteGuard resource="documents">
+          <Bibliotheque />
+        </RouteGuard>
       </SuspenseWrapper>
     ),
   },

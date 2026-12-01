@@ -328,6 +328,13 @@ export const supplierKeys = {
 // --- Articles Majord'home (base du devis, matrice fournisseurs, harmonisation) ---
 // Toute mutation d'article invalide aussi supplierKeys.all(orgId) (les lignes fournisseur changent d'article).
 /**
+ * Bibliothèque des documents (RPC bibliotheque_lire) : documents partagés et de l'entreprise, liens, modèles.
+ */
+export const bibliothequeKeys = {
+  all: (orgId) => ['bibliotheque', orgId],
+};
+
+/**
  * Documents d'un équipement (majordhome.equipment_documents) — portée appareil, modèle ou marque,
  * lus par equipment_id via la vue majordhome_equipment_model_documents.
  */

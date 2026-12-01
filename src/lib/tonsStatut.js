@@ -79,8 +79,18 @@ const CEE = Object.freeze({
   inconnu: 'neutre',
 });
 
+// Document de la bibliothèque : état d'indexation (`etat` rendu par la RPC bibliotheque_lire).
+const DOCUMENT = Object.freeze({
+  pret: 'ok',
+  en_attente: 'attente',
+  en_cours: 'attente',
+  echec: 'alerte',
+  non_indexe: 'neutre',
+});
+
 const TABLES = Object.freeze({
   cee: CEE,
+  document: DOCUMENT,
   lead: LEAD,
   devis: DEVIS,
   chantier: CHANTIER,

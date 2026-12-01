@@ -203,6 +203,16 @@ export function documentsDeCase(donnees, filtres, cellule) {
 }
 
 /**
+ * Identifiant d'une case du tableau (attribut `data-case` de son bouton, pour lui rendre le focus à la fermeture du
+ * panneau) : marque, ligne et type, vides pour « toute la marque » et la colonne « Total ».
+ * @param {{ marque?: string, ligne?: string, type?: string }|null|undefined} cellule
+ * @returns {string}
+ */
+export function idDeCase(cellule) {
+  return [cellule?.marque ?? '', cellule?.ligne ?? '', cellule?.type ?? ''].join('|');
+}
+
+/**
  * Où ouvrir un document : le fichier de l'entreprise s'il existe, sinon la copie de l'espace commun (posée quand le
  * document est prêt), sinon rien — un document partagé pas encore préparé, apporté par une autre entreprise.
  * @param {{ fichier?: string|null, copie?: string|null }|null|undefined} doc

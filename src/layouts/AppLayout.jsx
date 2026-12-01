@@ -34,6 +34,7 @@ import {
   FileSignature,
   Search,
   LifeBuoy,
+  Library,
 } from 'lucide-react';
 import { chantierGaillacVisible } from '@apps/chantier-gaillac/config';
 
@@ -50,6 +51,7 @@ const navigation = [
   { name: 'Planning',   href: '/planning',   icon: Calendar,        resource: 'planning', groupe: 'quotidien' },
   { name: 'Clients',    href: '/clients',    icon: Users,           resource: 'clients', groupe: 'ventes' },
   { name: 'Carte',      alias: 'Territoire', href: '/territoire', icon: MapPin,          resource: 'territoire', groupe: 'outils' },
+  { name: 'Bibliothèque', alias: 'Documents', href: '/bibliotheque', icon: Library,        resource: 'documents', groupe: 'outils' },
   { name: 'Leads',      alias: 'Pipeline', href: '/pipeline',   icon: Kanban,          resource: 'pipeline', groupe: 'ventes' },
   { name: 'Devis',      href: '/devis',      icon: FileSignature,   resource: 'devis', groupe: 'ventes' },
   { name: 'Boutique',   alias: 'Webshop', href: '/webshop',    icon: ShoppingCart,    resource: 'pipeline', module: 'webshop', groupe: 'ventes' },
