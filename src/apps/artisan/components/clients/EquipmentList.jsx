@@ -205,6 +205,7 @@ const EquipmentCard = ({
   modelDocuments,
   canUploadDocument = false,
   canDeleteDocument = false,
+  canDeposerLarge = false,
   onUploadDocument,
   onDeleteDocument,
   onPartsToQuote,
@@ -386,6 +387,7 @@ const EquipmentCard = ({
           onOpenDocument={(doc) => setAtelier({ ouvert: true, ongletId: `doc:${doc.id}` })}
           canUpload={canUploadDocument}
           canDelete={canDeleteDocument}
+          canDeposerLarge={canDeposerLarge}
           onUpload={onUploadDocument}
           onDelete={onDeleteDocument}
         />
@@ -524,6 +526,7 @@ export function EquipmentList({
   modelDocumentsMap = null,
   canUploadDocument = false,
   canDeleteDocument = false,
+  canDeposerLarge = false,
   onUploadDocument,
   onDeleteDocument,
   onPartsToQuote,
@@ -615,6 +618,7 @@ export function EquipmentList({
           modelDocuments={modelDocumentsMap ? modelDocumentsMap[equipment.id] || [] : undefined}
           canUploadDocument={!readOnly && canUploadDocument}
           canDeleteDocument={!readOnly && canDeleteDocument}
+          canDeposerLarge={!readOnly && canDeposerLarge}
           onUploadDocument={readOnly ? undefined : onUploadDocument}
           onDeleteDocument={readOnly ? undefined : onDeleteDocument}
           onPartsToQuote={readOnly ? undefined : onPartsToQuote}

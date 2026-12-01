@@ -98,13 +98,29 @@ test('PORTEES_DOCUMENT : trois portées', () => {
 test('porteesProposees : appareil toujours, modèle et marque selon ce qui existe', () => {
   assert.deepEqual(porteesProposees({ aMarque: false, aModele: false }).map((p) => p.value), ['appareil']);
   assert.equal(porteesProposees({}).length, 1);
-  const p = porteesProposees({ marque: 'Invicta', modele: 'Lp9', aMarque: true, aModele: true });
+  const p = porteesProposees({ marque: 'Invicta', modele: 'Lp9', aMarque: true, aModele: true, peutDeposerLarge: true });
   assert.deepEqual(p, [
     { value: 'appareil', label: 'Cet appareil (ce client seulement)' },
     { value: 'modele', label: 'Tous les Lp9' },
     { value: 'marque', label: 'Toute la marque INVICTA' },
   ]);
-  assert.deepEqual(porteesProposees({ marque: 'x', modele: 'y', aMarque: true, aModele: false }).map((q) => q.value), ['appareil', 'marque']);
+  assert.deepEqual(porteesProposees({ marque: 'x', modele: 'y', aMarque: true, aModele: false, peutDeposerLarge: true }).map((q) => q.value), ['appareil', 'marque']);
+});
+test('sans le droit de dépôt large, seule la portée « appareil » est proposée', () => {
+  const p = porteesProposees({ marque: 'Invicta', modele: 'Altea', aMarque: true, aModele: true, peutDeposerLarge: false });
+  assert.deepEqual(p.map((x) => x.value), ['appareil']);
+});
+test('avec le droit, les trois portées, « appareil » en premier', () => {
+  const p = porteesProposees({ marque: 'Invicta', modele: 'Altea', aMarque: true, aModele: true, peutDeposerLarge: true });
+  assert.deepEqual(p.map((x) => x.value), ['appareil', 'modele', 'marque']);
+});
+test('droit absent du paramètre = pas de portée large (écran ancien, appel oublié)', () => {
+  assert.equal(porteesProposees({ aMarque: true, aModele: true }).length, 1);
+  assert.equal(porteesProposees({ aMarque: true, aModele: true, peutDeposerLarge: 'oui' }).length, 1);
+});
+test('un dépôt refusé par la règle d’accès dit quoi faire', () => {
+  assert.equal(messageErreurDepotDocument({ message: 'new row violates row-level security policy for table "equipment_documents"' }),
+    'Vous ne pouvez déposer que pour cet appareil');
 });
 test('porteeDocument : absente ou inconnue = modèle', () => {
   assert.equal(porteeDocument({}), 'modele');

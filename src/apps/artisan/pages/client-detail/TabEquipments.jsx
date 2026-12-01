@@ -350,6 +350,7 @@ export const TabEquipments = ({ clientId, client = null, prefillDraft = null, on
         modelDocumentsMap={modelDocumentsMap}
         canUploadDocument={can('clients', 'edit')}
         canDeleteDocument={effectiveRole === 'org_admin'}
+        canDeposerLarge={can('documents', 'deposer_large')}
         onUploadDocument={handleUploadDocument}
         onDeleteDocument={removeModelDocument}
         onPartsToQuote={peutDevisSav ? handlePartsToQuote : undefined}

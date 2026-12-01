@@ -31,8 +31,9 @@ const PLACEHOLDERS_LIBELLE = { notice: 'ex. Notice d\'installation 2019', vue_ec
  * @param {Function} props.onClose
  * @param {Function} props.onSubmit - ({ file, documentType, label, scope }) => Promise
  * @param {boolean} [props.isSubmitting]
+ * @param {boolean} [props.peutDeposerLarge] - droit `documents.deposer_large` : sans lui, « Cet appareil » seulement
  */
-export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isSubmitting = false }) {
+export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isSubmitting = false, peutDeposerLarge = false }) {
   const [file, setFile] = useState(null);
   const [scope, setScope] = useState('appareil');
   const [documentType, setDocumentType] = useState('notice');
@@ -43,6 +44,7 @@ export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isS
     ...noms,
     aMarque: equipmentHasBrand(equipment),
     aModele: equipmentHasModel(equipment),
+    peutDeposerLarge,
   });
 
   const handleFile = (e) => {
@@ -77,6 +79,7 @@ export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isS
         </div>
 
         <div className="px-5 py-4 space-y-4 flex-1">
+          {portees.length > 1 && (
           <fieldset>
             <legend className="block text-sm font-medium text-secondary-700 mb-1.5">Pour qui ?</legend>
             <div className="flex flex-wrap gap-2">
@@ -93,6 +96,7 @@ export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isS
               ))}
             </div>
           </fieldset>
+          )}
           <div>
             <label className="block text-sm font-medium text-secondary-700 mb-1.5">Type de document</label>
             <div className="flex flex-wrap gap-2">

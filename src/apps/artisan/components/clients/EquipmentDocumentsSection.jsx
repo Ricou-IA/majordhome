@@ -88,6 +88,7 @@ function Tiroir({ titre, nombre, ouvert, onToggle, children }) {
  * @param {Array} [props.productDocuments] - documentation de la ligne fournisseur liée (lecture seule)
  * @param {boolean} [props.canUpload] - droit clients.edit (dépôt, et retrait d'un document « Cet appareil »)
  * @param {boolean} [props.canDelete] - org_admin (retrait d'un document de modèle ou de marque)
+ * @param {boolean} [props.canDeposerLarge] - droit `documents.deposer_large` (déposer pour un modèle ou une marque)
  * @param {Function} [props.onUpload] - (equipment, { file, documentType, label, scope }) => Promise
  * @param {Function} [props.onDelete] - (doc) => Promise
  * @param {Function} [props.onOpenDocument] - (doc) : ouvre le document (mode atelier de la carte équipement)
@@ -98,6 +99,7 @@ export function EquipmentDocumentsSection({
   productDocuments = [],
   canUpload = false,
   canDelete = false,
+  canDeposerLarge = false,
   onUpload,
   onDelete,
   onOpenDocument,
@@ -227,6 +229,7 @@ export function EquipmentDocumentsSection({
           onClose={() => { if (!isSubmitting) setUploading(false); }}
           onSubmit={submitUpload}
           isSubmitting={isSubmitting}
+          peutDeposerLarge={canDeposerLarge}
         />
       )}
 

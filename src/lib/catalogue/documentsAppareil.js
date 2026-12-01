@@ -151,13 +151,16 @@ export function texteDePagePdf(items) {
 export const PORTEES_DOCUMENT = ['appareil', 'modele', 'marque'];
 
 /**
- * Portées proposées au dépôt : « cet appareil » toujours, « tous les <modèle> » si l'appareil a un modèle,
- * « toute la marque » s'il a une marque. Marque en MAJUSCULES, modèle tel que saisi.
- * @param {{ marque?: string, modele?: string, aMarque?: boolean, aModele?: boolean }} [p]
+ * Portées proposées au dépôt : « cet appareil » toujours ; « tous les <modèle> » si l'appareil a un modèle et
+ * « toute la marque » s'il a une marque, mais seulement à qui a le droit de dépôt large (`documents.deposer_large` :
+ * le document sert tout le parc et peut être partagé). Droit absent ou autre que `true` = portée « appareil » seule.
+ * Marque en MAJUSCULES, modèle tel que saisi.
+ * @param {{ marque?: string, modele?: string, aMarque?: boolean, aModele?: boolean, peutDeposerLarge?: boolean }} [p]
  * @returns {Array<{ value: 'appareil'|'modele'|'marque', label: string }>}
  */
-export function porteesProposees({ marque, modele, aMarque, aModele } = {}) {
+export function porteesProposees({ marque, modele, aMarque, aModele, peutDeposerLarge } = {}) {
   const portees = [{ value: 'appareil', label: 'Cet appareil (ce client seulement)' }];
+  if (peutDeposerLarge !== true) return portees;
   if (aModele) portees.push({ value: 'modele', label: `Tous les ${modele ?? ''}` });
   if (aMarque) portees.push({ value: 'marque', label: `Toute la marque ${String(marque ?? '').toUpperCase()}` });
   return portees;
@@ -274,5 +277,7 @@ export function messageErreurDepotDocument(err) {
   if (m.includes('equipment_document_model_required')) return 'Renseignez la marque et le modèle de l\'équipement avant de déposer un document pour tout le modèle';
   if (m.includes('equipment_document_brand_required')) return 'Renseignez la marque de l\'équipement avant de déposer un document pour toute la marque';
   if (m.includes('equipment_document_equipment_required')) return 'Enregistrez l\'équipement avant de lui déposer un document';
+  // refus de la règle d'accès : la portée large (modèle, marque) exige le droit `documents.deposer_large`
+  if (m.includes('row-level security')) return 'Vous ne pouvez déposer que pour cet appareil';
   return 'Le document n\'a pas pu être déposé';
 }
