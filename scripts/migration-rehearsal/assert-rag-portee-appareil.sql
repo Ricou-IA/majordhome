@@ -2,6 +2,8 @@
 -- Un document de portée « appareil » va au dossier du client quel que soit son type ; la nature ne décide que pour le
 -- modèle et la marque ; le rattrapage suit la même règle ; la garde de la migration refuse un état incohérent.
 -- Chaîne : 20261130_2, 20261130_3, 20261201_1, 20261201_3, 20261202_1. Fixtures supprimées.
+-- FIGÉ sur 20261202_1 : après 20261203_2 un dépôt à la main naît « à classer » (hors file) ; la suite est couverte
+-- par assert-documents-classement.sql.
 DO $$
 DECLARE
   v_mayer uuid := '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';
