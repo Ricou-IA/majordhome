@@ -13,6 +13,10 @@
 //   modules        → { org_id, modules: { [key]: boolean }, auteur } ⇒ RPC org_set_modules
 //                    (service_role only, journal majordhome.org_modules_journal)
 // Les clés de modules sont validées contre le catalogue (validerModules) AVANT d'écrire.
+//   documents                 → { documents: [...] } : la bibliothèque commune (RPC bibliotheque_admin_lister), avec ce
+//                               qu'une entreprise ne voit pas (erreur, essais, coût, qui a apporté le document)
+//   document-preparer | document-relancer | document-retirer-partage → { document_id, auteur } ⇒ RPC
+//                               bibliotheque_admin_agir (journal majordhome.bibliotheque_journal) ; règles dans ./documents.js
 //
 // Contrat Membres v1 de Baikal (membres, membre-creer, membre-mot-de-passe, membre-bloquer) :
 // le manifeste porte un bloc `membres` (actions publiées + rôles), le relais
@@ -32,9 +36,10 @@ import {
 import { CATALOGUE, modulesEffectifs, validerModules } from "../_shared/modules.js";
 import { blocManifeste, estActionMembres, traiterMembres } from "../_shared/membres-relais-v1.ts";
 import { siteMembres } from "./membres.ts";
+import { ACTIONS_DOCUMENTS, gesteDe, lireDemande, reponseErreur } from "./documents.js";
 
 const MDH_BAIKAL_KEY = Deno.env.get("MDH_BAIKAL_KEY") || "";
-const ACTIONS = ["manifeste", "catalogue", "organisations", "modules"];
+const ACTIONS = ["manifeste", "catalogue", "organisations", "modules", ...ACTIONS_DOCUMENTS];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req: Request) => {
@@ -111,6 +116,31 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({
           organisation: { id: res.id, nom: res.nom, modules: modulesEffectifs({ modules: res.modules }) },
         }, 200, req);
+      }
+
+      case "documents": {
+        const { data, error } = await getAdminClient().rpc("bibliotheque_admin_lister");
+        if (error) {
+          console.error(`[baikal-admin] documents : ${sanitizeError(error, "liste illisible")}`);
+          return jsonResponse({ error: "documents_illisibles" }, 500, req);
+        }
+        return jsonResponse({ documents: Array.isArray(data) ? data : [] }, 200, req);
+      }
+
+      case "document-preparer":
+      case "document-relancer":
+      case "document-retirer-partage": {
+        const demande = lireDemande(body);
+        if (!demande.ok) return jsonResponse({ error: "invalid_body", detail: demande.detail }, 400, req);
+        const { data, error } = await getAdminClient().rpc("bibliotheque_admin_agir", {
+          p_document_id: demande.documentId, p_geste: gesteDe(action), p_auteur: demande.auteur,
+        });
+        if (error) {
+          const r = reponseErreur(error);
+          if (r.statut === 500) console.error(`[baikal-admin] ${action} : ${sanitizeError(error, "écriture impossible")}`);
+          return jsonResponse(r.corps, r.statut, req);
+        }
+        return jsonResponse({ document: data }, 200, req);
       }
 
       default:
