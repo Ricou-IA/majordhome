@@ -12,13 +12,14 @@
 --      (trg_rag_maj_equipment_document) : le partage découle du type et de la portée, comme avant ;
 --   4. un document où le modèle a lu une donnée de client est classé « autre » avec `partage_bloque` : il ne reprend
 --      plus un type de produit pour un modèle ou une marque, par personne (écran ou serveur) ;
---   5. un document ne reste jamais « à classer » : trois essais ratés, ou 24 heures, le rangent « autre ».
+--   5. un document ne reste jamais « à classer » : trois essais ratés, ou 24 heures, le rangent « autre » ; de même
+--      trois PRISES sans issue (edge coupée en plein traitement) — chaque prise est comptée par la base.
 -- Les 1 944 lignes relevées chez le fabricant (source non nulle) ne sont ni reclassées ni touchées.
 --
 -- `classement` (jsonb, écrit par le serveur seul — aucun droit d'UPDATE pour authenticated) :
---   { type_lu, donnees_client, raison, raison_code, partage_bloque, modele, classe_le, essais, pris_le, dernier_code }
+--   { type_lu, donnees_client, raison, raison_code, partage_bloque, modele, classe_le, essais, prises, pris_le, dernier_code }
 --   raison_code ∈ donnees_client | illisible | fichier_introuvable | trop_lourd | non_classe | retire_du_partage.
---   `essais` et `pris_le` ne vivent que tant que le document est à classer.
+--   `essais` (pannes rapportées), `prises` (prises par l'edge) et `pris_le` ne vivent que tant que le document est à classer.
 --
 -- Corps repris de 20261202_1 (mise en file, rattrapage, cron) ; vues relues en production par pg_get_viewdef le
 -- 2026-12-01. Aucun GRANT UPDATE sur la table ni sur le miroir (droits par colonne de 20261114_3 conservés par
@@ -237,13 +238,31 @@ GRANT EXECUTE ON FUNCTION public.rag_rattraper_sources(int) TO service_role;
 -- 5. Les trois RPC du classement (serveur seul)
 -- ---------------------------------------------------------------------------------------------------------------
 -- Documents à classer, les plus anciens d'abord, dix au plus ; chaque document rendu est « pris » pour trois minutes
--- (deux passages du cron ne classent pas le même document, un passage interrompu le rend).
+-- (deux passages du cron ne classent pas le même document, un passage interrompu le rend) et sa prise est COMPTÉE.
+-- Sortie de secours, avant la liste : un document dont la prise a expiré sans issue — l'edge a été coupée en plein
+-- traitement, aucun essai raté n'a pu être rapporté — est rangé « autre » à la troisième prise, ou dès la première
+-- s'il attend depuis plus de 24 heures. Sans elle, un PDF qui fait tomber l'edge serait repris toutes les trois
+-- minutes, sans fin. Un document de plus de 24 heures jamais pris (cron à l'arrêt) a droit à un essai.
 CREATE OR REPLACE FUNCTION public.equipment_documents_a_classer(p_limite int DEFAULT 10)
 RETURNS TABLE (id uuid, org_id uuid, storage_path text, essais int)
-LANGUAGE sql
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = majordhome, public
 AS $$
+#variable_conflict use_column
+BEGIN
+  UPDATE majordhome.equipment_documents d
+  SET document_type = 'autre',
+      classement = jsonb_build_object(
+        'raison_code', 'non_classe',
+        'dernier_code', CASE WHEN COALESCE((d.classement ->> 'prises')::int, 0) >= 3 THEN 'prise_sans_issue' ELSE 'delai_depasse' END,
+        'classe_le', now())
+  WHERE d.document_type = 'a_classer'
+    AND (d.classement ->> 'pris_le')::timestamptz < now() - interval '3 minutes'
+    AND (COALESCE((d.classement ->> 'prises')::int, 0) >= 3
+         OR (COALESCE((d.classement ->> 'prises')::int, 0) >= 1 AND d.created_at < now() - interval '24 hours'));
+
+  RETURN QUERY
   WITH a_prendre AS (
     SELECT d.id
     FROM majordhome.equipment_documents d
@@ -254,12 +273,14 @@ AS $$
     FOR UPDATE SKIP LOCKED
   ), pris AS (
     UPDATE majordhome.equipment_documents d
-    SET classement = COALESCE(d.classement, '{}'::jsonb) || jsonb_build_object('pris_le', now())
+    SET classement = COALESCE(d.classement, '{}'::jsonb)
+                     || jsonb_build_object('pris_le', now(), 'prises', COALESCE((d.classement ->> 'prises')::int, 0) + 1)
     FROM a_prendre
     WHERE d.id = a_prendre.id
     RETURNING d.id, d.org_id, d.storage_path, d.created_at, COALESCE((d.classement ->> 'essais')::int, 0) AS essais
   )
   SELECT pris.id, pris.org_id, pris.storage_path, pris.essais FROM pris ORDER BY pris.created_at, pris.id;
+END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.equipment_documents_a_classer(int) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.equipment_documents_a_classer(int) TO service_role;
@@ -299,6 +320,7 @@ GRANT EXECUTE ON FUNCTION public.equipment_document_classer(uuid, text, jsonb) T
 -- Compte un essai raté (panne passagère). Au troisième, ou si le document attend depuis plus de 24 heures, il est
 -- classé « autre » (raison `non_classe`) : un document ne reste jamais « à classer ». `pris_le` est gardé : l'essai
 -- suivant n'a lieu que trois minutes plus tard. Rend le type du document après l'appel (NULL = document inconnu).
+-- (Une edge coupée avant de rapporter son essai est couverte par le compte des prises d'equipment_documents_a_classer.)
 CREATE OR REPLACE FUNCTION public.equipment_document_classement_rate(p_id uuid, p_code text)
 RETURNS text
 LANGUAGE plpgsql

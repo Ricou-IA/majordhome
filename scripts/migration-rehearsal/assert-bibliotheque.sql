@@ -10,8 +10,9 @@ DECLARE
   v_mayer uuid := '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';
   v_org2 uuid; v_tech uuid; v_hors_user uuid; v_hors_org uuid;
   v_proj uuid; v_eq uuid; v_eq_client uuid;
-  v_m1 uuid; v_m2 uuid; v_m_inst uuid;
+  v_m1 uuid; v_m2 uuid; v_m_inst uuid; v_m_ref uuid;
   v_l_rel1 uuid; v_l_rel2 uuid; v_l_dep uuid; v_l_dep2 uuid; v_l_autre uuid; v_l_marque uuid; v_l_app uuid;
+  v_l_ref uuid; v_l_double uuid;
   v_d_rel uuid; v_d_dep uuid; v_d_app uuid;
   v_bk text; v_mk text; v_modele_texte text;
   r jsonb; v_x jsonb; v_n int; v_txt text; ok boolean; v_journal int;
@@ -42,9 +43,17 @@ BEGIN
   VALUES (v_mayer, 'BIBLIO', v_bk, 'BIB2', 'BIBREF2', 'bibref2', 'POELE BIBLIO DEUX', '') RETURNING id INTO v_m2;
   INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name)
   VALUES (v_mayer, 'BIBLIO', v_bk, 'BIB3', 'BIBREF3', 'bibref3', 'POELE BIBLIO INSTALLE', 'Biblio Installé') RETURNING id INTO v_m_inst;
+  -- un modèle du référentiel installé, qu'un dépôt à la main nommera par son nom ; deux modèles de même nom (ambigus)
+  INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name, model_name_key)
+  VALUES (v_mayer, 'BIBLIO', v_bk, 'BIB4', 'BIBREF4', 'bibref4', 'POELE BIBLIO REF', 'Depot Ref', majordhome.equipment_model_key('Depot Ref')) RETURNING id INTO v_m_ref;
+  INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name, model_name_key)
+  VALUES (v_mayer, 'BIBLIO', v_bk, 'BIB5', 'BIBREF5', 'bibref5', 'POELE BIBLIO DOUBLE A', 'Double', majordhome.equipment_model_key('Double')),
+         (v_mayer, 'BIBLIO', v_bk, 'BIB6', 'BIBREF6', 'bibref6', 'POELE BIBLIO DOUBLE B', 'Double', majordhome.equipment_model_key('Double'));
   INSERT INTO core.projects (org_id, name, status) VALUES (v_mayer, 'TEST BIBLIO projet', 'active') RETURNING id INTO v_proj;
   INSERT INTO majordhome.equipments (project_id, category, brand, model, equipment_model_id)
   VALUES (v_proj, 'autre', 'BIBLIO', 'Biblio Installé', v_m_inst) RETURNING id INTO v_eq;
+  INSERT INTO majordhome.equipments (project_id, category, brand, model, equipment_model_id)
+  VALUES (v_proj, 'autre', 'BIBLIO', 'Biblio Installé', v_m_inst);
 
   INSERT INTO storage.objects (bucket_id, name, metadata) VALUES
     ('product-documents', v_mayer || '/equipment-models/manuel/bib-dep.pdf', '{"eTag":"\"bibdep\""}'),
@@ -81,6 +90,14 @@ BEGIN
   INSERT INTO majordhome.equipment_documents (org_id, brand, brand_key, document_type, label, file_name, storage_path, mime_type, scope, equipment_id)
   VALUES (v_mayer, 'BIBLIO', v_bk, 'autre', 'Courrier', 'c.pdf', v_mayer || '/equipments/' || v_eq_client || '/bib-app.pdf', 'application/pdf', 'appareil', v_eq_client)
   RETURNING id INTO v_l_app;
+  -- dépôts à la main « Tous les <modèle> » dont le modèle saisi est celui d'un modèle du référentiel (images : « autre » d'emblée)
+  INSERT INTO majordhome.equipment_documents (org_id, brand, brand_key, model, model_key, document_type, label, file_name, storage_path, mime_type, scope)
+  VALUES (v_mayer, 'Biblio', v_bk, 'depot  REF', majordhome.equipment_model_key('Depot Ref'), 'autre', 'Photo du modèle', 'p.jpg', v_mayer || '/equipment-models/manuel/bib-ref.jpg', 'image/jpeg', 'modele')
+  RETURNING id INTO v_l_ref;
+  INSERT INTO majordhome.equipment_documents (org_id, brand, brand_key, model, model_key, document_type, label, file_name, storage_path, mime_type, scope)
+  VALUES (v_mayer, 'BIBLIO', v_bk, 'Double', majordhome.equipment_model_key('Double'), 'autre', 'Photo ambiguë', 'd.jpg', v_mayer || '/equipment-models/manuel/bib-double.jpg', 'image/jpeg', 'modele')
+  RETURNING id INTO v_l_double;
+  UPDATE majordhome.equipments SET equipment_model_id = v_m_ref WHERE id = v_eq;
   IF public.equipment_document_classer(v_l_dep, 'notice', '{"type_lu":"notice"}'::jsonb) IS NOT TRUE
      OR public.equipment_document_classer(v_l_dep2, 'notice', '{"type_lu":"notice"}'::jsonb) IS NOT TRUE
      OR public.equipment_document_classer(v_l_autre, 'autre', '{"type_lu":"autre"}'::jsonb) IS NOT TRUE
@@ -114,6 +131,20 @@ BEGIN
   SELECT count(*), count(*) FILTER (WHERE l ->> 'modele_id' IN (v_m1::text, v_m2::text) AND l ->> 'portee' = 'modele') INTO v_n, v_journal
   FROM jsonb_array_elements(r -> 'liens') l WHERE l ->> 'document_id' = v_d_rel::text;
   IF v_n <> 2 OR v_journal <> 2 THEN RAISE EXCEPTION '(a) liens du document relevé : % (dont % vers ses deux modèles)', v_n, v_journal; END IF;
+  -- un dépôt à la main nommant un modèle du référentiel (unique) se range sous CE modèle, pas sous un modèle « texte »
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'liens') l WHERE l ->> 'document_id' = v_l_ref::text AND l ->> 'modele_id' = v_m_ref::text AND l ->> 'portee' = 'modele')
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'modeles') m WHERE m ->> 'id' = 'texte:' || v_bk || '|' || majordhome.equipment_model_key('Depot Ref')) THEN
+    RAISE EXCEPTION '(a) le dépôt à la main n''est pas rattaché au modèle du référentiel de même nom';
+  END IF;
+  SELECT m INTO v_x FROM jsonb_array_elements(r -> 'modeles') m WHERE m ->> 'id' = v_m_ref::text;
+  IF v_x IS NULL OR (v_x ->> 'installe')::boolean IS NOT TRUE OR v_x ->> 'nom' <> 'Depot Ref' THEN
+    RAISE EXCEPTION '(a) le modèle du référentiel installé, servi par un dépôt, est absent ou inexact : %', v_x;
+  END IF;
+  -- deux modèles du référentiel portent ce nom : on ne devine pas, le dépôt reste sous le modèle saisi
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'liens') l WHERE l ->> 'document_id' = v_l_double::text
+                 AND l ->> 'modele_id' = 'texte:' || v_bk || '|' || majordhome.equipment_model_key('Double')) THEN
+    RAISE EXCEPTION '(a) un nom de modèle ambigu a été rattaché à un modèle du référentiel';
+  END IF;
   SELECT m INTO v_x FROM jsonb_array_elements(r -> 'modeles') m WHERE m ->> 'id' = v_m_inst::text;
   IF v_x IS NULL OR (v_x ->> 'installe')::boolean IS NOT TRUE OR v_x ->> 'nom' <> 'Biblio Installé' OR v_x ->> 'marque' <> 'BIBLIO' THEN
     RAISE EXCEPTION '(a) le modèle installé sans document est absent ou inexact : %', v_x;

@@ -9,8 +9,9 @@ const DOC2 = { id: 'd2', org_id: 'o2', storage_path: 'o2/equipments/e/b.pdf', es
 /** Dépendances factices : chaque appel est enregistré dans `appels`, chaque fonction se surcharge. */
 function deps({ docs = [DOC], reponse = { type: 'notice', donnees_client: false, raison: 'Notice.' }, pages = ['Notice du poêle'], ...surcharges } = {}) {
   const appels = { lister: [], telecharger: [], lireTexte: [], appeler: [], classer: [], rater: [], journaliser: [] };
+  const file = [...docs]; // la base ne rend pas deux fois un document pris
   const base = {
-    lister: async () => docs,
+    lister: async (limite) => file.splice(0, limite),
     telecharger: async () => new Uint8Array([37, 80, 68, 70]),
     lireTexte: async () => pages,
     choisir: (p) => ({ pages: p, pagesALire: [] }),
@@ -149,8 +150,25 @@ test('le temps s’épuise en cours de passage : les suivants attendent', async 
   assert.deepEqual(await classerDocuments(d), { vus: 1, classes: 1, echecs: 0 });
 });
 
-test('la liste est demandée pour dix documents', async () => {
+test('un document à la fois : une edge coupée en plein traitement n’en retient qu’un', async () => {
+  const d = deps({ docs: [DOC, DOC2] });
+  assert.deepEqual(await classerDocuments(d), { vus: 2, classes: 2, echecs: 0 });
+  assert.deepEqual(d.appels.lister, [1, 1, 1]); // le troisième appel ne rend rien : fin du passage
+  // le second document n'est pris qu'après le traitement du premier
+  const d2 = deps({ docs: [DOC, DOC2], telecharger: async () => { throw new Error('edge coupée'); }, rater: async () => { throw new Error('edge coupée'); } });
+  await classerDocuments(d2);
+  assert.ok(d2.appels.lister.every((n) => n === 1));
+});
+
+test('dix documents au plus par passage', async () => {
+  const douze = Array.from({ length: 12 }, (_, i) => ({ ...DOC, id: `d${i}` }));
+  const d = deps({ docs: douze });
+  assert.deepEqual(await classerDocuments(d), { vus: 10, classes: 10, echecs: 0 });
+  assert.equal(d.appels.lister.length, 10);
+});
+
+test('aucun document à classer : un seul appel, rien de fait', async () => {
   const d = deps({ docs: [] });
   assert.deepEqual(await classerDocuments(d), { vus: 0, classes: 0, echecs: 0 });
-  assert.equal(d.appels.lister[0], 10);
+  assert.deepEqual(d.appels.lister, [1]);
 });

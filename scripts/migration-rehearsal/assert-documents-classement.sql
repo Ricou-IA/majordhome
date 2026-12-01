@@ -249,6 +249,32 @@ BEGIN
   SELECT array_agg(r.id), max(r.essais) INTO v_recu2, v_n FROM public.equipment_documents_a_classer(NULL) r;
   IF v_recu2 IS DISTINCT FROM ARRAY[v_recu[1]] OR v_n <> 1 THEN RAISE EXCEPTION '(i) un document pris depuis plus de trois minutes ne revient pas (% / essais %)', v_recu2, v_n; END IF;
 
+  -- ── (i bis) un document pris sans jamais être rendu (edge coupée en plein traitement) ne reste pas à classer ───
+  IF (SELECT classement ->> 'prises' FROM majordhome.equipment_documents WHERE id = v_recu[2]) IS DISTINCT FROM '1'
+     OR (SELECT classement ->> 'prises' FROM majordhome.equipment_documents WHERE id = v_recu[1]) IS DISTINCT FROM '2' THEN
+    RAISE EXCEPTION '(i bis) chaque prise doit être comptée';
+  END IF;
+  -- pris trois fois, bail expiré, aucune issue : rangé « autre » avant la liste, et pas rendu
+  UPDATE majordhome.equipment_documents SET classement = jsonb_build_object('prises', 3, 'pris_le', now() - interval '4 minutes') WHERE id = v_recu[2];
+  -- pris trois fois mais bail en cours (un passage le traite peut-être) : laissé tranquille
+  UPDATE majordhome.equipment_documents SET classement = jsonb_build_object('prises', 3, 'pris_le', now()) WHERE id = v_recu[3];
+  -- vieux de plus de 24 heures : jamais pris ⇒ un essai lui est donné ; déjà pris une fois sans issue ⇒ rangé « autre »
+  UPDATE majordhome.equipment_documents SET created_at = now() - interval '25 hours', classement = NULL WHERE id = v_recu[4];
+  UPDATE majordhome.equipment_documents SET created_at = now() - interval '25 hours', classement = jsonb_build_object('prises', 1, 'pris_le', now() - interval '4 minutes') WHERE id = v_recu[5];
+  SELECT array_agg(r.id) INTO v_recu2 FROM public.equipment_documents_a_classer(10) r;
+  IF v_recu2 IS DISTINCT FROM ARRAY[v_recu[4]] THEN RAISE EXCEPTION '(i bis) liste après les sorties de secours : % (attendu le seul document jamais pris)', v_recu2; END IF;
+  SELECT * INTO v_doc FROM majordhome.equipment_documents WHERE id = v_recu[2];
+  IF v_doc.document_type <> 'autre' OR v_doc.classement ->> 'raison_code' <> 'non_classe' OR v_doc.classement ->> 'dernier_code' <> 'prise_sans_issue' THEN
+    RAISE EXCEPTION '(i bis) un document pris trois fois sans issue reste % / %', v_doc.document_type, v_doc.classement;
+  END IF;
+  SELECT * INTO v_doc FROM majordhome.equipment_documents WHERE id = v_recu[5];
+  IF v_doc.document_type <> 'autre' OR v_doc.classement ->> 'dernier_code' <> 'delai_depasse' THEN
+    RAISE EXCEPTION '(i bis) un document de plus de 24 heures déjà pris sans issue reste % / %', v_doc.document_type, v_doc.classement;
+  END IF;
+  IF (SELECT document_type FROM majordhome.equipment_documents WHERE id = v_recu[3]) <> 'a_classer' THEN
+    RAISE EXCEPTION '(i bis) un document dont la prise est en cours a été rangé';
+  END IF;
+
   -- ── (j) cron ────────────────────────────────────────────────────────────────────────────────────────────────
   SELECT count(*), max(command) INTO v_n, v_txt FROM cron.job WHERE jobname = 'documents-ingestion' AND schedule = '* * * * *' AND active;
   IF v_n <> 1 OR position('ed.document_type = ''a_classer''' IN v_txt) = 0 OR position('ed.document_type <> ''a_classer''' IN v_txt) = 0

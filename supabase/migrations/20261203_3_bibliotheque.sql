@@ -66,17 +66,30 @@ BEGIN
 
   WITH lignes AS (
     -- documents de l'entreprise valables pour un modèle ou une marque, et le document partagé dont ils sont la source
-    SELECT ed.id, ed.scope, ed.brand, ed.model, ed.brand_key, ed.model_key, ed.equipment_model_id, ed.document_type,
-           ed.label, ed.file_name, ed.storage_path, ed.source, c.id AS commun_id
+    -- `modele_ref` : le modèle du référentiel que la ligne sert. Une ligne relevée le porte ; un dépôt à la main
+    -- (« Tous les <modèle> », toujours sans equipment_model_id) est rattaché au modèle de même marque et de même nom
+    -- s'il est UNIQUE — sinon la ligne du modèle resterait vide alors qu'un document le sert. Deux modèles de même
+    -- nom : on ne devine pas, le dépôt reste sous le modèle tel que saisi.
+    SELECT ed.id, ed.scope, ed.brand, ed.model, ed.brand_key, ed.model_key, ed.document_type,
+           ed.label, ed.file_name, ed.storage_path, ed.source, c.id AS commun_id,
+           COALESCE(ed.equipment_model_id, ref.id) AS modele_ref
     FROM majordhome.equipment_documents ed
     LEFT JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = ed.id
     LEFT JOIN majordhome.rag_documents c ON c.id = s.rag_document_id AND c.couche = 'commune'
+    LEFT JOIN LATERAL (
+      SELECT (array_agg(m.id))[1] AS id
+      FROM majordhome.equipment_models m
+      WHERE ed.scope = 'modele' AND ed.equipment_model_id IS NULL
+        AND ed.brand_key IS NOT NULL AND ed.model_key IS NOT NULL
+        AND m.org_id = p_org_id AND m.brand_key = ed.brand_key AND m.model_name_key = ed.model_key
+      HAVING count(*) = 1
+    ) ref ON true
     WHERE ed.org_id = p_org_id AND ed.scope IN ('modele', 'marque')
   ),
   liens AS (
     SELECT DISTINCT COALESCE(l.commun_id, l.id) AS document_id,
            CASE WHEN l.scope = 'marque' THEN NULL
-                WHEN l.equipment_model_id IS NOT NULL THEN l.equipment_model_id::text
+                WHEN l.modele_ref IS NOT NULL THEN l.modele_ref::text
                 ELSE 'texte:' || COALESCE(l.brand_key, '') || '|' || COALESCE(l.model_key, '') END AS modele_id,
            l.scope AS portee
     FROM lignes l
@@ -103,13 +116,13 @@ BEGIN
            EXISTS (SELECT 1 FROM majordhome.equipments e WHERE e.equipment_model_id = m.id) AS installe
     FROM majordhome.equipment_models m
     WHERE m.org_id = p_org_id
-      AND (EXISTS (SELECT 1 FROM lignes l WHERE l.equipment_model_id = m.id)
+      AND (EXISTS (SELECT 1 FROM lignes l WHERE l.modele_ref = m.id)
            OR EXISTS (SELECT 1 FROM majordhome.equipments e WHERE e.equipment_model_id = m.id))
     UNION ALL
-    -- modèles saisis à la main sur un dépôt (hors référentiel) : marque et modèle tels que saisis
+    -- modèles saisis à la main sur un dépôt, absents du référentiel (ou ambigus) : marque et modèle tels que saisis
     SELECT 'texte:' || COALESCE(l.brand_key, '') || '|' || COALESCE(l.model_key, ''), min(l.brand), min(l.model), false
     FROM lignes l
-    WHERE l.scope = 'modele' AND l.equipment_model_id IS NULL
+    WHERE l.scope = 'modele' AND l.modele_ref IS NULL
     GROUP BY 1
   )
   SELECT jsonb_build_object(
