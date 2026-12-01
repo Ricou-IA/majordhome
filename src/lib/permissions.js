@@ -40,6 +40,7 @@ export const RESOURCES = [
   { key: 'pv_calculator', label: 'Calculateur solaire' },
   { key: 'thermal_study', label: 'Étude thermique' },
   { key: 'assistant_pieces', label: 'Assistant pièces' },
+  { key: 'documents', label: "Documents d'appareil" },
   { key: 'maintenance', label: 'Maintenance' },
   { key: 'settings',   label: 'Paramètres' },
 ];
@@ -53,6 +54,7 @@ export const ACTIONS = [
   { key: 'delete',   label: 'Supprimer' },
   { key: 'assign',   label: 'Assigner' },
   { key: 'marges',   label: 'Voir les marges' },
+  { key: 'deposer_large', label: 'Déposer pour un modèle ou une marque' },
 ];
 
 /** Labels FR pour les rôles effectifs */

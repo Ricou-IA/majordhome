@@ -81,6 +81,13 @@ export const REGISTRY = {
     create: { sql: 'INSERT', default: d([1, 0, 0]) },
     edit:   { sql: 'UPDATE', default: d([1, 0, 0]) },
   } },
+  // Documents d'appareil. `equipment_documents` reste gouvernée par `clients` (déposer pour UN appareil, retirer) ;
+  // ce droit ne tient que la portée large (modèle, marque : le document sert tout le parc, et peut être partagé).
+  // `view` = la page Bibliothèque.
+  documents: { label: "Documents d'appareil", tables: {}, actions: {
+    view:          { sql: null, default: d([1, 1, 1]) },
+    deposer_large: { sql: null, default: d([1, 0, 0]) },
+  } },
   territoire: { label: 'Territoire', tables: {}, actions: {
     view: { sql: 'SELECT', default: d([1, 1, 1]) },
   } },

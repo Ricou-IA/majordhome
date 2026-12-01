@@ -43,3 +43,11 @@ test('ressource articles : responsable édite, commercial non, tout le monde voi
   assert.equal(resolvePermission(new Map(), 'commercial', 'articles', 'edit'), false);
   assert.equal(resolvePermission(new Map(), 'technicien', 'articles', 'view'), true);
 });
+
+test('documents : la bibliothèque à tous, le dépôt large au responsable seul', () => {
+  for (const r of ['team_leader', 'commercial', 'technicien']) assert.equal(appDefault(r, 'documents', 'view'), true);
+  assert.equal(appDefault('team_leader', 'documents', 'deposer_large'), true);
+  assert.equal(appDefault('commercial', 'documents', 'deposer_large'), false);
+  assert.equal(appDefault('technicien', 'documents', 'deposer_large'), false);
+  assert.equal(resolvePermission({ 'technicien:documents:deposer_large': true }, 'technicien', 'documents', 'deposer_large'), true);
+});
