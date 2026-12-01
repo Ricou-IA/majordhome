@@ -4,6 +4,7 @@
 // Spec : docs/superpowers/specs/2026-11-29-outil-documents-rag-design.md § 5.4 et § 6.
 // verify_jwt = false ; secret partagé. Actions (corps JSON `{ action }`) :
 //   - traiter (MDH_CRON_SECRET, cron chaque minute) : purge les copies retirées, rattrape les documents sans source,
+//     CLASSE les documents déposés à la main (type posé par le modèle d'après le début du texte, cf. classement.js),
 //     puis prend les documents de la couche commune de priorité ≥ 1, un par un, et fait pour chacun : copie dans
 //     l'espace commun → texte (préparation partagée avec ia-notice) → passages (découpage fixe) → vecteurs → prêt.
 //     Aucune étape n'est commencée après BUDGET_MS : le document est rendu à la file, son progrès gardé.
@@ -16,7 +17,8 @@
 
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { requireSharedSecret, jsonResponse, getAdminClient, sanitizeError } from "../_shared/auth.ts";
-import { detailsAppel } from "../_shared/ia.ts";
+import { appelerClaude, detailsAppel } from "../_shared/ia.ts";
+import type { ResultatClaude } from "../_shared/ia.ts";
 import { lirePdfTexte } from "../_shared/ia.ts";
 import { choisirMethode } from "../_shared/ia/lisibilite.js";
 import { preparerUnLot } from "../_shared/ia/preparationDocument.ts";
@@ -26,6 +28,8 @@ import { COUCHES_TRAITEES, cheminCopieCommune, enLots, estimationDuDocument, eta
 import { extraireTermes, requeteMots } from "../_shared/documents/motsCles.js";
 import { DECOUPAGE, MODELE_VECTEURS_ACTIF } from "../_shared/documents/reglages.js";
 import { ErreurVecteurs, vectoriser } from "../_shared/documents/vecteurs.ts";
+import { CLASSEMENT, OUTIL_CLASSEMENT, SYSTEME_CLASSEMENT, blocsClassement } from "../_shared/documents/classement.js";
+import { classerDocuments } from "./classement.js";
 
 /** Aucune étape sans modèle n'est commencée au-delà (l'edge est coupée à 150 s). */
 const BUDGET_MS = 90_000;
@@ -35,6 +39,13 @@ const BUDGET_MS = 90_000;
  * 15 + 120 = 135 s : il reste de quoi écrire le lot et le journaliser même quand l'appel va au bout de son délai.
  */
 const BUDGET_LECTURE_MS = 15_000;
+/**
+ * Aucun classement n'est commencé au-delà. Même raison que BUDGET_LECTURE_MS : un appel au modèle peut durer 120 s
+ * et l'edge est coupée à 150 s (20 + 120 = 140 s). Un classement dure d'ordinaire une à trois secondes.
+ */
+const BUDGET_CLASSEMENT_MS = 20_000;
+/** Compartiment des fichiers déposés par les entreprises (documents d'appareil). */
+const BUCKET_DEPOTS = "product-documents";
 /** Documents vus par passage, au plus (mémoire : chaque PDF est chargé en entier). */
 const DOCUMENTS_PAR_PASSAGE = 10;
 const BUCKET_COMMUN = "documents-communs";
@@ -244,6 +255,60 @@ async function traiterDocument(
   }
 }
 
+/**
+ * Étape de classement : branche les accès réels (RPC du serveur, stockage, modèle) sur `classerDocuments`. Le modèle ne
+ * reçoit que le début du texte du PDF. La plateforme paie : chaque appel est journalisé à 0 crédit au nom de
+ * l'entreprise qui a déposé le document. Ne lève jamais.
+ */
+async function classerLesDepots(
+  admin: SupabaseClient, tempsRestant: () => number,
+): Promise<{ vus: number; classes: number; echecs: number } | { erreur: string }> {
+  try {
+    return await classerDocuments({
+      lister: async (limite: number) => {
+        const { data, error } = await admin.rpc("equipment_documents_a_classer", { p_limite: limite });
+        if (error) throw error;
+        return (Array.isArray(data) ? data : []) as Array<{ id: string; org_id: string; storage_path: string; essais: number }>;
+      },
+      telecharger: async (chemin: string) => {
+        try { return await telecharger(admin, BUCKET_DEPOTS, chemin); } catch (e) {
+          if (stockageIntrouvable(e)) throw Object.assign(new Error("fichier introuvable"), { introuvable: true });
+          throw e; // `tropLourd` posé par telecharger, sinon panne du stockage
+        }
+      },
+      lireTexte: (octets: Uint8Array) => lirePdfTexte(octets),
+      choisir: (pages: string[]) => {
+        const choix = choisirMethode(pages);
+        return { pages: choix.pages as string[], pagesALire: choix.pagesALire as number[] };
+      },
+      appeler: (extrait: string) => appelerClaude({
+        modele: CLASSEMENT.modele, system: SYSTEME_CLASSEMENT, blocs: blocsClassement(extrait),
+        outil: OUTIL_CLASSEMENT, maxTokens: CLASSEMENT.max_tokens,
+      }),
+      classer: async (id: string, type: string, trace: Record<string, unknown>) => {
+        const { data, error } = await admin.rpc("equipment_document_classer", { p_id: id, p_type: type, p_classement: trace });
+        if (error) throw error;
+        return data === true;
+      },
+      rater: async (id: string, code: string) => {
+        const { data, error } = await admin.rpc("equipment_document_classement_rate", { p_id: id, p_code: code });
+        if (error) throw error;
+        return data;
+      },
+      journaliser: async (orgId: string, resultat: unknown) => {
+        const r = resultat as ResultatClaude;
+        const details = detailsAppel(CLASSEMENT.modele, r.usage, r.dureeMs, r.ok ? null : "ia_indisponible");
+        const { error } = await admin.rpc("ia_usage_journaliser", { p_org_id: orgId, p_user_id: null, p_usage: "classement_document", p_details: details });
+        if (error) console.error(`[documents-ingestion] journal de classement impossible (code ${error.code ?? "inconnu"})`);
+      },
+      tempsRestant,
+    });
+  } catch (e) {
+    console.error(`[documents-ingestion] classement : ${sanitizeError(e, "erreur inattendue")}`);
+    return { erreur: codeDe(e) ?? "inattendue" };
+  }
+}
+
 async function actionTraiter(admin: SupabaseClient) {
   const debut = Date.now();
   const tempsRestant = () => BUDGET_MS - (Date.now() - debut);
@@ -266,6 +331,11 @@ async function actionTraiter(admin: SupabaseClient) {
   // Documents d'appareil sans ligne de source (déclencheur en échec).
   const { data: rattrapes, error: errRattrapage } = await admin.rpc("rag_rattraper_sources", { p_limite: 200 });
   if (errRattrapage) console.error(`[documents-ingestion] rattrapage impossible (code ${errRattrapage.code ?? "inconnu"})`);
+
+  // Documents déposés à classer : avant l'ingestion (un document classé « de produit » entre dans la file par le
+  // déclencheur de changement de type, et sera pris dans ce même passage s'il reste du temps). Une panne de l'étape
+  // entière est notée et n'empêche jamais l'ingestion.
+  const classement = await classerLesDepots(admin, () => BUDGET_CLASSEMENT_MS - (Date.now() - debut));
 
   while (tempsRestant() > 0) {
     const { data, error } = await admin.rpc("rag_document_prendre", { p_couches: COUCHES_TRAITEES, p_limite: 1 });
@@ -293,10 +363,10 @@ async function actionTraiter(admin: SupabaseClient) {
   const traites = detail.filter((d) => d.issue === "pret").length;
   const { error: errJournal } = await admin.rpc("rag_ingestion_noter", {
     p_debut: new Date(debut).toISOString(), p_traites: traites, p_erreurs: erreurs,
-    p_detail: { documents: detail, purges: chemins.length, rattrapes: rattrapes ?? 0, duree_ms: Date.now() - debut },
+    p_detail: { documents: detail, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, duree_ms: Date.now() - debut },
   });
   if (errJournal) console.error(`[documents-ingestion] journal du passage impossible (code ${errJournal.code ?? "inconnu"})`);
-  return { traites, erreurs, vus: detail.length, purges: chemins.length, rattrapes: rattrapes ?? 0 };
+  return { traites, erreurs, vus: detail.length, purges: chemins.length, rattrapes: rattrapes ?? 0, classement };
 }
 
 async function actionMesurer(admin: SupabaseClient) {
