@@ -127,6 +127,8 @@ const constat = ` ; annulation constatée (${controles.length} objet(s) absents)
 // Réussite = le message EXACT de la dernière ligne du fichier d'assertions, pas le seul mot ESSAI_OK.
 if (message.includes(signal)) {
   console.log(`Essai réussi et annulé (${duree} s) : ${signal}${constat}`);
+  // Le détail de l'exception finale (USING DETAIL : mesures de l'essai) suit le signal dans le message de l'API.
+  if (message.length > signal.length + 40) console.log(message.slice(0, 2000));
   process.exit(0);
 }
 console.error(`Essai en ÉCHEC (${duree} s)${constat} :\n${message.slice(0, 2000)}`);
