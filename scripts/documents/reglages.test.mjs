@@ -10,9 +10,13 @@ test('réglages du cadrage (valeurs d’Arpet pour la recherche)', () => {
   assert.deepEqual([...COUCHES], ['commune', 'entreprise', 'dossier', 'personnel']);
 });
 
-test('coucheDuDocument : la nature du document décide, pas qui l’envoie', () => {
+test('coucheDuDocument : « ce client seulement » l’emporte, sinon la nature du document décide', () => {
   assert.deepEqual([...TYPES_MUTUALISES], ['notice', 'fiche_technique', 'procedure', 'vue_eclatee']);
-  for (const t of TYPES_MUTUALISES) for (const s of ['appareil', 'modele', 'marque']) assert.equal(coucheDuDocument(t, s), 'commune');
+  for (const t of TYPES_MUTUALISES) for (const s of ['modele', 'marque']) assert.equal(coucheDuDocument(t, s), 'commune');
+  // recette 2026-12-01, R403 : un document déposé pour UN appareil ne rejoint jamais la couche commune, quel que soit son type
+  for (const t of [...TYPES_MUTUALISES, 'autre', 'inconnu', null]) assert.equal(coucheDuDocument(t, 'appareil'), 'dossier');
+  // portée absente (ancienne ligne) = « modèle », l'ancien comportement
+  assert.equal(coucheDuDocument('notice', undefined), 'commune');
   assert.equal(coucheDuDocument('autre', 'appareil'), 'dossier');
   assert.equal(coucheDuDocument('autre', 'modele'), 'entreprise');
   assert.equal(coucheDuDocument('autre', 'marque'), 'entreprise');
@@ -20,10 +24,11 @@ test('coucheDuDocument : la nature du document décide, pas qui l’envoie', () 
   assert.equal(coucheDuDocument(null, null), 'entreprise');
 });
 
-test('mentionPartage : dite au dépôt pour un type mutualisé seulement', () => {
-  for (const t of TYPES_MUTUALISES) assert.equal(mentionPartage(t), MENTION_PARTAGE);
-  assert.equal(mentionPartage('autre'), null);
-  assert.equal(mentionPartage(undefined), null);
+test('mentionPartage : dite seulement quand le contenu part en couche commune', () => {
+  for (const t of TYPES_MUTUALISES) for (const s of ['modele', 'marque']) assert.equal(mentionPartage(t, s), MENTION_PARTAGE);
+  for (const t of [...TYPES_MUTUALISES, 'autre']) assert.equal(mentionPartage(t, 'appareil'), null);
+  assert.equal(mentionPartage('autre', 'modele'), null);
+  assert.equal(mentionPartage(undefined, 'marque'), null);
   assert.match(MENTION_PARTAGE, /toutes les entreprises/);
-  assert.match(MENTION_PARTAGE, /« Autre »/);
+  assert.match(MENTION_PARTAGE, /« Cet appareil »/);
 });

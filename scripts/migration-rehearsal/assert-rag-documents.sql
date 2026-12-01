@@ -1,6 +1,8 @@
 -- assert-rag-documents.sql — vérifie 20261201_1_rag_documents.sql.
 -- Mise en file par déclencheur (couche par nature du document, empreinte, dédoublonnage, priorité), retrait, accès
 -- par couche sous un autre membre, RPC de l'ingestion (bail, générations, échecs), droits. Fixtures supprimées.
+-- FIGÉ sur 20261201_1 : (b) « une notice déposée pour un appareil va en couche commune » n'est plus vrai après
+-- 20261202_1 (portée « appareil » → dossier, assert-rag-portee-appareil.sql). Ne pas rejouer ce fichier après elle.
 DO $$
 DECLARE
   v_mayer uuid := '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';

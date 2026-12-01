@@ -51,6 +51,7 @@ type Equipement = { id: string; project_id: string | null; equipment_model_id: s
 type DocVue = {
   id: string; document_type: string; label: string | null; file_name: string | null; storage_path: string;
   mime_type: string | null; from_site: boolean | null; created_at: string | null; file_size: number | null;
+  scope: string | null;
 };
 type PageTexte = { page: number; texte: string };
 type LigneTexte = {
@@ -106,7 +107,7 @@ Deno.serve(async (req) => {
 
   const chargerDocuments = async (equipmentId: string): Promise<DocVue[]> => {
     const { data, error } = await admin.from("majordhome_equipment_model_documents")
-      .select("id, document_type, label, file_name, storage_path, mime_type, from_site, created_at, file_size")
+      .select("id, document_type, label, file_name, storage_path, mime_type, from_site, created_at, file_size, scope")
       .eq("equipment_id", equipmentId).eq("org_id", orgId);
     if (error) throw error;
     return documentsUtilisables((data ?? []) as DocVue[]);
@@ -128,9 +129,10 @@ Deno.serve(async (req) => {
       return { identite: null, raison: stockageIntrouvable(error) ? "introuvable" : "stockage" };
     }
     if (typeof info.size === "number" && info.size > OCTETS_MAX) return { identite: null, raison: "trop_lourd" };
-    // Un document de produit (notice, fiche technique, procédure, vue éclatée) déposé à la main est mutualisé : même
-    // clé commune que la file du RAG, qui range son texte sous elle.
-    const commune = empreinteCommuneDepot(d.document_type, info);
+    // Un document de produit (notice, fiche technique, procédure, vue éclatée) déposé à la main pour le modèle ou la
+    // marque est mutualisé : même clé commune que la file du RAG, qui range son texte sous elle. Déposé pour UN
+    // appareil (« ce client seulement »), son texte reste à l'entreprise.
+    const commune = empreinteCommuneDepot(d.document_type, info, d.scope);
     if (commune) return { identite: { empreinte: commune, portee: "commun" }, raison: null };
     const empreinte = empreinteManuelle(info);
     if (!empreinte) {
@@ -277,7 +279,7 @@ Deno.serve(async (req) => {
         return ok({ palier, solde, estimation, reserve: null, documents: [], peutDemander: false, raison: "sans_modele" });
       }
       const parDoc = await documentsEtTextes(eq.id);
-      const documents = parDoc.map((x) => ({ id: x.doc.id, titre: titreDe(x.doc), type: x.doc.document_type, statut: x.statut }));
+      const documents = parDoc.map((x) => ({ id: x.doc.id, titre: titreDe(x.doc), type: x.doc.document_type, scope: x.doc.scope, statut: x.statut }));
       const global = etatPreparation(documents);
       let raison: string | null = null;
       // Réserve = ce que demander réservera pour ces documents (demande de longueur maximale), pas l'estimation affichée.

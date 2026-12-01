@@ -108,8 +108,8 @@ export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isS
                 </button>
               ))}
             </div>
-            {mentionPartage(documentType) && (
-              <p className="mt-1.5 text-xs text-secondary-600" role="note">{mentionPartage(documentType)}</p>
+            {mentionPartage(documentType, scope) && (
+              <p className="mt-1.5 text-xs text-secondary-600" role="note">{mentionPartage(documentType, scope)}</p>
             )}
           </div>
           <div>

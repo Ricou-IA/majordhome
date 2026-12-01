@@ -26,24 +26,28 @@ export const RECHERCHE = Object.freeze({
 });
 
 /**
- * Couche d'un document d'appareil : sa NATURE décide, pas qui l'envoie (Eric, 2026-11-29). Un type mutualisé va en
- * couche commune quelle que soit la portée ; le reste va au dossier du client (portée « appareil ») ou à l'entreprise.
+ * Couche d'un document d'appareil. « Ce client seulement » l'emporte (Eric, 2026-12-01, recette R403) : un document
+ * déposé pour UN appareil va au dossier du client, quel que soit son type — l'écran lui dit « visible seulement sur
+ * cet appareil », son contenu ne part donc jamais chez les autres entreprises. Pour un document du modèle ou de la
+ * marque, sa NATURE décide (Eric, 2026-11-29) : un type mutualisé va en couche commune, le reste à l'entreprise.
+ * Même règle en base : majordhome.rag_enfiler_equipment_document (migration 20261202_1).
  * @param {string|null|undefined} documentType `equipment_documents.document_type`
- * @param {string|null|undefined} scope `equipment_documents.scope`
+ * @param {string|null|undefined} scope `equipment_documents.scope` (absente = « modèle », l'ancien comportement)
  * @returns {'commune'|'entreprise'|'dossier'}
  */
 export function coucheDuDocument(documentType, scope) {
-  if (TYPES_MUTUALISES.includes(documentType)) return 'commune';
-  return scope === 'appareil' ? 'dossier' : 'entreprise';
+  if (scope === 'appareil') return 'dossier';
+  return TYPES_MUTUALISES.includes(documentType) ? 'commune' : 'entreprise';
 }
 
-/** Mention affichée au dépôt d'un document de type mutualisé : son contenu rejoint la couche commune. */
-export const MENTION_PARTAGE = 'Document de produit : son contenu sera consultable par toutes les entreprises. Pour un document propre à ce client, choisissez « Autre ».';
+/** Mention affichée au dépôt d'un document dont le contenu rejoint la couche commune. */
+export const MENTION_PARTAGE = 'Document de produit : son contenu sera consultable par toutes les entreprises. Pour un document propre à ce client, choisissez « Cet appareil ».';
 
 /**
  * @param {string|null|undefined} documentType
- * @returns {string|null} la mention de partage, ou null pour un type qui reste dans l'entreprise
+ * @param {string|null|undefined} scope portée choisie au dépôt
+ * @returns {string|null} la mention de partage, ou null quand le contenu reste dans l'entreprise
  */
-export function mentionPartage(documentType) {
-  return TYPES_MUTUALISES.includes(documentType) ? MENTION_PARTAGE : null;
+export function mentionPartage(documentType, scope) {
+  return coucheDuDocument(documentType, scope) === 'commune' ? MENTION_PARTAGE : null;
 }

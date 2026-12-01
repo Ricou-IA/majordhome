@@ -357,6 +357,10 @@ test('empreinteCommuneDepot : même clé que la mise en file du RAG (md5 + etag 
   assert.equal(empreinteCommuneDepot('autre', { etag: 'abc' }), null);
   assert.equal(empreinteCommuneDepot('notice', { size: 12, lastModified: '2026-11-28T10:00:00Z' }), null);
   assert.equal(empreinteCommuneDepot('notice', null), null);
+  // R403 : déposé pour UN appareil, le texte reste à l'entreprise, quel que soit le type
+  for (const t of ['notice', 'fiche_technique', 'procedure', 'vue_eclatee']) assert.equal(empreinteCommuneDepot(t, { etag: 'abc' }, 'appareil'), null);
+  assert.equal(empreinteCommuneDepot('notice', { etag: 'abc' }, 'modele'), 'md5:abc');
+  assert.equal(empreinteCommuneDepot('notice', { etag: 'abc' }, 'marque'), 'md5:abc');
 });
 
 test('modePreparation : automatique seulement si la file a bien pris les documents', () => {
@@ -365,5 +369,8 @@ test('modePreparation : automatique seulement si la file a bien pris les documen
   assert.equal(modePreparation({ fileDisponible: false, documents: [{ type: 'notice', statut: 'a_preparer' }] }), 'manuelle');
   // un document « autre » à préparer n'est pas traité par la file : le bouton reste
   assert.equal(modePreparation({ fileDisponible: true, documents: [{ type: 'autre', statut: 'a_preparer' }] }), 'manuelle');
+  // R403 : une notice déposée pour UN appareil n'est pas en couche commune, la file ne la traite pas
+  assert.equal(modePreparation({ fileDisponible: true, documents: [{ type: 'notice', scope: 'appareil', statut: 'a_preparer' }] }), 'manuelle');
+  assert.equal(modePreparation({ fileDisponible: true, documents: [{ type: 'notice', scope: 'modele', statut: 'a_preparer' }] }), 'automatique');
   assert.equal(modePreparation({ fileDisponible: true, documents: [{ type: 'autre', statut: 'pret' }, { type: 'notice', statut: 'en_cours' }] }), 'automatique');
 });
