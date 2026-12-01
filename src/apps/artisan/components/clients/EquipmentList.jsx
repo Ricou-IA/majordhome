@@ -206,8 +206,10 @@ const EquipmentCard = ({
   canUploadDocument = false,
   canDeleteDocument = false,
   canDeposerLarge = false,
+  estAdminDocuments = false,
   onUploadDocument,
   onDeleteDocument,
+  onChangerTypeDocument,
   onPartsToQuote,
   onPartsToSav,
   partsSelectionVersion = 0,
@@ -388,8 +390,10 @@ const EquipmentCard = ({
           canUpload={canUploadDocument}
           canDelete={canDeleteDocument}
           canDeposerLarge={canDeposerLarge}
+          estAdmin={estAdminDocuments}
           onUpload={onUploadDocument}
           onDelete={onDeleteDocument}
+          onChangerType={onChangerTypeDocument}
         />
 
         {/* Pièces détachées du modèle fabricant (vue éclatée + nomenclature), ou choix du modèle */}
@@ -527,8 +531,10 @@ export function EquipmentList({
   canUploadDocument = false,
   canDeleteDocument = false,
   canDeposerLarge = false,
+  estAdminDocuments = false,
   onUploadDocument,
   onDeleteDocument,
+  onChangerTypeDocument,
   onPartsToQuote,
   onPartsToSav,
   partsSelectionVersions = {},
@@ -619,8 +625,10 @@ export function EquipmentList({
           canUploadDocument={!readOnly && canUploadDocument}
           canDeleteDocument={!readOnly && canDeleteDocument}
           canDeposerLarge={!readOnly && canDeposerLarge}
+          estAdminDocuments={!readOnly && estAdminDocuments}
           onUploadDocument={readOnly ? undefined : onUploadDocument}
           onDeleteDocument={readOnly ? undefined : onDeleteDocument}
+          onChangerTypeDocument={readOnly ? undefined : onChangerTypeDocument}
           onPartsToQuote={readOnly ? undefined : onPartsToQuote}
           onPartsToSav={readOnly ? undefined : onPartsToSav}
           partsSelectionVersion={partsSelectionVersions[equipment.id] || 0}

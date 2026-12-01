@@ -13,6 +13,7 @@ import { useAuth } from '@contexts/AuthContext';
 import { equipmentDocumentsService } from '@services/equipmentDocuments.service';
 import { unwrapResult } from '@/lib/serviceHelpers';
 import { equipmentDocumentKeys } from '@hooks/cacheKeys';
+import { documentsAClasser } from '@/lib/catalogue/documentsAppareil';
 
 export { equipmentDocumentKeys } from '@hooks/cacheKeys';
 
@@ -32,12 +33,14 @@ export function useEquipmentModelDocuments(equipmentIds = []) {
     },
     enabled: !!orgId && ids.length > 0,
     staleTime: 2 * 60 * 1000,
+    // un document attend son classement (posé par le serveur en tâche de fond) : la liste se relit seule
+    refetchInterval: (query) => (documentsAClasser(query.state.data) ? 20_000 : false),
   });
 
   return { documentsByEquipmentId: data || {}, isLoading, error };
 }
 
-/** `{ upload, remove, isUploading, isRemoving }` — invalident la famille entière (un document est partagé). */
+/** `{ upload, remove, changerType, … }` — invalident la famille entière (un document est partagé). */
 export function useEquipmentDocumentMutations() {
   const { organization, user } = useAuth();
   const orgId = organization?.id;
@@ -45,8 +48,8 @@ export function useEquipmentDocumentMutations() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: equipmentDocumentKeys.all(orgId) });
 
   const uploadMutation = useMutation({
-    mutationFn: ({ equipment, file, documentType, label, scope }) =>
-      unwrapResult(equipmentDocumentsService.upload({ orgId, equipment, file, documentType, label, scope, userId: user?.id || null })),
+    mutationFn: ({ equipment, file, label, scope }) =>
+      unwrapResult(equipmentDocumentsService.upload({ orgId, equipment, file, label, scope, userId: user?.id || null })),
     onSuccess: invalidate,
   });
 
@@ -55,7 +58,13 @@ export function useEquipmentDocumentMutations() {
     onSuccess: invalidate,
   });
 
+  const changerTypeMutation = useMutation({
+    mutationFn: ({ doc, type }) => unwrapResult(equipmentDocumentsService.changerType(orgId, doc, type)),
+    onSuccess: invalidate,
+  });
+
   return {
+    changerType: (doc, type) => changerTypeMutation.mutateAsync({ doc, type }),
     upload: uploadMutation.mutateAsync,
     isUploading: uploadMutation.isPending,
     remove: removeMutation.mutateAsync,

@@ -28,11 +28,15 @@
 import { supabase } from '@/lib/supabaseClient';
 import { withErrorHandling } from '@/lib/serviceHelpers';
 import { storageService } from '@services/storage.service';
-import { PORTEES_DOCUMENT } from '@/lib/catalogue/documentsAppareil';
+import { PORTEES_DOCUMENT, typeAuDepot } from '@/lib/catalogue/documentsAppareil';
+import { TYPES_DOCUMENT } from '@/lib/documents/classement';
 
 const EQUIPMENT_DOCUMENT_BUCKET = 'product-documents';
 
-/** Types de document (valeurs du CHECK en base) — libellés affichés. */
+/**
+ * Types de document — libellés affichés. Le déposant ne choisit plus : un PDF naît « à classer » (`a_classer`, posé par
+ * la base), l'IA écrit ensuite l'un de ces cinq types ; l'administrateur peut le corriger (`changerType`).
+ */
 export const EQUIPMENT_DOCUMENT_TYPES = [
   { value: 'notice', label: 'Notice technique' },
   { value: 'vue_eclatee', label: 'Vue éclatée' },
@@ -100,8 +104,9 @@ export const equipmentDocumentsService = {
    *   - `marque`   : exige une marque utile (`equipment_document_brand_required`), aucun modèle envoyé.
    * Marque + modèle tels que saisis sur la fiche ; la base en dérive la clé partagée. Fichier téléversé d'abord ;
    * si la ligne est refusée, le fichier est retiré.
+   * Le type n'est pas choisi : `typeAuDepot` (PDF = à classer, sinon autre), et la base impose la même règle.
    */
-  async upload({ orgId, equipment, file, documentType = 'notice', label = null, userId = null, scope = 'appareil' }) {
+  async upload({ orgId, equipment, file, label = null, userId = null, scope = 'appareil' }) {
     return withErrorHandling(async () => {
       if (!orgId || !file) throw new Error('[equipmentDocumentsService] orgId et file requis');
       if (!PORTEES_DOCUMENT.includes(scope)) throw new Error(`[equipmentDocumentsService] portée inconnue : ${scope}`);
@@ -121,7 +126,7 @@ export const equipmentDocumentsService = {
           equipment_id: scope === 'appareil' ? equipment.id : null,
           brand: trimOrNull(equipment?.brand),
           model: scope === 'marque' ? null : trimOrNull(equipment?.model),
-          document_type: documentType,
+          document_type: typeAuDepot(file),
           label: label?.trim() || null,
           file_name: file.name,
           storage_path: storagePath,
@@ -137,6 +142,26 @@ export const equipmentDocumentsService = {
       }
       return data;
     }, 'equipmentDocuments.upload');
+  },
+
+  /**
+   * Change le type d'un document déposé par l'entreprise (correction de l'administrateur). La base tient les
+   * règles : droit de modifier, partage bloqué (`partage_bloque`), type réservé. 0 ligne = refus bruyant.
+   */
+  async changerType(orgId, doc, type) {
+    return withErrorHandling(async () => {
+      if (!orgId || !doc?.id) throw new Error('[equipmentDocumentsService] orgId et doc requis');
+      if (!TYPES_DOCUMENT.includes(type)) throw new Error('equipment_document_type_refused');
+      const { data, error } = await supabase
+        .from('majordhome_equipment_documents')
+        .update({ document_type: type })
+        .eq('id', doc.id)
+        .eq('org_id', orgId)
+        .select('id');
+      if (error) throw error;
+      if (!data?.length) throw new Error('equipment_document_type_refused');
+      return true;
+    }, 'equipmentDocuments.changerType');
   },
 
   /** URL signée (1 h) pour ouvrir un document. */

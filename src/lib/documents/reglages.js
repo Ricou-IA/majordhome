@@ -51,3 +51,15 @@ export const MENTION_PARTAGE = 'Document de produit : son contenu sera consultab
 export function mentionPartage(documentType, scope) {
   return coucheDuDocument(documentType, scope) === 'commune' ? MENTION_PARTAGE : null;
 }
+
+/** Mention affichée au dépôt pour un modèle ou une marque : le type n'est pas encore connu (l'IA le posera). */
+export const MENTION_PARTAGE_AU_DEPOT = 'S\'il s\'agit d\'un document de produit, son contenu sera consultable par toutes les entreprises.';
+
+/**
+ * Au dépôt, le déposant ne choisit plus de type : la mention ne dépend que de la portée.
+ * @param {string|null|undefined} scope portée choisie au dépôt
+ * @returns {string|null} la mention, ou null pour « cet appareil » (le contenu reste au dossier du client)
+ */
+export function mentionPartageAuDepot(scope) {
+  return scope === 'modele' || scope === 'marque' ? MENTION_PARTAGE_AU_DEPOT : null;
+}

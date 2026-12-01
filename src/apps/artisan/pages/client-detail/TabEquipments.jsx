@@ -87,7 +87,7 @@ export const TabEquipments = ({ clientId, client = null, prefillDraft = null, on
   // Dépôt = droit clients.edit (le technicien peut) ; retrait = org_admin seul (comme toute suppression).
   const equipmentIds = useMemo(() => equipments.map((e) => e.id), [equipments]);
   const { documentsByEquipmentId: modelDocumentsMap } = useEquipmentModelDocuments(equipmentIds);
-  const { upload: uploadModelDocument, remove: removeModelDocument } = useEquipmentDocumentMutations();
+  const { upload: uploadModelDocument, remove: removeModelDocument, changerType: changerTypeDocument } = useEquipmentDocumentMutations();
   const handleUploadDocument = (equipment, payload) => uploadModelDocument({ equipment, ...payload });
 
   const invalidateAll = () => {
@@ -351,6 +351,8 @@ export const TabEquipments = ({ clientId, client = null, prefillDraft = null, on
         canUploadDocument={can('clients', 'edit')}
         canDeleteDocument={effectiveRole === 'org_admin'}
         canDeposerLarge={can('documents', 'deposer_large')}
+        estAdminDocuments={effectiveRole === 'org_admin'}
+        onChangerTypeDocument={changerTypeDocument}
         onUploadDocument={handleUploadDocument}
         onDeleteDocument={removeModelDocument}
         onPartsToQuote={peutDevisSav ? handlePartsToQuote : undefined}

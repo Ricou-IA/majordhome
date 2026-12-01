@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { natureDocument, ongletsAtelier, ongletActif, vuesDeclarees, PART_DOCUMENT, bornerPartDocument,
   MAX_PIXELS_CANVAS, echelleRendu, texteDePagePdf, normaliserRecherchePdf,
   PORTEES_DOCUMENT, porteesProposees, porteeDocument, rangerEnTiroirs, peutRetirerDocument, messageRetraitDocument,
-  titreTiroir, typeParDefautPourFichier, destinatairesPortee, messageDepotDocument, messageErreurDepotDocument } from '../../src/lib/catalogue/documentsAppareil.js';
+  titreTiroir, typeAuDepot, peutChangerType, messageErreurChangementType, documentsAClasser,
+  destinatairesPortee, messageDepotDocument, messageErreurDepotDocument } from '../../src/lib/catalogue/documentsAppareil.js';
 
 test('natureDocument', () => {
   assert.equal(natureDocument({ mime_type: 'application/pdf' }), 'pdf');
@@ -166,13 +167,36 @@ test('titreTiroir : modèle tel que saisi, marque en majuscules, mot seul sans n
   assert.equal(titreTiroir('modele', { marque: 'Invicta', modele: 'À renseigner', aMarque: true, aModele: false }), 'Modèle');
   assert.equal(titreTiroir('marque', { marque: 'Inconnu', aMarque: false }), 'Marque');
 });
-test('typeParDefautPourFichier : image → Autre, sauf type déjà choisi', () => {
-  assert.equal(typeParDefautPourFichier({ fichier: { type: 'image/jpeg', name: 'photo.jpg' } }), 'autre');
-  assert.equal(typeParDefautPourFichier({ fichier: { type: '', name: 'IMG_001.PNG' } }), 'autre');
-  assert.equal(typeParDefautPourFichier({ fichier: { type: 'image/jpeg', name: 'photo.jpg' }, typeChoisi: true }), null);
-  assert.equal(typeParDefautPourFichier({ fichier: { type: 'application/pdf', name: 'notice.pdf' } }), null);
-  assert.equal(typeParDefautPourFichier({ fichier: null }), null);
-  assert.equal(typeParDefautPourFichier(), null);
+test('type au dépôt : un PDF est à classer, une image est « autre »', () => {
+  assert.equal(typeAuDepot({ type: 'application/pdf', name: 'a.pdf' }), 'a_classer');
+  assert.equal(typeAuDepot({ type: '', name: 'NOTICE.PDF' }), 'a_classer');
+  assert.equal(typeAuDepot({ type: 'image/jpeg', name: 'plaque.jpg' }), 'autre');
+  assert.equal(typeAuDepot({ type: '', name: 'sans-extension' }), 'autre');
+  assert.equal(typeAuDepot(null), 'autre');
+});
+test('changer le type : l’administrateur, jamais sur un document du fabricant', () => {
+  assert.equal(peutChangerType({ id: '1', scope: 'modele' }, { estAdmin: true }), true);
+  assert.equal(peutChangerType({ id: '1', scope: 'appareil' }, { estAdmin: true }), true);
+  assert.equal(peutChangerType({ id: '1', scope: 'modele' }, { estAdmin: false }), false);
+  assert.equal(peutChangerType({ id: '1', scope: 'modele' }, {}), false);
+  assert.equal(peutChangerType({ id: '1', from_site: true }, { estAdmin: true }), false);
+  assert.equal(peutChangerType({ id: '1', equipment_model_id: 'm' }, { estAdmin: true }), false);
+  // ligne fournisseur (product_documents) : pas de portée, pas un document d'appareil
+  assert.equal(peutChangerType({ id: '1' }, { estAdmin: true }), false);
+  assert.equal(peutChangerType(null, { estAdmin: true }), false);
+});
+test('erreurs du changement de type', () => {
+  assert.equal(messageErreurChangementType({ message: 'partage_bloque' }), 'Ce document contient des données de client : il ne peut pas être partagé');
+  assert.equal(messageErreurChangementType({ message: 'equipment_document_type_refused' }), 'Vous ne pouvez pas changer le type de ce document');
+  assert.equal(messageErreurChangementType({ message: 'type_reserve' }), 'Vous ne pouvez pas changer le type de ce document');
+  assert.equal(messageErreurChangementType({}), "Le type n'a pas pu être changé");
+  assert.equal(messageErreurChangementType(null), "Le type n'a pas pu être changé");
+});
+test('un document à classer demande de relire la liste', () => {
+  assert.equal(documentsAClasser({ e1: [{ document_type: 'notice' }], e2: [{ document_type: 'a_classer' }] }), true);
+  assert.equal(documentsAClasser({ e1: [{ document_type: 'notice' }] }), false);
+  assert.equal(documentsAClasser({ e1: null }), false);
+  assert.equal(documentsAClasser(undefined), false);
 });
 test('destinatairesPortee : dit à qui le document s’applique', () => {
   assert.equal(destinatairesPortee('appareil', { marque: 'Invicta', modele: 'Lp9' }), 'Visible seulement sur cet appareil, chez ce client.');

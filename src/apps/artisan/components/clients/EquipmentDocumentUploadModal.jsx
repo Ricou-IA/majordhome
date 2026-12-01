@@ -1,20 +1,20 @@
 /**
  * EquipmentDocumentUploadModal.jsx — Fenêtre « Déposer un document » d'une carte équipement
  * ============================================================================
- * Fichier + portée (à qui le document s'applique : cet appareil, tous les appareils du modèle, toute la marque)
- * + type + libellé facultatif. Portées proposées par `porteesProposees` (« Cet appareil » toujours, présélectionné :
- * un document propre à un client ne doit jamais partir sur tout le parc par mégarde). Présentationnel :
- * `onSubmit({ file, documentType, label, scope })`, le parent dépose et affiche le résultat.
+ * Fichier + libellé facultatif, et la portée pour qui a le droit de dépôt large (cet appareil, tous les appareils du
+ * modèle, toute la marque — `porteesProposees` ; « Cet appareil » toujours, présélectionné : un document propre à un
+ * client ne doit jamais partir sur tout le parc par mégarde). Le type n'est pas demandé : l'IA le pose en tâche de
+ * fond (un PDF naît « à classer »). Présentationnel : `onSubmit({ file, label, scope })`, le parent dépose.
  * ============================================================================
  */
 
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Upload, Loader2, X } from 'lucide-react';
-import { EQUIPMENT_DOCUMENT_TYPES, equipmentHasBrand, equipmentHasModel } from '@services/equipmentDocuments.service';
+import { equipmentHasBrand, equipmentHasModel } from '@services/equipmentDocuments.service';
 import { MODAL_PANEL_PHONE, MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
-import { porteesProposees, destinatairesPortee, typeParDefautPourFichier } from '@/lib/catalogue/documentsAppareil';
-import { mentionPartage } from '@/lib/documents/reglages';
+import { porteesProposees, destinatairesPortee } from '@/lib/catalogue/documentsAppareil';
+import { mentionPartageAuDepot } from '@/lib/documents/reglages';
 
 const ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp';
 const MAX_SIZE = 20 * 1024 * 1024; // limite du bucket product-documents
@@ -23,21 +23,17 @@ const segmentClass = (actif) => `px-3 py-1.5 text-sm rounded-lg border transitio
   ? 'bg-primary-600 border-primary-600 text-white'
   : 'bg-white border-secondary-300 text-secondary-700 hover:bg-secondary-50'}`;
 
-const PLACEHOLDERS_LIBELLE = { notice: 'ex. Notice d\'installation 2019', vue_eclatee: 'ex. Vue éclatée corps de chauffe' };
-
 /**
  * @param {Object} props
  * @param {Object} props.equipment
  * @param {Function} props.onClose
- * @param {Function} props.onSubmit - ({ file, documentType, label, scope }) => Promise
+ * @param {Function} props.onSubmit - ({ file, label, scope }) => Promise
  * @param {boolean} [props.isSubmitting]
  * @param {boolean} [props.peutDeposerLarge] - droit `documents.deposer_large` : sans lui, « Cet appareil » seulement
  */
 export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isSubmitting = false, peutDeposerLarge = false }) {
   const [file, setFile] = useState(null);
   const [scope, setScope] = useState('appareil');
-  const [documentType, setDocumentType] = useState('notice');
-  const [typeChoisi, setTypeChoisi] = useState(false); // un type cliqué n'est jamais remplacé par la présélection
   const [label, setLabel] = useState('');
   const noms = { marque: equipment?.brand?.trim(), modele: equipment?.model?.trim() };
   const portees = porteesProposees({
@@ -51,14 +47,12 @@ export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isS
     const f = e.target.files?.[0] || null;
     if (f && f.size > MAX_SIZE) { toast.error('Fichier trop lourd (20 Mo maximum)'); e.target.value = ''; return; }
     setFile(f);
-    const typeParDefaut = typeParDefautPourFichier({ fichier: f, typeChoisi });
-    if (typeParDefaut) setDocumentType(typeParDefaut);
   };
 
   const submit = async (e) => {
     e.preventDefault();
     if (!file) return;
-    await onSubmit({ file, documentType, label, scope });
+    await onSubmit({ file, label, scope });
   };
 
   return (
@@ -95,27 +89,11 @@ export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isS
                 </button>
               ))}
             </div>
+            {mentionPartageAuDepot(scope) && (
+              <p className="mt-1.5 text-xs text-secondary-600" role="note">{mentionPartageAuDepot(scope)}</p>
+            )}
           </fieldset>
           )}
-          <div>
-            <label className="block text-sm font-medium text-secondary-700 mb-1.5">Type de document</label>
-            <div className="flex flex-wrap gap-2">
-              {EQUIPMENT_DOCUMENT_TYPES.map((t) => (
-                <button
-                  key={t.value}
-                  type="button"
-                  aria-pressed={documentType === t.value}
-                  onClick={() => { setDocumentType(t.value); setTypeChoisi(true); }}
-                  className={segmentClass(documentType === t.value)}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            {mentionPartage(documentType, scope) && (
-              <p className="mt-1.5 text-xs text-secondary-600" role="note">{mentionPartage(documentType, scope)}</p>
-            )}
-          </div>
           <div>
             <label className="block text-sm font-medium text-secondary-700 mb-1.5">Fichier <span className="text-secondary-400 font-normal">(PDF ou image, 20 Mo max)</span></label>
             <input
@@ -132,7 +110,7 @@ export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isS
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               maxLength={120}
-              placeholder={PLACEHOLDERS_LIBELLE[documentType] || 'ex. Schéma électrique'}
+              placeholder="ex. Notice d'installation 2019"
               className="w-full px-3 py-2 text-sm border border-secondary-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>

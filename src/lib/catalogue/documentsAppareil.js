@@ -234,14 +234,52 @@ export function titreTiroir(portee, { marque, modele, aMarque, aModele } = {}) {
 }
 
 /**
- * Type présélectionné au choix d'un fichier : « Autre » pour une image (photo d'installation, de plaque…) tant
- * que l'utilisateur n'a pas choisi lui-même un type ; un type cliqué n'est jamais remplacé.
- * @param {{ fichier?: { type?: string, name?: string }|null, typeChoisi?: boolean }} [p]
- * @returns {'autre'|null} le type à poser, ou null pour ne rien changer
+ * Type d'un document au dépôt : le déposant ne choisit plus. Un PDF naît « à classer » (l'IA lit le début de son
+ * texte et pose le type en tâche de fond), tout autre fichier naît « autre ». La base impose la même règle
+ * (déclencheur `equipment_documents_type_au_depot`) : ce que l'écran envoie n'est qu'un reflet.
+ * @param {{ type?: string, name?: string }|null|undefined} fichier
+ * @returns {'a_classer'|'autre'}
  */
-export function typeParDefautPourFichier({ fichier, typeChoisi } = {}) {
-  if (typeChoisi || !fichier) return null;
-  return natureDocument({ mime_type: fichier.type, file_name: fichier.name }) === 'image' ? 'autre' : null;
+export function typeAuDepot(fichier) {
+  return natureDocument({ mime_type: fichier?.type, file_name: fichier?.name }) === 'pdf' ? 'a_classer' : 'autre';
+}
+
+/**
+ * Le geste « Changer le type » est-il offert ? À l'administrateur de l'entreprise, sur un document déposé par elle :
+ * jamais sur un document relevé chez le fabricant, ni sur la documentation d'une ligne fournisseur (sans portée).
+ * @param {{ id?: string, scope?: string, from_site?: boolean, equipment_model_id?: string|null }|null|undefined} doc
+ * @param {{ estAdmin?: boolean }} [droits]
+ * @returns {boolean}
+ */
+export function peutChangerType(doc, { estAdmin } = {}) {
+  if (estAdmin !== true || !doc?.id) return false;
+  if (doc.from_site === true || doc.equipment_model_id) return false;
+  return PORTEES_DOCUMENT.includes(doc.scope);
+}
+
+/**
+ * Message d'erreur d'un changement de type refusé, d'après le code porté par l'erreur (base ou service).
+ * @param {{ message?: string }|null|undefined} err
+ * @returns {string}
+ */
+export function messageErreurChangementType(err) {
+  const m = String(err?.message || '');
+  if (m.includes('partage_bloque')) return 'Ce document contient des données de client : il ne peut pas être partagé';
+  if (m.includes('equipment_document_type_refused') || m.includes('type_reserve') || m.includes('row-level security')) {
+    return 'Vous ne pouvez pas changer le type de ce document';
+  }
+  return 'Le type n\'a pas pu être changé';
+}
+
+/**
+ * Un document au moins attend-il son classement ? La liste se relit alors à intervalle court, pour que le type
+ * apparaisse sans recharger la page.
+ * @param {Record<string, Array<{ document_type?: string }>|null>|null|undefined} parEquipement documents par équipement
+ * @returns {boolean}
+ */
+export function documentsAClasser(parEquipement) {
+  if (!parEquipement || typeof parEquipement !== 'object') return false;
+  return Object.values(parEquipement).some((docs) => Array.isArray(docs) && docs.some((d) => d?.document_type === 'a_classer'));
 }
 
 /**

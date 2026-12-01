@@ -10,31 +10,38 @@
  *   - « Marque … » : documents partagés par toute la marque.
  * Un tiroir vide ne s'affiche pas. Dépôt (fenêtre `EquipmentDocumentUploadModal`) : toujours possible avec le droit
  * de modifier la fiche, au moins pour « Cet appareil ». Retrait : `peutRetirerDocument` (appareil = modifier,
- * modèle / marque = supprimer, document relevé jamais).
+ * modèle / marque = supprimer, document relevé jamais). Le type d'un dépôt est posé par l'IA : la ligne dit
+ * « Classement en cours » puis, si besoin, pourquoi le document a été rangé « Autre » (`mentionClassement`) ;
+ * l'administrateur corrige le type par le menu « … » (`peutChangerType`, fenêtre `ChangerTypeDocumentDialog`).
  * Ouverture = `onOpenDocument(doc)` : la carte équipement ouvre le document dans le mode atelier de son bloc
  * « Pièces détachées » (onglet `doc:<id>`), dans la page.
- * Présentationnel : les mutations sont passées par le parent (onUpload / onDelete).
+ * Présentationnel : les mutations sont passées par le parent (onUpload / onDelete / onChangerType).
  * ============================================================================
  */
 
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { FileText, BookOpen, Layers, Upload, Trash2, Eye, ChevronDown, ChevronRight } from 'lucide-react';
+import { FileText, BookOpen, Layers, Upload, Trash2, Eye, ChevronDown, ChevronRight, Tags } from 'lucide-react';
 import { equipmentDocumentTypeLabel, equipmentHasBrand, equipmentHasModel } from '@services/equipmentDocuments.service';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { MenuActions } from '@/components/ui/menu-actions';
+import { StatusPill } from '@/components/ui/status-pill';
 import { logger } from '@lib/logger';
 import { rangerDocumentsModele, titreDocumentModele } from '@/lib/catalogue/nomenclature';
 import {
   PORTEES_DOCUMENT, rangerEnTiroirs, peutRetirerDocument, messageRetraitDocument,
-  titreTiroir, messageDepotDocument, messageErreurDepotDocument,
+  titreTiroir, messageDepotDocument, messageErreurDepotDocument, peutChangerType,
 } from '@/lib/catalogue/documentsAppareil';
+import { mentionClassement } from '@/lib/documents/classement';
 import { EquipmentDocumentUploadModal } from './EquipmentDocumentUploadModal';
+import { ChangerTypeDocumentDialog } from './ChangerTypeDocumentDialog';
 
 const TYPE_ICON = { notice: BookOpen, vue_eclatee: Layers, fiche_technique: FileText, procedure: FileText, autre: FileText };
 
-function DocumentRow({ doc, badge, canDelete, onDelete, onOpen }) {
+function DocumentRow({ doc, badge, canDelete, onDelete, onOpen, onChangerType }) {
   const Icon = TYPE_ICON[doc.document_type] || FileText;
   const titre = titreDocumentModele(doc, equipmentDocumentTypeLabel);
+  const classement = mentionClassement(doc);
   return (
     <div className="flex items-center gap-2 rounded-lg hover:bg-secondary-50 group">
       <button
@@ -47,9 +54,21 @@ function DocumentRow({ doc, badge, canDelete, onDelete, onOpen }) {
         <Icon className="w-4 h-4 text-indigo-500 flex-shrink-0" />
         <span className="text-sm text-secondary-800 group-hover:text-indigo-700 truncate">{titre}</span>
         {badge && <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary-100 text-secondary-500 flex-shrink-0">{badge}</span>}
+        {classement && <StatusPill tone={doc.document_type === 'a_classer' ? 'attente' : 'neutre'} taille="compacte" className="flex-shrink-0">{classement}</StatusPill>}
         <Eye className="w-3.5 h-3.5 text-secondary-300 group-hover:text-indigo-500 flex-shrink-0 ml-auto" />
       </button>
-      {canDelete && (
+      {onChangerType && (
+        <MenuActions
+          libelle={`Actions sur ${titre}`}
+          className="mr-1"
+          actions={[
+            { label: 'Changer le type', icon: Tags, onClick: () => onChangerType(doc) },
+            canDelete && { separateur: true },
+            canDelete && { label: 'Retirer', icon: Trash2, danger: true, onClick: () => onDelete(doc) },
+          ]}
+        />
+      )}
+      {canDelete && !onChangerType && (
         <button
           type="button"
           onClick={() => onDelete(doc)}
@@ -89,8 +108,10 @@ function Tiroir({ titre, nombre, ouvert, onToggle, children }) {
  * @param {boolean} [props.canUpload] - droit clients.edit (dépôt, et retrait d'un document « Cet appareil »)
  * @param {boolean} [props.canDelete] - org_admin (retrait d'un document de modèle ou de marque)
  * @param {boolean} [props.canDeposerLarge] - droit `documents.deposer_large` (déposer pour un modèle ou une marque)
- * @param {Function} [props.onUpload] - (equipment, { file, documentType, label, scope }) => Promise
+ * @param {boolean} [props.estAdmin] - administrateur de l'entreprise (corrige le type d'un document déposé)
+ * @param {Function} [props.onUpload] - (equipment, { file, label, scope }) => Promise
  * @param {Function} [props.onDelete] - (doc) => Promise
+ * @param {Function} [props.onChangerType] - (doc, type) => Promise
  * @param {Function} [props.onOpenDocument] - (doc) : ouvre le document (mode atelier de la carte équipement)
  */
 export function EquipmentDocumentsSection({
@@ -100,14 +121,17 @@ export function EquipmentDocumentsSection({
   canUpload = false,
   canDelete = false,
   canDeposerLarge = false,
+  estAdmin = false,
   onUpload,
   onDelete,
+  onChangerType,
   onOpenDocument,
 }) {
   const [uploading, setUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [aRetyper, setARetyper] = useState(null);
   const [proceduresOuvertes, setProceduresOuvertes] = useState(false);
   const [fermes, setFermes] = useState({});
 
@@ -161,7 +185,8 @@ export function EquipmentDocumentsSection({
 
   const ligne = (doc) => (
     <DocumentRow key={doc.id} doc={doc} badge={doc.from_site ? 'Fabricant' : null} onOpen={onOpenDocument}
-      canDelete={retirable(doc)} onDelete={setDeleting} />
+      canDelete={retirable(doc)} onDelete={setDeleting}
+      onChangerType={onChangerType && peutChangerType(doc, { estAdmin }) ? setARetyper : undefined} />
   );
 
   const contenuTiroir = (portee) => {
@@ -230,6 +255,15 @@ export function EquipmentDocumentsSection({
           onSubmit={submitUpload}
           isSubmitting={isSubmitting}
           peutDeposerLarge={canDeposerLarge}
+        />
+      )}
+
+      {aRetyper && (
+        <ChangerTypeDocumentDialog
+          doc={aRetyper}
+          titre={titreDocumentModele(aRetyper, equipmentDocumentTypeLabel)}
+          onClose={() => setARetyper(null)}
+          onSubmit={(type) => onChangerType(aRetyper, type)}
         />
       )}
 

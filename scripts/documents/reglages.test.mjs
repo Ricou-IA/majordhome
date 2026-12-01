@@ -1,7 +1,7 @@
 // node --test scripts/documents/reglages.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MODELE_VECTEURS_ACTIF, DECOUPAGE, RECHERCHE, TYPES_MUTUALISES, COUCHES, coucheDuDocument, MENTION_PARTAGE, mentionPartage } from '../../src/lib/documents/reglages.js';
+import { MODELE_VECTEURS_ACTIF, DECOUPAGE, RECHERCHE, TYPES_MUTUALISES, COUCHES, coucheDuDocument, MENTION_PARTAGE, mentionPartage, mentionPartageAuDepot } from '../../src/lib/documents/reglages.js';
 
 test('réglages du cadrage (valeurs d’Arpet pour la recherche)', () => {
   assert.deepEqual({ ...MODELE_VECTEURS_ACTIF }, { cle: 'openai/text-embedding-3-small', fournisseur: 'openai', nom: 'text-embedding-3-small', dimension: 1536 });
@@ -31,4 +31,15 @@ test('mentionPartage : dite seulement quand le contenu part en couche commune', 
   assert.equal(mentionPartage(undefined, 'marque'), null);
   assert.match(MENTION_PARTAGE, /toutes les entreprises/);
   assert.match(MENTION_PARTAGE, /« Cet appareil »/);
+});
+
+test('au dépôt, la mention de partage ne dépend que de la portée', () => {
+  assert.equal(mentionPartageAuDepot('appareil'), null);
+  assert.equal(mentionPartageAuDepot('modele'), "S'il s'agit d'un document de produit, son contenu sera consultable par toutes les entreprises.");
+  assert.equal(mentionPartageAuDepot('marque'), mentionPartageAuDepot('modele'));
+  assert.equal(mentionPartageAuDepot(undefined), null);
+});
+test('un document à classer ne part jamais en couche commune', () => {
+  assert.equal(coucheDuDocument('a_classer', 'modele'), 'entreprise');
+  assert.equal(mentionPartage('a_classer', 'marque'), null);
 });
