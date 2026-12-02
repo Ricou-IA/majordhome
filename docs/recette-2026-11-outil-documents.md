@@ -133,8 +133,9 @@
   Attendu : « au moins 2 fois par semaine », sans la mention « le chiffre exact est illisible dans le texte extrait ».
   Vérification : `notice_questions` (texte de la réponse), `ia_usages` (aucun `code_erreur`, environ 1 crédit).
 
-- [ ] **C410. « Ce client seulement » ne partage plus rien (R403), après migration, edge et mise en ligne.** _Partiel_
-  (2026-12-01).
+- [-] **C410. « Ce client seulement » ne partage plus rien (R403), après migration, edge et mise en ligne.** _Partiel_
+  (2026-12-01). Écarté le 2026-12-02 : la fenêtre de dépôt ne propose plus le type, la suite du test n'a plus d'objet ;
+  la phrase de partage se vérifie dans C414.
   _Retour d'Eric (capture d'écran)_ : avec « Cet appareil (ce client seulement) » et « Notice technique », plus aucune
   phrase de partage sous les types. Il ajoute : « Le type de document devrait être vu par l'IA » (A404).
   _Manque_ : la phrase avec « Tous les ALTEA », et sa disparition avec « Autre ».
@@ -148,9 +149,22 @@
 
 ## Dépôt selon le profil, type posé par l'IA, bibliothèque (A403, A404, A405)
 
-Codé le 2026-12-01 (commits `cf81f034` à `b640d016`), **pas encore en production**. Chaque pièce se met en service à
-part (migration, edge, mise en ligne), sur le oui d'Eric ; ses tests se déroulent ensuite. La pièce 2 retire le choix
-du type de la fenêtre de dépôt : C410 devient alors sans objet.
+Codé le 2026-12-01 (commits `cf81f034` à `e83df0dc`), **en production depuis le 2026-12-02** (commit `3f7753cb`).
+La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans objet.
+
+**Déjà fait, vérifié le 2026-12-02 (avant tout test)**
+
+- Migrations `20261203_1` → `_3` appliquées et inscrites au registre le 2026-12-01, après un essai annulé réussi.
+- Edges déployées le 2026-12-01 : `documents-ingestion` (version 3) et `baikal-admin` (version 24), `verify_jwt` à
+  faux pour les deux ; chacune démarre et refuse un appel sans son secret (401).
+- Site poussé le 2026-12-02 (`2cef0c9c..3f7753cb`, 17 commits) ; build, lint et audit qualité au vert avant le push.
+- Droits : 6 défauts pour `documents`, 0 surcharge chez Mayer.
+- File : 299 documents communs (9 prêts, 290 en attente en priorité 0), 28 passages du cron, le dernier le
+  2026-11-30 à 23:49 UTC. Aucun document « à classer », aucun dépôt à la main, 0 usage `classement_document`
+  (`ia_usages` = 53 lignes), journal de la bibliothèque vide. 25 modèles installés chez Mayer.
+- **Jamais exercé** : le classement par le modèle sur un vrai document (C415 est le premier) ; les quatre actions de
+  bibliothèque de `baikal-admin` avec la vraie clé.
+- **Compte technicien** : C411 et la fin de C418 demandent un compte au rôle technicien ; aucun compte de test n'est créé.
 
 ### Pièce 1 — dépôt selon le profil (migration `20261203_1`, mise en ligne)
 
