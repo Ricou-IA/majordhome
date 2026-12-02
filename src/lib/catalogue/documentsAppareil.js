@@ -245,6 +245,24 @@ export function typeAuDepot(fichier) {
 }
 
 /**
+ * Type à écrire à côté du titre d'une ligne : celui d'un document déposé par l'entreprise, dont le titre est son
+ * libellé ou le nom de son fichier (« NOTICE » ne dit pas ce que l'IA a décidé). Rien quand le titre dit déjà le
+ * type, pour « Autre », pour un document encore à classer (la pastille le dit), ni pour un document relevé chez le
+ * fabricant (son titre vient du fabricant, ses procédures sont déjà rangées à part).
+ * @param {{ document_type?: string, label?: string|null, file_name?: string, from_site?: boolean, equipment_model_id?: string|null }|null|undefined} doc
+ * @param {(type: string) => string} libelleType
+ * @returns {string|null}
+ */
+export function typeAffiche(doc, libelleType) {
+  const type = doc?.document_type;
+  if (!type || type === 'autre' || type === 'a_classer') return null;
+  if (doc.from_site === true || doc.equipment_model_id) return null;
+  const libelle = libelleType(type);
+  const plat = (s) => String(s || '').trim().toLowerCase();
+  return plat(titreDocumentModele(doc, libelleType)) === plat(libelle) ? null : libelle;
+}
+
+/**
  * Le geste « Changer le type » est-il offert ? À l'administrateur de l'entreprise, sur un document déposé par elle :
  * jamais sur un document relevé chez le fabricant, ni sur la documentation d'une ligne fournisseur (sans portée).
  * @param {{ id?: string, scope?: string, from_site?: boolean, equipment_model_id?: string|null }|null|undefined} doc

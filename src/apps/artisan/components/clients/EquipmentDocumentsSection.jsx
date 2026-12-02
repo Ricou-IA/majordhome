@@ -11,7 +11,8 @@
  * Un tiroir vide ne s'affiche pas. Dépôt (fenêtre `EquipmentDocumentUploadModal`) : toujours possible avec le droit
  * de modifier la fiche, au moins pour « Cet appareil ». Retrait : `peutRetirerDocument` (appareil = modifier,
  * modèle / marque = supprimer, document relevé jamais). Le type d'un dépôt est posé par l'IA : la ligne dit
- * « Classement en cours » puis, si besoin, pourquoi le document a été rangé « Autre » (`mentionClassement`) ;
+ * « Classement en cours » puis le type posé, à côté du titre (`typeAffiche`), ou, si besoin, pourquoi le document a
+ * été rangé « Autre » (`mentionClassement`) ;
  * l'administrateur corrige le type par le menu « … » (`peutChangerType`, fenêtre `ChangerTypeDocumentDialog`).
  * Ouverture = `onOpenDocument(doc)` : la carte équipement ouvre le document dans le mode atelier de son bloc
  * « Pièces détachées » (onglet `doc:<id>`), dans la page.
@@ -30,7 +31,7 @@ import { logger } from '@lib/logger';
 import { rangerDocumentsModele, titreDocumentModele } from '@/lib/catalogue/nomenclature';
 import {
   PORTEES_DOCUMENT, rangerEnTiroirs, peutRetirerDocument, messageRetraitDocument,
-  titreTiroir, messageDepotDocument, messageErreurDepotDocument, peutChangerType,
+  titreTiroir, messageDepotDocument, messageErreurDepotDocument, peutChangerType, typeAffiche,
 } from '@/lib/catalogue/documentsAppareil';
 import { mentionClassement } from '@/lib/documents/classement';
 import { EquipmentDocumentUploadModal } from './EquipmentDocumentUploadModal';
@@ -42,6 +43,7 @@ function DocumentRow({ doc, badge, canDelete, onDelete, onOpen, onChangerType })
   const Icon = TYPE_ICON[doc.document_type] || FileText;
   const titre = titreDocumentModele(doc, equipmentDocumentTypeLabel);
   const classement = mentionClassement(doc);
+  const type = typeAffiche(doc, equipmentDocumentTypeLabel);
   return (
     <div className="flex items-center gap-2 rounded-lg hover:bg-secondary-50 group">
       <button
@@ -53,6 +55,7 @@ function DocumentRow({ doc, badge, canDelete, onDelete, onOpen, onChangerType })
       >
         <Icon className="w-4 h-4 text-indigo-500 flex-shrink-0" />
         <span className="text-sm text-secondary-800 group-hover:text-indigo-700 truncate">{titre}</span>
+        {type && <span className="text-xs text-secondary-500 flex-shrink-0">{type}</span>}
         {badge && <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary-100 text-secondary-500 flex-shrink-0">{badge}</span>}
         {classement && <StatusPill tone={doc.document_type === 'a_classer' ? 'attente' : 'neutre'} taille="compacte" className="flex-shrink-0">{classement}</StatusPill>}
         <Eye className="w-3.5 h-3.5 text-secondary-300 group-hover:text-indigo-500 flex-shrink-0 ml-auto" />

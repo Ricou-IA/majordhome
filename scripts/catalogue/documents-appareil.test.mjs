@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { natureDocument, ongletsAtelier, ongletActif, vuesDeclarees, PART_DOCUMENT, bornerPartDocument,
   MAX_PIXELS_CANVAS, echelleRendu, texteDePagePdf, normaliserRecherchePdf,
   PORTEES_DOCUMENT, porteesProposees, porteeDocument, rangerEnTiroirs, peutRetirerDocument, messageRetraitDocument,
-  titreTiroir, typeAuDepot, peutChangerType, messageErreurChangementType, documentsAClasser,
+  titreTiroir, typeAuDepot, typeAffiche, peutChangerType, messageErreurChangementType, documentsAClasser,
   destinatairesPortee, messageDepotDocument, messageErreurDepotDocument } from '../../src/lib/catalogue/documentsAppareil.js';
 
 test('natureDocument', () => {
@@ -214,4 +214,24 @@ test('messageErreurDepotDocument : codes traduits, sinon message générique', (
   assert.match(messageErreurDepotDocument(new Error('equipment_document_equipment_required')), /Enregistrez l'équipement/);
   assert.equal(messageErreurDepotDocument(null), "Le document n'a pas pu être déposé");
   assert.equal(messageErreurDepotDocument(new Error('boom')), "Le document n'a pas pu être déposé");
+});
+
+// R404 (recette 2026-12-02) : le type posé par l'IA ne se lisait que par l'icône de la ligne.
+const libelleType = (t) => ({ notice: 'Notice technique', vue_eclatee: 'Vue éclatée', fiche_technique: 'Fiche technique', procedure: 'Procédure', autre: 'Autre' })[t] || 'Document';
+test('typeAffiche : le type d’un dépôt à la main se lit à côté de son titre', () => {
+  assert.equal(typeAffiche({ document_type: 'notice', label: '', file_name: 'NOTICE.pdf', scope: 'appareil' }, libelleType), 'Notice technique');
+  assert.equal(typeAffiche({ document_type: 'fiche_technique', label: 'Réglage usine', scope: 'modele' }, libelleType), 'Fiche technique');
+});
+test('typeAffiche : rien quand le titre dit déjà le type', () => {
+  assert.equal(typeAffiche({ document_type: 'notice', label: 'Notice', file_name: 'x.pdf' }, libelleType), null);
+  assert.equal(typeAffiche({ document_type: 'notice', label: 'notice TECHNIQUE', file_name: 'x.pdf' }, libelleType), null);
+  assert.equal(typeAffiche({ document_type: 'procedure', label: '', file_name: 'Procédure.pdf' }, libelleType), null);
+});
+test('typeAffiche : rien pour « Autre », pour un document à classer, ni pour un document relevé', () => {
+  assert.equal(typeAffiche({ document_type: 'autre', label: '', file_name: 'photo.jpg' }, libelleType), null);
+  assert.equal(typeAffiche({ document_type: 'a_classer', label: '', file_name: 'NOTICE.pdf' }, libelleType), null);
+  assert.equal(typeAffiche({ document_type: 'procedure', label: 'Remplacement de la bougie', from_site: true }, libelleType), null);
+  assert.equal(typeAffiche({ document_type: 'notice', label: 'NOLA 8', equipment_model_id: 'm1' }, libelleType), null);
+  assert.equal(typeAffiche(null, libelleType), null);
+  assert.equal(typeAffiche({ label: 'Sans type' }, libelleType), null);
 });

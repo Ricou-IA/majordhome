@@ -35,7 +35,10 @@ export default function Bibliotheque() {
   const { organization, loading: authLoading } = useAuth();
   const { donnees, isLoading, error, refetch } = useBibliotheque();
   const [searchParams, setSearchParams] = useSearchParams();
+  // La case reste connue après la fermeture du panneau : c'est elle qui reprend le focus (R405, recette 2026-12-02).
   const [cellule, setCellule] = useState(null);
+  const [panneauOuvert, setPanneauOuvert] = useState(false);
+  const ouvrirCase = (c) => { setCellule(c); setPanneauOuvert(true); };
 
   const filtres = useMemo(() => filtresDepuisUrl(searchParams), [searchParams]);
   const poserFiltres = (f) => setSearchParams(new URLSearchParams(urlDepuisFiltres(f)), { replace: true });
@@ -90,7 +93,7 @@ export default function Bibliotheque() {
           {tableau.marques.length > 0 ? (
             <TableauCroise
               tableau={tableau}
-              onCase={setCellule}
+              onCase={ouvrirCase}
               toutOuvert={!!filtres.q || tableau.marques.length === 1}
             />
           ) : filtresActifs(filtres) ? (
@@ -106,8 +109,8 @@ export default function Bibliotheque() {
       )}
 
       <PanneauDocuments
-        ouvert={!!cellule}
-        onFermer={() => setCellule(null)}
+        ouvert={panneauOuvert && !!cellule}
+        onFermer={() => setPanneauOuvert(false)}
         titre={titreCase || 'Documents'}
         documents={documentsCase}
         onOuvrir={ouvrirDocument}
