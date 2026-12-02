@@ -175,29 +175,47 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
   Vérification : rien (affichage seul). En base, les défauts : `SELECT role, action, allowed FROM
   majordhome.app_role_permissions WHERE resource = 'documents'` (six lignes).
 
-- [ ] **C412. Un responsable ou un administrateur choisit encore la portée.**
+- [x] 2026-12-02 **C412. Un responsable ou un administrateur choisit encore la portée.**
+  _Retour d'Eric_ : « Oui, validé » (bloc « Pour qui ? » avec ses trois choix, sur le poêle ALTEA de MURATET JOSE).
+  _Vérifié en base_ : rien n'a été déposé (`equipment_documents` toujours à 1 944 lignes, 0 dépôt à la main, 0 « à
+  classer », aucune ligne créée depuis deux heures).
   Où : avec le compte d'Eric, même fenêtre.
   Saisir : cliquer « Tous les … » puis « Toute la marque … » ; fermer sans déposer.
   Attendu : le bloc « Pour qui ? » avec ses trois choix, « Cet appareil » présélectionné.
   Vérification : rien (affichage seul).
 
-- [ ] **C413. Le droit se règle par profil.**
+- [x] 2026-12-02 **C413. Le droit se règle par profil.**
   Où : Paramètres → Droits d'accès.
   Saisir : chercher la ligne « Documents d'appareil ».
   Attendu : deux colonnes cochables, « Voir » et « Déposer pour un modèle ou une marque » ; responsable coché aux
   deux, commercial et technicien cochés à « Voir » seulement. Ne rien changer.
   Vérification : `SELECT count(*) FROM majordhome.role_permissions WHERE resource = 'documents'` (0 : aucune surcharge).
+  _Retour (test passé par Grok sur le compte d'Eric)_ : « Voir » coché pour Responsable, Commercial et Technicien,
+  « Déposer pour un modèle ou une marque » seulement pour Responsable.
+  _Vérifié en base_ : 0 surcharge après le test ; les 6 défauts inchangés (responsable : voir et déposer large ;
+  commercial et technicien : voir seulement).
 
 ### Pièce 2 — type posé par l'IA (migration `20261203_2`, edge `documents-ingestion`, mise en ligne)
 
-- [ ] **C414. La fenêtre de dépôt ne demande plus le type (A404).**
+- [x] 2026-12-02 **C414. La fenêtre de dépôt ne demande plus le type (A404).**
   Où : Clients → MURATET JOSE → onglet Équipements → carte du poêle ALTEA → documents → « Déposer ».
   Saisir : regarder ; cliquer « Tous les ALTEA » ; fermer sans déposer.
   Attendu : fichier et libellé seulement, plus de « Type de document » ; avec « Tous les ALTEA », la phrase « S'il
   s'agit d'un document de produit, son contenu sera consultable par toutes les entreprises. » ; rien avec « Cet appareil ».
   Vérification : rien (affichage seul).
+  _Retour d'Eric_ : « Oui, validé ».
+  _Vérifié en base_ : rien n'a été déposé (`equipment_documents` toujours à 1 944 lignes, aucune ligne créée depuis
+  trois heures, 0 « à classer »).
 
-- [ ] **C415. Un PDF déposé est classé tout seul en moins de deux minutes.**
+- [!] 2026-12-02 **C415. Un PDF déposé est classé tout seul en moins de deux minutes.** Classement validé, affichage
+  du type en anomalie : R404.
+  _Retour (Grok, capture d'Eric)_ : NOTICE.pdf déposé à 21:44 ; la pastille « Classement en cours » disparaît au bout
+  d'environ 40 s sans recharger. La ligne garde le titre « NOTICE » : le type reconnu, « Notice technique », ne se lit
+  que par l'icône (livre) et dans « Changer le type », où il est présélectionné.
+  _Vérifié en base_ : premier classement réel par le modèle. Passage du cron n° 29 à 20:45:02 UTC (21:45 à Paris),
+  `detail -> 'classement'` = 1 vu, 1 classé, 0 échec, 4,4 s ; `ia_usages` : `classement_document`, `claude-haiku-5-5`,
+  1 397 jetons en entrée et 138 en sortie, 0,00021 $, 0 crédit réservé et 0 débité, aucun `code_erreur`. La ligne
+  `equipment_documents` avait déjà été retirée : `type_lu` et `classe_le` n'ont pas été relus en base.
   Où : même carte, « Déposer ».
   Saisir : choisir la notice PDF d'un appareil (un fichier du fabricant, sans nom de client), laisser « Cet
   appareil », « Déposer ».
@@ -208,20 +226,35 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
   `ia_usages` (`usage = 'classement_document'`, 0 crédit, aucun `code_erreur`) ; `rag_ingestion_runs` (dernier passage,
   `detail -> 'classement'`). Retirer le document ensuite.
 
-- [ ] **C416. Une image déposée est « Autre » d'emblée.**
+- [x] 2026-12-02 **C416. Une image déposée est « Autre » d'emblée.**
+  _Retour (Grok)_ : PHOTO.jpg déposé à 21:45, pas de pastille de classement, type « Autre ». Document retiré.
+  _Vérifié en base_ : aucun passage du cron entre 20:45 et 20:47 UTC et aucun usage `classement_document` pour ce
+  dépôt (le modèle n'a pas été appelé). Ligne déjà retirée : `document_type` et `classement` non relus en base.
   Où : même carte, « Déposer ».
   Saisir : une photo (JPEG), « Déposer ».
   Attendu : la ligne apparaît sans pastille « Classement en cours ».
   Vérification : même requête : `document_type = 'autre'`, `classement` nul. Retirer le document ensuite.
 
-- [ ] **C417. Un document qui nomme un client n'est pas partagé.**
+- [x] 2026-12-02 **C417. Un document qui nomme un client n'est pas partagé.**
+  _Retour (Grok)_ : COURRIER.pdf (nom d'Eric, adresse fictive) déposé à 21:46 avec « Tous les ALTEA » ; une minute
+  plus tard, la pastille « Contient des données de client : non partagé ». Document retiré après C418.
+  _Vérifié en base_ : passage du cron n° 30 à 20:47:00 UTC, 1 vu, 1 classé, 0 échec ; `ia_usages` :
+  `claude-haiku-5-5`, 1 290 jetons en entrée et 151 en sortie, 0,00020 $, 0 crédit. Couche commune inchangée : 299
+  documents (9 prêts, 290 en attente), aucun document créé, 9 fichiers dans `documents-communs`. Ligne déjà retirée :
+  `partage_bloque` non relu en base (la pastille n'est affichée que par ce drapeau).
   Où : même carte, « Déposer », avec le compte d'Eric.
   Saisir : un PDF de devis ou de courrier portant un nom et une adresse, choisir « Tous les ALTEA », « Déposer ».
   Attendu : après classement, la pastille « Contient des données de client : non partagé ».
   Vérification : `document_type = 'autre'`, `classement ->> 'partage_bloque' = 'true'` ; aucune ligne `rag_documents`
   de couche `commune` pour ce document (`rag_sources` → `rag_documents.couche = 'entreprise'`). Retirer le document ensuite.
 
-- [ ] **C418. L'administrateur corrige le type.**
+- [ ] **C418. L'administrateur corrige le type.** _Partiel (2026-12-02)_ : manquent le titre qui suit le type (R404)
+  et la vue d'un compte technicien (aucun compte de test).
+  _Retour (Grok, capture d'Eric)_ : passage en « Fiche technique » : message « Type du document changé », l'icône
+  change, le titre reste « NOTICE ». Sur le document de C417 : les quatre types de produit sont grisés,
+  « Enregistrer » désactivé, phrase « Ce document contient des données de client : il ne peut pas être partagé. ».
+  _Vérifié en base_ : les deux documents ont été retirés ensuite (`equipment_documents` à 1 944 lignes, aucune créée
+  depuis six heures, aucun fichier resté dans `product-documents`) ; le `document_type` changé n'a pas été relu.
   Où : sur la ligne d'un document déposé (celui de C415 avant son retrait), menu « … » → « Changer le type ».
   Saisir : choisir un autre type, « Enregistrer ».
   Attendu : message « Type du document changé », le titre de la ligne suit. Sur le document de C417 (portée modèle),
@@ -231,28 +264,41 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
 
 ### Pièce 3 — bibliothèque (migration `20261203_3`, edge `baikal-admin`, mise en ligne)
 
-- [ ] **C419. La page Bibliothèque compte les documents partagés (A405).**
+- [x] 2026-12-02 **C419. La page Bibliothèque compte les documents partagés (A405).**
+  _Retour (Grok, capture d'Eric)_ : « 299 documents, dont 299 partagés » ; ligne Total 173 / 44 / 82 / — / — / 299.
+  _Vérifié en base_ : 299 documents de couche commune relus après le test ; la répartition 173 / 44 / 82 est celle
+  lue le 2026-12-01 (A405), non recomptée. Aucun document de l'entreprise : les 1 944 lignes d'`equipment_documents`
+  sont toutes relevées chez le fabricant, aucun dépôt à la main ne reste.
   Où : menu → « Bibliothèque ».
   Saisir : regarder l'en-tête et la ligne « Total » du tableau.
   Attendu : « N documents, dont P partagés » ; le total du tableau égal à N.
   Vérification : P = `SELECT count(*) FROM majordhome.rag_documents WHERE couche = 'commune'` (299 le 2026-12-01) ;
   N = P + les documents de Mayer de portée modèle ou marque qui ne sont la source d'aucun document commun.
 
-- [ ] **C420. Un modèle installé sans notice se voit.**
+- [x] 2026-12-02 **C420. Un modèle installé sans notice se voit.**
+  _Retour (Grok)_ : 24 lignes « Installé » sous INVICTA ; la ligne BALHAM est à « — » partout.
+  _Vérifié en base_ : 25 modèles installés, dont 24 Invicta et 1 JOLLY MEC (sous sa propre marque) : le compte est bon.
   Où : Bibliothèque, déplier « INVICTA ».
   Saisir : chercher une ligne portant « Installé » et « — » dans la colonne « Notice ».
   Attendu : les modèles installés chez un client ont la pastille « Installé » ; une ligne peut être à zéro partout.
   Vérification : 25 modèles installés chez Mayer le 2026-12-01 (`SELECT count(DISTINCT equipment_model_id) FROM
   majordhome.equipments WHERE equipment_model_id IS NOT NULL`, à l'entreprise près).
 
-- [ ] **C421. Une case ouvre ses documents, un document prêt s'ouvre.**
+- [!] 2026-12-02 **C421. Une case ouvre ses documents, un document prêt s'ouvre.** Retour du focus en anomalie : R405.
+  _Retour (Grok, capture d'Eric)_ : adresse en `?etat=pret` ; le panneau d'INVICTA ADRANO 7 liste le document (état,
+  type, origine, « Partagé ») ; « Ouvrir » l'ouvre dans un nouvel onglet. À la fermeture, aucun élément n'a le focus,
+  la case reste seulement surlignée.
+  _Vérifié_ : affichage seul ; cause lue dans le code (R405).
   Où : Bibliothèque, filtre « État » → « Prêt », cliquer un nombre.
   Saisir : dans le panneau, « Ouvrir » sur un document.
   Attendu : le panneau liste les documents de la case (état, type, origine, « Partagé ») ; le PDF s'ouvre dans un
   nouvel onglet ; à la fermeture du panneau, le focus revient sur la case ; le filtre est dans l'adresse (`?etat=pret`).
   Vérification : rien (affichage seul).
 
-- [ ] **C422. Les filtres et la recherche d'un modèle.**
+- [x] 2026-12-02 **C422. Les filtres et la recherche d'un modèle.**
+  _Retour (Grok)_ : « lodi » ne garde que les 19 lignes LODI, INVICTA dépliée ; « De l'entreprise » affiche « Aucun
+  document ne correspond » et « Effacer les filtres ».
+  _Vérifié_ : affichage seul.
   Où : Bibliothèque.
   Saisir : « Rechercher un modèle » : « lodi » ; puis effacer et choisir « De l'entreprise ».
   Attendu : seules les lignes des modèles « Lodi » restent, marques dépliées ; « De l'entreprise » ne montre que les
@@ -263,7 +309,43 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
   Non testable dans le navigateur de Majord'home : ils ne sont offerts que par l'edge `baikal-admin` (clé de Baikal),
   l'écran de Baikal reste à construire. Vérifiés par la répétition `assert-bibliotheque.sql` et par 4 tests de l'edge.
 
+### Retest des corrections (R404, R405 — commit `17d4a21c`)
+
+- [ ] **C424. Le type posé se lit sur la ligne (R404).**
+  Où : Clients → MURATET JOSE → onglet Équipements → carte du poêle ALTEA → documents → « Déposer ».
+  Saisir : déposer la notice PDF d'un fabricant, « Cet appareil » ; attendre la fin du classement ; puis menu « … »
+  → « Changer le type » → « Fiche technique », « Enregistrer ».
+  Attendu : après le classement, la ligne porte « Notice technique » en gris à droite du titre ; après le
+  changement, « Fiche technique ». Une photo déposée n'affiche aucun type. La notice du fabricant du tiroir
+  « Modèle ALTEA » reste « Notice technique » avec « Fabricant », sans mention en double.
+  Vérification : `SELECT document_type, classement FROM majordhome.equipment_documents WHERE created_at > now() -
+  interval '1 hour'` AVANT de retirer le document (`type_lu`, `classe_le`, puis le type changé). Retirer ensuite.
+
+- [ ] **C425. Le focus revient sur la case (R405).**
+  Où : Bibliothèque, déplier « INVICTA », cliquer un nombre.
+  Saisir : fermer le panneau par la croix, puis appuyer sur Entrée ; recommencer en fermant par Échap.
+  Attendu : à la fermeture, la case cliquée a l'anneau de focus ; Entrée rouvre le même panneau.
+  Vérification : rien (affichage seul).
+
 ## Anomalies et remarques
+
+- **R404 (C415 et C418, mineure, affichage).** Le type posé par l'IA ne se lit pas sur la ligne d'un document déposé
+  à la main : son titre est le libellé saisi, sinon le nom du fichier sans extension (`titreDocumentModele`, règle
+  voulue : une photo d'installation n'est pas une « Notice technique »). Le type n'est donc porté que par l'icône, et
+  « Changer le type » ne change que l'icône. L'attendu de C415 (« le titre devient « Notice technique » ») était faux
+  au regard de cette règle ; le besoin reste : voir ce que l'IA a décidé. Correctif proposé, pas codé : écrire le
+  type à côté du titre (« NOTICE · Notice technique ») quand le titre n'est pas déjà le nom du type, rien pour
+  « Autre ». **Corrigé le 2026-12-02 sur le oui d'Eric** (commit `17d4a21c`, pas encore poussé) : règle pure
+  `typeAffiche` (`src/lib/catalogue/documentsAppareil.js`, 3 tests ajoutés, 34 sur 34), rendue en petit texte gris à
+  droite du titre par `EquipmentDocumentsSection` ; rien non plus pour un document à classer (la pastille le dit) ni
+  pour un document relevé chez le fabricant. Lint, audit qualité et build au vert. Jamais vu à l'écran. Retest : C424.
+- **R405 (C421, mineure, clavier).** À la fermeture du panneau de la Bibliothèque, le focus ne revient pas sur la
+  case. Cause : `Bibliotheque.jsx` calcule le sélecteur `retourFocus` à partir de `cellule`, remise à `null` par la
+  fermeture ; quand le panneau rend le focus (`onCloseAutoFocus` de `SidePanel`), le sélecteur n'existe plus.
+  **Corrigé le 2026-12-02 sur le oui d'Eric** (commit `17d4a21c`, pas encore poussé) : la case reste connue après la
+  fermeture, seul le panneau se ferme (`panneauOuvert`). Éprouvé avec le vrai `SidePanel` monté dans Chrome sans
+  écran : avant, le focus tombe sur la page (`body`) ; après, il revient sur le bouton de la case. La page
+  Bibliothèque entière n'a pas été rejouée. Retest : C425.
 
 - **R401 (C402, mineure, réponse de la notice et non outil Documents).** La pièce « Brûleur » s'affiche
   « À vérifier, absente de la nomenclature » alors que la nomenclature du modèle la porte : repère 11, référence
