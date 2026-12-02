@@ -248,8 +248,9 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
   Vérification : `document_type = 'autre'`, `classement ->> 'partage_bloque' = 'true'` ; aucune ligne `rag_documents`
   de couche `commune` pour ce document (`rag_sources` → `rag_documents.couche = 'entreprise'`). Retirer le document ensuite.
 
-- [ ] **C418. L'administrateur corrige le type.** _Partiel (2026-12-02)_ : manquent le titre qui suit le type (R404)
-  et la vue d'un compte technicien (aucun compte de test).
+- [ ] **C418. L'administrateur corrige le type.** _Partiel (2026-12-02)_ : manque seulement la vue d'un compte
+  technicien (aucun compte de test). Le type qui suit le changement est validé par C424 (type relu en base :
+  `fiche_technique`).
   _Retour (Grok, capture d'Eric)_ : passage en « Fiche technique » : message « Type du document changé », l'icône
   change, le titre reste « NOTICE ». Sur le document de C417 : les quatre types de produit sont grisés,
   « Enregistrer » désactivé, phrase « Ce document contient des données de client : il ne peut pas être partagé. ».
@@ -311,7 +312,21 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
 
 ### Retest des corrections (R404, R405 — commit `17d4a21c`, en ligne depuis le 2026-12-02 au soir)
 
-- [ ] **C424. Le type posé se lit sur la ligne (R404).**
+- [x] 2026-12-02 **C424. Le type posé se lit sur la ligne (R404).**
+  _Retour (Grok, captures d'Eric)_ : NOTICE.pdf déposé à 23:23:43 (heure de Paris), « Cet appareil » ; pastille
+  « Classement en cours » partie entre 13 et 23 s plus tard. La ligne affiche alors « NOTICE » puis « Notice
+  technique » en petit gris ; après « Changer le type » → « Fiche technique » : message « Type du document changé »,
+  la ligne affiche « NOTICE » puis « Fiche technique ». Dans « Modèle ALTEA (1) », la notice du fabricant reste
+  « Notice technique » + « Fabricant », sans mention en double. La photo sans type n'a pas été rejouée (vue à C416).
+  _Vérifié en base, document encore en place_ (`8fda9f7d…`) : créé à 22:23:45 UTC, portée `appareil`, dépôt à la
+  main ; `classement` : `type_lu = notice`, `modele = claude-haiku-5-5`, `classe_le` 22:24:04 UTC (19 s après le
+  dépôt), `donnees_client = false`, pas de `partage_bloque` ; `document_type = fiche_technique` (le type changé à la
+  main). Passage du cron n° 31 à 22:24:01 UTC : 1 vu, 1 classé, 0 échec, 3,8 s. `ia_usages` : `classement_document`,
+  1 397 jetons en entrée et 139 en sortie, 0,00021 $, 0 crédit réservé et 0 débité, aucun `code_erreur`.
+  File du RAG : le document y est entré en couche `dossier` (client renseigné, jamais en commune : R403 tenue sur un
+  vrai dépôt), `fiche_technique`, en attente, 0 passage ; recréé à 22:24:18 UTC par le changement de type (détaché
+  puis remis en file) ; aucun passage du cron depuis (la couche dossier n'est pas traitée). Couche commune inchangée :
+  299 documents. Document à retirer par Eric après cette lecture.
   Où : Clients → MURATET JOSE → onglet Équipements → carte du poêle ALTEA → documents → « Déposer ».
   Saisir : déposer la notice PDF d'un fabricant, « Cet appareil » ; attendre la fin du classement ; puis menu « … »
   → « Changer le type » → « Fiche technique », « Enregistrer ».
@@ -321,7 +336,16 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
   Vérification : `SELECT document_type, classement FROM majordhome.equipment_documents WHERE created_at > now() -
   interval '1 hour'` AVANT de retirer le document (`type_lu`, `classe_le`, puis le type changé). Retirer ensuite.
 
-- [ ] **C425. Le focus revient sur la case (R405).**
+- [x] 2026-12-02 **C425. Le focus revient sur la case (R405).**
+  _Retour (Grok, captures d'Eric)_ : case « 1 » de la ligne INVICTA VOSGES, colonne Notice (« 1 document, Notice,
+  INVICTA VOSGES »). Fermeture par la croix : le focus revient sur la case, Entrée rouvre le même panneau
+  (« INVICTA · VOSGES · Notice »). Fermeture par Échap : même case, anneau orange visible. Focus lu par le sélecteur
+  `:focus` (l'évaluation de script était bloquée chez Grok). Réserve de Grok : pas d'anneau visible sur la capture
+  prise après la fermeture par la croix.
+  _Vérifié_ : affichage seul. Sur la réserve : le bouton de la case ne dessine son anneau qu'en `focus-visible`
+  (classes lues dans `TableauCroise.jsx`), que le navigateur réserve à l'usage du clavier ; après un clic de souris
+  sur la croix le focus est bien sur la case (Entrée rouvre le panneau) sans anneau, après Échap l'anneau s'affiche.
+  Lu dans le code, pas rejoué ; pas une anomalie.
   Où : Bibliothèque, déplier « INVICTA », cliquer un nombre.
   Saisir : fermer le panneau par la croix, puis appuyer sur Entrée ; recommencer en fermant par Échap.
   Attendu : à la fermeture, la case cliquée a l'anneau de focus ; Entrée rouvre le même panneau.
@@ -338,14 +362,14 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
   « Autre ». **Corrigé le 2026-12-02 sur le oui d'Eric** (commit `17d4a21c`, poussé le 2026-12-02, déploiement de production prêt en une minute) : règle pure
   `typeAffiche` (`src/lib/catalogue/documentsAppareil.js`, 3 tests ajoutés, 34 sur 34), rendue en petit texte gris à
   droite du titre par `EquipmentDocumentsSection` ; rien non plus pour un document à classer (la pastille le dit) ni
-  pour un document relevé chez le fabricant. Lint, audit qualité et build au vert. Jamais vu à l'écran. Retest : C424.
+  pour un document relevé chez le fabricant. Lint, audit qualité et build au vert. Retest C424 validé le 2026-12-02.
 - **R405 (C421, mineure, clavier).** À la fermeture du panneau de la Bibliothèque, le focus ne revient pas sur la
   case. Cause : `Bibliotheque.jsx` calcule le sélecteur `retourFocus` à partir de `cellule`, remise à `null` par la
   fermeture ; quand le panneau rend le focus (`onCloseAutoFocus` de `SidePanel`), le sélecteur n'existe plus.
   **Corrigé le 2026-12-02 sur le oui d'Eric** (commit `17d4a21c`, poussé le 2026-12-02, déploiement de production prêt en une minute) : la case reste connue après la
   fermeture, seul le panneau se ferme (`panneauOuvert`). Éprouvé avec le vrai `SidePanel` monté dans Chrome sans
   écran : avant, le focus tombe sur la page (`body`) ; après, il revient sur le bouton de la case. La page
-  Bibliothèque entière n'a pas été rejouée. Retest : C425.
+  Bibliothèque entière n'a pas été rejouée. Retest C425 validé le 2026-12-02, sur la vraie page.
 
 - **R401 (C402, mineure, réponse de la notice et non outil Documents).** La pièce « Brûleur » s'affiche
   « À vérifier, absente de la nomenclature » alors que la nomenclature du modèle la porte : repère 11, référence
@@ -440,4 +464,20 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
 
 ## Résumé
 
-À remplir en fin de recette.
+État au 2026-12-02 (25 tests, C401 à C425). La recette n'est pas close : deux points attendent un compte technicien.
+
+- **Validés (16)** : C401 à C404, C408, C409, C412, C413, C414, C416, C417, C419, C420, C422, C424, C425.
+- **Anomalies (3), toutes corrigées et retestées** : C405 (R403, « ce client seulement » ne partage plus rien :
+  tenue sur un vrai dépôt à C424), C415 (R404, retest C424), C421 (R405, retest C425). Aucune anomalie ouverte ;
+  R401 et R402 (réponse de la notice, texte à police décalée) corrigées et retestées par C408 et C409.
+- **À faire (3)** : C411 et la fin de C418 (vue d'un compte technicien, aucun compte de test n'est créé) ; C406
+  (facultatif : un document de produit déposé pour tout un modèle, préparé tout seul — il écrit en couche commune).
+- **Non testables ou écartés (3)** : C407 (aucun écran n'appelle encore la recherche), C410 (sans objet depuis que
+  la fenêtre ne demande plus le type), C423 (gestes d'administration : écran de Baikal à construire ; les quatre
+  actions de `baikal-admin` n'ont jamais été appelées avec la vraie clé).
+- **Remarques d'Eric** : A403, A404 et A405 livrées (dépôt selon le profil, type posé par l'IA, Bibliothèque) ;
+  A401 instruite par R402 ; A402 expliquée (le stock de 290 documents reste en priorité 0, non traité d'office).
+- **Mesuré pendant la recette** : trois classements réels par `claude-haiku-5-5`, 1,6 à 3,3 s chacun, 0,0002 $ pièce,
+  payés par la plateforme (0 crédit débité à Mayer), 0 échec ; un PDF est classé dans la minute qui suit son dépôt.
+- **Tests passés par Grok** sur le compte d'Eric (C413, C415 à C422, C424, C425), chacun relu en base ; pour C415 à
+  C418 les lignes avaient été retirées avant la lecture, seul C424 a été relu document en place.
