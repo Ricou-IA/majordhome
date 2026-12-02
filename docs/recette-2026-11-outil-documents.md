@@ -309,7 +309,7 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
   Non testable dans le navigateur de Majord'home : ils ne sont offerts que par l'edge `baikal-admin` (clé de Baikal),
   l'écran de Baikal reste à construire. Vérifiés par la répétition `assert-bibliotheque.sql` et par 4 tests de l'edge.
 
-### Retest des corrections (R404, R405 — commit `17d4a21c`)
+### Retest des corrections (R404, R405 — commit `17d4a21c`, en ligne depuis le 2026-12-02 au soir)
 
 - [ ] **C424. Le type posé se lit sur la ligne (R404).**
   Où : Clients → MURATET JOSE → onglet Équipements → carte du poêle ALTEA → documents → « Déposer ».
@@ -335,14 +335,14 @@ La pièce 2 retire le choix du type de la fenêtre de dépôt : C410 est sans ob
   « Changer le type » ne change que l'icône. L'attendu de C415 (« le titre devient « Notice technique » ») était faux
   au regard de cette règle ; le besoin reste : voir ce que l'IA a décidé. Correctif proposé, pas codé : écrire le
   type à côté du titre (« NOTICE · Notice technique ») quand le titre n'est pas déjà le nom du type, rien pour
-  « Autre ». **Corrigé le 2026-12-02 sur le oui d'Eric** (commit `17d4a21c`, pas encore poussé) : règle pure
+  « Autre ». **Corrigé le 2026-12-02 sur le oui d'Eric** (commit `17d4a21c`, poussé le 2026-12-02, déploiement de production prêt en une minute) : règle pure
   `typeAffiche` (`src/lib/catalogue/documentsAppareil.js`, 3 tests ajoutés, 34 sur 34), rendue en petit texte gris à
   droite du titre par `EquipmentDocumentsSection` ; rien non plus pour un document à classer (la pastille le dit) ni
   pour un document relevé chez le fabricant. Lint, audit qualité et build au vert. Jamais vu à l'écran. Retest : C424.
 - **R405 (C421, mineure, clavier).** À la fermeture du panneau de la Bibliothèque, le focus ne revient pas sur la
   case. Cause : `Bibliotheque.jsx` calcule le sélecteur `retourFocus` à partir de `cellule`, remise à `null` par la
   fermeture ; quand le panneau rend le focus (`onCloseAutoFocus` de `SidePanel`), le sélecteur n'existe plus.
-  **Corrigé le 2026-12-02 sur le oui d'Eric** (commit `17d4a21c`, pas encore poussé) : la case reste connue après la
+  **Corrigé le 2026-12-02 sur le oui d'Eric** (commit `17d4a21c`, poussé le 2026-12-02, déploiement de production prêt en une minute) : la case reste connue après la
   fermeture, seul le panneau se ferme (`panneauOuvert`). Éprouvé avec le vrai `SidePanel` monté dans Chrome sans
   écran : avant, le focus tombe sur la page (`body`) ; après, il revient sur le bouton de la case. La page
   Bibliothèque entière n'a pas été rejouée. Retest : C425.
