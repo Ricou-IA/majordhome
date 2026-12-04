@@ -237,6 +237,29 @@ production**, par un essai annulé où l'on se met à la place d'un administrate
 que le 2026-11-21), sur le oui d'Eric, avant l'ouverture du module. **Aucune ouverture à une autre entreprise, ni à
 un second compte hors de Mayer, sans la cage du § 8.**
 
+**Ce que la répétition et une relecture indépendante ont montré (2026-12-04, migration `20261204_2`, non appliquée).**
+Sur le harnais, `set_config`, `current_setting` et une seconde instruction sont refusés avant exécution (`requete_refusee`),
+sous toutes les écritures essayées (guillemets, majuscules, échappement Unicode). Ce qui a changé par rapport au texte
+ci-dessus :
+
+- **le filtre de noms n'est pas qu'une défense de plus : c'est la barrière contre le changement d'identité.** Sous
+  PostgREST la session appartient à un rôle qui peut prendre `service_role` ; `set_config('role', …)` rendrait les
+  règles d'accès inopérantes (prouvé hors de la fonction). Le filtre refuse donc aussi toutes les fonctions du système
+  qui exécutent un texte reçu, sans lesquelles un nom interdit ne se fabrique pas par concaténation. Reste à relire,
+  avant toute ouverture plus large, les fonctions de `public` qui exécutent du SQL construit (six mesurées en
+  production, toutes `SECURITY DEFINER`, où PostgreSQL interdit de changer de rôle) ;
+- la garde vit dans une fonction à part (`majordhome.assistant_base_garde`, `SECURITY DEFINER`) : les règles d'accès
+  de `core` ne montrent à un utilisateur que les adhésions de l'organisation de son profil, la fonction de lecture ne
+  verrait donc jamais deux organisations. Elle refuse aussi un profil rangé dans une autre organisation, un profil
+  absent et un `super_admin` (`compte_non_admis`) ;
+- la requête est exécutée **seule**, par un curseur arrêté à la 501ᵉ ligne : enveloppée dans une sous-requête, elle
+  se quittait par des parenthèses déséquilibrées (plafond et forme du résultat contournés, sans écriture) ;
+- le résultat est en `json`, pas `jsonb` (qui range les colonnes par ordre alphabétique) ;
+- tout schéma autre que `public` est refusé, la liste étant lue dans la base à chaque appel ; sont refusés aussi les
+  calculs que le délai ne coupe pas (`xpath`, `normalize`, `repeat`) et les conversions qui lisent des noms d'objets ;
+- le délai de 5 s ne se prouve pas sur le harnais (c'est PostgREST qui l'arme) et **l'étanchéité entre entreprises
+  reste à mesurer en production** (§ 7, geste 6).
+
 ### 5.5 Ce que le modèle sait de la base
 
 Deux pièces, toutes deux versionnées dans le dépôt, sans aucune ligne de client.

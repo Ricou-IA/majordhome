@@ -10,6 +10,7 @@ export const CODES_ASSISTANT = Object.freeze({
   non_autorise: 'Cette page est réservée à l’administrateur.',
   module_ferme: 'L’assistant n’est pas ouvert pour votre entreprise.',
   plusieurs_organisations: 'L’assistant n’est pas disponible pour un compte membre de plusieurs entreprises.',
+  compte_non_admis: 'L’assistant n’est pas disponible pour ce compte.',
   // Le message des crédits épuisés dépend du palier : l'écran le prend de `messageEpuise` du socle IA.
   credits_epuises: 'Les crédits IA du mois sont épuisés.',
   ia_indisponible: 'L’assistant n’a pas répondu. Réessayez.',

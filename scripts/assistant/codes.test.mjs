@@ -5,7 +5,7 @@ import { CODES_ASSISTANT, messageAssistant } from '../../src/lib/assistant/codes
 
 test('chaque code a une phrase courte qui finit par un point', () => {
   const cles = Object.keys(CODES_ASSISTANT);
-  for (const attendu of ['question_requise', 'question_trop_longue', 'non_autorise', 'module_ferme', 'plusieurs_organisations',
+  for (const attendu of ['question_requise', 'question_trop_longue', 'non_autorise', 'module_ferme', 'plusieurs_organisations', 'compte_non_admis',
     'credits_epuises', 'ia_indisponible', 'reponse_illisible', 'requete_refusee', 'requete_en_erreur', 'delai_depasse',
     'question_inconnue', 'service_injoignable']) {
     assert.ok(cles.includes(attendu), `code ${attendu} absent`);

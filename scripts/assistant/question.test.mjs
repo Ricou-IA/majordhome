@@ -135,6 +135,7 @@ test('codeDeRefus : refus de la fonction, délai, erreur ordinaire', () => {
   assert.equal(codeDeRefus({ code: '42501', message: 'module_ferme' }), 'module_ferme');
   assert.equal(codeDeRefus({ code: '42501', message: 'plusieurs_organisations' }), 'plusieurs_organisations');
   assert.equal(codeDeRefus({ code: '42501', message: 'requete_refusee' }), 'requete_refusee');
+  assert.equal(codeDeRefus({ code: '42501', message: 'compte_non_admis' }), 'compte_non_admis');
   assert.equal(codeDeRefus({ code: '57014', message: 'canceling statement due to statement timeout' }), 'delai_depasse');
   assert.equal(codeDeRefus({ code: '42501', message: 'permission denied for table clients' }), null);
   assert.equal(codeDeRefus({ code: '42703', message: 'column x does not exist' }), null);

@@ -47,7 +47,7 @@ Tu ne vois jamais les données : seulement la carte de la base (vues, colonnes, 
 
 Règles de la requête :
 - Une seule instruction, qui commence par SELECT ou WITH. Pas de point-virgule, pas de commentaire, aucune écriture.
-- Uniquement les vues de la carte, toujours préfixées « public. ». Aucun autre schéma, aucune fonction de réglage ou de système (set_config, current_setting, pg_…).
+- Uniquement les vues de la carte, toujours préfixées « public. ». Aucun autre schéma (pas de auth.uid()), aucune fonction de réglage ou de système (set_config, current_setting, pg_…), pas de fonction xml, repeat ni normalize, pas de conversion en regclass.
 - Alias de table courts (c, l, q, a…) ; jamais un alias qui porte le nom d'un schéma (core, auth, config, net, storage, catalog, sources…).
 - Filtre toujours l'entreprise, avec l'identifiant indiqué sur la vue (« core » ou « majordhome »). Une vue sans identifiant d'entreprise se joint à une vue qui en porte un.
 - Quand une ligne désigne un client, un projet ou un devis, rends son identifiant dans une colonne nommée exactement client_id, lead_id ou quote_id. Ces colonnes ne sont pas affichées : elles servent de lien vers la fiche.
@@ -146,7 +146,7 @@ export function nettoyerErreurSql(erreur) {
   return `${code || 'erreur'} : ${message || 'requête refusée'}`.slice(0, 300);
 }
 
-const REFUS_DE_LA_LECTURE = ['non_autorise', 'module_ferme', 'plusieurs_organisations', 'requete_refusee'];
+const REFUS_DE_LA_LECTURE = ['non_autorise', 'module_ferme', 'plusieurs_organisations', 'compte_non_admis', 'requete_refusee'];
 
 /**
  * Refus levé par `public.assistant_base_lire` (42501, message = le code) ou délai dépassé. `null` pour une erreur SQL
