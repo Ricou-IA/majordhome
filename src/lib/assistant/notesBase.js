@@ -17,4 +17,7 @@ export const NOTES_BASE = Object.freeze([
   'Un client archivé (is_archived) ou un brouillon du site (is_web_draft) n’est pas un client courant ; un lead supprimé (is_deleted) n’existe plus : les écarter sauf demande contraire.',
   'Un RDV annulé garde sa ligne (status vaut cancelled) : l’écarter quand la question parle de RDV planifiés ou à venir.',
   'Chaque ligne rend l’identifiant de ce qu’elle désigne : client_id pour un client, lead_id pour un projet, quote_id pour un devis de public.majordhome_quotes (un devis Pennylane n’a pas de fiche : rendre le lead_id de son projet) ; pour un appareil ou un contrat, rendre le client_id de son client.',
+  'L’étape d’un chantier (chantier_status de public.majordhome_chantiers) porte un nom qui trompe : gagne = « Gagné », commande_a_faire = « À commander », commande_recue = « À planifier » (commandes reçues, pose à dater), planification = « Planifié » (pose déjà au planning), realise = « Réceptionné », facture = « Facturé ».',
+  'La date de gain d’un projet est won_date du lead et, seulement quand elle est vide, la date de validation du devis (quotes_validated_at de la carte, à l’heure de Paris) : COALESCE(won_date, quotes_validated_at), jamais l’inverse.',
+  'Un client « qui n’a pas reçu son devis » est un projet dont le RDV commercial est passé et qui attend encore son devis : carte en colonne rdv_planifie de public.majordhome_kanban_cards dont next_rdv_date est avant aujourd’hui ; ce n’est pas un devis en brouillon.',
 ]);

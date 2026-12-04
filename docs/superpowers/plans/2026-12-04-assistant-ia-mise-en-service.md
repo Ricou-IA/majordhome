@@ -182,7 +182,20 @@
   - Haiku se trompe en plus sur les RDV d'entretien (type `service`, qui est le SAV), les devis en attente (devis
     Majord'home au lieu de Pennylane) et les pompes à chaleur air/eau (33 au lieu de 27).
   - Dépensé : environ 0,39 $ (essai 0,14 ; Sonnet 0,22 ; Haiku 0,02).
-  Reste du geste 5 : notes pour les trois erreurs et nouvelle mesure, modèle et estimation dans
-  `USAGES.question_base`, `RESERVE_CREDITS`, sync, redéploiement d'`assistant-base`, push.
+- **Geste 5, suite — trois notes et second passage, sur le oui d'Eric, 2026-12-04**. Trois notes ajoutées à
+  `src/lib/assistant/notesBase.js` (test d'abord, copie Deno synchronisée), chacune vérifiée par une lecture de la
+  production : les noms d'étape d'un chantier (`commande_recue` = « À planifier », 4 chantiers ; `planification` =
+  « Planifié », 48) ; la date de gain (`won_date`, à défaut la validation du devis : 16 projets en novembre, 28 dans
+  l'ordre inverse) ; « n'a pas reçu son devis » = carte en colonne `rdv_planifie` dont le RDV est passé (38).
+  Relais redéployé puis supprimé (401 sans secret, 404 après suppression).
+  - **Sonnet 5.5 : 18 justes sur 18**, médiane 5,2 s (p95 12,2 s), aucune correction, aucune réponse illisible.
+  - **Question isolée : 0,129 $ (13 crédits)** — second relevé à froid, après 0,1315 $ (14 crédits) au premier.
+    Question enchaînée : 0,011 $ en moyenne. Coût du passage : 0,32 $ ; dépensé depuis le début du geste : 0,71 $.
+  - **Limite** : les trois notes ont été écrites en connaissant les questions du banc. Le 18 sur 18 dit qu'elles
+    corrigent sans rien casser, pas que l'assistant répondra juste à des questions nouvelles : c'est la recette, puis
+    les signalements, qui le diront.
+  Reste du geste 5 : estimation dans `USAGES.question_base` (14 crédits, le plus haut des deux relevés à froid),
+  `RESERVE_CREDITS` (20 : suffit pour une question à froid et sa correction), sync, redéploiement
+  d'`assistant-base`, push.
 
 _Gestes 6 et 7 : pas faits._

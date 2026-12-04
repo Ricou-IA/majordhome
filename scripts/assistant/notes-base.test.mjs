@@ -23,7 +23,7 @@ test('aucune adresse e-mail, aucun téléphone, aucun identifiant d’entreprise
 test('les notes couvrent les pièges connus', () => {
   const tout = NOTES_BASE.join('\n');
   for (const mot of ['majordhome_kanban_cards', 'project_id', 'contract_equipments', 'appointment_technicians',
-    'assigned_commercial_id', 'TTC', 'client_id']) {
+    'assigned_commercial_id', 'TTC', 'client_id', 'commande_recue', 'won_date', 'rdv_planifie']) {
     assert.ok(tout.includes(mot), `note manquante : ${mot}`);
   }
 });
