@@ -129,6 +129,16 @@
   cellule) quand la question demande des clients ? Et, pour cette cliente : a-t-elle vraiment deux poêles, ou l'un
   des deux appareils est-il une saisie en double (l'un porte « 100 » en numéro de série) ?
 
+- **A601, suite (2026-12-04).** Eric : « Elle a 2 poêles référencés et ça fait 2 lignes. » Les deux appareils sont
+  donc bien à elle : pas de saisie en double. Reste la question « une ligne par client ou par appareil ».
+- **A602 (2026-12-04).** Eric : « il y a aussi 2 clients même numéro de tél (son mari certainement). Nous n'avons
+  rien pour fusionner les fiches si ? » Vérifié : aucune fusion de fiches CLIENT n'existe (la fusion existe pour les
+  leads, `lead_merge` ; pour un client : archiver, ou supprimer en administrateur ; l'accueil ne signale que les
+  doublons Pennylane). La seconde fiche (créée le 2026-09-21) ne porte ni contrat, ni appareil, ni intervention, ni
+  RDV, ni projet, ni devis (lien Pennylane et envois non vérifiés). À l'échelle de Mayer : 50 numéros de téléphone
+  partagés par plusieurs fiches non archivées (104 fiches, cinq au plus pour un même numéro), couples et sociétés
+  compris. Hors de cette recette : proposé comme tâche à part.
+
 ## Deux questions du cadrage, à trancher pendant la recette (§ 11)
 
 1. **Une question qui nomme un client part au modèle.** Pour la bêta, la règle retenue est : l'administrateur peut le
