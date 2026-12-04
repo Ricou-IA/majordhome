@@ -52,7 +52,7 @@ const ASPIRATEUR = ['codes', 'domaine', 'recette', 'lecture', 'propositions', 'r
 const IA = ['credits', 'lisibilite', 'codes', 'reponseNotice'];
 
 // Outil Documents (RAG) → edges documents-ingestion, documents-rechercher. Copiés dans _shared/documents/.
-const DOCUMENTS = ['motsCles', 'poidsCouche', 'reglages', 'decoupage', 'vecteursLots', 'ingestion', 'reponseRecherche', 'classement'];
+const DOCUMENTS = ['motsCles', 'poidsCouche', 'reglages', 'decoupage', 'vecteursLots', 'ingestion', 'reponseRecherche', 'classement', 'reponseQuestion'];
 
 // Assistant IA, bêta « explorer la base » → edge assistant-base. Copiés dans _shared/assistant/.
 const ASSISTANT = ['codes', 'question', 'resultat', 'notesBase', 'carte'];
