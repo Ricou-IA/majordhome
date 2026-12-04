@@ -30,6 +30,7 @@ import { AuditEntry } from '@/apps/artisan/components/shared/AuditEntry';
 import { LienWaze } from '@/apps/artisan/components/shared/LienWaze';
 import { ClientLogementDpe } from '@/apps/artisan/components/clients/ClientLogementDpe';
 import { ClientLocationMap } from '@/apps/artisan/components/clients/ClientLocationMap';
+import { QuestionDocuments } from '@/apps/artisan/components/documents/QuestionDocuments';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { getOrgHeadquarters } from '@lib/territoire-config';
 import { useHistoriqueClient } from './useHistoriqueClient';
@@ -338,6 +339,7 @@ export function TabResume({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="min-w-0 space-y-6 lg:col-span-2">
+        <QuestionDocuments clientId={client.id} />
         <ProchainesInterventions projectId={client.project_id} members={members} onToutVoir={() => onOuvrirOnglet('interventions')} />
         <HistoriqueRecent clientId={client.id} projectId={client.project_id} onToutVoir={() => onOuvrirOnglet('echanges')} />
       </div>
