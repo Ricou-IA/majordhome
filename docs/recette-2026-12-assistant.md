@@ -63,6 +63,15 @@
   Saisir : « Quels sont les clients qui ont un poêle de la marque Invicta ? »
   Attendu : une liste de clients, chaque ligne mène à la fiche du client. (Attendu relevé le 2026-12-04 : 49 clients.)
   À juger par Eric : un client connu pour son Invicta y est-il ?
+  _Partiel, 2026-12-04. Eric a posé « Quels sont les clients avec un poele invicta ? » (sa première question, avant
+  C602). Retour : « intéressant je vois qu'il y a un doublon » (une cliente sur deux lignes). Manque : le lien d'une
+  ligne (C603) et son jugement sur la liste._
+  _Vérifié : une ligne dans `assistant_questions` (50 lignes, 6,3 s, aucune erreur, « J'ai compris : Liste des clients
+  courants (non archivés) qui possèdent un poêle de marque Invicta, avec le modèle de l'appareil. ») ; une ligne
+  `ia_usages` réglée : 14 crédits sur 20 réservés, 0,1302 $, `claude-sonnet-5-5`, 49 109 jetons écrits au cache.
+  La requête rend une ligne par APPAREIL : 50 lignes pour 49 clients. La cliente en double a deux poêles Invicta sur
+  sa fiche (deux appareils distincts en base, créés le 2026-09-01, chacun avec son contrat, son intervention et sa
+  fiche modèle) : ce n'est pas une ligne répétée par la requête._
 
 - [ ] **C605. « Voir la requête ».**
   Où : carte de C604 → « Voir la requête ».
@@ -112,6 +121,13 @@
 - [ ] **C613. Sur téléphone.**
   Où : la page Assistant sur un téléphone, une question courte.
   Attendu : le champ et le bouton tiennent dans la largeur, le tableau défile de gauche à droite sans déborder de la page.
+
+## Remarques et anomalies
+
+- **A601 (2026-12-04, C604).** « Quels clients… » rend une ligne par appareil : un client qui a deux appareils
+  apparaît deux fois, ce qu'Eric lit comme un doublon. À décider : une ligne par client (modèles réunis dans une
+  cellule) quand la question demande des clients ? Et, pour cette cliente : a-t-elle vraiment deux poêles, ou l'un
+  des deux appareils est-il une saisie en double (l'un porte « 100 » en numéro de série) ?
 
 ## Deux questions du cadrage, à trancher pendant la recette (§ 11)
 
