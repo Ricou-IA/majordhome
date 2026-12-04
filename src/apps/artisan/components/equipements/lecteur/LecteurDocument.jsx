@@ -3,7 +3,8 @@
  * ============================================================================
  * Remplace le lecteur PDF du navigateur (qui n'affiche rien sur une tablette Android). Source :
  *  - { kind: 'vue', url, width, height } : image déjà publique, affichée telle quelle ;
- *  - { kind: 'doc', doc } : document du modèle ; URL signée pour une heure à l'ouverture.
+ *  - { kind: 'doc', doc } : document du modèle ; URL signée pour une heure à l'ouverture. `doc.bucket` (facultatif)
+ *    vaut `documents-communs` pour la copie d'un document commun (source d'une réponse de la documentation).
  * Le lecteur remplit le conteneur que le parent dimensionne (aucun voile). Toute erreur reste dans la zone, avec
  * « Ouvrir dans un onglet » quand une adresse est connue.
  * ============================================================================
@@ -12,18 +13,21 @@
 import { useEffect, useState } from 'react';
 import { Loader2, ExternalLink, AlertCircle } from 'lucide-react';
 import { equipmentDocumentsService } from '@services/equipmentDocuments.service';
-import { natureDocument } from '@/lib/catalogue/documentsAppareil';
+import { storageService } from '@services/storage.service';
+import { natureDocument, cibleDeSignature } from '@/lib/catalogue/documentsAppareil';
 import LecteurPdf from './LecteurPdf';
 import LecteurImage from './LecteurImage';
 
 /**
  * @param {{ source: { kind: 'vue', url: string, width?: number|null, height?: number|null }
- *   | { kind: 'doc', doc: { storage_path: string, file_name?: string, mime_type?: string, label?: string } },
+ *   | { kind: 'doc', doc: { storage_path: string, bucket?: string|null, file_name?: string, mime_type?: string, label?: string } },
  *   pageInitiale?: number }} p
  */
 export default function LecteurDocument({ source, pageInitiale = 1 }) {
   const doc = source?.kind === 'doc' ? source.doc : null;
-  const chemin = doc?.storage_path || null;
+  const cible = cibleDeSignature(doc);
+  const chemin = cible?.chemin || null;
+  const bucket = cible?.bucket || null;
   const urlVue = source?.kind === 'vue' ? source.url : null;
   const [etat, setEtat] = useState({ url: null, erreur: false });
 
@@ -31,11 +35,15 @@ export default function LecteurDocument({ source, pageInitiale = 1 }) {
     if (!chemin) return undefined;
     let actif = true;
     setEtat({ url: null, erreur: false });
-    equipmentDocumentsService.getSignedUrl({ storage_path: chemin })
+    // Document d'appareil : le service des documents ; copie d'un document commun : son compartiment propre.
+    const signature = bucket === 'documents-communs'
+      ? storageService.getSignedUrl(bucket, chemin, 3600).then(({ url: adresse, error }) => ({ data: adresse, error }))
+      : equipmentDocumentsService.getSignedUrl({ storage_path: chemin });
+    signature
       .then(({ data, error }) => { if (actif) setEtat(error || !data ? { url: null, erreur: true } : { url: data, erreur: false }); })
       .catch(() => { if (actif) setEtat({ url: null, erreur: true }); });
     return () => { actif = false; };
-  }, [chemin]);
+  }, [bucket, chemin]);
 
   const url = urlVue || etat.url;
   const nature = urlVue ? 'image' : natureDocument(doc);

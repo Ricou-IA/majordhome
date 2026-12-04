@@ -6,7 +6,7 @@ import { natureDocument, ongletsAtelier, ongletActif, vuesDeclarees, PART_DOCUME
   MAX_PIXELS_CANVAS, echelleRendu, texteDePagePdf, normaliserRecherchePdf,
   PORTEES_DOCUMENT, porteesProposees, porteeDocument, rangerEnTiroirs, peutRetirerDocument, messageRetraitDocument,
   titreTiroir, typeAuDepot, typeAffiche, peutChangerType, messageErreurChangementType, documentsAClasser,
-  destinatairesPortee, messageDepotDocument, messageErreurDepotDocument } from '../../src/lib/catalogue/documentsAppareil.js';
+  destinatairesPortee, messageDepotDocument, messageErreurDepotDocument, cibleDeSignature } from '../../src/lib/catalogue/documentsAppareil.js';
 
 test('natureDocument', () => {
   assert.equal(natureDocument({ mime_type: 'application/pdf' }), 'pdf');
@@ -234,4 +234,14 @@ test('typeAffiche : rien pour « Autre », pour un document à classer, ni pour 
   assert.equal(typeAffiche({ document_type: 'notice', label: 'NOLA 8', equipment_model_id: 'm1' }, libelleType), null);
   assert.equal(typeAffiche(null, libelleType), null);
   assert.equal(typeAffiche({ label: 'Sans type' }, libelleType), null);
+});
+
+test('cibleDeSignature', () => {
+  assert.deepEqual(cibleDeSignature({ storage_path: 'o/x.pdf' }), { bucket: 'product-documents', chemin: 'o/x.pdf' });
+  assert.deepEqual(cibleDeSignature({ storage_path: 'etag_a.pdf', bucket: 'documents-communs' }), { bucket: 'documents-communs', chemin: 'etag_a.pdf' });
+  assert.equal(cibleDeSignature({ storage_path: 'x.pdf', bucket: 'invoices' }), null);
+  assert.equal(cibleDeSignature({ bucket: 'documents-communs' }), null);
+  assert.equal(cibleDeSignature(null), null);
+  assert.deepEqual(cibleDeSignature({ storage_path: 'o/x.pdf', bucket: null }), { bucket: 'product-documents', chemin: 'o/x.pdf' });
+  assert.equal(cibleDeSignature({ storage_path: '   ' }), null);
 });

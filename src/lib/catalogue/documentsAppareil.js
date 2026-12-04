@@ -12,6 +12,22 @@ import { rangerDocumentsModele, titreDocumentModele } from './nomenclature.js';
 const LIBELLES_TYPE = { notice: 'Notice technique', fiche_technique: 'Fiche technique', procedure: 'Procédure' };
 const TYPES_ONGLET = new Set(['notice', 'fiche_technique', 'procedure']);
 
+/** Compartiments de stockage que le lecteur sait ouvrir : les documents d'appareil et les copies des documents communs. */
+const BUCKETS_DU_LECTEUR = ['product-documents', 'documents-communs'];
+
+/**
+ * Où signer l'adresse d'un document à ouvrir. Sans `bucket`, c'est un document d'appareil (`product-documents`) ;
+ * un compartiment que le lecteur ne connaît pas, ou un chemin vide, ne s'ouvre pas.
+ * @param {{ storage_path?: string|null, bucket?: string|null }|null|undefined} doc
+ * @returns {{ bucket: 'product-documents'|'documents-communs', chemin: string }|null}
+ */
+export function cibleDeSignature(doc) {
+  const chemin = typeof doc?.storage_path === 'string' ? doc.storage_path.trim() : '';
+  if (!chemin) return null;
+  const bucket = doc.bucket || 'product-documents';
+  return BUCKETS_DU_LECTEUR.includes(bucket) ? { bucket, chemin } : null;
+}
+
 /**
  * Nature d'un fichier d'après son type MIME, sinon son nom ou son chemin.
  * @param {{ mime_type?: string, file_name?: string, storage_path?: string }} doc
