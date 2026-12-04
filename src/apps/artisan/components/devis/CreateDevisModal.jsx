@@ -14,18 +14,20 @@ import { buildDevisConfig, famillesActives, familleDuLead, familleDe, typeChapit
 import { useLeadMutations } from '@hooks/useLeads';
 import { reclasserDansSections } from '@/lib/devisOrdre.js';
 import { useDevisMutations } from '@hooks/useDevis';
-import { useFumMetreMutations, useFumMetreByQuote } from '@hooks/useFumisterie';
-import { effacerBrouillonMetre } from './metre/useMetreDraft';
 import { useCatalogItemsSpecs } from '@hooks/useCatalogItems';
 import { figerCaracteristiques, lignesNonResolues } from '@/lib/devisCaracteristiques.js';
 import { canonicalFieldsForCategory } from '@/shared/specs';
-import { devisService, buildDefaultSections, computeQuoteTotals, margeFournitures } from '@services/devis.service';
+import { buildDefaultSections, computeQuoteTotals, margeFournitures } from '@services/devis.service';
 import { logger } from '@lib/logger';
 import { formatEuro } from '@/lib/utils';
 import DevisEntete from './DevisEntete';
 import DevisStepLines from './DevisStepLines';
 import DevisConditions from './DevisConditions';
 import EnregistrerDevisType from './EnregistrerDevisType';
+import { useMetreDevis } from './useMetreDevis';
+import { useFermetureDevis } from './useFermetureDevis';
+import { useManquesDevis } from './useManquesDevis';
+import { useDevisTypes } from './useDevisTypes';
 import { X, Loader2, Eye, BookmarkPlus } from 'lucide-react';
 import ApercuDevis from '@/apps/artisan/pages/settings/devis/ApercuDevis';
 import { buildDevisDocumentModel } from '@/lib/devisDocumentModel.js';
@@ -35,8 +37,6 @@ import { invoicingSettings } from '@/lib/invoiceDocumentModel.js';
 import { CalqueModal } from '@/components/ui/calque-modal';
 import { MODAL_PANEL_PHONE, MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { saisieDevisAPerdre } from '@/lib/devisFermeture.js';
-import { manquesDevis, RAISONS_DEVIS } from '@/lib/devisValidation.js';
 import { useAfficherMarges } from '@hooks/useAfficherMarges';
 import { toast } from 'sonner';
 
@@ -56,7 +56,6 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   const edition = !!devisAModifier?.quote;
   const [enregistrement, setEnregistrement] = useState(false);
   const [importOffre, setImportOffre] = useState(false); // fenêtre « Importer une offre fournisseur » (bouton de l'en-tête)
-  const { saveMetre, removeMetre } = useFumMetreMutations(orgId);
   const { updateLead } = useLeadMutations();
   // Familles, chapitres, conditions et validité par défaut : Settings → Socle → Devis
   const { settings, isLoading: settingsLoading } = useOrgSettings();
@@ -66,29 +65,9 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   const [lines, setLines] = useState(() => (edition
     ? devisAModifier.lines.map((l) => ({ ...l, is_freeform: l.is_freeform ?? (l.line_type === 'product' && !l.catalog_item_id && !l.supplier_product_id) }))
     : (Array.isArray(initialLines) ? initialLines : [])));
-  // Métré fumisterie validé (relevé + résultat figé), enregistré APRÈS création du devis
-  const [metre, setMetre] = useState(null);
-  // « Retirer le métré » : ses lignes sont retirées tout de suite, le métré enregistré l'est à l'enregistrement du devis.
-  const [metreRetire, setMetreRetire] = useState(false);
-  // Métré déjà enregistré (édition) : une réinjection remplace SES lignes au lieu de les doubler.
-  const metreEnregistreQ = useFumMetreByQuote(orgId, edition ? devisAModifier.quote.id : null);
-  const metrePrecedent = metre ? metre.resultat?.lignes ?? null
-    : !edition || metreRetire ? null
-    : metreEnregistreQ.isSuccess ? metreEnregistreQ.data?.resultat?.lignes ?? null
-    : undefined; // pas encore lu, ou lecture en échec : on ne devine pas
-  // Métré du devis à reprendre (« Reprendre le relevé ») : celui de la session, sinon celui qui est enregistré.
-  const metreActuel = metre ? { configurationId: metre.configurationId, releve: metre.releve }
-    : edition && !metreRetire && metreEnregistreQ.data ? { configurationId: metreEnregistreQ.data.configuration_id, releve: metreEnregistreQ.data.releve }
-    : null;
-  // Brouillon du métré rangé par dossier : devis modifié, sinon lead, sinon carte SAV ; aucun ⇒ pas de brouillon.
-  // Le devis d'abord : un nouveau devis du même lead ne reprend pas le relevé d'un autre devis.
-  const dossierMetre = (edition ? `devis-${devisAModifier.quote.id}` : null) || lead?.id || (interventionId ? `intervention-${interventionId}` : null);
-  const enregistrerMetre = async (quoteId, message) => {
-    try {
-      await saveMetre({ ...metre, quoteId, createdBy: user?.id });
-      effacerBrouillonMetre(user?.id, dossierMetre);
-    } catch (err) { logger.error('[CreateDevisModal] saveMetre', err); toast.warning(message); }
-  };
+  // Métré fumisterie : validé, retiré, déjà enregistré, brouillon (useMetreDevis)
+  const metres = useMetreDevis({ orgId, userId: user?.id, quoteId: edition ? devisAModifier.quote.id : null, leadId: lead?.id, interventionId });
+  const { oublier: oublierMetre } = metres;
   const [form, setForm] = useState(() => (edition ? {
     subject: devisAModifier.quote.subject || '', validityDays: String(devisAModifier.quote.validity_days || 30),
     conditions: devisAModifier.quote.conditions || '', commentaire: devisAModifier.quote.commentaire || '',
@@ -98,7 +77,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   useEffect(() => { if (!edition) setForm((prev) => ({ ...prev, validityDays: String(devisConfig.document.validite_jours) })); }, [devisConfig.document.validite_jours, edition]);
 
   // Templates
-  const [templates, setTemplates] = useState([]);
+  const { devisTypes: templates, ajouter: ajouterDevisType } = useDevisTypes(orgId);
   const [selectedFamily, setSelectedFamily] = useState(initialFamily || '');
   const [selectedTemplateId, setSelectedTemplateId] = useState(null);
   // « Enregistrer en devis type » depuis la saisie, sans créer le devis (Eric 2026-12-04, ouvert aux commerciaux)
@@ -113,11 +92,6 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
     const f = familleDuLead(devisConfig, lead);
     if (f) { setSelectedFamily(f); setLines(buildDefaultSections(f, devisConfig)); }
   }, [settingsLoading, edition, initialFamily, lines.length, devisConfig, lead]);
-
-  useEffect(() => {
-    if (!orgId) return;
-    devisService.getTemplates(orgId).then(({ data }) => setTemplates(data || []));
-  }, [orgId]);
 
   const nbLignes = useMemo(() => lines.filter((l) => l.line_type !== 'section_title').length, [lines]);
   const totals = useMemo(() => computeQuoteTotals(lines, form.globalDiscountPercent), [lines, form.globalDiscountPercent]);
@@ -138,49 +112,30 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
     if (!template) return;
     const parsedLines = typeof template.lines === 'string' ? JSON.parse(template.lines) : template.lines;
     setLines(parsedLines || []);
-    setMetre(null); // lignes remplacées → le métré injecté n'a plus de lignes
+    oublierMetre(); // lignes remplacées → le métré injecté n'a plus de lignes
     if (template.global_discount_percent) setForm((prev) => ({ ...prev, globalDiscountPercent: String(template.global_discount_percent) }));
     setSelectedTemplateId(template.id);
     toast.success(`Devis type "${template.name}" chargé`);
-  }, []);
+  }, [oublierMetre]);
 
   const clearTemplate = useCallback(() => {
     setLines([]);
-    setMetre(null);
+    oublierMetre();
     setSelectedTemplateId(null);
     setForm((prev) => ({ ...prev, globalDiscountPercent: '0' }));
-  }, []);
+  }, [oublierMetre]);
 
   const setField = useCallback((field, value) => setForm((prev) => ({ ...prev, [field]: value })), []);
 
-  // Fermer sans perdre une saisie : Échap, fond, croix et « Annuler » passent par demanderFermeture.
-  // `touche` = l'utilisateur a modifié quelque chose (des lignes reçues d'un dimensionnement comptent).
-  const [touche, setTouche] = useState(() => !edition && Array.isArray(initialLines) && initialLines.length > 0);
-  const [confirmerAbandon, setConfirmerAbandon] = useState(false);
-  const setLinesSaisie = useCallback((maj) => { setTouche(true); setLines(maj); }, []);
-  const setFieldSaisie = useCallback((field, value) => { setTouche(true); setField(field, value); }, [setField]);
-  const aPerdre = saisieDevisAPerdre({ touche, lines, subject: form.subject });
-  const demanderFermeture = () => { if (aPerdre) setConfirmerAbandon(true); else onClose(); };
+  // Fermer sans perdre une saisie (useFermetureDevis) ; des lignes reçues d'un dimensionnement comptent comme une saisie.
+  const { marquerTouche, demanderFermeture, confirmerAbandon, setConfirmerAbandon } = useFermetureDevis({
+    toucheAuDepart: !edition && Array.isArray(initialLines) && initialLines.length > 0, lines, subject: form.subject, onClose,
+  });
+  const setLinesSaisie = useCallback((maj) => { marquerTouche(); setLines(maj); }, [marquerTouche]);
+  const setFieldSaisie = useCallback((field, value) => { marquerTouche(); setField(field, value); }, [marquerTouche, setField]);
 
-  // Créer n'est ouvert qu'avec un objet et une ligne chiffrée (règle pure devisValidation.js).
-  // L'erreur sous l'objet n'apparaît qu'une fois le champ quitté, ou quand c'est le seul manque.
-  const manques = manquesDevis({ subject: form.subject, lines });
-  const [objetQuitte, setObjetQuitte] = useState(false);
-  const erreurObjet = manques.objet && (objetQuitte || !manques.ligne) ? RAISONS_DEVIS.objet : null;
-  // « Créer le devis » reste actif (Eric 2026-11-24 : un bouton grisé ne se comprenait pas, l'objet étant hors de vue
-  // après un import d'offre) : un clic avec un manque ouvre une fenêtre qui le dit, et la fermer mène au champ. La raison
-  // écrite à côté du bouton y mène aussi.
-  const [manqueOuvert, setManqueOuvert] = useState(false);
-  const allerAuManque = () => {
-    if (manques.objet) {
-      setObjetQuitte(true);
-      const champ = document.getElementById('devis-objet');
-      champ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      champ?.focus({ preventScroll: true });
-    } else if (manques.ligne) {
-      document.getElementById('devis-lignes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
+  // Ce qui manque pour créer le devis (useManquesDevis) : « Créer » reste actif, un clic avec un manque le dit.
+  const { manques, erreurObjet, objetQuitte, manqueOuvert, setManqueOuvert, allerAuManque, signalerManque } = useManquesDevis({ subject: form.subject, lines });
 
   // Changer d'installation ne jette plus aucune ligne (retour d'Eric 2026-10-25 : après un import d'offre, on ne pouvait
   // plus changer d'installation sans tout perdre) : les chapitres de la nouvelle installation remplacent les anciens et
@@ -191,7 +146,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
     setSelectedFamily(isDeselect ? '' : f);
     setSelectedTemplateId(null);
     if (nbLignes === 0) {
-      setMetre(null);
+      oublierMetre();
       setForm((prev) => ({ ...prev, globalDiscountPercent: '0' }));
       setLines(isDeselect ? [] : buildDefaultSections(f, devisConfig));
       return;
@@ -219,10 +174,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
         globalDiscountPercent: parseFloat(form.globalDiscountPercent) || 0,
       });
       await upsertLines(q.id, lignes, parseFloat(form.globalDiscountPercent) || 0);
-      if (metre) await enregistrerMetre(q.id, 'Devis enregistré, mais le relevé de métré n\x27a pas pu être enregistré');
-      else if (metreRetire) {
-        try { await removeMetre(q.id); } catch (err) { logger.error('[CreateDevisModal] removeMetre', err); toast.warning('Devis enregistré, mais le métré n\x27a pas pu être retiré'); }
-      }
+      await metres.appliquerSurDevisModifie(q.id);
       toast.success('Devis modifié');
       if (q.pennylane_quote_id) toast.info('Le devis Pennylane n\x27est pas encore à jour : cliquez « Renvoyer dans Pennylane » sur la fiche du devis');
       onCreated?.(q);
@@ -234,11 +186,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   };
 
   const handleCreate = async () => {
-    if (manques.raison) {
-      if (manques.objet) setObjetQuitte(true);
-      setManqueOuvert(true);
-      return;
-    }
+    if (signalerManque()) return;
     // Article non chargé / supprimé : la ligne garde ses caractéristiques déjà figées, on prévient sans bloquer le devis
     const nonResolues = lignesNonResolues(lines, articles);
     if (nonResolues > 0) toast.warning(`Caractéristiques non actualisées pour ${nonResolues} ligne${nonResolues > 1 ? 's' : ''}`);
@@ -260,7 +208,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
         createdBy: user?.id,
       });
       // Le devis existe quoi qu'il arrive : l'échec du métré est signalé, jamais avalé
-      if (metre) await enregistrerMetre(created.id, 'Devis créé, mais le relevé de métré n\'a pas pu être enregistré');
+      if (metres.metre) await metres.enregistrerMetre(created.id, 'Devis créé, mais le relevé de métré n\'a pas pu être enregistré');
       // Lead sans « Projet » : la famille du devis le renseigne (les anciens leads se remplissent au fil des devis)
       const cleProjet = familleDe(devisConfig, selectedFamily)?.key;
       if (lead?.id && !lead.project_family_key && cleProjet) {
@@ -287,12 +235,12 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
 
         <div className="flex-1 min-h-0 min-w-0 flex">
         <div className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-6 py-5 space-y-5">
-          <DevisEntete lead={lead} form={form} setField={setFieldSaisie} selectedFamily={selectedFamily} onSelectFamily={(f) => { setTouche(true); handleSelectFamily(f); }}
-            templates={templates} selectedTemplateId={selectedTemplateId} onSelectTemplate={(t) => { setTouche(true); handleSelectTemplate(t); }}
-            erreurObjet={erreurObjet} onObjetQuitte={() => setObjetQuitte(true)} familles={famillesActives(devisConfig).map((f) => f.label)} onImportOffre={() => setImportOffre(true)} />
+          <DevisEntete lead={lead} form={form} setField={setFieldSaisie} selectedFamily={selectedFamily} onSelectFamily={(f) => { marquerTouche(); handleSelectFamily(f); }}
+            templates={templates} selectedTemplateId={selectedTemplateId} onSelectTemplate={(t) => { marquerTouche(); handleSelectTemplate(t); }}
+            erreurObjet={erreurObjet} onObjetQuitte={objetQuitte} familles={famillesActives(devisConfig).map((f) => f.label)} onImportOffre={() => setImportOffre(true)} />
           <div id="devis-lignes" className="scroll-mt-4">
-            <DevisStepLines orgId={orgId} lines={lines} setLines={setLinesSaisie} leadId={lead?.id} family={selectedFamily} onMetreValidated={(m) => { setMetre(m); setMetreRetire(false); }}
-              metrePrecedent={metrePrecedent} metreActuel={metreActuel} onRetirerMetre={() => { setMetre(null); setMetreRetire(true); }} dossierMetre={dossierMetre} devisConfig={devisConfig} importOffreOuvert={importOffre} onFermerImportOffre={() => setImportOffre(false)} articles={articles} />
+            <DevisStepLines orgId={orgId} lines={lines} setLines={setLinesSaisie} leadId={lead?.id} family={selectedFamily} onMetreValidated={metres.valider}
+              metrePrecedent={metres.metrePrecedent} metreActuel={metres.metreActuel} onRetirerMetre={metres.retirer} dossierMetre={metres.dossierMetre} devisConfig={devisConfig} importOffreOuvert={importOffre} onFermerImportOffre={() => setImportOffre(false)} articles={articles} />
           </div>
           {nbLignes > 0 && <DevisConditions form={form} setField={setFieldSaisie} lines={lines} devisConfig={devisConfig} />}
         </div>
@@ -308,7 +256,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
             orgId={orgId} userId={user?.id} lines={lines} globalDiscountPercent={form.globalDiscountPercent}
             familles={famillesActives(devisConfig).map((f) => f.label)} familleParDefaut={selectedFamily}
             onFermer={() => setDevisTypeOuvert(false)}
-            onEnregistre={(t) => { if (t) setTemplates((prev) => [...prev, t].sort((a, b) => a.name.localeCompare(b.name, 'fr'))); }}
+            onEnregistre={ajouterDevisType}
           />
         )}
 
