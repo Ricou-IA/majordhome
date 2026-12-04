@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normaliser } from '../src/lib/catalogue/recherchePieces.js';
+import { escapePostgrestSearchTerm } from '../src/lib/postgrestUtils.js';
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
 
@@ -21,6 +22,14 @@ test('le service cherche nom et ville dans `recherche`, jamais par ilike sur le 
   assert.equal(recherches.length, 2, 'la liste des clients et la recherche rapide passent toutes deux par `recherche`');
   assert.ok(!service.includes('display_name.ilike'), 'un ilike sur display_name ne passe pas les accents');
   assert.ok(!service.includes('`city.ilike.%${term}%`'), 'la ville se cherche dans `recherche`');
+});
+
+test('la liste des clients et la recherche rapide cherchent aussi le numéro du client', () => {
+  const service = lire('../src/shared/services/clients.service.js');
+  const numeros = service.match(/`client_number\.ilike\.%\$\{term\}%`/g) || [];
+  assert.equal(numeros.length, 2, '« CLI-01053 » doit trouver la fiche dans la liste et dans la recherche rapide');
+  // Le tiret du numéro passe l'échappement des recherches PostgREST.
+  assert.equal(escapePostgrestSearchTerm('CLI-01053'), 'CLI-01053');
 });
 
 test('la vue des clients porte la colonne `recherche`, en fin de liste', () => {

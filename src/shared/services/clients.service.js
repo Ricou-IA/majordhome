@@ -146,6 +146,8 @@ export const clientsService = {
               // `external_ref` vient de la migration 20261121_13_clients_import.sql (vue majordhome_clients) :
               // sans elle, toute recherche de clients répond 400.
               `external_ref.ilike.%${term}%`,
+              // Numéro du client (« CLI-01053 », « cli-01053 », « 1053 ») : ilike, donc sans casse.
+              `client_number.ilike.%${term}%`,
             ];
             if (phoneSpaced && phoneSpaced !== term) {
               conditions.push(`phone.ilike.%${phoneSpaced}%`);
@@ -956,6 +958,8 @@ export const clientsService = {
           `recherche.ilike.%${normaliser(term)}%`,
           `email.ilike.%${term}%`,
           `phone.ilike.%${term}%`,
+          // Numéro du client, comme dans la liste des clients.
+          `client_number.ilike.%${term}%`,
         ];
         if (phoneSpaced && phoneSpaced !== term) {
           conditions.push(`phone.ilike.%${phoneSpaced}%`);
