@@ -27,3 +27,73 @@ test('documents-rechercher garde sa validation, son contrôle du client, son jou
   const s = lire('supabase/functions/documents-rechercher/index.ts');
   for (const motif of [/validerParametres\(/, /controlerDemande\(/, /"recherche_documents"/, /mettreEnForme\(/, /par_mots_seulement/]) assert.match(s, motif);
 });
+
+// ── documents-repondre ─────────────────────────────────────────────────────────────────────────────────────────
+const src = () => lire('supabase/functions/documents-repondre/index.ts');
+
+test('ordre : crédits réservés avant le modèle, annulés en cas d\'échec', () => {
+  const s = src();
+  assert.ok(s.indexOf('reserverCredits(') > 0 && s.indexOf('reserverCredits(') < s.indexOf('appelerClaude('));
+  assert.ok((s.match(/annulerCredits\(/g) || []).length >= 2);
+});
+
+test('le contexte du client ne lit que les colonnes autorisées, au jeton de la personne', () => {
+  const s = src();
+  assert.doesNotMatch(s, /purchase_price|first_name|last_name|client_email|client_phone|notes_internes/);
+  assert.match(s, /COLONNES_CONTEXTE\.appareils/); assert.match(s, /COLONNES_CONTEXTE\.lignesDevis/);
+  for (const partie of ['modeles', 'contrat', 'interventions', 'devisPennylane', 'devisNatifs']) assert.ok(s.includes(`COLONNES_CONTEXTE.${partie}`), partie);
+  // aucune lecture « tout » : une colonne ajoutée à une vue ne doit jamais partir au modèle sans passer par la liste
+  assert.doesNotMatch(s, /\.select\(\s*["'`]\*["'`]/);
+});
+
+test('ni la question ni la réponse dans les journaux ; pas de contrôle du nom du client', () => {
+  const s = src();
+  for (const ligne of s.split('\n').filter((l) => l.includes('console.'))) assert.doesNotMatch(ligne, /question|reponse|contexte/i, ligne);
+  assert.doesNotMatch(s, /controlerDemande/);
+});
+
+test('module, droits et recherche partagée', () => {
+  const s = src();
+  assert.match(s, /"questions_documents"/); assert.match(s, /"ia_service"/);
+  assert.match(s, /p_resource: "documents", p_action: "view"/); assert.match(s, /p_resource: "clients", p_action: "view"/);
+  assert.match(s, /rechercherPassages\(/); assert.doesNotMatch(s, /rpc\("rag_rechercher"/);
+});
+
+test('les devis ne sont lus qu\'avec le droit de les voir ; la recherche est jugée avant la décision', () => {
+  const s = src();
+  assert.match(s, /p_resource: "devis", p_action: "view"/);
+  assert.ok(s.indexOf('rechercherPassages(') < s.indexOf('decisionAppel('));
+});
+
+test('recherche en panne : « indisponible », jamais « rien trouvé » ; rien à lire : aucun appel au modèle', () => {
+  const s = src();
+  assert.match(s, /if \(!r\.ok\) return refus\(r\.code\);\s*\n\s*if \(!r\.cherche\) return refus\("recherche_indisponible"\);/);
+  // la décision « rien » rend avant toute réservation de crédits
+  assert.ok(s.indexOf('reponseSansModele(') > 0 && s.indexOf('reponseSansModele(') < s.indexOf('reserverCredits('));
+  assert.ok(s.indexOf('if (decision !== "appeler")') < s.indexOf('reserverCredits('));
+});
+
+test('codes rendus par l\'edge : tous connus de CODES_QUESTION', async () => {
+  const { CODES_QUESTION } = await import('../../src/lib/documents/reponseQuestion.js');
+  const codes = [...src().matchAll(/refus\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
+  assert.ok(codes.length >= 6, 'trop peu de refus trouvés');
+  for (const c of codes) assert.ok(Object.hasOwn(CODES_QUESTION, c), `code inconnu : ${c}`);
+});
+
+test('vérification, règlement puis rangement ; chaque RPC de service est appelée par le client de service', () => {
+  const s = src();
+  const i = (m) => s.indexOf(m);
+  // `ranger(` est l'aide locale qui appelle documents_question_ranger : son DERNIER appel suit le règlement.
+  assert.ok(i('appelerClaude(') > 0 && i('appelerClaude(') < i('verifierReponseQuestion(')
+    && i('verifierReponseQuestion(') < i('reglerCredits(') && i('reglerCredits(') < s.lastIndexOf('await ranger('));
+  for (const rpc of ['documents_question_ranger', 'documents_question_signaler', 'documents_question_etat_client', 'rag_documents_appareils', 'rag_document_prioriser']) {
+    assert.ok(s.includes(`admin.rpc("${rpc}"`), rpc);
+  }
+  // l'historique et la question à signaler se lisent au jeton de la personne (la RLS décide)
+  assert.match(s, /user\.from\("majordhome_documents_questions"\)/);
+  assert.doesNotMatch(s, /admin\.from\("majordhome_documents_questions"\)/);
+});
+
+test('config : verify_jwt de documents-repondre à true', () => {
+  assert.match(lire('supabase/config.toml'), /\[functions\.documents-repondre\]\s*\r?\nverify_jwt = true/);
+});

@@ -288,6 +288,10 @@ verify_jwt = false
 [functions.documents-rechercher]
 verify_jwt = true
 
+# documents-repondre : « Demander à la documentation » (POC). JWT user + modules ia_service et questions_documents + user_can(documents, view). 2026-12-04.
+[functions.documents-repondre]
+verify_jwt = true
+
 # Relais TEMPORAIRE du banc de la notice (MDH_IMPORT_SECRET), à supprimer après le banc.
 [functions.ia-banc-relais]
 verify_jwt = false
