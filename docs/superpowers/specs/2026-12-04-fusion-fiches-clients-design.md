@@ -1,6 +1,6 @@
 # Fusion de deux fiches client : cadrage
 
-Date : 2026-12-04. Statut : cadrage à trancher par Eric, rien n'est codé, aucune migration, aucune écriture en base.
+Date : 2026-12-04. Statut : choix proposés retenus par Eric le 2026-12-04 (§ 7) ; rien n'est codé, aucune migration, aucune écriture en base. Plan de la tranche 1 : `docs/superpowers/plans/2026-12-04-fusion-fiches-clients-tranche-1.md`.
 
 Origine : pendant la recette de l'assistant « explorer la base », Eric a vu deux fiches au même numéro de téléphone (une cliente et, sans doute, son mari ; la seconde fiche est vide) et a demandé de quoi les fusionner (remarque A602 de la recette).
 
@@ -87,7 +87,7 @@ On est sur une fiche : c'est elle qui **reste** (le survivant). On choisit la fi
 
 ### 3.2 La fiche qui reste
 
-- **Elle garde toutes ses valeurs.** Elle n'hérite que de ce qui lui manque : e-mail, téléphone, adresse, code postal, ville, société, SIREN, logement, consignes d'accès, ancien numéro (`external_ref`), coordonnées géographiques.
+- **Elle garde toutes ses valeurs.** Elle n'hérite que de ce qui lui manque : e-mail, téléphone, adresse, code postal, ville, société, SIREN, logement, consignes d'accès, ancien numéro (`external_ref`). Le prénom n'est hérité que si les deux fiches portent le même nom. Si l'adresse est héritée, le géocodage repart de lui-même (trigger existant).
 - Le téléphone de l'absorbée, s'il diffère, va en second téléphone si la place est libre. Deux numéros écrits autrement mais identiques (9 derniers chiffres) ne font qu'un : c'est le défaut de `lead_merge`, corrigé à la main en novembre.
 - **Rien de l'absorbée n'est perdu en silence** : chaque valeur d'identité qui n'a pas trouvé de place (autre nom, autre prénom, troisième téléphone, autre e-mail, autre adresse) est écrite dans les **notes internes** du survivant, sous une ligne « Fiche CLI-0xxxx fusionnée le jj/mm/aaaa ». Jamais dans les notes visibles par le client.
 - Notes et notes internes concaténées ; étiquettes réunies.
@@ -104,7 +104,7 @@ Les **RDV à venir** de l'absorbée gardent leur date ; le nom et l'adresse copi
 
 ### 3.4 La fiche absorbée
 
-Elle n'est **pas supprimée**. Elle est archivée et marquée « fusionnée dans CLI-0xxxx » (nouvelle colonne `clients.merged_into`). Elle sort ainsi du filet anti-doublon, qui ignore déjà les fiches archivées (`findPotentialDuplicates`). À vérifier au plan, appelant par appelant : la liste, la recherche rapide et `find_or_create_client` (site vitrine, cron Pennylane), qui ne doivent plus jamais retomber sur une fiche fusionnée. Ouvrir son adresse mène à un bandeau « Fusionnée dans … » avec le lien.
+Elle n'est **pas supprimée**. Elle est archivée et marquée « fusionnée dans CLI-0xxxx » (nouvelle colonne `clients.merged_into`, écrite par la seule fonction de fusion ; une fiche fusionnée ne se désarchive pas). Son e-mail et ses téléphones sont retirés de la fiche (ils restent dans l'instantané et, s'ils n'ont pas été repris, dans les notes internes du survivant) : aucun rapprochement automatique ne doit retomber sur elle. Elle sort ainsi du filet anti-doublon, qui ignore déjà les fiches archivées (`findPotentialDuplicates`). À vérifier au plan, appelant par appelant : la liste, la recherche rapide et `find_or_create_client` (site vitrine, cron Pennylane), qui ne doivent plus jamais retomber sur une fiche fusionnée. Ouvrir son adresse mène à un bandeau « Fusionnée dans … » avec le lien.
 
 **Trace** : deux façons existent dans le code (instantané dans une activité pour les leads, table d'historique pour la campagne de mai). On en garde une : **la table d'historique `dedup_merge_history`**, complétée (fiche survivante avant fusion, liste des lignes déplacées table par table, auteur). Raison : une fiche importée absorbée peut être supprimée plus tard par le retrait de son import ; l'instantané ne doit pas partir avec elle.
 
@@ -128,7 +128,7 @@ Le journal n'est jamais réécrit. Les écritures passées de l'absorbée resten
 
 **Appareils et `project_id`.** Appareils, interventions et leads de l'absorbée passent sur le projet du survivant. Le trigger des équipements contrôle l'organisation du modèle : même organisation, il passe. Deux fiches d'un même foyer peuvent décrire le **même poêle** deux fois : la fusion ne dédoublonne pas les appareils, l'aperçu le signale quand les deux fiches en ont (5 paires).
 
-**Rapport d'intervention SAV.** Son chemin est recalculé à partir du projet de la carte : une carte déplacée ne retrouverait plus son PDF. Aucun rapport n'est archivé à ce jour (0 en production) ; à traiter dans le plan (déplacer le fichier, ou refuser tant qu'un rapport existe).
+**Rapport d'intervention SAV.** Son chemin est recalculé à partir du projet de la carte : une carte déplacée ne retrouverait plus son PDF. Aucun rapport n'est archivé à ce jour (0 en production). V1 : **refusé** tant qu'une carte de la fiche absorbée porte un rapport archivé.
 
 **DPE.** Le DPE tient à l'**adresse** de la fiche. Il ne se transfère pas : le survivant garde le sien ; s'il n'en a pas, le bloc Logement le cherchera à son adresse à la prochaine ouverture. Les candidats écartés de l'absorbée ne sont pas repris.
 
@@ -154,6 +154,7 @@ Chaque refus est un code, traduit en une phrase, et **visible dans l'aperçu ava
 | un contrat de chaque côté | « Les deux fiches ont un contrat. Gardez-en un seul avant de fusionner. » |
 | deux clients Pennylane différents | « Fusionnez d'abord les deux clients dans Pennylane. » |
 | un compte du portail de chaque côté | « Les deux fiches ont un accès au portail. » |
+| un rapport d'intervention archivé sur la fiche absorbée | « Un rapport d'intervention est archivé sur la fiche absorbée. Fusion impossible pour l'instant. » |
 | une table inconnue référence la fiche | « Fusion impossible : mise à jour nécessaire. » (alerte pour nous) |
 | pas administrateur | « Action réservée aux administrateurs. » |
 
@@ -174,9 +175,11 @@ Bouton « Inverser » : échanger survivant et absorbée sans refermer (on ouvre
 
 Après : message « Fusion faite : … », la fiche se relit.
 
-**Règles** dans un module pur testé (`src/lib/clientMerge.js` : sort de chaque champ, avertissements, refus, texte des notes), miroir de la fonction en base, comme l'import. La fenêtre ne calcule rien.
+**Règles : une seule définition, en base.** L'aperçu est rendu par la fonction qui fera la fusion (mêmes refus, même sort de chaque champ, même texte de note) : pas de miroir à tenir aligné. Le module pur `src/lib/clientMerge.js` (testé) ne porte que les phrases, les libellés et les avertissements. La fenêtre ne calcule rien.
 
 ## 7. Décisions pour Eric
+
+**Tranché le 2026-12-04 : les choix proposés sont retenus pour les sept points.** La liste « Fiches en double » (point 6) reste une tranche 2, non planifiée.
 
 1. **Qui a le droit ?** Proposé : administrateur seul. L'ouvrir au responsable plus tard, par le registre des droits, si l'usage le demande.
 2. **Deux contrats : refuser (proposé) ou construire la fusion de contrats ?** 5 paires chez Mayer, dont 2 qui ressemblent à de vrais doublons.
