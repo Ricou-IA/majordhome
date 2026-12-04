@@ -1,7 +1,7 @@
 # Recette — fusion de deux fiches client (décembre 2026)
 
 - **Adresse testée** : https://majordhome.vercel.app
-- **Commit déployé** : à renseigner après le push (rien n'est poussé au 2026-12-04 au soir).
+- **Commit déployé** : `cb4707b9` (déploiement de production prêt le 2026-12-04, servi sur majordhome.vercel.app).
 - **Comptes** : celui d'Eric sur **Mayer Énergie** (administrateur) ; un compte **responsable** pour C707.
 - **Légende** : `[x]` validé · `[!]` anomalie · `[-]` non testable ou écarté, avec la raison
 - **Règle** : un test à la fois. Un point est coché après le retour d'Eric et la vérification en base (lecture seule).
