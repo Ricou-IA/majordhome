@@ -77,6 +77,7 @@ import { useLinkedPennylaneQuotes } from '@hooks/usePennylane';
 import CreateDevisModal from '../devis/CreateDevisModal';
 import DevisModal from '../devis/DevisModal';
 import { useDevisMutations } from '@hooks/useDevis';
+import { MODAL_PANEL_PHONE } from '@/lib/modalClasses';
 
 // ============================================================================
 // COMPOSANT PRINCIPAL
@@ -444,7 +445,8 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
       <div className="fixed inset-0 bg-black/40 z-40" onClick={onClose} />
 
       {/* Slide-over */}
-      <div className="fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-white shadow-xl flex flex-col animate-in slide-in-from-right duration-200">
+      {/* Sous `sm`, plein écran 100dvh (MODAL_PANEL_PHONE) : en-tête et pied restent à l'écran (recette mobile 2026-12-04). */}
+      <div className={`fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-white shadow-xl flex flex-col animate-in slide-in-from-right duration-200 ${MODAL_PANEL_PHONE}`}>
         <LeadModalHeader
           isEditing={isEditing}
           currentStatus={currentStatus}
@@ -458,7 +460,7 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
         />
 
         {/* Body (scroll) */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-1">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-1">
           {loadingLead ? (
             <div className="flex items-center justify-center py-16">
               <Loader2 className="h-8 w-8 animate-spin text-blue-500" />

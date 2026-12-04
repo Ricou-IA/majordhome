@@ -57,7 +57,7 @@ export function SaisieQuestion({ onDemander, enCours, prix = '' }) {
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-secondary-500">
         {prix && <span>{prix}</span>}
-        <span>Ne nommez pas un client : pour une fiche précise, utilisez la recherche (Ctrl K).</span>
+        <span>Ne nommez pas un client : pour une fiche précise, utilisez la recherche (la loupe, ou Ctrl K sur ordinateur).</span>
         {compteur && (
           <span className={cn('ml-auto tabular-nums', compteur.depasse && 'font-semibold text-st-alerte')}>
             {compteur.texte}

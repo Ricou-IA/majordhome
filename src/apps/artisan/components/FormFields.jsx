@@ -37,9 +37,10 @@ export function FormField({ label, required = false, error = null, className = '
       </label>
       {children}
       {error && (
+        // Le mot « Erreur : » porte l'information avec l'icône : jamais la couleur seule (lecteur daltonien).
         <p className="text-sm text-st-alerte flex items-center gap-1">
-          <AlertTriangle className="w-3.5 h-3.5" />
-          {error}
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Erreur : {error}</span>
         </p>
       )}
     </div>

@@ -271,7 +271,7 @@ function CampaignGroup({ group, campaigns, segmentById, onEdit, onDuplicate, onD
         <span className="text-xs text-secondary-400">· {campaigns.length}</span>
         <span className="hidden sm:inline text-xs text-secondary-400 ml-1">{subtitle}</span>
       </div>
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {campaigns.map((c) => (
           <CampaignCard
             key={c.id}
@@ -346,12 +346,12 @@ function CampaignMeta({ campaign, nature, segment }) {
 
 function CampaignCard({ campaign, nature, accent, segment, onEdit, onDuplicate, onArchive, onDelete, gestes, disabled, gerer }) {
   return (
-    <div className={`card border-l-4 ${ACCENT[accent].bar} p-4 flex flex-col gap-3`}>
+    <div className={`card border-l-4 ${ACCENT[accent].bar} p-4 flex flex-col gap-3 min-w-0 overflow-hidden`}>
       <div className="min-w-0">
         <h3 className="font-semibold text-secondary-900 truncate" title={campaign.key}>
           {campaign.label}
         </h3>
-        <p className="text-sm text-secondary-600 truncate mt-0.5">
+        <p className="text-sm text-secondary-600 line-clamp-2 break-words mt-0.5">
           {campaign.subject || <span className="italic text-secondary-400">Objet à définir</span>}
         </p>
       </div>

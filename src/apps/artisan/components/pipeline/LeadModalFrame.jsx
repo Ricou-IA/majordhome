@@ -5,6 +5,7 @@ import { X, Save, Loader2, ArrowLeft, Trash2, Link2, GitMerge, FilePlus } from '
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { MenuActions } from '@/components/ui/menu-actions';
+import { MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
 
 /**
  * En-tête : titre, statut courant, retour depuis le mode planification RDV.
@@ -12,8 +13,8 @@ import { MenuActions } from '@/components/ui/menu-actions';
  */
 export function LeadModalHeader({ isEditing, currentStatus, pennylaneActive, onAttachQuotes, onNouveauDevis = null, scheduling, contactName, onBack, onClose }) {
   return (
-    <div className="flex items-center justify-between px-6 py-4 border-b bg-white sticky top-0 z-10">
-      <div className="flex items-center gap-3">
+    <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 border-b bg-white sticky top-0 z-10 shrink-0">
+      <div className="flex items-center gap-3 min-w-0">
         {scheduling && (
           <button
             onClick={onBack}
@@ -22,8 +23,8 @@ export function LeadModalHeader({ isEditing, currentStatus, pennylaneActive, onA
             <ArrowLeft className="h-4 w-4" />
           </button>
         )}
-        <div>
-          <h2 className="text-lg font-semibold text-secondary-900">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold text-secondary-900 truncate">
             {scheduling
               ? 'Planifier le RDV'
               : isEditing ? 'Modifier le lead' : 'Nouveau lead'
@@ -70,7 +71,7 @@ export function LeadModalHeader({ isEditing, currentStatus, pennylaneActive, onA
           type="button"
           onClick={scheduling ? onBack : onClose}
           aria-label="Fermer"
-          className="p-2 text-secondary-500 hover:text-secondary-700 hover:bg-secondary-100 rounded-lg transition-colors"
+          className="shrink-0 p-2 text-secondary-500 hover:text-secondary-700 hover:bg-secondary-100 rounded-lg transition-colors"
         >
           <X className="h-5 w-5" />
         </button>
@@ -91,7 +92,7 @@ export function LeadModalFooter({ isEditing, isAdmin, isSaving, isHardDeleting, 
     { label: 'Supprimer définitivement', icon: Trash2, danger: true, disabled: isHardDeleting, onClick: onHardDelete },
   ] : [];
   return (
-    <div className="border-t bg-white px-6 py-4 flex items-center justify-between gap-3 sticky bottom-0">
+    <div className={`border-t bg-white px-4 sm:px-6 py-4 flex items-center justify-between gap-3 sticky bottom-0 shrink-0 ${MODAL_FOOTER_PHONE}`}>
       <div className="flex items-center">
         <MenuActions libelle="Autres actions sur la demande" actions={actions} align="start" className="min-h-[44px] min-w-[44px]" />
       </div>

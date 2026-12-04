@@ -635,11 +635,11 @@ export const SectionActions = ({
   const bouton = 'flex-1 min-w-0 px-2 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors min-h-[40px] disabled:opacity-50';
 
   return (
-    <div className="border-t bg-white px-6 pt-2.5 pb-2.5">
+    <div className="border-t bg-white px-4 sm:px-6 pt-2.5 pb-2.5 shrink-0">
       {transitions && (
         <>
           <p className="text-[11px] font-bold text-secondary-400 uppercase tracking-widest mb-1.5">Action suivante</p>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {[...allowedNext]
               // Ordre d'affichage : avancées d'abord, puis régression, puis Perdu (exit).
               .sort((a, b) => {

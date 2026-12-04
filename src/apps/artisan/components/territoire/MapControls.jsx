@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Eye, EyeOff, RefreshCw, MapPin, Loader2 } from 'lucide-react';
 import { CRM_POINT_TYPES, CONTRACT_COLOR } from '@/lib/territoire-config';
+import { useDeviceClass } from '@hooks/useDeviceClass';
 
 export default function MapControls({
   points = [],
@@ -19,7 +20,9 @@ export default function MapControls({
   showContractsOnly = false,
   onToggleContracts,
 }) {
-  const [collapsed, setCollapsed] = useState(false);
+  // Sur téléphone, le panneau (256 px) masquait la carte : il s'ouvre replié, « Filtres » reste à un toucher.
+  const { isPhone } = useDeviceClass();
+  const [collapsed, setCollapsed] = useState(isPhone);
 
   // Compter les points par type
   const countByType = {};

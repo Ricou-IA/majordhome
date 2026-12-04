@@ -539,6 +539,8 @@ export const artisanRoutes = [
   },
   // Anciennes adresses (e-mails et SMS réunis le 2026-11-21).
   { path: 'settings/emails', element: <Navigate to="/settings/communication" replace /> },
+  // « Leads » est le nom du menu, l'adresse est /pipeline : un ancien lien ou un favori /leads tombait en 404.
+  { path: 'leads', element: <Navigate to="/pipeline" replace /> },
   { path: 'settings/sms', element: <Navigate to="/settings/communication?tab=sms" replace /> },
   {
     path: 'settings/ia',

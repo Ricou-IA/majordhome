@@ -127,25 +127,31 @@ export const clientsService = {
       // Recherche full-text (nom, email, téléphone, ville)
       // P0.26 : escape pour eviter injection PostgREST via virgule/parentheses.
       if (search && search.trim().length >= 2) {
-        const term = escapePostgrestSearchTerm(search);
-        if (term && term.length >= 2) {
-          const phoneSpaced = formatPhoneForSearch(term);
-          const conditions = [
-            // Nom et ville : colonne `recherche` de la vue (minuscules, sans accent, migration
-            // 20261122_3), interrogée avec le terme normalisé de la même façon. « helene »
-            // trouve « Hélène » ; un `ilike` sur `display_name` ne le trouvait pas.
-            `recherche.ilike.%${normaliser(term)}%`,
-            `email.ilike.%${term}%`,
-            `phone.ilike.%${term}%`,
-            `postal_code.ilike.%${term}%`,
-            // `external_ref` vient de la migration 20261121_13_clients_import.sql (vue majordhome_clients) :
-            // sans elle, toute recherche de clients répond 400.
-            `external_ref.ilike.%${term}%`,
-          ];
-          if (phoneSpaced && phoneSpaced !== term) {
-            conditions.push(`phone.ilike.%${phoneSpaced}%`);
+        const saisie = escapePostgrestSearchTerm(search);
+        if (saisie && saisie.length >= 2) {
+          // Multi-mots, comme `searchClients` : chaque mot doit trouver un des champs, dans
+          // n'importe quel ordre (« eric pudebat » trouve « PUDEBAT Eric », recette mobile
+          // 2026-12-04). Un téléphone saisi avec espaces reste un seul terme.
+          const phoneSpaced = formatPhoneForSearch(saisie);
+          const mots = phoneSpaced ? [saisie] : saisie.split(/\s+/).filter(Boolean);
+          for (const term of mots) {
+            const conditions = [
+              // Nom et ville : colonne `recherche` de la vue (minuscules, sans accent, migration
+              // 20261122_3), interrogée avec le terme normalisé de la même façon. « helene »
+              // trouve « Hélène » ; un `ilike` sur `display_name` ne le trouvait pas.
+              `recherche.ilike.%${normaliser(term)}%`,
+              `email.ilike.%${term}%`,
+              `phone.ilike.%${term}%`,
+              `postal_code.ilike.%${term}%`,
+              // `external_ref` vient de la migration 20261121_13_clients_import.sql (vue majordhome_clients) :
+              // sans elle, toute recherche de clients répond 400.
+              `external_ref.ilike.%${term}%`,
+            ];
+            if (phoneSpaced && phoneSpaced !== term) {
+              conditions.push(`phone.ilike.%${phoneSpaced}%`);
+            }
+            query = query.or(conditions.join(','));
           }
-          query = query.or(conditions.join(','));
         }
       }
 

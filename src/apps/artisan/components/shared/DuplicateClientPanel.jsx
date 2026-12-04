@@ -154,7 +154,7 @@ export function DuplicateClientDialog({ open, ...props }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-lg bg-white rounded-xl shadow-xl overflow-hidden">
+      <div className="w-full min-w-0 max-w-lg max-sm:max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-xl overflow-hidden">
         <DuplicateClientPanel {...props} />
       </div>
     </div>

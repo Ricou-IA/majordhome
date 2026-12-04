@@ -32,6 +32,7 @@ import { quoteApercu } from '@/lib/devisApercu.js';
 import { buildCompanyInfo } from '@/lib/orgBranding';
 import { invoicingSettings } from '@/lib/invoiceDocumentModel.js';
 import { CalqueModal } from '@/components/ui/calque-modal';
+import { MODAL_PANEL_PHONE, MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { saisieDevisAPerdre } from '@/lib/devisFermeture.js';
 import { manquesDevis, RAISONS_DEVIS } from '@/lib/devisValidation.js';
@@ -274,14 +275,15 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
 
   return (
     <CalqueModal onClose={demanderFermeture} titreId="devis-titre" className="flex items-center justify-center bg-black/40">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-5xl xl:max-w-[min(96vw,100rem)] max-h-[92vh] flex flex-col m-4">
-        <div className="flex items-center justify-between px-6 py-3 border-b">
+      {/* Sous `sm`, plein écran (MODAL_PANEL_PHONE) : sans largeur bornée, le panneau suivait son contenu et dépassait l'écran (recette mobile 2026-12-04). */}
+      <div className={`bg-white rounded-xl shadow-xl w-full min-w-0 max-w-5xl xl:max-w-[min(96vw,100rem)] max-h-[92vh] flex flex-col sm:m-4 ${MODAL_PANEL_PHONE}`}>
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b">
           <h2 id="devis-titre" className="text-lg font-semibold text-secondary-900">{edition ? `Modifier le devis ${devisAModifier.quote.quote_number || ''}` : 'Nouveau devis'}</h2>
           <button type="button" onClick={demanderFermeture} className="p-1 hover:bg-secondary-100 rounded" aria-label="Fermer"><X className="w-5 h-5 text-secondary-500" /></button>
         </div>
 
-        <div className="flex-1 min-h-0 flex">
-        <div className="flex-1 min-w-0 overflow-y-auto px-6 py-5 space-y-5">
+        <div className="flex-1 min-h-0 min-w-0 flex">
+        <div className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-6 py-5 space-y-5">
           <DevisEntete lead={lead} form={form} setField={setFieldSaisie} selectedFamily={selectedFamily} onSelectFamily={(f) => { setTouche(true); handleSelectFamily(f); }}
             templates={templates} selectedTemplateId={selectedTemplateId} onSelectTemplate={(t) => { setTouche(true); handleSelectTemplate(t); }}
             erreurObjet={erreurObjet} onObjetQuitte={() => setObjetQuitte(true)} familles={famillesActives(devisConfig).map((f) => f.label)} onImportOffre={() => setImportOffre(true)} />
@@ -299,7 +301,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
         </div>
 
         {/* Pied : totaux vivants + action unique */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 border-t bg-white">
+        <div className={`flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-t bg-white min-w-0 ${MODAL_FOOTER_PHONE}`}>
           <div className="text-sm text-secondary-600 flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>Total HT <b className="text-secondary-900">{formatEuro(totals.total_ht)}</b></span>
             <span>TTC <b className="text-secondary-900 text-base">{formatEuro(totals.total_ttc)}</b></span>
@@ -333,7 +335,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
 
       {apercuOuvert && (
         <CalqueModal onClose={() => setApercuOuvert(false)} z="z-[60]" titreId="apercu-devis-titre">
-          <div className="bg-secondary-100 rounded-xl shadow-xl w-full max-w-3xl max-h-[92vh] flex flex-col">
+          <div className={`bg-secondary-100 rounded-xl shadow-xl w-full min-w-0 max-w-3xl max-h-[92vh] flex flex-col ${MODAL_PANEL_PHONE}`}>
             <div className="flex items-center justify-between px-5 py-3 border-b bg-white rounded-t-xl">
               <h3 id="apercu-devis-titre" className="text-base font-semibold text-secondary-900">Aperçu du devis</h3>
               <button type="button" onClick={() => setApercuOuvert(false)} className="btn-secondary btn-sm">Retour au devis</button>
