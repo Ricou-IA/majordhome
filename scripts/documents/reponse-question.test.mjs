@@ -187,3 +187,12 @@ test('CODES_QUESTION : chaque code a sa phrase', () => {
     assert.ok(CODES_QUESTION[c] && CODES_QUESTION[c].length < 120, c);
   }
 });
+
+test('consigne : une liste demandée part élément par élément, complète, avec son document (recette 2026-12-04)', () => {
+  const { system } = construireConsigneQuestion({ question: 'Donne-moi la liste des codes erreurs', passages: P(2), contexte: '' });
+  assert.match(system, /liste/);
+  assert.match(system, /chaque élément va dans « etapes »/);
+  assert.match(system, /TOUS les éléments/);
+  assert.match(system, /documents différents/);
+  assert.match(OUTIL_REPONSE_QUESTION.input_schema.properties.etapes.description, /liste demandée/);
+});
