@@ -335,6 +335,17 @@ export const bibliothequeKeys = {
 };
 
 /**
+ * « Demander à la documentation » (edge documents-repondre) : état de la documentation d'un client (clientId nul =
+ * barre libre) et questions posées (`cle` = portée et client).
+ */
+export const questionsDocumentsKeys = {
+  all: (orgId) => ['questions-documents', orgId],
+  etat: (orgId, clientId) => [...questionsDocumentsKeys.all(orgId), 'etat', clientId],
+  historiques: (orgId) => [...questionsDocumentsKeys.all(orgId), 'historique'],
+  historique: (orgId, cle) => [...questionsDocumentsKeys.historiques(orgId), cle],
+};
+
+/**
  * Documents d'un équipement (majordhome.equipment_documents) — portée appareil, modèle ou marque,
  * lus par equipment_id via la vue majordhome_equipment_model_documents.
  */
