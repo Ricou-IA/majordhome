@@ -151,4 +151,13 @@
   commits. Les dix commits suivants (migration, carte, edge, page, banc, corrections, journal) restent locaux : le
   geste 4 les pousse.
 
-_Gestes 4 à 7 : pas faits._
+- **Geste 4 — `main` poussé, sur le oui d'Eric, 2026-12-04** : avant le push, `npx vite build`, `npm run lint` et
+  `npm run audit:quality` au vert, `origin/main` sans avance ; push `83ec84b0..acf1df00` (onze commits). Déploiement
+  de production Vercel `dpl_6us1Eqyzce83KS9USBEdjpQrj8Jf` prêt pour le commit `acf1df00` (build en 46 s), alias
+  `majordhome.vercel.app`. Constaté sur le domaine : `/` et `/assistant` répondent 200, le script d'entrée a changé
+  (`index-BMQzkWGa.js`), il connaît le module `exploration_base` et charge à la demande le morceau de la page
+  Assistant, servi lui aussi (200). Rien n'est visible pour personne : le module est fermé partout (entrée de menu
+  masquée, adresse `/assistant` renvoyée à l'accueil par la garde du module).
+  Non éprouvé : la page dans un navigateur connecté (recette, après le geste 6).
+
+_Gestes 5 à 7 : pas faits._
