@@ -250,6 +250,20 @@ const FUNCTIONS = [
   'public.assistant_base_lire(uuid, text)',
   'public.assistant_question_ranger(uuid, uuid, jsonb)',
   'public.assistant_signalement_creer(uuid, uuid, uuid, text)',
+  // 20261204_3 : fusion de deux fiches client, en prod depuis le 2026-12-04 (20:17 UTC). Le trigger de garde est posé
+  // sur majordhome.clients (TRIGGER_TABLES) : sans sa fonction, le schéma ne charge plus.
+  'majordhome.clients_garde_fusion()',
+  'majordhome.client_merge_cibles()',
+  'majordhome.client_merge_fk_inconnues()',
+  'majordhome.client_merge_norm(text)',
+  'majordhome.client_merge_tel(text)',
+  'majordhome.client_merge_calcul(majordhome.clients, majordhome.clients)',
+  'majordhome.client_merge_comptes(majordhome.clients)',
+  'majordhome.client_merge_refus(majordhome.clients, majordhome.clients)',
+  'majordhome.client_merge_lire(uuid, uuid, boolean)',
+  'majordhome.client_merge_sauf(regclass, text)',
+  'public.client_merge_preview(uuid, uuid)',
+  'public.client_merge(uuid, uuid)',
 ];
 
 // Triggers utilisateur à reproduire (ceux qui interagissent avec la migration).
