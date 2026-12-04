@@ -8,6 +8,8 @@ import {
   lignesDuDevis,
   ecartTotal,
   besoinDesSections,
+  pagesSuivantes,
+  MODE_LIGNES,
 } from '../src/lib/pennylaneLignesDevis.js';
 
 test('tauxTva lit les codes Pennylane, inconnu = null (jamais 0 deviné)', () => {
@@ -122,4 +124,20 @@ test('besoinDesSections : seulement si une ligne porte un section_rank', () => {
   assert.equal(besoinDesSections([{ section_rank: null }]), false);
   assert.equal(besoinDesSections([]), false);
   assert.equal(besoinDesSections([{ section_rank: 0 }]), true);
+});
+
+test('pagesSuivantes : curseur seulement s’il reste des pages', () => {
+  assert.equal(pagesSuivantes({ has_more: true, next_cursor: 'x' }), 'x');
+  assert.equal(pagesSuivantes({ has_more: false, next_cursor: 'x' }), null);
+  assert.equal(pagesSuivantes({ has_more: true, next_cursor: null }), null);
+  assert.equal(pagesSuivantes(null), null);
+});
+
+test('MODE_LIGNES : off sauf mesure / ecrire écrits tels quels', () => {
+  assert.equal(MODE_LIGNES(undefined), 'off');
+  assert.equal(MODE_LIGNES(''), 'off');
+  assert.equal(MODE_LIGNES('mesure'), 'mesure');
+  assert.equal(MODE_LIGNES('ecrire'), 'ecrire');
+  assert.equal(MODE_LIGNES('ECRIRE'), 'off');
+  assert.equal(MODE_LIGNES('true'), 'off');
 });

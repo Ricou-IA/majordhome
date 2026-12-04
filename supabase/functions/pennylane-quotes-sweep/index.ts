@@ -18,6 +18,8 @@ import {
   buildCorsHeaders,
 } from "../_shared/auth.ts";
 import { identityFromPlCustomer } from "../_shared/pennylaneIdentity.js";
+import { MODE_LIGNES } from "../_shared/pennylaneLignesDevis.js";
+import { releverLignes } from "./lignes.ts";
 
 const PENNYLANE_BASE_URL = "https://app.pennylane.com/api/external/v2";
 
@@ -124,6 +126,7 @@ async function sweepOrg(
   orgId: string,
   apiToken: string,
   applyDeadlines: boolean,
+  modeLignes: "off" | "mesure" | "ecrire" = "off",
 ) {
   const sweepStarted = new Date().toISOString();
   const filter = encodeURIComponent(
@@ -351,6 +354,16 @@ async function sweepOrg(
   });
   if (missErr) throw missErr;
 
+  // Lignes des devis : APRÈS les en-têtes, dans leur propre try — un échec est rapporté, il ne défait rien.
+  let lignes: unknown = undefined;
+  if (modeLignes !== "off") {
+    try {
+      lignes = await releverLignes(supabase, orgId, modeLignes, (path) => callPennylane(path, apiToken));
+    } catch (e) {
+      lignes = { erreur: sanitizeError(e, "lines failed") };
+    }
+  }
+
   return {
     scanned,
     pages,
@@ -365,6 +378,7 @@ async function sweepOrg(
     customers_resolved: customersResolved,
     customers_pending: customersPending,
     ...(resolveError ? { customers_resolve_error: resolveError } : {}),
+    ...(lignes !== undefined ? { lignes } : {}),
   };
 }
 
@@ -408,6 +422,11 @@ Deno.serve(async (req) => {
 
   const applyDeadlines = Deno.env.get("MDH_PL_APPLY_DEADLINES") === "true" || bodyFlag;
 
+  // Relevé des lignes de devis (spec 2026-12-04, lecture unique des devis) : secret MDH_PL_QUOTE_LINES = off
+  // (absent : aucun appel), mesure (lit 30 devis, n'écrit rien, rend des chiffres), ecrire. Préfixe MDH_ : les
+  // secrets d'edge sont au niveau du projet, partagé avec d'autres applications.
+  const modeLignes = MODE_LIGNES(Deno.env.get("MDH_PL_QUOTE_LINES"));
+
   const supabase = getAdminClient();
 
   try {
@@ -425,7 +444,7 @@ Deno.serve(async (req) => {
     const results: Record<string, unknown>[] = [];
     for (const org of plOrgs) {
       try {
-        results.push({ org_id: org.id, ...(await sweepOrg(supabase, org.id, apiToken, applyDeadlines)) });
+        results.push({ org_id: org.id, ...(await sweepOrg(supabase, org.id, apiToken, applyDeadlines, modeLignes)) });
       } catch (e) {
         results.push({ org_id: org.id, error: sanitizeError(e, "sweep failed") });
       }

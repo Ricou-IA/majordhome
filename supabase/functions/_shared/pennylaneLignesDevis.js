@@ -158,3 +158,23 @@ export function ecartTotal(lignes, totalHtDevis) {
 export function besoinDesSections(lignes) {
   return (lignes ?? []).some((l) => l.section_rank != null);
 }
+
+/**
+ * Curseur de la page suivante d'une liste Pennylane V2 (`{ items, has_more, next_cursor }`), sinon `null`.
+ * @param {{ has_more?: boolean, next_cursor?: string|null }|null|undefined} reponse
+ * @returns {string|null}
+ */
+export function pagesSuivantes(reponse) {
+  if (!reponse || reponse.has_more !== true) return null;
+  return typeof reponse.next_cursor === 'string' && reponse.next_cursor !== '' ? reponse.next_cursor : null;
+}
+
+/**
+ * Mode du relevé des lignes, lu dans le secret `MDH_PL_QUOTE_LINES` : `mesure` (lit, n'écrit rien), `ecrire`, sinon
+ * `off` (aucun appel). Une valeur mal écrite vaut `off` : on n'écrit jamais par erreur.
+ * @param {string|undefined|null} valeur
+ * @returns {'off'|'mesure'|'ecrire'}
+ */
+export function MODE_LIGNES(valeur) {
+  return valeur === 'mesure' || valeur === 'ecrire' ? valeur : 'off';
+}
