@@ -71,8 +71,9 @@ test('claude-opus-4-8 : coût d’une recherche de pièce (jetons rangés par le
   assert.equal(coutUsd('claude-opus-9', { input_tokens: 1 }), null);
 });
 
-test('question à la base : usage du registre, modèle au tarif connu, prix pas encore mesuré', () => {
+test('question à la base : usage du registre, modèle au tarif connu, prix mesuré par le banc du 2026-12-04', () => {
   assert.ok(USAGES.question_base, 'usage question_base absent');
   assert.ok(TARIFS_MODELES[USAGES.question_base.modele]);
-  assert.equal(USAGES.question_base.estimation, 0);
+  // Question isolée (cache froid) avec Sonnet 5.5 : 0,1315 $ puis 0,1293 $, soit 14 puis 13 crédits ; on affiche le plus haut.
+  assert.equal(USAGES.question_base.estimation, 14);
 });

@@ -21,8 +21,9 @@ export const USAGES = Object.freeze({
   preparation_document: { libelle: 'Préparation d’un document', estimation: 0, modele: 'claude-sonnet-5-5' },
   recherche_documents: { libelle: 'Recherche dans les documents', estimation: 0, modele: null },
   classement_document: { libelle: 'Classement d’un document', estimation: 0, modele: 'claude-haiku-5-5' },
-  // Estimation 0 = prix pas encore mesuré, rien n'est affiché ; le banc pose la valeur mesurée.
-  question_base: { libelle: 'Question à la base', estimation: 0, modele: 'claude-sonnet-5-5' },
+  // Mesuré par le banc du 2026-12-04 : une question ISOLÉE (cache froid) coûte 0,1315 $ puis 0,1293 $, soit 14 puis
+  // 13 crédits ; on affiche le plus haut. Enchaînées en moins de cinq minutes, les questions coûtent ≈ 0,011 $.
+  question_base: { libelle: 'Question à la base', estimation: 14, modele: 'claude-sonnet-5-5' },
 });
 
 /**
