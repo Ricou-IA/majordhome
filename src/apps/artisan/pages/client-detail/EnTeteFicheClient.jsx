@@ -18,7 +18,7 @@
 
 import { Link } from 'react-router-dom';
 import {
-  Archive, CalendarPlus, ChevronRight, LifeBuoy, Mail, Navigation, Pencil, Phone, Trash2,
+  Archive, CalendarPlus, ChevronRight, GitMerge, LifeBuoy, Mail, Navigation, Pencil, Phone, Trash2,
 } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -56,11 +56,12 @@ function anneeDe(date) {
  * @param {Function} props.onArchiver       ouvre la confirmation d'archivage
  * @param {Function} props.onSupprimer      ouvre la confirmation de suppression définitive
  * @param {Function} props.onModifier       ouvre le panneau « Modifier la fiche »
+ * @param {Function} props.onFusionner      ouvre la fusion d'un doublon (administrateur, fiche non archivée)
  */
 export function EnTeteFicheClient({
   client, displayName, isOwner, isTenant, isArchived, isAdmin,
   canCreateAppointment, canCreateSAV, isHardDeleting,
-  onNouveauRdv, onNouveauSav, onArchiver, onSupprimer, onModifier,
+  onNouveauRdv, onNouveauSav, onArchiver, onSupprimer, onModifier, onFusionner,
 }) {
   const { isPhone } = useDeviceClass();
   // Sur téléphone, toute zone tactile fait au moins 44 px.
@@ -77,6 +78,7 @@ export function EnTeteFicheClient({
   const actionsMenu = [
     canCreateSAV && !isArchived && { label: 'Nouveau SAV', icon: LifeBuoy, onClick: onNouveauSav },
     { separateur: true },
+    isAdmin && !isArchived && onFusionner && { label: 'Fusionner un doublon…', icon: GitMerge, onClick: onFusionner },
     !isArchived && { label: 'Archiver', icon: Archive, onClick: onArchiver },
     { separateur: true },
     isAdmin && {

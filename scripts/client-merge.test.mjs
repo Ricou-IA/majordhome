@@ -12,7 +12,15 @@ import {
   peutFusionner,
   messageSucces,
   libelleSort,
+  raisonsDoublon,
 } from '../src/lib/clientMerge.js';
+
+test('les raisons d’un doublon probable se disent en clair', () => {
+  assert.equal(raisonsDoublon(['phone', 'email']), 'même téléphone, même e-mail');
+  assert.equal(raisonsDoublon(['name_cp']), 'même nom, même code postal');
+  assert.equal(raisonsDoublon(['name', 'inconnue']), 'même nom');
+  assert.equal(raisonsDoublon(undefined), '');
+});
 
 test('chaque refus de la base a sa phrase', () => {
   const attendus = {

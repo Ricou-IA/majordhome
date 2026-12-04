@@ -228,6 +228,22 @@ export function avertissements(apercu) {
   return codes.map((code) => ({ code, texte: AVERTISSEMENTS[code] }));
 }
 
+const RAISONS = {
+  phone: 'même téléphone',
+  email: 'même e-mail',
+  name: 'même nom',
+  name_cp: 'même nom, même code postal',
+};
+
+/**
+ * Pourquoi une fiche est un doublon probable (`matchReasons` de `matchClientDuplicates`).
+ * @param {string[] | undefined} raisons
+ * @returns {string}
+ */
+export function raisonsDoublon(raisons) {
+  return (raisons ?? []).map((r) => RAISONS[r]).filter(Boolean).join(', ');
+}
+
 /**
  * La fusion n'est proposée qu'avec un aperçu complet et sans refus.
  * @param {object | undefined} apercu

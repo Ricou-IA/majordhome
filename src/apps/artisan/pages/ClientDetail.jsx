@@ -28,6 +28,7 @@ import { EventModal } from '../components/planning/EventModal';
 
 // Sous-composants extraits
 import { ClientInvestigationPanel } from '../components/clients/ClientInvestigationPanel';
+import { FusionClientModal } from '../components/clients/fusion/FusionClientModal';
 import { EnTeteFicheClient } from './client-detail/EnTeteFicheClient';
 import { TabResume } from './client-detail/TabResume';
 import { PanneauModifierClient } from './client-detail/PanneauModifierClient';
@@ -69,6 +70,7 @@ export default function ClientDetail() {
   const [hardDeleteCounts, setHardDeleteCounts] = useState(null);
   const [showInvestigation, setShowInvestigation] = useState(false);
   const [equipmentDraft, setEquipmentDraft] = useState(null);
+  const [showFusion, setShowFusion] = useState(false);
 
   const { can } = useCanAccess();
   const canCreateAppointment = can('planning', 'create');
@@ -89,8 +91,18 @@ export default function ClientDetail() {
   const isOwner = tenants.length > 0;
   const isTenant = !!owner;
 
+  // La route ne remonte pas la page d'une fiche à l'autre (fusion « Inverser », fiche liée) :
+  // le formulaire repart de la nouvelle fiche, jamais de la saisie de la précédente.
+  const [ficheDuFormulaire, setFicheDuFormulaire] = useState(id);
+  if (ficheDuFormulaire !== id) {
+    setFicheDuFormulaire(id);
+    setHasInitialized(false);
+    setModificationOuverte(false);
+    setShowFusion(false);
+  }
+
   // Initialiser le formulaire quand le client est chargé
-  if (client && !hasInitialized) {
+  if (client && !hasInitialized && client.id === id) {
     const data = {
       firstName: (client.first_name || '').toUpperCase(),
       lastName: (client.last_name || '').toUpperCase(),
@@ -369,7 +381,21 @@ export default function ClientDetail() {
         onArchiver={() => setShowArchiveConfirm(true)}
         onSupprimer={handleOpenHardDelete}
         onModifier={() => setModificationOuverte(true)}
+        onFusionner={() => setShowFusion(true)}
       />
+
+      {/* Fusion d'un doublon (administrateur) : si la fiche ouverte a été absorbée (« Inverser »), on suit la fiche qui reste. */}
+      {isAdmin && (
+        <FusionClientModal
+          open={showFusion}
+          onClose={() => setShowFusion(false)}
+          client={client}
+          onFusionnee={(resultat) => {
+            if (resultat?.survivor_id && resultat.survivor_id !== id) navigate(`/clients/${resultat.survivor_id}`);
+            else refresh();
+          }}
+        />
+      )}
 
       {/* Onglets */}
       <div className="overflow-x-auto border-b border-secondary-200">

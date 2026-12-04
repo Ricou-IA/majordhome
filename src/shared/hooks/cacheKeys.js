@@ -52,6 +52,8 @@ export const clientKeys = {
   pricingTypes: (orgId) => [...clientKeys.all(orgId), 'pricing-types'],
   duplicates: (orgId, probe) => [...clientKeys.all(orgId), 'duplicates', probe],
   linked: (orgId, clientId) => [...clientKeys.all(orgId), 'linked', clientId],
+  mergePreview: (orgId, survivorId, absorbedId) => [...clientKeys.all(orgId), 'merge-preview', survivorId, absorbedId],
+  absorbees: (orgId, clientId) => [...clientKeys.all(orgId), 'absorbees', clientId],
 };
 
 // --- Contracts ---
