@@ -22,11 +22,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
 import { moduleActif } from "../_shared/modules.js";
 import { controlerDemande } from "../_shared/assistantPieces.js";
-import { extraireTermes, requeteMots } from "../_shared/documents/motsCles.js";
-import { poidsCoucheCommune } from "../_shared/documents/poidsCouche.js";
-import { MODELE_VECTEURS_ACTIF, RECHERCHE } from "../_shared/documents/reglages.js";
+import { MODELE_VECTEURS_ACTIF } from "../_shared/documents/reglages.js";
 import { mettreEnForme, validerParametres } from "../_shared/documents/reponseRecherche.js";
-import { vectoriser } from "../_shared/documents/vecteurs.ts";
+import { rechercherPassages } from "../_shared/documents/recherche.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
@@ -82,57 +80,25 @@ Deno.serve(async (req) => {
       }) === "donnee_client") return refus("donnee_client");
     }
 
-    const termes: string[] = extraireTermes(p.question);
-    const requete: string = requeteMots(termes);
-
-    // Vecteur de la question, au modèle actif. En panne : mots seuls.
-    const debut = performance.now();
-    let vecteur: number[] | null = null;
-    let jetons = 0;
-    let coutUsd: number | null = null;
-    let codeErreur: string | null = null;
-    try {
-      const calcul = await vectoriser([p.question], MODELE_VECTEURS_ACTIF);
-      vecteur = calcul.vecteurs[0] ?? null;
-      jetons = calcul.jetons;
-      coutUsd = calcul.coutUsd;
-    } catch (e) {
-      codeErreur = "vecteurs_indisponibles";
-      console.error(`[documents-rechercher] vecteurs indisponibles : ${e instanceof Error ? e.message : "erreur"}`);
-    }
-    if (!vecteur && !requete) return ok({ passages: [], termes, par_mots_seulement: true });
-
-    // La recherche elle-même, au jeton de l'utilisateur : la fonction dérive ses couches d'auth.uid().
-    const { data: lignes, error: errRecherche } = await user.rpc("rag_rechercher", {
-      p_org_id: orgId,
-      p_modele: MODELE_VECTEURS_ACTIF.cle,
-      p_vecteur: vecteur ? JSON.stringify(vecteur) : null,
-      p_requete_mots: requete,
-      p_nombre: p.nombre,
-      p_couches: p.couches,
-      p_client_id: p.clientId,
-      p_equipment_model_id: p.equipmentModelId,
-      p_poids_commune: poidsCoucheCommune({ clientId: p.clientId, termesNormatifs: [], question: p.question, poidsRegle: RECHERCHE.poids_commune }),
-      p_seuil: RECHERCHE.seuil,
+    // La recherche n'a qu'une définition (_shared/documents/recherche.ts), partagée avec documents-repondre.
+    const r = await rechercherPassages(user, {
+      orgId, question: p.question, couches: p.couches, clientId: p.clientId, equipmentModelId: p.equipmentModelId, nombre: p.nombre,
     });
-    if (errRecherche) {
-      if (errRecherche.code === "42501") return refus("non_autorise");
-      console.error(`[documents-rechercher] recherche impossible (code ${errRecherche.code ?? "inconnu"})`);
-      return refus("recherche_indisponible");
-    }
+    if (!r.ok) return refus(r.code);
+    if (!r.cherche) return ok({ passages: [], termes: r.termes, par_mots_seulement: true });
 
     // Journal (0 crédit) : modèle, jetons, coût, durée — jamais la question.
     const { error: errJournal } = await admin.rpc("ia_usage_journaliser", {
       p_org_id: orgId, p_user_id: auth.userId, p_usage: "recherche_documents",
       p_details: {
-        cout_usd: coutUsd, fournisseur: MODELE_VECTEURS_ACTIF.fournisseur, modele: MODELE_VECTEURS_ACTIF.cle,
-        jetons: { entree: jetons, sortie: 0, cache_ecriture: 0, cache_lecture: 0 },
-        duree_ms: Math.round(performance.now() - debut), code_erreur: codeErreur,
+        cout_usd: r.coutUsd, fournisseur: MODELE_VECTEURS_ACTIF.fournisseur, modele: MODELE_VECTEURS_ACTIF.cle,
+        jetons: { entree: r.jetons, sortie: 0, cache_ecriture: 0, cache_lecture: 0 },
+        duree_ms: r.dureeMs, code_erreur: r.codeErreur,
       },
     });
     if (errJournal) console.error(`[documents-rechercher] journal impossible (code ${errJournal.code ?? "inconnu"})`);
 
-    return ok({ passages: mettreEnForme((lignes ?? []) as Array<Record<string, unknown>>), termes, par_mots_seulement: !vecteur });
+    return ok({ passages: mettreEnForme(r.lignes as Array<Record<string, unknown>>), termes: r.termes, par_mots_seulement: r.parMotsSeulement });
   } catch (e) {
     console.error(`[documents-rechercher] ${sanitizeError(e, "erreur inattendue")}`);
     return jsonResponse({ error: sanitizeError(e, "erreur inattendue") }, 500, req);
