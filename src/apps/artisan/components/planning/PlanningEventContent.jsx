@@ -12,7 +12,7 @@
  */
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Hourglass, Lock, CheckCircle2, PhoneCall } from 'lucide-react';
+import { ArrowLeftRight, Hourglass, Lock, CheckCircle2, PhoneCall, Ban } from 'lucide-react';
 import { estTypeAdaptable } from '@/lib/souplesse';
 import { etatConfirmation } from '@/lib/confirmationRdv';
 import { modeleVignette, HAUTEUR_CRENEAU, HAUTEUR_CRENEAU_TELEPHONE, MARGE_LISERE } from '@/lib/planningVignette';
@@ -31,7 +31,8 @@ const ICONE_REPERE = 'inline-block h-3 w-3 align-[-1px] shrink-0';
  *   téléphone   = à confirmer (posé depuis plus d'un mois, jamais confirmé) ;
  *   cadenas     = heure figée pour la tournée SANS confirmation au client (une journée
  *                 pleine se fige seule la nuit) ;
- *   flèches     = adaptable ; sablier = pose provisoire (appros du chantier non reçues).
+ *   flèches     = adaptable ; sablier = pose provisoire (appros du chantier non reçues) ;
+ *   interdit    = annulé (le motif au survol) — le bloc garde la couleur de la personne, texte barré.
  */
 function Reperes({ rdv }) {
   const { adaptable, hour_confirmed_at, appointment_type, provisoire } = rdv;
@@ -43,6 +44,7 @@ function Reperes({ rdv }) {
   );
   return (
     <>
+      {rdv.status === 'cancelled' && repere(Ban, rdv.cancellation_reason ? `Annulé — ${rdv.cancellation_reason}` : 'Annulé')}
       {etat === 'confirme'
         ? repere(CheckCircle2, 'Confirmé au client')
         : etat === 'a_confirmer'

@@ -101,7 +101,8 @@ export function gabaritVignette({ vue = 'timeGridWeek', dureeMinutes, hauteurCre
  * Tout ce que la vignette affiche, déjà mis en forme.
  * @param {object} p
  * @param {{ appointment_type?: string, client_name?: string|null, client_first_name?: string|null, subject?: string|null,
- *   grand_secteur?: string|null, city?: string|null, typeConfig?: { label?: string, shortLabel?: string } }} p.rdv
+ *   grand_secteur?: string|null, city?: string|null, status?: string|null, cancellation_reason?: string|null,
+ *   typeConfig?: { label?: string, shortLabel?: string } }} p.rdv
  * @param {Date|null} [p.debut]
  * @param {Date|null} [p.fin]
  * @param {string} [p.vue]              type de vue FullCalendar
@@ -140,6 +141,12 @@ export function modeleVignette({ rdv, debut = null, fin = null, vue = 'timeGridW
     nom,
     zone: etroit ? '' : zone,
     icones: !etroit && TYPES_AVEC_ICONES.includes(rdv?.appointment_type),
-    infobulle: [creneau, typeComplet, nomComplet, zone].filter(Boolean).join(' · '),
+    // RDV annulé : le motif en tête de l'infobulle (« Annulé — Météo — pluie forte · … »).
+    infobulle: [
+      rdv?.status === 'cancelled'
+        ? (String(rdv?.cancellation_reason || '').trim() ? `Annulé — ${String(rdv.cancellation_reason).trim()}` : 'Annulé')
+        : '',
+      creneau, typeComplet, nomComplet, zone,
+    ].filter(Boolean).join(' · '),
   };
 }

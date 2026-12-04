@@ -18,11 +18,11 @@ const FERMEE = Object.freeze({ open: false, mode: 'create', appointment: null, d
  * @param {(data: object) => Promise<unknown>} p.createAppointment
  * @param {(id: string, data: object) => Promise<unknown>} p.updateAppointment
  * @param {(id: string) => Promise<unknown>} p.deleteAppointment
- * @param {(id: string, reason?: string) => Promise<unknown>} p.cancelAppointment
+ * @param {(id: string, saisie: { motif: string, commentaire?: string|null }) => Promise<unknown>} p.cancelAppointment  annulation avec motif (src/lib/imprevus.js)
  * @returns {{ fenetre: { open: boolean, mode: 'create'|'edit', appointment: object|null, defaultDate: string|null, defaultTime: string|null },
  *   ouvrirCreation: (creneau: { defaultDate: string, defaultTime: string }) => void, ouvrirEdition: (rdv: object) => void,
  *   fermer: () => void, enregistrer: (formData: object) => Promise<boolean>, supprimer: () => Promise<void>,
- *   annuler: (reason?: string) => Promise<void> }}
+ *   annuler: (saisie: { motif: string, commentaire?: string|null }) => Promise<void> }}
  */
 export function usePlanningFenetreRdv({ createAppointment, updateAppointment, deleteAppointment, cancelAppointment }) {
   const [fenetre, setFenetre] = useState(FERMEE);
@@ -66,11 +66,12 @@ export function usePlanningFenetreRdv({ createAppointment, updateAppointment, de
     }
   }, [fenetre, deleteAppointment, fermer]);
 
-  const annuler = useCallback(async (reason) => {
+  const annuler = useCallback(async (saisie) => {
     if (!fenetre.appointment?.id) return;
     try {
-      await cancelAppointment(fenetre.appointment.id, reason);
+      const rdv = await cancelAppointment(fenetre.appointment.id, saisie);
       toast.success('RDV annulé');
+      if (rdv?.imprevuNonNote) toast.warning('Le RDV est annulé, mais le motif n’a pas été enregistré au journal.');
       fermer();
     } catch (err) {
       logger.error('[Planning] cancelAppointment error:', err);

@@ -136,3 +136,11 @@ test('modeleVignette : largeur suffisante, inconnue ou hors grille horaire = gab
   assert.equal(modeleVignette({ rdv: sav, debut: le(8), fin: le(12), largeur: null }).gabarit, 'plein');
   assert.equal(modeleVignette({ rdv: sav, debut: le(8), fin: le(12), largeur: 40, vue: 'dayGridMonth' }).gabarit, 'ligne');
 });
+
+test('modeleVignette : RDV annulé = « Annulé — motif » en tête de l’infobulle', () => {
+  const m = modeleVignette({ rdv: { ...sav, status: 'cancelled', cancellation_reason: 'Météo — pluie forte' }, debut: le(10), fin: le(10, 30) });
+  assert.match(m.infobulle, /^Annulé — Météo — pluie forte · 10h–10h30 · SAV/);
+  const sansMotif = modeleVignette({ rdv: { ...sav, status: 'cancelled', cancellation_reason: '  ' }, debut: le(10), fin: le(10, 30) });
+  assert.match(sansMotif.infobulle, /^Annulé · 10h–10h30/);
+  assert.doesNotMatch(modeleVignette({ rdv: sav, debut: le(10), fin: le(10, 30) }).infobulle, /Annulé/);
+});

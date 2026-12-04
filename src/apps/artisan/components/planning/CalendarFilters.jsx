@@ -8,7 +8,7 @@
  */
 
 import { useState } from 'react';
-import { ChevronRight, ChevronDown, Calendar as CalendarIcon, Wrench, Briefcase, MoveHorizontal } from 'lucide-react';
+import { ChevronRight, ChevronDown, Calendar as CalendarIcon, Wrench, Briefcase, MoveHorizontal, Ban } from 'lucide-react';
 import { optionsEntonnoir, purgerFiltres } from '@/lib/planningEvents';
 import { APPOINTMENT_TYPES } from '@services/appointments.service';
 
@@ -114,7 +114,7 @@ export function CalendarFilters({ filters, setFilters, teamList }) {
           onClick={() => setShowTypeDropdown(!showTypeDropdown)}
           className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm transition-colors ${
             filters.appointmentType
-              ? 'bg-blue-50 border-blue-200 text-blue-700'
+              ? 'bg-primary-50 border-primary-200 text-primary-700'
               : 'bg-white border-secondary-300 text-secondary-700 hover:bg-secondary-50'
           }`}
         >
@@ -128,7 +128,7 @@ export function CalendarFilters({ filters, setFilters, teamList }) {
             <div className="absolute left-0 top-full mt-1 w-48 bg-white border border-secondary-200 rounded-lg shadow-lg z-20 py-1">
               <button
                 onClick={() => { setFilters(f => ({ ...f, appointmentType: null })); setShowTypeDropdown(false); }}
-                className={`w-full flex items-center px-3 py-2 text-sm text-left ${!filters.appointmentType ? 'bg-blue-50 text-blue-700' : 'text-secondary-700 hover:bg-secondary-50'}`}
+                className={`w-full flex items-center px-3 py-2 text-sm text-left ${!filters.appointmentType ? 'bg-primary-50 text-primary-700' : 'text-secondary-700 hover:bg-secondary-50'}`}
               >
                 Tous les types
               </button>
@@ -137,7 +137,7 @@ export function CalendarFilters({ filters, setFilters, teamList }) {
                   key={type.value}
                   onClick={() => { setFilters(f => ({ ...f, appointmentType: type.value })); setShowTypeDropdown(false); }}
                   className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left ${
-                    filters.appointmentType === type.value ? 'bg-blue-50 text-blue-700' : 'text-secondary-700 hover:bg-secondary-50'
+                    filters.appointmentType === type.value ? 'bg-primary-50 text-primary-700' : 'text-secondary-700 hover:bg-secondary-50'
                   }`}
                 >
                   <span className={`w-3 h-3 rounded-full ${type.bgClass}`} />
@@ -153,29 +153,44 @@ export function CalendarFilters({ filters, setFilters, teamList }) {
       {hasFilters && (
         <button
           onClick={resetAll}
-          className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+          className="text-sm text-primary-700 hover:underline font-medium"
         >
           Effacer
         </button>
       )}
 
-      {/* Option d'affichage, pas un filtre : plage dans laquelle un entretien ou un
-          SAV dont l'heure n'est pas encore donnée au client peut glisser. */}
-      {kinds.intervention && (
+      {/* Options d'affichage, pas des filtres : plage de souplesse des entretiens / SAV dont
+          l'heure n'est pas encore donnée au client ; RDV annulés (barrés) masquables. */}
+      <div className="flex items-center gap-2 sm:ml-auto">
+        {kinds.intervention && (
+          <button
+            onClick={() => setFilters(f => ({ ...f, showTolerance: !f.showTolerance }))}
+            aria-pressed={!!filters.showTolerance}
+            title="Afficher, derrière chaque entretien ou SAV dont l’heure n’est pas encore donnée au client, la plage dans laquelle il peut encore être déplacé"
+            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors ${
+              filters.showTolerance
+                ? 'bg-primary-50 border-primary-200 text-primary-700'
+                : 'bg-white border-secondary-300 text-secondary-500 hover:bg-secondary-50'
+            }`}
+          >
+            <MoveHorizontal className="w-4 h-4" />
+            Tolérances
+          </button>
+        )}
         <button
-          onClick={() => setFilters(f => ({ ...f, showTolerance: !f.showTolerance }))}
-          aria-pressed={!!filters.showTolerance}
-          title="Afficher, derrière chaque entretien ou SAV dont l’heure n’est pas encore donnée au client, la plage dans laquelle il peut encore être déplacé"
-          className={`hidden sm:inline-flex sm:ml-auto items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors ${
-            filters.showTolerance
-              ? 'bg-blue-50 border-blue-200 text-blue-700'
+          onClick={() => setFilters(f => ({ ...f, showCancelled: !f.showCancelled }))}
+          aria-pressed={filters.showCancelled !== false}
+          title={filters.showCancelled !== false ? 'Masquer les RDV annulés' : 'Afficher les RDV annulés (barrés)'}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors ${
+            filters.showCancelled !== false
+              ? 'bg-primary-50 border-primary-200 text-primary-700'
               : 'bg-white border-secondary-300 text-secondary-500 hover:bg-secondary-50'
           }`}
         >
-          <MoveHorizontal className="w-4 h-4" />
-          Tolérances
+          <Ban className="w-4 h-4" />
+          Annulés
         </button>
-      )}
+      </div>
     </div>
   );
 }

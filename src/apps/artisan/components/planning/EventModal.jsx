@@ -58,6 +58,9 @@ import { useCoordonneesRdv } from '@hooks/useCoordonneesRdv';
 import { useAppointmentEntretien } from './useAppointmentEntretien';
 import { EventModalHeader, EventModalFooter } from './EventModalFrame';
 import { JoursDePoseSection } from './JoursDePoseSection';
+import { ImprevusSection } from './ImprevusSection';
+import { MotifImprevuField } from './MotifImprevuField';
+import { useImprevusRdv } from './useImprevusRdv';
 
 // ============================================================================
 // COMPOSANT PRINCIPAL
@@ -79,7 +82,7 @@ import { JoursDePoseSection } from './JoursDePoseSection';
  * @param {Function} props.onClose
  * @param {Function} props.onSave - (formData) => Promise<boolean>
  * @param {Function} props.onDelete - () => Promise
- * @param {Function} props.onCancel - (reason) => Promise
+ * @param {Function} props.onCancel - ({ motif, commentaire }) => Promise (annulation avec motif, src/lib/imprevus.js)
  * @param {boolean} props.isSaving
  * @param {Object|null} [props.attachContext] - Rattachement direct depuis un kanban : { leadId?, interventionId?, lockedType? }. Le type est figé et la carte pré-liée.
  *   Options de la carte d'origine : subjectLabel (objet « SAV + Entretien »), multi (plusieurs créneaux),
@@ -114,8 +117,9 @@ export function EventModal({
   // Créneaux posés via l'assistant INTÉGRÉ (création VT/entretien/SAV/install)
   const [assistantSlots, setAssistantSlots] = useState([]);
   // Re-planification (édition) : ré-ouvre l'assistant créneaux pour déplacer le RDV
-  // (date/heure/personne), changement de type inclus. Date/heure figées sinon.
-  const [rescheduleMode, setRescheduleMode] = useState(false);
+  // (date/heure/personne). 'correction' = « Modifier le RDV » (saisie à corriger, type
+  // modifiable, sans motif) ; 'imprevu' = « Décaler le RDV… » (motif obligatoire, noté au journal).
+  const [rescheduleMode, setRescheduleMode] = useState(false); // false | 'correction' | 'imprevu'
   // Programmer une suite (édition) : ré-ouvre l'assistant pour AJOUTER un ou
   // plusieurs RDV sur la même carte (chantier pas fini le jour prévu, 2ᵉ visite
   // d'entretien). Le RDV courant n'est pas touché.
@@ -204,7 +208,7 @@ export function EventModal({
   // y compris « Autre » (colonnes = tous les membres). En édition, l'assistant revient
   // via « Modifier le RDV » (rescheduleMode) ou « Programmer une suite » (continuationMode) ;
   // sinon la planification est en lecture seule.
-  const usesAssistant = !isEdit || rescheduleMode || continuationMode;
+  const usesAssistant = !isEdit || !!rescheduleMode || continuationMode;
   // Vue édition « au repos » (ni re-planification ni suite) : sections annexes + actions danger.
   const editIdle = isEdit && !rescheduleMode && !continuationMode;
   // Bloc contrat (R5) : un Entretien posé à la main prend la durée du contrat du client.
@@ -292,6 +296,9 @@ export function EventModal({
     return Object.keys(newErrors).length === 0;
   }, [formData, isCommercialType, isFreeType, commercialMemberId, isEdit, appointment, selectedClient, selectedLead]);
 
+  // Imprévus (édition) : place du jour, avertissements, motif du décalage
+  const imprevus = useImprevusRdv({ orgId, appointment: isEdit ? appointment : null });
+
   const {
     batchSaving, setBatchSaving, duplicatePrompt, setDuplicatePrompt, resumeDuplicate,
     handleSave, handleCreateFromAssistant, handleRescheduleSave, handleContinuationSave,
@@ -300,6 +307,7 @@ export function EventModal({
     selectedClient, selectedLead, isCommercialType, isFreeType, isLeave, isClosing, fromFiche,
     commercialMemberId, allTeamMembers, assistantSlots, onSave, onClose, onCreated,
     decalages: decalagesAPoser,
+    onRescheduled: rescheduleMode === 'imprevu' ? imprevus.noterDecalage : null,
   });
 
   // --------------------------------------------------------------------------
@@ -382,7 +390,7 @@ export function EventModal({
       availableTypes={availableTypes}
       typeLocked={typeLocked}
       hideSubject={usesAssistant}
-      allowTypeChange={rescheduleMode || (canRetypeInline && !continuationMode)}
+      allowTypeChange={rescheduleMode === 'correction' || (canRetypeInline && !continuationMode)}
       retypeHint={canRetypeInline && !rescheduleMode && !continuationMode
         ? 'Admin : corriger le type recrée la carte liée (entretien, visite…) et conserve la date.'
         : null}
@@ -565,6 +573,7 @@ export function EventModal({
           {confirmAction === 'cancel' && (
             <CancelConfirmation
               onConfirm={onCancel}
+              avertissements={[imprevus.avertAnnulation, imprevus.effetAnnulation]}
               onBack={() => setConfirmAction(null)}
               isSaving={isSaving}
             />
@@ -609,7 +618,7 @@ export function EventModal({
                   readOnly={isEdit}
                   onRequestReschedule={() => {
                     setAssistantSlots([]);
-                    setRescheduleMode(true);
+                    setRescheduleMode('correction');
                   }}
                   // « Suite » sans carte liée (RDV « Autre » / « Congés » libre) = simple nouveau RDV : pas proposé.
                   onRequestContinuation={
@@ -620,6 +629,17 @@ export function EventModal({
                       }
                       : null
                   }
+                />
+              )}
+
+              {/* Imprévu : décaler ou annuler avec un motif (visible sans menu, sous la date). */}
+              {editIdle && !isCancelled && (
+                <ImprevusSection
+                  onDecaler={() => {
+                    setAssistantSlots([]);
+                    setRescheduleMode('imprevu');
+                  }}
+                  onAnnuler={() => setConfirmAction('cancel')}
                 />
               )}
 
@@ -697,6 +717,20 @@ export function EventModal({
                   sideBySide
                   sidePanel={(
                     <div className="space-y-4">
+                      {/* Décalage « imprévu » : le motif d'abord, l'avertissement si le client avait l'heure. */}
+                      {rescheduleMode === 'imprevu' && (
+                        <div className="space-y-2 rounded-lg border border-secondary-200 p-3">
+                          {imprevus.avertDecalage && (
+                            <p className="text-sm text-st-attente bg-st-attente-bg rounded-lg px-3 py-2">{imprevus.avertDecalage}</p>
+                          )}
+                          <MotifImprevuField
+                            valeur={imprevus.motifDecalage}
+                            onChange={imprevus.setMotifDecalage}
+                            question="Pourquoi décaler ?"
+                            erreur={imprevus.motifDecalage.motif ? imprevus.verdictDecalage.erreur : null}
+                          />
+                        </div>
+                      )}
                       {sectionType}
                       {/* Souplesse à la prise de RDV (Entretien / SAV) : jusqu'où ce RDV pourra glisser
                           ensuite. L'écran d'origine qui porte déjà le sien (sideExtra) le garde. */}
@@ -797,7 +831,6 @@ export function EventModal({
         {!confirmAction && (
           <EventModalFooter
             showDangerActions={editIdle && !isCancelled}
-            onRequestCancel={() => setConfirmAction('cancel')}
             onRequestDelete={() => setConfirmAction('delete')}
             inAssistantMode={rescheduleMode || continuationMode}
             onBack={() => {
@@ -811,7 +844,9 @@ export function EventModal({
             rescheduleMode={rescheduleMode}
             continuationMode={continuationMode}
             slotCount={assistantSlots.length}
-            assistantDisabled={batchSaving || assistantSlots.length === 0 || (isClosing && !rescheduleMode && !continuationMode && !selectedLead)}
+            assistantDisabled={batchSaving || assistantSlots.length === 0
+              || (rescheduleMode === 'imprevu' && !imprevus.verdictDecalage.ok)
+              || (isClosing && !rescheduleMode && !continuationMode && !selectedLead)}
             batchSaving={batchSaving}
             onAssistantSubmit={continuationMode ? handleContinuationSave : (rescheduleMode ? handleRescheduleSave : handleCreateFromAssistant)}
             isEdit={isEdit}

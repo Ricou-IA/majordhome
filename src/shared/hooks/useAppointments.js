@@ -65,6 +65,9 @@ export function useAppointments({ orgId, startDate, endDate } = {}) {
     // Bandes de tolérance (souplesse) : sur demande — sur une semaine chargée,
     // une bande derrière chaque RDV noyait le planning (vécu 2026-09-12).
     showTolerance: false,
+    // RDV annulés : affichés barrés par défaut (la demande des équipes), masquables quand la
+    // semaine est trop chargée. Ne change aucune couleur ni aucun compteur (déjà exclus).
+    showCancelled: true,
   });
 
   // Query principale — récupère TOUS les RDV (filtrage membre côté client)
@@ -143,6 +146,7 @@ export function useAppointments({ orgId, startDate, endDate } = {}) {
     const aPlacer = [];
     const blocsDuCalendrier = enriched
       .filter((a) => matchesKindFilter(a, filters.kinds) && matchesMemberFilter(a, selectedRecordIds))
+      .filter((a) => filters.showCancelled || a.status !== 'cancelled')
       .flatMap((a) => {
         const adaptable = estAdaptable(a, reglages.souplesse_defaut_minutes, { aujourdhui });
         // Chantier non encore chargé ⇒ pas provisoire (le bloc se hachure à l'arrivée des appros).
@@ -182,7 +186,7 @@ export function useAppointments({ orgId, startDate, endDate } = {}) {
       const place = places.get(e.id) || (e.extendedProps?.band ? places.get(e.bandOf) : null);
       return place ? { ...e, classNames: [...(e.classNames || []), classeDeCouloir(place)] } : e;
     });
-  }, [appointments, enriched, chantierOrders, quotedLeadIds, filters.kinds, filters.showTolerance, selectedRecordIds, colorMaps, teamList, reglages]);
+  }, [appointments, enriched, chantierOrders, quotedLeadIds, filters.kinds, filters.showTolerance, filters.showCancelled, selectedRecordIds, colorMaps, teamList, reglages]);
 
   // Mutation : créer un RDV
   const createMutation = useMutation({
@@ -250,8 +254,8 @@ export function useAppointments({ orgId, startDate, endDate } = {}) {
 
   // Mutation : annuler un RDV
   const cancelMutation = useMutation({
-    mutationFn: ({ appointmentId, reason }) =>
-      unwrapResult(appointmentsService.cancelAppointment(appointmentId, reason)),
+    mutationFn: ({ appointmentId, saisie }) =>
+      unwrapResult(appointmentsService.cancelAppointment(appointmentId, saisie)),
     // Annuler / supprimer refait refluer la carte liée (entretien → À planifier,
     // chantier hors Planification) : les kanbans doivent le voir sans rechargement.
     onSuccess: () => {
@@ -285,7 +289,7 @@ export function useAppointments({ orgId, startDate, endDate } = {}) {
   );
 
   const cancelAppointment = useCallback(
-    (appointmentId, reason) => cancelMutation.mutateAsync({ appointmentId, reason }),
+    (appointmentId, saisie) => cancelMutation.mutateAsync({ appointmentId, saisie }),
     [cancelMutation]
   );
 

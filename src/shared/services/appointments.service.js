@@ -22,6 +22,8 @@ import { leadsService } from '@services/leads.service';
 import { releaseOrphanEntretienCard } from '@services/entretiens.service';
 import { logger } from '@lib/logger';
 import { champsDeConfirmation } from '@/lib/confirmationRdv';
+import { validerImprevu, texteAnnulation, ligneImprevu } from '@/lib/imprevus';
+import { imprevusService } from '@services/imprevus.service';
 import { estTypeAdaptable } from '@/lib/souplesse';
 
 // Buckets de type — source unique dans le module pur (re-export pour les callers
@@ -560,11 +562,13 @@ export const appointmentsService = {
       // Re-planification avec changement de cible (type / liens carte) : lire l'état
       // actuel AVANT l'update pour pouvoir refluer l'ancienne carte après coup.
       // Drag & drop / éditions simples (date, heure, notes) : previous reste null, no-op.
+      // Changement de statut : l'ancien statut décide de l'action Google Agenda (rétablir
+      // un RDV annulé recrée l'événement, supprimé à l'annulation).
       let previous = null;
-      if ('appointment_type' in updates || 'intervention_id' in updates || 'lead_id' in updates || 'chantier_id' in updates) {
+      if ('appointment_type' in updates || 'intervention_id' in updates || 'lead_id' in updates || 'chantier_id' in updates || 'status' in updates) {
         const { data: prev } = await supabase
           .from('majordhome_appointments')
-          .select('appointment_type, intervention_id, lead_id, chantier_id')
+          .select('appointment_type, intervention_id, lead_id, chantier_id, status')
           .eq('id', appointmentId)
           .maybeSingle();
         previous = prev || null;
@@ -657,7 +661,15 @@ export const appointmentsService = {
         syncTechIds = existingTechs?.map(t => t.technician_id) || [];
       }
 
-      googleCalendarService.syncAppointment('update', appointment, {
+      // Annulé (ou absent) : l'événement est retiré de l'agenda Google ; rétabli : recréé
+      // (un « update » sur un événement supprimé échoue) ; sinon mis à jour. Un RDV resté
+      // annulé n'est pas resynchronisé.
+      const inactif = (st) => ['cancelled', 'no_show'].includes(st);
+      const actionGoogle = inactif(appointment?.status)
+        ? (('status' in updates && !inactif(previous?.status)) ? 'cancel' : null)
+        : (('status' in updates && inactif(previous?.status)) ? 'create' : 'update');
+
+      if (actionGoogle) googleCalendarService.syncAppointment(actionGoogle, appointment, {
         technicianIds: syncTechIds,
         assignedCommercialId: updates.assigned_commercial_id || appointment.assigned_commercial_id,
         orgId: appointment.org_id,
@@ -690,14 +702,26 @@ export const appointmentsService = {
   },
 
   /**
-   * Annuler un RDV
+   * Annuler un RDV avec un motif (zone « Imprévus » de la fenêtre du RDV).
+   * `cancellation_reason` reçoit « Libellé — commentaire » (texteAnnulation) ; le motif est
+   * noté au journal des imprévus. Un journal en échec n'annule pas l'annulation : la réponse
+   * porte alors `imprevuNonNote: true`, à dire à l'utilisateur.
+   * @param {string} appointmentId
+   * @param {{ motif: string, commentaire?: string|null }} saisie
    */
-  async cancelAppointment(appointmentId, reason = '') {
-    return this.updateAppointment(appointmentId, {
+  async cancelAppointment(appointmentId, saisie) {
+    const verdict = validerImprevu(saisie);
+    if (!verdict.ok) return { data: null, error: new Error(verdict.erreur) };
+    const { data, error } = await this.updateAppointment(appointmentId, {
       status: 'cancelled',
       cancelled_at: new Date().toISOString(),
-      cancellation_reason: reason,
+      cancellation_reason: texteAnnulation(saisie),
     });
+    if (error) return { data: null, error };
+    const { error: journalErr } = await imprevusService.noter(ligneImprevu({
+      kind: 'annulation', rdv: data, motif: saisie.motif, commentaire: saisie.commentaire,
+    }));
+    return { data: { ...data, imprevuNonNote: !!journalErr }, error: null };
   },
 
   /**
@@ -1084,7 +1108,11 @@ export const appointmentsService = {
       // Congés : hachuré (couleur de la personne conservée, ce n'est pas du travail).
       // Pose provisoire (appros du chantier non reçues) : hachuré aussi, autre angle.
       // Visite technique dont le devis Pennylane est rattaché au lead : encadré noir.
+      // Annulé : ni déplaçable ni étirable (« Rétablir le RDV » passe par sa fenêtre). Couleur
+      // inchangée (personne, ou violet facturé) : le texte barré et le repère disent l'annulation.
+      ...(appointment.status === 'cancelled' ? { startEditable: false, durationEditable: false } : {}),
       classNames: [
+        ...(appointment.status === 'cancelled' ? ['mdh-annule'] : []),
         ...(adaptable ? ['mdh-flex'] : []),
         ...(appointment.appointment_type === 'leave' ? ['mdh-leave'] : []),
         ...(provisoire ? ['mdh-provisional'] : []),

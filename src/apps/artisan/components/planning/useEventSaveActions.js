@@ -27,6 +27,9 @@ export function useEventSaveActions({
   commercialMemberId, allTeamMembers, assistantSlots, onSave, onClose, onCreated,
   // RDV suivants à glisser dans leur souplesse avant la pose (parcours de la fenêtre), tout ou rien
   decalages = [],
+  // Re-planification « imprévu » (zone Imprévus) : appelé après un décalage réussi, avec le
+  // créneau retenu (note le motif au journal). Null pour une correction de saisie.
+  onRescheduled = null,
 }) {
   const queryClient = useQueryClient();
   const [batchSaving, setBatchSaving] = useState(false);
@@ -392,6 +395,7 @@ ${descriptionSav}` : descriptionSav;
       });
 
       if (ok !== false) {
+        if (onRescheduled) await onRescheduled(slot);
         // Cartes liées (ancienne et nouvelle cible) : rafraîchir les kanbans
         if (leadId || appointment?.lead_id) {
           queryClient.invalidateQueries({ queryKey: leadKeys.all(orgId) });
@@ -408,7 +412,7 @@ ${descriptionSav}` : descriptionSav;
     } finally {
       setBatchSaving(false);
     }
-  }, [assistantSlots, formData, appointment, resolveActivation, isCommercialType, onSave, orgId, queryClient]);
+  }, [assistantSlots, formData, appointment, resolveActivation, isCommercialType, onSave, orgId, queryClient, onRescheduled]);
 
   // --------------------------------------------------------------------------
   // Programmer une suite (édition) : AJOUTE N RDV sur la même carte que le RDV

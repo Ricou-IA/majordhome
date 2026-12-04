@@ -1,7 +1,7 @@
 // Tests du module pur src/lib/joursIntervention.js — `node --test scripts/jours-intervention.test.mjs`
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joursParChantier, joursDeLaCarte } from '../src/lib/joursIntervention.js';
+import { joursParChantier, joursDeLaCarte, positionDuJour } from '../src/lib/joursIntervention.js';
 
 const rdv = (id, chantierId, date, extra = {}) => ({
   id, chantier_id: chantierId, scheduled_date: date, scheduled_start: '08:00:00',
@@ -59,4 +59,15 @@ test('carte SAV : RDV actifs dans l\'ordre, annulés et absences écartés', () 
   ]);
   assert.deepEqual(j.map((r) => r.id), ['matin', 'aprem', 'suite']);
   assert.deepEqual(joursDeLaCarte(undefined), []);
+});
+
+test('positionDuJour : rang, total et jours suivants', () => {
+  const jours = [rdv('j1', 'A', '2026-12-16'), rdv('j2', 'A', '2026-12-17'), rdv('j3', 'A', '2026-12-18')];
+  const p = positionDuJour(jours, 'j2');
+  assert.equal(p.rang, 2);
+  assert.equal(p.total, 3);
+  assert.deepEqual(p.suivants.map((s) => [s.rang, s.rdv.id]), [[3, 'j3']]);
+  assert.deepEqual(positionDuJour(jours, 'j3').suivants, []);
+  assert.equal(positionDuJour(jours, 'absent'), null);
+  assert.equal(positionDuJour(undefined, 'j1'), null);
 });

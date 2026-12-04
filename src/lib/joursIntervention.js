@@ -56,3 +56,22 @@ export function joursParChantier(rdvs, chantiers, chantierCourantId) {
 export function joursDeLaCarte(rdvs) {
   return (rdvs || []).filter((r) => !INACTIFS.has(r.status)).sort(parDate);
 }
+
+/**
+ * Place d'un RDV parmi les jours actifs de son chantier ou de sa carte : « J2/3 » et jours
+ * suivants (un décalage ne les touche pas, l'écran le rappelle).
+ * @param {object[]} jours - jours actifs, dans l'ordre (cf. joursParChantier / joursDeLaCarte)
+ * @param {string} rdvId
+ * @returns {{ rang: number, total: number, suivants: { rang: number, rdv: object }[] } | null}
+ *   null si le RDV n'est pas parmi les jours actifs (annulé, ou jours pas encore lus)
+ */
+export function positionDuJour(jours, rdvId) {
+  const liste = jours || [];
+  const i = liste.findIndex((r) => r.id === rdvId);
+  if (i < 0) return null;
+  return {
+    rang: i + 1,
+    total: liste.length,
+    suivants: liste.slice(i + 1).map((rdv, k) => ({ rang: i + 2 + k, rdv })),
+  };
+}

@@ -7,34 +7,54 @@
  */
 
 import { useState } from 'react';
-import { Ban, Trash2, Loader2 } from 'lucide-react';
-import { FormField, TextArea } from '@/apps/artisan/components/FormFields';
+import { Ban, Trash2, Loader2, AlertTriangle } from 'lucide-react';
+import { validerImprevu } from '@/lib/imprevus';
+import { MotifImprevuField } from './MotifImprevuField';
 
 // ============================================================================
-// ANNULATION
+// ANNULATION (motif obligatoire : zone « Un imprévu ? »)
 // ============================================================================
 
-export function CancelConfirmation({ onConfirm, onBack, isSaving }) {
-  const [reason, setReason] = useState('');
+/**
+ * @param {object} props
+ * @param {(saisie: { motif: string, commentaire: string }) => void} props.onConfirm
+ * @param {() => void} props.onBack
+ * @param {boolean} props.isSaving
+ * @param {string[]} [props.avertissements]  client prévenu, chantier qui repasse à planifier…
+ */
+export function CancelConfirmation({ onConfirm, onBack, isSaving, avertissements = [] }) {
+  const [saisie, setSaisie] = useState({ motif: null, commentaire: '' });
+  const [tente, setTente] = useState(false);
+  const verdict = validerImprevu(saisie);
+
+  const confirmer = () => {
+    setTente(true);
+    if (verdict.ok) onConfirm(saisie);
+  };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-        <Ban className="w-5 h-5 text-amber-600 flex-shrink-0" />
+      <div className="flex items-center gap-3 p-3 bg-st-attente-bg rounded-lg">
+        <Ban className="w-5 h-5 text-st-attente flex-shrink-0" aria-hidden="true" />
         <div>
-          <p className="text-sm font-medium text-amber-800">Annuler ce rendez-vous ?</p>
-          <p className="text-sm text-amber-600">Le RDV sera marqué comme annulé mais restera visible.</p>
+          <p className="text-sm font-medium text-secondary-900">Annuler ce rendez-vous ?</p>
+          <p className="text-sm text-secondary-700">Il restera visible sur le planning, barré, avec son motif.</p>
         </div>
       </div>
 
-      <FormField label="Motif d'annulation">
-        <TextArea
-          value={reason}
-          onChange={setReason}
-          placeholder="Indiquez le motif de l'annulation..."
-          rows={3}
-        />
-      </FormField>
+      {avertissements.filter(Boolean).map((texte) => (
+        <p key={texte} className="flex items-start gap-2 text-sm text-st-attente bg-st-attente-bg rounded-lg px-3 py-2">
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+          {texte}
+        </p>
+      ))}
+
+      <MotifImprevuField
+        valeur={saisie}
+        onChange={setSaisie}
+        question="Pourquoi annuler ?"
+        erreur={tente ? verdict.erreur : null}
+      />
 
       <div className="flex items-center gap-3 justify-end">
         <button
@@ -44,9 +64,9 @@ export function CancelConfirmation({ onConfirm, onBack, isSaving }) {
           Retour
         </button>
         <button
-          onClick={() => onConfirm(reason)}
-          disabled={isSaving}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 transition-colors"
+          onClick={confirmer}
+          disabled={isSaving || (tente && !verdict.ok)}
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
         >
           {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Ban className="w-4 h-4" />}
           Confirmer l&apos;annulation

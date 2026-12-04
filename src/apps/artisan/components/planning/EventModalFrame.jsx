@@ -1,9 +1,9 @@
 /**
  * EventModalFrame.jsx — en-tête et pied de la modale RDV (présentation seule).
  */
-import { X, Save, Loader2, Trash2, Ban, CalendarDays } from 'lucide-react';
+import { X, Save, Loader2, Trash2, CalendarDays } from 'lucide-react';
 import { MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
-import { MenuActions } from '@/components/ui/menu-actions';
+import { Button } from '@/components/ui/button';
 
 /** En-tête : pastille de la couleur du type, titre, client du RDV en édition. */
 export function EventModalHeader({ typeConfig, title, subtitle, onClose }) {
@@ -34,12 +34,13 @@ export function EventModalHeader({ typeConfig, title, subtitle, onClose }) {
 }
 
 /**
- * Pied : menu « … » (annuler / supprimer le RDV, édition au repos), Retour / Fermer, bouton principal.
+ * Pied : « Supprimer le RDV » à gauche (édition au repos), Retour / Fermer, bouton principal.
+ * Annuler ou décaler un RDV se fait dans la zone « Un imprévu ? » (ImprevusSection), avec motif.
  * Bouton principal = assistant (créer / enregistrer le créneau / ajouter la suite)
  * ou chemin classique (Enregistrer / Créer le RDV).
  */
 export function EventModalFooter({
-  showDangerActions, onRequestCancel, onRequestDelete,
+  showDangerActions, onRequestDelete,
   inAssistantMode, onBack, onClose,
   isCancelled, usesAssistant, rescheduleMode, continuationMode,
   slotCount, assistantDisabled, batchSaving, onAssistantSubmit,
@@ -49,19 +50,14 @@ export function EventModalFooter({
     /* Sous `sm`, quatre boutons ne tiennent pas sur 390 px : retour de ligne (sinon le panneau
        en overflow-hidden rogne le bouton principal), groupe principal gardé à droite. */
     <div className={`flex items-center justify-between max-sm:flex-wrap max-sm:gap-y-2 px-4 sm:px-6 py-4 border-t border-secondary-200 bg-secondary-50 shrink-0 ${MODAL_FOOTER_PHONE}`}>
-      {/* Annuler / supprimer le RDV (édition au repos) : menu « … » à gauche, jamais à côté de
-          Fermer ou Enregistrer. Chaque entrée ouvre sa confirmation (EventConfirmations). */}
+      {/* Supprimer (édition au repos) : libellé visible, à gauche, jamais à côté de Fermer ou
+          Enregistrer ; ouvre sa confirmation (EventConfirmations). */}
       <div className="flex items-center">
         {showDangerActions && (
-          <MenuActions
-            libelle="Autres actions sur le RDV"
-            align="start"
-            actions={[
-              { label: 'Annuler le RDV', icon: Ban, onClick: onRequestCancel },
-              { separateur: true },
-              { label: 'Supprimer le RDV', icon: Trash2, danger: true, onClick: onRequestDelete },
-            ]}
-          />
+          <Button type="button" variant="ghost" size="sm" className="text-st-alerte hover:bg-st-alerte-bg" onClick={onRequestDelete}>
+            <Trash2 aria-hidden="true" />
+            Supprimer le RDV
+          </Button>
         )}
       </div>
 
