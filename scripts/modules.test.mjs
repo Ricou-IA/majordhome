@@ -98,7 +98,7 @@ test('modulesVisibles : la tuile Fournisseurs & catalogue suit le droit articles
 
 test('modulesEffectifs : état de chaque module du catalogue, défauts appliqués', () => {
   assert.deepEqual(modulesEffectifs({ modules: { maintenance: true, crm: false } }), {
-    crm: false, entretiens: true, communication: false, telephonie: false, solaire: true, thermique: true, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, assistant: false, ia: false, ia_service: false, exploration_base: false,
+    crm: false, entretiens: true, communication: false, telephonie: false, solaire: true, thermique: true, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, assistant: false, ia: false, ia_service: false, exploration_base: false, questions_documents: false,
   });
 });
 
@@ -204,4 +204,9 @@ test('exploration_base : fermé par défaut, sa route est celle de l’assistant
   assert.equal(moduleActif({}, 'exploration_base'), false);
   assert.equal(moduleActif({ modules: { exploration_base: true } }, 'exploration_base'), true);
   assert.equal(moduleDeRoute('assistant'), 'exploration_base');
+});
+
+test('questions_documents : fermé par défaut, ouvert sur drapeau', () => {
+  assert.equal(moduleActif({}, 'questions_documents'), false);
+  assert.equal(moduleActif({ modules: { questions_documents: true } }, 'questions_documents'), true);
 });

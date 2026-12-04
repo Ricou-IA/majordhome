@@ -77,3 +77,9 @@ test('question à la base : usage du registre, modèle au tarif connu, prix mesu
   // Question isolée (cache froid) avec Sonnet 5.5 : 0,1315 $ puis 0,1293 $, soit 14 puis 13 crédits ; on affiche le plus haut.
   assert.equal(USAGES.question_base.estimation, 14);
 });
+
+test('usage question_documents', () => {
+  assert.equal(USAGES.question_documents.modele, 'claude-haiku-5-5');
+  assert.ok(Object.hasOwn(TARIFS_MODELES, USAGES.question_documents.modele));
+  assert.ok(Number.isInteger(USAGES.question_documents.estimation) && USAGES.question_documents.estimation >= 1);
+});

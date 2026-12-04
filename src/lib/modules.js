@@ -167,6 +167,7 @@ export const CATALOGUE = [
   // Assistant, bêta « explorer la base » : page réservée à l'administrateur, rien à régler (`sansReglage`).
   // L'edge et la lecture en base exigent en plus `ia_service`.
   { key: 'exploration_base', label: 'Assistant, exploration de la base (bêta)', description: 'Questions en français sur les données de l’entreprise. Réservé à l’administrateur.', parDefaut: false, accueil: null, sansReglage: true },
+  { key: 'questions_documents', label: 'Questions à la documentation (POC)', description: 'Question en français sur les notices et fiches techniques, depuis la fiche client et la Bibliothèque.', parDefaut: false, accueil: null, sansReglage: true },
 ];
 
 const PAR_CLE = new Map(CATALOGUE.map((m) => [m.key, m]));
