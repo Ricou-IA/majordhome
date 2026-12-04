@@ -73,6 +73,7 @@ const TABLES = [
   { schema: 'majordhome', table: 'appointments', columns: null, data: false }, // toutes les colonnes : auto_rdv_poser en écrit une vingtaine
   { schema: 'majordhome', table: 'appointment_technicians', columns: null, data: false },
   { schema: 'majordhome', table: 'pennylane_quotes', columns: null, data: false }, // 20260930_16 : libellé du chantier ; 20261012_5 : toutes les colonnes (candidats du rattachement automatique)
+  { schema: 'majordhome', table: 'pennylane_quote_lines', columns: null, data: false }, // 20261206_1 : lignes des devis Pennylane (miroir en lecture seule)
   { schema: 'majordhome', table: 'pennylane_quote_dismissals', columns: null, data: false }, // 20261012_5 : un devis écarté n'est jamais rattaché automatiquement
   { schema: 'majordhome', table: 'chantiers', columns: null, data: false }, // 20261001_2 : realized_date (entité en prod depuis 20260930_16)
   { schema: 'majordhome', table: 'chantier_pv', columns: null, data: false }, // 20261117_3 : lue par majordhome_chantiers (pv_sent_at, pv_signed_at, pv_avec_reserves)
@@ -264,6 +265,12 @@ const FUNCTIONS = [
   'majordhome.client_merge_sauf(regclass, text)',
   'public.client_merge_preview(uuid, uuid)',
   'public.client_merge(uuid, uuid)',
+  // 20261206_1 : lecture unique des devis (en production depuis le 2026-12-04)
+  'majordhome.devis_natif_lie(uuid, bigint)',
+  'majordhome.devis_statut_commun(text, text)',
+  'public.pennylane_quote_lines_replace(uuid, jsonb)',
+  'public.pennylane_quote_lines_mark_error(uuid, bigint, text)',
+  'public.pennylane_quotes_lines_due(uuid, integer)',
 ];
 
 // Triggers utilisateur à reproduire (ceux qui interagissent avec la migration).
@@ -323,6 +330,8 @@ const VIEWS = [
   'public.majordhome_kanban_cards', // 20261117_2 : dates des devis en fin (après majordhome.lead_quote_stats, qu'elle lit)
   'public.majordhome_clients', // 20261121_13 : external_ref en fin (CREATE OR REPLACE sur la vue telle qu'en prod)
   'public.majordhome_clients_all',
+  'public.majordhome_quotes_all', // 20261206_1 : devis de toutes origines
+  'public.majordhome_quote_lines_all', // 20261206_1 : lignes de devis de toutes origines
 ];
 
 // Policies reproduites : celles qui ne dépendent d'aucune fonction absente du
