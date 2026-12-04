@@ -249,6 +249,12 @@ const FUNCTIONS = [
   'majordhome.update_clients_updated_at()',
   'majordhome.lead_commercial_meme_organisation()', // trigger leads posé par 20261121_9, en prod depuis le 2026-11-21 : sans elle le schéma ne charge plus
   'public.geocode_fetch_pending_clients(integer)', // 20260617_2, remplacée par 20261121_14 (file équitable) : le harnais part de la définition de prod
+  // 20261204_2 : assistant IA « explorer la base », en prod depuis le 2026-12-04. Corps en plpgsql (rien n'est résolu au
+  // chargement) ; la migration les remplace, ses tables et ses vues ne sont pas photographiées.
+  'majordhome.assistant_base_garde(uuid)',
+  'public.assistant_base_lire(uuid, text)',
+  'public.assistant_question_ranger(uuid, uuid, jsonb)',
+  'public.assistant_signalement_creer(uuid, uuid, uuid, text)',
 ];
 
 // Triggers utilisateur à reproduire (ceux qui interagissent avec la migration).

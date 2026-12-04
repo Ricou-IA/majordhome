@@ -118,4 +118,17 @@
   journal des modules ; aucune migration inscrite ; aucune table témoin).
   Non mesuré par cet essai : le délai de 5 s (recette), les 140 autres vues (sondage de six).
 
-_Gestes 2 à 7 : pas faits._
+- **Geste 2 — migration en production, sur le oui d'Eric, 2026-12-04, 11 h 28 UTC** : `20261204_2_assistant_base`
+  appliquée en 0,6 s, en une transaction avec son inscription au registre (version `20261204112740`), délai de verrou
+  de 3 s, fichier du commit `0d174457` envoyé tel quel. Constaté ensuite, en lecture seule :
+  - `anon` n'exécute aucune des quatre fonctions ; `authenticated` : `public.assistant_base_lire` et sa garde
+    `majordhome.assistant_base_garde` seulement ; `assistant_question_ranger` et `assistant_signalement_creer` au
+    serveur seul ;
+  - tables `assistant_questions` et `assistant_signalements` : RLS active, une seule règle chacune (lecture), aucune
+    écriture pour `authenticated`, rien pour `anon` ni pour `baikal_reader`, 0 ligne ; les deux vues en
+    `security_invoker`, fermées à `anon` ;
+  - `node scripts/permissions-coherence.mjs --env .env.local` : 0 erreur ;
+  - le module `exploration_base` n'est ouvert pour aucune organisation : la lecture refuse tout le monde.
+  Les quatre fonctions sont ajoutées à `FUNCTIONS` de `snapshot.mjs` (non éprouvé sur une photo neuve).
+
+_Gestes 3 à 7 : pas faits._
