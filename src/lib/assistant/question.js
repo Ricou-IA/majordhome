@@ -52,7 +52,7 @@ Règles de la requête :
 - Uniquement les vues de la carte, toujours préfixées « public. ». Aucun autre schéma (pas de auth.uid()), aucune fonction de réglage ou de système (set_config, current_setting, pg_…), pas de fonction xml, repeat ni normalize, pas de conversion en regclass.
 - Alias de table courts (c, l, q, a…) ; jamais un alias qui porte le nom d'un schéma (core, auth, config, net, storage, catalog, sources…).
 - Filtre toujours l'entreprise, avec l'identifiant indiqué sur la vue (« core » ou « majordhome »). Une vue sans identifiant d'entreprise se joint à une vue qui en porte un.
-- Quand une ligne désigne un client, un projet ou un devis, rends son identifiant dans une colonne nommée exactement client_id, lead_id ou quote_id. Ces colonnes ne sont pas affichées : elles servent de lien vers la fiche.
+- Quand une ligne désigne un client, un projet ou un devis, rends son identifiant dans une colonne nommée exactement client_id, lead_id ou quote_id. Ces colonnes ne sont pas affichées : elles servent de lien vers la fiche. quote_id est toujours l'id d'un devis de public.majordhome_quotes ; un devis Pennylane n'a pas de fiche à lui : rends le lead_id de son projet.
 - Les autres colonnes portent un nom français lisible, entre guillemets doubles (AS "Commercial", AS "Date du RDV"). Jamais plus de 12 colonnes, identifiants compris.
 - Trie le résultat de façon utile (le plus récent ou le plus urgent d'abord). Pas de LIMIT, sauf si la question en demande un.
 - Les dates se comparent à la date du jour qui t'est donnée.
@@ -181,7 +181,7 @@ export function natureErreurLecture(erreur) {
   if (!/^[0-9A-Z]{5}$/.test(code) || code.startsWith('PGRST')) return 'panne';
   if (CLASSES_DE_PANNE.includes(code.slice(0, 2))) return 'panne';
   // Le droit d'exécuter la fonction de lecture manque : ce n'est pas la requête qui est en cause.
-  if (code === '42501' && /permission denied for function/i.test(String(erreur.message ?? ''))) return 'panne';
+  if (code === '42501' && /permission denied for function\s+\S*assistant_base_lire/i.test(String(erreur.message ?? ''))) return 'panne';
   return 'sql';
 }
 
@@ -196,4 +196,43 @@ export function messageErreurBase(erreur) {
   if (erreur?.details) lignes.push(`Détail : ${erreur.details}`);
   if (erreur?.hint) lignes.push(`Indication : ${erreur.hint}`);
   return lignes.join('\n').slice(0, 2000);
+}
+
+/** Ce que le modèle reçoit quand le filtre de la lecture a refusé sa requête : une phrase fixe, rien de la base. */
+const REFUS_POUR_LE_MODELE = 'La requête a été refusée avant exécution. Rappel : une seule instruction SELECT ou WITH, sans point-virgule ni '
+  + 'commentaire ; uniquement des vues du schéma public, préfixées « public. » ; aucun alias portant le nom d’un schéma ; '
+  + 'aucune fonction de réglage ou de système (set_config, current_setting, pg_…), pas de fonction xml, repeat ni normalize, '
+  + 'pas de conversion en reg….';
+
+/**
+ * Le modèle peut-il réécrire sa requête ? Oui pour une erreur de la requête et pour une requête refusée par le filtre ;
+ * non pour un délai dépassé, un compte non admis ou une panne.
+ * @param {{ code?: string, message?: string } | null | undefined} erreur
+ * @returns {boolean}
+ */
+export function corrigeable(erreur) {
+  if (!erreur) return false;
+  return natureErreurLecture(erreur) === 'sql' || codeDeRefus(erreur) === 'requete_refusee';
+}
+
+/**
+ * Texte de l'erreur envoyé au modèle pour sa correction : jamais une valeur de la base.
+ * @param {{ code?: string, message?: string } | null | undefined} erreur
+ * @returns {string}
+ */
+export function erreurPourCorrection(erreur) {
+  return codeDeRefus(erreur) === 'requete_refusee' ? REFUS_POUR_LE_MODELE : nettoyerErreurSql(erreur);
+}
+
+const UUID_PRECEDENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Identifiants des échanges précédents à relire en base : valides, en minuscules, sans doublon — la DERNIÈRE occurrence
+ * fait foi (une question rejouée redevient la dernière) —, les ECHANGES_MAX derniers.
+ * @param {unknown} liste identifiants reçus de l'écran
+ * @returns {string[]}
+ */
+export function precedentsRetenus(liste) {
+  const ids = (Array.isArray(liste) ? liste : []).filter((x) => typeof x === 'string' && UUID_PRECEDENT.test(x)).map((x) => x.toLowerCase());
+  return ids.filter((id, i) => ids.lastIndexOf(id) === i).slice(-ECHANGES_MAX);
 }

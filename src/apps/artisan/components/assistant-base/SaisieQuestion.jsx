@@ -23,8 +23,10 @@ export function SaisieQuestion({ onDemander, enCours, prix = '' }) {
 
   const envoyer = async () => {
     if (!saisie.ok || enCours) return;
+    const envoye = texte;
     const repondu = await onDemander(saisie.question);
-    if (repondu) setTexte('');
+    // Ce qui a été tapé pendant l'attente est gardé : on n'efface que le texte envoyé.
+    if (repondu) setTexte((actuel) => (actuel === envoye ? '' : actuel));
   };
   const onKeyDown = (event) => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;

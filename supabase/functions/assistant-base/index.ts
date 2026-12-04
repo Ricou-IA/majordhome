@@ -30,8 +30,8 @@ import { moduleActif } from "../_shared/modules.js";
 import { appelerClaude, annulerCredits, iaConfiguree, reglerCredits, reserverCredits, type Jetons } from "../_shared/ia.ts";
 import { USAGES } from "../_shared/ia/credits.js";
 import {
-  ECHANGES_MAX, MAX_TOKENS, OUTIL_REPONSE, RESERVE_CREDITS, codeDeRefus, construireDemande, lireReponseModele,
-  messageErreurBase, natureErreurLecture, nettoyerErreurSql, validerQuestion,
+  MAX_TOKENS, OUTIL_REPONSE, RESERVE_CREDITS, codeDeRefus, construireDemande, corrigeable, erreurPourCorrection,
+  lireReponseModele, messageErreurBase, natureErreurLecture, precedentsRetenus, validerQuestion,
 } from "../_shared/assistant/question.js";
 import { formeAttendue, mettreEnForme } from "../_shared/assistant/resultat.js";
 import { NOTES_BASE } from "../_shared/assistant/notesBase.js";
@@ -148,8 +148,7 @@ async function demander(ctx: Contexte, body: Record<string, unknown>): Promise<R
   try {
     // Échanges précédents de la page : relus en base, par identifiant ET organisation ET auteur ; un échange en échec
     // n'est pas rappelé au modèle (il bâtirait dessus).
-    const precedents = [...new Set((Array.isArray(body.precedents) ? body.precedents : [])
-      .filter((x): x is string => typeof x === "string" && UUID.test(x)).map((x) => x.toLowerCase()))].slice(-ECHANGES_MAX);
+    const precedents: string[] = precedentsRetenus(body.precedents);
     let echanges: Array<{ question: string; comprehension: string; requete: string; nb_lignes: number | null }> = [];
     if (precedents.length > 0) {
       const { data, error } = await admin.from("majordhome_assistant_questions")
@@ -189,15 +188,16 @@ async function demander(ctx: Contexte, body: Record<string, unknown>): Promise<R
     let reponse = lireReponseModele(premier.entree);
     if (!reponse.ok) { await annuler("reponse_illisible"); return refus("reponse_illisible"); } // format non respecté : rien débité
 
-    // 2. La requête, exécutée au jeton de l'utilisateur ; une seule correction, pour une erreur de la requête seulement
+    // 2. La requête, exécutée au jeton de l'utilisateur ; une seule correction, pour une erreur de la requête ou une
+    // requête que le filtre de la lecture a refusée (le modèle ne reçoit alors qu'une phrase fixe)
     let lecture: { data: unknown; error: ErreurBase | null } = { data: null, error: null };
     // Première requête refusée par la base, quand la correction a conclu « impossible » : gardée et montrée quand même.
     let rejetee: { requete: string; erreur: string } | null = null;
     if (!reponse.impossible) {
       lecture = await executer(user, orgId, reponse.sql);
-      if (lecture.error && natureErreurLecture(lecture.error) === "sql" && performance.now() - debut < CORRECTION_AVANT_MS) {
-        const pourAdministrateur = messageErreurBase(lecture.error);
-        const second = await interroger({ requete: reponse.sql, erreur: nettoyerErreurSql(lecture.error) });
+      if (lecture.error && corrigeable(lecture.error) && performance.now() - debut < CORRECTION_AVANT_MS) {
+        const pourAdministrateur = codeDeRefus(lecture.error) ?? messageErreurBase(lecture.error);
+        const second = await interroger({ requete: reponse.sql, erreur: erreurPourCorrection(lecture.error) });
         const corrige = second.ok ? lireReponseModele(second.entree) : null;
         if (corrige && corrige.ok) {
           if (corrige.impossible) rejetee = { requete: reponse.sql, erreur: pourAdministrateur };

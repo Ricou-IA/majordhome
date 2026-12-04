@@ -34,7 +34,8 @@
   Attendu : des blocs gris pendant quelques secondes, puis une carte : la question, « J'ai compris : … » (une phrase
   qui dit ce que l'assistant a cherché), un nombre de lignes, un tableau. La première cellule de chaque ligne est un
   lien.
-  À juger par Eric : la liste est-elle la bonne ? (attendu relevé le 2026-12-04 : 74 projets en colonne « RDV planifié ».)
+  À juger par Eric : la liste est-elle la bonne ? (Relevé le 2026-12-04 : 38 projets en colonne « RDV planifié » dont
+  le RDV est passé ; 74 avec les RDV à venir et sans date. Laquelle des deux lectures attend-il ?)
   Vérification : une ligne dans `assistant_questions` (auteur Eric, requête, nombre de lignes, durée), une ligne
   `ia_usages` `question_base` (modèle, jetons, coût, crédits réglés ≤ crédits réservés), aucun `code_erreur`.
 
@@ -71,7 +72,8 @@
   Vérification : aucune nouvelle ligne `ia_usages` (ni modèle ni crédit), aucune nouvelle ligne `assistant_questions`.
 
 - [ ] **C609. Une question qui s'appuie sur la précédente.**
-  Saisir, juste après C604 (sans recharger la page) : « Et parmi eux, lesquels ont un contrat actif ? »
+  Saisir, juste après C608 (sans recharger la page : la dernière réponse à l'écran est celle des poêles Invicta,
+  rejouée) : « Et parmi eux, lesquels ont un contrat actif ? »
   Attendu : une liste plus courte que celle de C604. « J'ai compris » montre que « eux » a été lu comme les clients
   au poêle Invicta.
 

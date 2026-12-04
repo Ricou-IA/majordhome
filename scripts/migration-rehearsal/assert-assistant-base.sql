@@ -229,12 +229,22 @@ BEGIN
     'select U&"set\005fconfig"(''role'', ''service_role'', true)', 'select query_to_xmlschema(''select 1'', true, true, '''')',
     'select ts_rewrite(''a''::tsquery, ''select 1'')', 'select * from essai_schema.secret', 'select * from "essai_schema" . secret',
     'select ''majordhome.clients''::regclass', 'select 123::oid::regprocedure', 'select to_regclass(''x'')', 'select setseed(0.5)',
-    'select obj_description(1)', 'select xpath(''/a'', ''<a/>''::xml)', 'select normalize(''x'', NFC)', 'select repeat(''a'', 1000000)',
+    'select obj_description(1)', 'select col_description(1, 1)', 'select shobj_description(1, ''pg_database'')', 'select xpath(''/a'', ''<a/>''::xml)', 'select normalize(''x'', NFC)', 'select repeat(''a'', 1000000)',
     'select lo_import(''/etc/passwd'')', 'select * from dblink(''x'', ''select 1'') as t(a int)',
     '', '   ', 'update public.essai_temoin set x = 2', 'selectx', 'explain select 1', 'select ''' || repeat('a', 8000) || ''''
   ] LOOP
     r := pg_temp.tente(v_admin_a, v_a, f);
     IF r NOT LIKE 'ERR:42501:%requete_refusee%' THEN RAISE EXCEPTION '(6-7) devait être refusée : [%] → %', left(f, 80), left(r, 200); END IF;
+  END LOOP;
+
+  -- Le filtre ne refuse pas une COLONNE dont le nom finit par « _description » (sav_description, short_description… :
+  -- sept colonnes réelles de la carte) : seules les fonctions obj_ / col_ / shobj_description sont visées.
+  FOREACH f IN ARRAY ARRAY[
+    'select ''x'' as sav_description', 'select t.short_description from (select ''x'' as short_description) t',
+    'select ''x'' as long_description, ''y'' as ai_description, ''z'' as trigger_description'
+  ] LOOP
+    r := pg_temp.tente(v_admin_a, v_a, f);
+    IF r NOT LIKE 'OK:%' THEN RAISE EXCEPTION '(6-7) devait être acceptée : [%] → %', left(f, 80), left(r, 200); END IF;
   END LOOP;
 
   -- ── (8) au plus 501 lignes rendues ──────────────────────────────────────────────────────────────────────────

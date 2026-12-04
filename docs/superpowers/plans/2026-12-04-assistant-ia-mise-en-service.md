@@ -9,10 +9,10 @@
 
 | Pièce | Preuve aujourd'hui |
 |---|---|
-| Règles pures (`src/lib/assistant/*`, `scripts/assistant/banc-regles.mjs`) | 89 tests (`npm run audit:assistant`) |
+| Règles pures (`src/lib/assistant/*`, `scripts/assistant/banc-regles.mjs`) | 100 tests (`npm run audit:assistant`) |
 | Migration `20261204_2` (tables, vues, garde, lecture, écritures) | harnais local, `assert-assistant-base.sql` ; rejouable deux fois ; sans la lecture seule, l'assertion (5) échoue |
 | Étanchéité entre entreprises d'une requête libre | **pas prouvée** : le harnais n'a ni la RLS de `core` ni les droits par objet. `scripts/assistant/essai-etancheite.sql` la mesure en production (geste 1) ; sur le harnais il s'arrête à (e), comme attendu, et passe (g) à (j) |
-| Edge `assistant-base` | typage Deno (`deno check`), 20 contrôles du source (`scripts/assistant/edge.test.mjs`) ; **jamais exécutée** |
+| Edge `assistant-base` | typage Deno (`deno check --no-lock --node-modules-dir=none supabase/functions/assistant-base/index.ts`), 21 contrôles du source (`scripts/assistant/edge.test.mjs`) ; **jamais exécutée** |
 | Carte de la base (146 vues, 2 585 colonnes, ≈ 34 700 jetons) | relevée en lecture seule le 2026-12-04 ; aucune valeur de personne (test + relecture) |
 | Page « Assistant » | lint, build ; **jamais vue dans un navigateur** |
 | Banc (18 questions) | attendus relevés en lecture seule le 2026-12-04, **non validés par Eric** ; **jamais joué** (payant) |
@@ -40,8 +40,9 @@
    Attendu : `ESSAI_OK assistant, étanchéité (a)-(j)`, puis le constat que les trois objets n'existent plus.
    Ce que l'essai mesure : (a) module fermé ⇒ même l'administrateur de Mayer est refusé ; (b) (c) (g) l'administrateur
    de Cimaj est refusé sur Mayer (`non_autorise`) et sur sa propre entreprise ; (d) (e) (f) à la place de
-   l'administrateur de Mayer, cinq vues témoins ne rendent que l'entreprise de Mayer, une seule organisation et les
-   profils d'une seule organisation sont visibles ; (h) attente, changement d'identité, schéma interne, deux
+   l'administrateur de Mayer, six vues témoins (cinq à identifiant « core », les RDV à identifiant « majordhome ») ne
+   rendent que l'entreprise de Mayer, une seule organisation et les profils d'une seule organisation sont visibles —
+   un sondage, pas les 146 vues : l'étanchéité vue par vue est celle de la RLS, que l'assistant ne change pas ; (h) attente, changement d'identité, schéma interne, deux
    instructions : refusés ; (i) une écriture par une vue de `public` est arrêtée par la lecture seule (25006) ;
    (j) rien pour `anon`, les écritures au serveur seul.
    Toute autre issue = défaut à corriger avant d'aller plus loin. Un `ESSAI_KO (e)` ou `(f)` serait une fuite entre
@@ -76,12 +77,17 @@
    node scripts/assistant/banc-base.mjs --env .env.local --modele claude-haiku-5-5
    ```
 
-   Essai à sec du 2026-12-04 : consigne de 104 206 caractères (≈ 34 700 jetons) ; avec `claude-sonnet-5-5`, ≈ 0,09 $ la
-   première question (écriture du cache) puis ≈ 0,0075 $ les suivantes, soit ≈ 0,22 $ le banc entier sans correction,
-   au plus le double. `--releve` remet `valide_par_eric` à faux : Eric confirme le relevé du jour avant le banc.
-   Ensuite : le modèle retenu et l'estimation mesurée sont écrits dans `USAGES.question_base`
-   (`src/lib/ia/credits.js`) ; `RESERVE_CREDITS` (`src/lib/assistant/question.js`) = deux fois le pire coût mesuré ;
-   sync ; edge redéployée ; site repoussé.
+   Essai à sec du 2026-12-04 : consigne de 104 450 caractères (≈ 34 800 jetons). Avec `claude-sonnet-5-5`, **une
+   question isolée coûte ≈ 0,09 $, soit ≈ 10 crédits** (écriture du cache) ; enchaînées dans les cinq minutes, les
+   suivantes relisent le cache (≈ 0,0075 $), d'où ≈ 0,22 $ le banc entier sans correction, au plus le double.
+   `--releve` remet `valide_par_eric` à faux : Eric confirme le relevé du jour avant le banc.
+   Ensuite : le modèle retenu est écrit dans `USAGES.question_base` (`src/lib/ia/credits.js`), avec pour
+   **estimation le coût À FROID** (`cout_froid_usd` du rapport, première question du banc) — jamais la moyenne du
+   banc, mesurée cache chaud et environ dix fois plus basse : le prix affiché serait faux ;
+   `RESERVE_CREDITS` (`src/lib/assistant/question.js`) = deux fois le pire coût mesuré (question à froid + une
+   correction) ; sync ; edge redéployée ; site repoussé.
+   Le banc exécute les requêtes du modèle par l'API de management, dans une transaction en lecture seule et après le
+   même filtre que la production.
    La clé du modèle n'est jamais lue ni affichée : elle vient de l'environnement, ou l'appel passe par `--relais`.
 
 6. **Module `exploration_base` ouvert pour Mayer dans Baikal** (jamais par un `UPDATE`). Constat : une ligne dans

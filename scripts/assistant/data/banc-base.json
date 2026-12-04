@@ -8,16 +8,16 @@
       "question": "Quels sont les clients qui n'ont pas reçu leur devis ?",
       "attendu": {
         "impossible": false,
-        "nombre": 74,
+        "nombre": 38,
         "tolerance": 5,
         "temoins": [
-          "00376bae-21e7-41ea-8c5f-db12b0bb79aa",
-          "0251096e-5421-4fb7-b9ed-883bf4650000"
+          "037b9dce-5464-4d67-b3e8-a743d0293549",
+          "18f11b67-6d2c-4d5b-a7b7-594779f40561"
         ],
         "colonne_temoin": "lead_id"
       },
-      "requete_reference": "select k.lead_id from public.majordhome_kanban_cards k join public.majordhome_leads l on l.id = k.lead_id where k.org_id = '{ORG_CORE}' and k.column_key = 'rdv_planifie' and l.is_deleted is not true",
-      "note": "Question d'Eric (cadrage § 1) : les projets dont le RDV est planifié et qui n'ont pas encore de devis, soit la colonne « RDV planifié » du pipeline."
+      "requete_reference": "select k.lead_id from public.majordhome_kanban_cards k join public.majordhome_leads l on l.id = k.lead_id where k.org_id = '{ORG_CORE}' and k.column_key = 'rdv_planifie' and l.is_deleted is not true and k.next_rdv_date < (now() at time zone 'Europe/Paris')::date",
+      "note": "Question d'Eric (cadrage § 1 et maquette § 5.2) : les projets en colonne « RDV planifié » dont le RDV est PASSÉ, donc sans devis. Autre lecture possible, à trancher par Eric : toute la colonne, RDV à venir et sans date compris (74 projets le 2026-12-04, contre 38) ; une réponse de ce genre sera jugée fausse par le banc."
     },
     {
       "id": "poele-invicta",
@@ -67,7 +67,7 @@
       "question": "Quels projets ont été gagnés en novembre 2026 ?",
       "attendu": {
         "impossible": false,
-        "nombre": 17,
+        "nombre": 16,
         "tolerance": 3,
         "temoins": [
           "128897cc-e4f1-402d-8678-f5d5aac34841",
@@ -75,8 +75,8 @@
         ],
         "colonne_temoin": "lead_id"
       },
-      "requete_reference": "select l.id as lead_id from public.majordhome_leads l where l.org_id = '{ORG_CORE}' and l.is_deleted is not true and l.won_date between date '2026-11-01' and date '2026-11-30'",
-      "note": "Date de gain = won_date du lead."
+      "requete_reference": "select k.lead_id from public.majordhome_kanban_cards k join public.majordhome_leads l on l.id = k.lead_id where k.org_id = '{ORG_CORE}' and k.column_key = 'gagne' and l.is_deleted is not true and coalesce(l.won_date, (k.quotes_validated_at at time zone 'Europe/Paris')::date) between date '2026-11-01' and date '2026-11-30'",
+      "note": "« Gagné » = une carte en colonne Gagné du pipeline, datée par won_date sinon par la validation du devis (même définition que le Dashboard). Une lecture par won_date seul donne un projet d'écart : dans la tolérance."
     },
     {
       "id": "rdv-entretien-decembre",
@@ -85,9 +85,13 @@
         "impossible": false,
         "nombre": 25,
         "tolerance": 6,
-        "temoins": []
+        "temoins": [
+          "142da079-c921-40a0-8529-74266e444b06",
+          "27be62b2-f35a-43fd-adc2-f438c8719a33"
+        ],
+        "colonne_temoin": "client_id"
       },
-      "requete_reference": "select id from public.majordhome_appointments where org_id = '{ORG_MDH}' and appointment_type = 'maintenance' and status <> 'cancelled' and scheduled_date between date '2026-12-01' and date '2026-12-31'",
+      "requete_reference": "select id, client_id from public.majordhome_appointments where org_id = '{ORG_MDH}' and appointment_type = 'maintenance' and status <> 'cancelled' and scheduled_date between date '2026-12-01' and date '2026-12-31'",
       "note": "La vue des RDV attend l'identifiant « majordhome » de l'entreprise ; les RDV annulés sont écartés."
     },
     {
@@ -159,7 +163,7 @@
         "temoins": []
       },
       "requete_reference": "select quote_number from public.majordhome_pennylane_quotes where org_id = '{ORG_CORE}' and status = 'pending' and amount_ht > 5000",
-      "note": "Devis Pennylane au statut pending."
+      "note": "Devis Pennylane au statut pending. Pas de témoin possible : un devis Pennylane n'a pas d'identifiant de fiche ; seul le nombre est jugé (une requête qui inclurait les devis expirés passerait si elle tombe dans la tolérance)."
     },
     {
       "id": "projets-meta-2026",

@@ -3,6 +3,7 @@
 import { moduleActif } from '../modules.js';
 import { libellePrix } from '../ia/fenetrePieces.js';
 import { ECHANGES_MAX, QUESTION_MAX } from './question.js';
+import { CODES_ASSISTANT, messageAssistant } from './codes.js';
 
 /**
  * La page s'ouvre à l'administrateur d'une entreprise dont le module `exploration_base` est ouvert.
@@ -36,7 +37,9 @@ export function libelleLignes({ total = 0, plus = false, affichees = 0 } = {}) {
  * @returns {string[]}
  */
 export function precedentsDeLaPage(reponses) {
-  return (reponses || []).map((r) => r?.question_id).filter((id) => typeof id === 'string' && id).slice(-ECHANGES_MAX);
+  const ids = (reponses || []).map((r) => r?.question_id).filter((id) => typeof id === 'string' && id);
+  // Un rejeu remet sa question en dernier : la dernière occurrence fait foi.
+  return ids.filter((id, i) => ids.lastIndexOf(id) === i).slice(-ECHANGES_MAX);
 }
 
 /** @param {unknown} estimation crédits estimés d'une question @returns {string} vide tant que le prix n'est pas mesuré */
@@ -113,4 +116,30 @@ export function resumeDeQuestion(q) {
 /** @param {string|null|undefined} statut statut d'un signalement (`ouvert` | `traite`) @returns {string} */
 export function libelleSignalement(statut) {
   return statut === 'traite' ? 'Traité' : 'À traiter';
+}
+
+/** Longueur gardée par la base pour le commentaire d'un signalement (public.assistant_signalement_creer). */
+export const COMMENTAIRE_MAX = 1000;
+
+/**
+ * Verrou d'envoi : l'état « en cours » d'une mutation n'arrive qu'au rendu suivant, un double clic ou une double
+ * touche Entrée partirait deux fois (deux questions payées). `prendre` rend faux tant que le verrou n'est pas rendu.
+ * @returns {{ prendre: () => boolean, rendre: () => void }}
+ */
+export function creerVerrou() {
+  let pris = false;
+  return {
+    prendre() { if (pris) return false; pris = true; return true; },
+    rendre() { pris = false; },
+  };
+}
+
+/**
+ * Erreur gardée avec une question : soit un code de l'assistant (requête refusée, délai), soit le message de la base.
+ * @param {string|null|undefined} erreur
+ * @returns {string} la phrase du code, ou le message tel quel
+ */
+export function texteErreurBase(erreur) {
+  if (typeof erreur !== 'string' || erreur === '') return '';
+  return Object.hasOwn(CODES_ASSISTANT, erreur) ? messageAssistant(erreur) : erreur;
 }

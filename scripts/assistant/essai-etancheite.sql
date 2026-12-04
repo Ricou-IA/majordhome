@@ -6,7 +6,10 @@
 -- Ce que le harnais local ne peut pas prouver (le schéma core n'y a pas de RLS, les droits par objet n'y sont pas
 -- photographiés) se mesure ici, sur les vraies règles d'accès : à la place d'un administrateur d'une AUTRE entreprise,
 -- la lecture refuse ; à la place de l'administrateur de Mayer, module ouvert DANS CETTE TRANSACTION SEULEMENT, une
--- requête témoin ne rend aucune ligne d'une autre entreprise. Rien n'est conservé : la dernière instruction lève
+-- requête témoin ne rend aucune ligne d'une autre entreprise (cinq vues à identifiant « core », une à identifiant
+-- « majordhome », les vues du socle : un sondage, pas les 146 vues — l'étanchéité vue par vue est celle de la RLS, que
+-- l'assistant ne change pas). Ne se joue qu'AVEC la migration : la commande refuse une migration déjà appliquée ; une
+-- variante à rejouer après application reste à écrire. Rien n'est conservé : la dernière instruction lève
 -- ESSAI_OK, ce qui annule tout (migration, ouverture du module, ligne du journal des modules).
 -- Aucune instruction de transaction dans ce fichier (le script d'essai les refuse).
 
@@ -31,7 +34,7 @@ DO $$
 DECLARE
   v_mayer uuid := '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1'; -- organisation CORE de Mayer (entreprise pilote)
   v_autre uuid := '62cd2073-96e0-4300-adae-4c1bb8934546'; -- organisation CORE de Cimaj (l'autre entreprise)
-  v_admin_mayer uuid; v_admin_autre uuid;
+  v_admin_mayer uuid; v_admin_autre uuid; v_mayer_mdh uuid;
   r text; v_json json; v_vue text;
 BEGIN
   SELECT om.user_id INTO v_admin_mayer FROM core.organization_members om JOIN core.profiles p ON p.id = om.user_id
@@ -74,11 +77,20 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- (e bis) Une vue à identifiant « majordhome » : les RDV ne sont que ceux de Mayer.
+  SELECT o.id INTO v_mayer_mdh FROM majordhome.organizations o WHERE o.core_org_id = v_mayer;
+  r := pg_temp.tente(v_admin_mayer, v_mayer, 'select org_id, count(*) as n from public.majordhome_appointments group by 1');
+  IF r NOT LIKE 'OK:%' THEN RAISE EXCEPTION 'ESSAI_KO (e bis) RDV : %', left(r, 200); END IF;
+  v_json := substr(r, 4)::json;
+  IF v_mayer_mdh IS NULL OR json_array_length(v_json->'lignes') <> 1 OR (v_json->'lignes'->0->>'org_id') IS DISTINCT FROM v_mayer_mdh::text THEN
+    RAISE EXCEPTION 'ESSAI_KO (e bis) les RDV rendent autre chose que Mayer : %', left(r, 300);
+  END IF;
+
   -- (f) Vues du socle : une seule organisation, des profils d'une seule organisation.
   r := pg_temp.tente(v_admin_mayer, v_mayer, 'select count(*) as n from public.organizations');
-  IF r NOT LIKE 'OK:%' OR (substr(r, 4)::json->'lignes'->0->>'n') <> '1' THEN RAISE EXCEPTION 'ESSAI_KO (f) organisations visibles : %', left(r, 200); END IF;
+  IF r NOT LIKE 'OK:%' OR (substr(r, 4)::json->'lignes'->0->>'n') IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'ESSAI_KO (f) organisations visibles : %', left(r, 200); END IF;
   r := pg_temp.tente(v_admin_mayer, v_mayer, 'select count(distinct org_id) as n from public.profiles');
-  IF r NOT LIKE 'OK:%' OR (substr(r, 4)::json->'lignes'->0->>'n') <> '1' THEN RAISE EXCEPTION 'ESSAI_KO (f) profils visibles : %', left(r, 200); END IF;
+  IF r NOT LIKE 'OK:%' OR (substr(r, 4)::json->'lignes'->0->>'n') IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'ESSAI_KO (f) profils visibles : %', left(r, 200); END IF;
 
   -- (g) Module ouvert pour Mayer : l'autre entreprise reste refusée sur Mayer.
   r := pg_temp.tente(v_admin_autre, v_mayer, 'select 1 as un');

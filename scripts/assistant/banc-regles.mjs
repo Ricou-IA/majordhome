@@ -1,6 +1,7 @@
 // scripts/assistant/banc-regles.mjs — règles du banc de l'assistant (bêta « explorer la base »). Module PUR.
 // Une réponse est jugée sur ce qu'un humain vérifierait : le nombre de lignes (à une tolérance près, la base bouge
-// entre le relevé de l'attendu et le banc) et la présence de lignes TÉMOINS choisies à la main. Jamais sur le texte
+// entre le relevé de l'attendu et le banc) et la présence de lignes TÉMOINS (deux identifiants pris dans le résultat
+// de la requête de référence au moment du relevé ; ceux déjà au jeu sont gardés tant qu'ils y figurent). Jamais sur le texte
 // de la requête : deux requêtes différentes peuvent être justes.
 
 /**
@@ -62,7 +63,7 @@ function centile(valeurs, p) {
  * @param {Array<{ juste: boolean, attendu_impossible: boolean, obtenu: { impossible: boolean, erreur: string|null },
  *   duree_ms: number|null, cout_usd: number|null }>} resultats
  * @returns {{ questions: number, justes: number, executables: number, impossibles_justes: number,
- *   duree_p50: number|null, duree_p95: number|null, cout_moyen_usd: number|null }}
+ *   duree_p50: number|null, duree_p95: number|null, cout_moyen_usd: number|null, cout_froid_usd: number|null }}
  */
 export function resumer(resultats) {
   const liste = Array.isArray(resultats) ? resultats : [];
@@ -77,5 +78,39 @@ export function resumer(resultats) {
     duree_p50: centile(durees, 0.5),
     duree_p95: centile(durees, 0.95),
     cout_moyen_usd: couts.length > 0 ? Math.round((couts.reduce((a, b) => a + b, 0) / couts.length) * 10000) / 10000 : null,
+    // Première question du banc = cache froid : c'est le coût d'une question ISOLÉE, celui qu'un utilisateur paie.
+    cout_froid_usd: couts.length > 0 ? couts[0] : null,
   };
+}
+
+const SCHEMAS_REFUSES = 'majordhome|core|auth|vault|net|storage|realtime|extensions|catalog|sources|config|cron|graphql|graphql_public|pgbouncer|information_schema|supabase_migrations';
+
+/**
+ * Miroir du filtre de texte de public.assistant_base_lire (migration 20261204_2) : le banc n'envoie à la base que ce
+ * que la lecture de production accepterait. La liste des schémas est la liste FIXE de la migration (la production y
+ * ajoute ceux qu'elle lit dans pg_namespace). Toute règle changée dans la migration se change ici.
+ * @param {string} sql requête du modèle
+ * @returns {boolean} vrai si la requête est refusée
+ */
+export function refuseeParLeFiltre(sql) {
+  const t = String(sql ?? '').trim().toLowerCase();
+  if (t === '' || t.length > 8000) return true;
+  if (!/^(select|with)\b/.test(t)) return true;
+  if (/;|--|\/\*|u&['"]/.test(t)) return true;
+  if (/\b(set_config|current_setting|setseed|dblink|lo_|copy|pg_)/.test(t)) return true;
+  if (/_to_xml|\bts_stat\b|\bts_rewrite\b/.test(t)) return true;
+  if (/xml|xpath|\b(normalize|normalized|is_normalized|repeat)\b/.test(t)) return true;
+  if (/\b(regclass|regproc|regprocedure|regoper|regoperator|regtype|regrole|regnamespace|regconfig|regdictionary|regcollation)\b|\bto_reg|\b(obj|col|shobj)_description\b/.test(t)) return true;
+  return new RegExp(`\\b(${SCHEMAS_REFUSES})"?\\s*\\.`).test(t);
+}
+
+/**
+ * Code et message d'une erreur SQL rendue par l'API de management (« Failed to run sql query: ERROR:  42703: … »).
+ * @param {unknown} message
+ * @returns {{ code: string, message: string }}
+ */
+export function lireErreurApi(message) {
+  const texte = typeof message === 'string' ? message : '';
+  const m = /ERROR:\s+([0-9A-Z]{5}):\s*([^\n]*)/.exec(texte);
+  return m ? { code: m[1], message: m[2].trim() } : { code: '', message: texte.trim() };
 }

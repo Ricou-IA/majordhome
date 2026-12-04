@@ -61,7 +61,7 @@ test('la requête est exécutée par le client au jeton de l’utilisateur, jama
 
 test('le modèle ne reçoit ni ligne de résultat ni message brut de la base', () => {
   const d = corps('demander');
-  assert.match(d, /nettoyerErreurSql\(/);
+  assert.match(d, /erreurPourCorrection\(/);
   // tout ce qui part au modèle passe par construireDemande, dont les échanges ne portent que des champs relus en base
   assert.match(src, /construireDemande\(/);
   const appelsModele = [...src.matchAll(/appelerClaude\(\{[^}]*\}/gs)].map((m) => m[0]);
@@ -72,7 +72,7 @@ test('les échanges précédents sont relus en base (id, organisation, auteur), 
   const d = corps('demander');
   const i = pos(d, 'precedents');
   const bloc = d.slice(i, i + 900);
-  assert.match(bloc, /ECHANGES_MAX/);
+  assert.match(bloc, /precedentsRetenus/);
   assert.match(d, /\.eq\("org_id", orgId\)/);
   assert.match(d, /\.eq\("created_by", /);
 });
@@ -128,11 +128,11 @@ test('deux appels au modèle au plus ; la correction ne part que pour une erreur
   assert.equal(appels.length, 2, 'la question, puis une seule correction');
   const i = pos(d, 'CORRECTION_AVANT_MS');
   const condition = d.slice(d.lastIndexOf('if (', i), d.indexOf('{', i));
-  assert.match(condition, /natureErreurLecture\([^)]*\) === "sql"/);
+  assert.match(condition, /corrigeable\(lecture\.error\)/);
   // ce qui part au modèle après un refus : le message nettoyé, jamais le message rendu à l'administrateur
   const iCorrection = pos(d, 'await interroger({');
   const correction = d.slice(iCorrection, d.indexOf(');', iCorrection));
-  assert.match(correction, /nettoyerErreurSql\(/);
+  assert.match(correction, /erreurPourCorrection\(/);
   assert.doesNotMatch(correction, /messageErreurBase/);
 });
 
@@ -170,4 +170,8 @@ test('journal : jamais l’erreur elle-même', () => {
 test('corps de requête : un JSON qui n’est pas un objet ne fait pas tomber l’edge', () => {
   assert.match(src, /lireCorps\(/);
   assert.match(corps('lireCorps'), /typeof [a-z]+ === "object"/);
+});
+
+test('précédents : dédoublonnés par la règle pure (la dernière occurrence fait foi)', () => {
+  assert.match(corps('demander'), /precedentsRetenus\(body\.precedents\)/);
 });

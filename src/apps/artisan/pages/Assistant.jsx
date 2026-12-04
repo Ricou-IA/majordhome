@@ -26,7 +26,7 @@ import { HistoriqueQuestions } from '@apps/artisan/components/assistant-base/His
 import { SignalementsListe } from '@apps/artisan/components/assistant-base/SignalementsListe';
 import { messageAssistant } from '@/lib/assistant/codes';
 import {
-  ONGLETS, iaFermee, libelleCarte, libellePrixQuestion, ongletActif, peutOuvrirAssistant, precedentsDeLaPage,
+  ONGLETS, creerVerrou, iaFermee, libelleCarte, libellePrixQuestion, ongletActif, peutOuvrirAssistant, precedentsDeLaPage,
   reponseDepuisErreur,
 } from '@/lib/assistant/ecran';
 import { messageEpuise } from '@/lib/ia/fenetrePieces';
@@ -47,6 +47,8 @@ export default function Assistant() {
   const [reponses, setReponses] = useState([]);
   const [rejeuEnCours, setRejeuEnCours] = useState(null);
   const rang = useRef(0);
+  // Un envoi à la fois (question ou rejeu) : l'état « en cours » n'arrive qu'au rendu suivant.
+  const verrou = useRef(creerVerrou()).current;
   const recevoir = (reponse) => {
     rang.current += 1;
     setReponses((liste) => [...liste, { ...reponse, cle: `reponse-${rang.current}` }]);
@@ -64,14 +66,18 @@ export default function Assistant() {
   };
 
   const handleDemander = async (question) => {
+    if (!verrou.prendre()) return false;
     try {
       recevoir(await demander({ question, precedents: precedentsDeLaPage(reponses) }));
       return true;
     } catch (err) {
       return recevoirOuDire(err);
+    } finally {
+      verrou.rendre();
     }
   };
   const handleRejouer = async (questionId) => {
+    if (!verrou.prendre()) return;
     setRejeuEnCours(questionId);
     try {
       recevoir(await rejouer(questionId));
@@ -79,6 +85,7 @@ export default function Assistant() {
       recevoirOuDire(err);
     } finally {
       setRejeuEnCours(null);
+      verrou.rendre();
     }
   };
   const handleSignaler = async (questionId, commentaire) => {
@@ -134,7 +141,7 @@ export default function Assistant() {
         <SegmentedControl value={onglet} onChange={choisirOnglet} options={OPTIONS_ONGLETS} label="Questions passées" />
         <div className="mt-3">
           {onglet === 'historique' ? (
-            <HistoriqueQuestions etat={historique} onRejouer={handleRejouer} rejeuEnCours={rejeuEnCours} />
+            <HistoriqueQuestions etat={historique} onRejouer={handleRejouer} occupe={enAttente} />
           ) : (
             <SignalementsListe etat={signalements} />
           )}

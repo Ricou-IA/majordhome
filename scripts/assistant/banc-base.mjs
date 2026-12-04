@@ -3,9 +3,10 @@
 // (attendus NON validés par Eric tant que `valide_par_eric` est faux).
 //
 // Le banc ne passe pas par l'edge : il rejoue la MÊME consigne avec la carte commitée et les mêmes modules purs
-// (construireDemande, OUTIL_REPONSE, lireReponseModele, nettoyerErreurSql, natureErreurLecture, mettreEnForme), appelle le
-// modèle, puis exécute la requête EN LECTURE SEULE par exec_sql (DST_URL / DST_KEY). Rien n'est écrit en base, aucun
-// crédit n'est débité. ANTHROPIC_API_KEY (.env ou environnement) n'est jamais affichée.
+// (construireDemande, OUTIL_REPONSE, lireReponseModele, corrigeable, erreurPourCorrection, mettreEnForme), appelle le
+// modèle, puis exécute la requête par l'API de management (SUPABASE_ACCESS_TOKEN) DANS UNE TRANSACTION EN LECTURE SEULE,
+// après le même filtre de texte que la lecture de production (refuseeParLeFiltre). Rien n'est écrit en base, aucun crédit
+// n'est débité. ANTHROPIC_API_KEY (.env ou environnement) n'est jamais affichée.
 //
 // Usage :
 //   node scripts/assistant/banc-base.mjs --dry-run [--limit N] [--ids a,b]          n'appelle RIEN : taille de la consigne, coût estimé
@@ -13,27 +14,29 @@
 //                                                                                   référence du jeu (lecture seule) et écrit le jeu
 //   node scripts/assistant/banc-base.mjs --env .env.local [--modele claude-haiku-5-5] [--limit N] [--ids a,b] [--relais]
 //                                                                                   PAYANT : appelle le modèle (oui d'Eric requis)
-// Options : --org <org CORE> (défaut Mayer), --out <dossier> (défaut scripts/assistant/out), --relais (edge ia-banc-relais,
-//           clé du serveur, garde MDH_IMPORT_SECRET).
+// Options : --org <org CORE> (défaut Mayer), --ref <projet> (défaut production), --out <dossier> (défaut
+//           scripts/assistant/out), --relais (edge ia-banc-relais, clé du serveur, garde MDH_IMPORT_SECRET).
 //
 // Écarts avec la production (le banc ne les reproduit pas) :
-//   - exec_sql voit TOUTE la base (pas de RLS) : la requête doit filtrer l'entreprise elle-même, ce que la consigne exige ;
-//     une requête qui l'oublie rend trop de lignes et tombe « fausse par le nombre » ;
-//   - le filtre de texte de public.assistant_base_lire (schémas, fonctions refusées) et son délai de 5 s ne sont pas rejoués ;
-//   - le code d'une erreur est lu dans le message d'exec_sql ; faute de code, l'erreur est tenue pour une erreur de requête ;
-//   - appel en non-flux, sans échanges précédents (chaque question est posée seule).
+//   - la requête est jouée par le rôle de l'API de management, qui voit TOUTE la base (pas de RLS) : elle doit filtrer
+//     l'entreprise elle-même, ce que la consigne exige ; une requête qui l'oublie tombe « fausse par le nombre » ;
+//   - le filtre rejoué ne connaît que la liste FIXE des schémas (la production y ajoute ceux de pg_namespace) ;
+//   - la correction part sans le seuil de 12 s de l'edge : le taux de réussite du banc est donc un plafond ;
+//   - appel en non-flux, sans échanges précédents (chaque question est posée seule) ;
+//   - les questions s'enchaînent : la première paie l'écriture du cache, les suivantes sa lecture (≈ dix fois moins).
+//     Le coût d'une question ISOLÉE, celui que paie un utilisateur, est `cout_froid_usd` du rapport, pas la moyenne.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { USAGES, coutUsd, creditsDepuisCout } from '../../src/lib/ia/credits.js';
 import {
-  MAX_TOKENS, OUTIL_REPONSE, construireDemande, lireReponseModele, natureErreurLecture, nettoyerErreurSql,
+  MAX_TOKENS, OUTIL_REPONSE, construireDemande, corrigeable, erreurPourCorrection, lireReponseModele,
 } from '../../src/lib/assistant/question.js';
 import { LIGNES_COMPTEES, mettreEnForme } from '../../src/lib/assistant/resultat.js';
 import { NOTES_BASE } from '../../src/lib/assistant/notesBase.js';
 import { texteDeLaCarte } from '../../src/lib/assistant/carte.js';
 import { CARTE_BASE } from '../../supabase/functions/assistant-base/carteBase.js';
-import { jugerReponse, resumer } from './banc-regles.mjs';
+import { jugerReponse, lireErreurApi, refuseeParLeFiltre, resumer } from './banc-regles.mjs';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.resolve(ICI, '../..');
@@ -60,6 +63,7 @@ const RELAIS = drapeau('--relais');
 const LIMITE = option('--limit') ? Number(option('--limit')) : null;
 const IDS = option('--ids') ? option('--ids').split(',').map((s) => s.trim()).filter(Boolean) : null;
 const ORG_CORE = option('--org', '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1'); // org CORE de Mayer
+const REF = option('--ref', 'ejqqqwudmizqisdkxohw');
 const MODELE = option('--modele', USAGES.question_base.modele);
 const SORTIE = path.resolve(RACINE, option('--out', 'scripts/assistant/out'));
 if (LIMITE !== null && (!Number.isInteger(LIMITE) || LIMITE < 1)) arreter('--limit doit être un entier positif');
@@ -74,12 +78,13 @@ function lireEnv(fichier) {
 const env = lireEnv(option('--env') ? path.resolve(option('--env')) : null);
 const CLE_ANTHROPIC = process.env.ANTHROPIC_API_KEY || env.ANTHROPIC_API_KEY || '';
 const SECRET_RELAIS = process.env.MDH_IMPORT_SECRET || env.MDH_IMPORT_SECRET || '';
-if (!DRY && (!env.DST_URL || !env.DST_KEY)) arreter('--env <fichier .env avec DST_URL / DST_KEY> requis (lecture seule de la base)');
+const JETON_API = process.env.SUPABASE_ACCESS_TOKEN || env.SUPABASE_ACCESS_TOKEN || '';
+if (!DRY && !JETON_API) arreter('--env <fichier .env avec SUPABASE_ACCESS_TOKEN> requis (lecture seule de la base)');
 if (!DRY && !RELEVE && RELAIS && !SECRET_RELAIS) arreter('MDH_IMPORT_SECRET absent : nécessaire pour --relais');
 if (!DRY && !RELEVE && !RELAIS && !CLE_ANTHROPIC) arreter('ANTHROPIC_API_KEY absente (environnement ou fichier --env). Vérifier le script avec --dry-run.');
 // URL de remplacement (essai contre un faux serveur) : acceptée seulement vers localhost, pour que la clé ne parte pas ailleurs.
 const URL_API = DRY || RELEVE ? '' : (() => {
-  if (RELAIS) return `${env.DST_URL}/functions/v1/ia-banc-relais`;
+  if (RELAIS) return `https://${REF}.supabase.co/functions/v1/ia-banc-relais`;
   const brute = process.env.ANTHROPIC_BASE_URL;
   if (!brute) return 'https://api.anthropic.com';
   let hote = '';
@@ -89,14 +94,20 @@ const URL_API = DRY || RELEVE ? '' : (() => {
 })();
 
 // ------------------------------------------------------------------------------------------------ base (lecture seule)
-/** SELECT par exec_sql (lecture seule). Rend { lignes } ou { erreur: { code, message } }. */
+// Première instruction de chaque envoi : la transaction passe en lecture seule (elle ne peut plus redevenir
+// inscriptible) et reçoit le délai de la lecture de production. L'API joue l'envoi en UNE transaction (prouvé par
+// scripts/documents/essai-en-prod.mjs) et rend les lignes de la dernière instruction.
+const TETE_LECTURE_SEULE = "select set_config('transaction_read_only', 'on', true), set_config('statement_timeout', '5000', true)";
+
+/** Une instruction SELECT, en lecture seule. Rend { lignes } ou { erreur: { code, message } }. */
 async function lireBase(requete) {
+  if (/;/.test(requete)) return { erreur: { code: '42501', message: 'requete_refusee' } }; // une seule instruction, jamais deux
   let r;
   try {
-    r = await fetch(`${env.DST_URL}/rest/v1/rpc/exec_sql`, {
+    r = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
       method: 'POST',
-      headers: { apikey: env.DST_KEY, Authorization: `Bearer ${env.DST_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query_text: requete.trim() }),
+      headers: { authorization: `Bearer ${JETON_API}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ query: `${TETE_LECTURE_SEULE}\n;\n${requete.trim()}` }),
     });
   } catch {
     return { erreur: { code: '', message: 'réseau' } };
@@ -104,16 +115,13 @@ async function lireBase(requete) {
   const texte = await r.text();
   let corps = null;
   try { corps = JSON.parse(texte); } catch { /* corps non JSON : panne */ }
-  const message = !r.ok ? (corps?.message ?? texte.slice(0, 500)) : (corps && !Array.isArray(corps) && corps.error ? String(corps.error) : null);
-  if (message !== null) {
-    const code = corps?.code && /^[0-9A-Z]{5}$/.test(corps.code) ? corps.code : (/\b(?:SQLSTATE[ :]*)?([0-9][0-9A-Z]{4})\b/.exec(message)?.[1] ?? '42000');
-    return { erreur: { code, message } };
-  }
+  if (!r.ok) return { erreur: lireErreurApi(corps?.message ?? texte.slice(0, 500)) };
   return { lignes: Array.isArray(corps) ? corps : [] };
 }
 
-/** Exécute la requête du modèle comme le fait la fonction de lecture : au plus LIGNES_COMPTEES + 1 lignes. */
+/** Exécute la requête du modèle comme la lecture de production : filtre de texte, puis au plus LIGNES_COMPTEES + 1 lignes. */
 async function executer(sql) {
+  if (refuseeParLeFiltre(sql)) return { error: { code: '42501', message: 'requete_refusee' }, data: null };
   const lu = await lireBase(`select * from (${sql}) as resultat limit ${LIGNES_COMPTEES + 1}`);
   if (lu.erreur) return { error: lu.erreur, data: null };
   return { error: null, data: { lignes: lu.lignes, nombre: lu.lignes.length } };
@@ -187,18 +195,22 @@ async function poser(q, orgMajordhome) {
   let lecture = { data: null, error: null };
   let corrigee = false;
   if (!reponse.impossible) {
-    const debut = performance.now();
-    lecture = await executer(reponse.sql);
-    if (lecture.error && natureErreurLecture(lecture.error) === 'sql') {
-      const second = await interroger({ requete: reponse.sql, erreur: nettoyerErreurSql(lecture.error) });
+    const lire = async (sql) => {
+      const debut = performance.now();
+      const lu = await executer(sql);
+      dureeMs += performance.now() - debut;
+      return lu;
+    };
+    lecture = await lire(reponse.sql);
+    if (lecture.error && corrigeable(lecture.error)) {
+      const second = await interroger({ requete: reponse.sql, erreur: erreurPourCorrection(lecture.error) });
       const corrige = second.ok ? lireReponseModele(second.entree) : null;
       if (corrige && corrige.ok) {
         corrigee = true;
         reponse = corrige;
-        lecture = corrige.impossible ? { data: null, error: null } : await executer(corrige.sql);
+        lecture = corrige.impossible ? { data: null, error: null } : await lire(corrige.sql);
       }
     }
-    dureeMs += performance.now() - debut;
   }
   const extra = { comprehension: reponse.comprehension, requete: reponse.impossible ? '' : reponse.sql, raison: reponse.raison, corrigee };
   if (reponse.impossible) return rendre({ impossible: true, erreur: null, nombre: 0, lignes: [] }, extra);
@@ -262,8 +274,8 @@ function essaiASec() {
   console.log(`Consigne : ${caracteres} caractères, soit ≈ ${jetons} jetons (à ${CARACTERES_PAR_JETON} caractères par jeton)`);
   if (usdPremiere === null) { console.log('Tarif du modèle inconnu du registre : coût non estimé.'); return; }
   const total = usdPremiere + usdSuivante * (questions.length - 1);
-  console.log(`Coût estimé : ${usdPremiere.toFixed(4)} $ la première question (écriture du cache), ${usdSuivante.toFixed(4)} $ les suivantes`
-    + ` (≈ ${creditsDepuisCout(usdSuivante)} crédit(s)) ; banc entier ≈ ${total.toFixed(2)} $ sans correction, au plus le double.`);
+  console.log(`Coût estimé d'une question isolée (cache froid) : ${usdPremiere.toFixed(4)} $, soit ≈ ${creditsDepuisCout(usdPremiere)} crédit(s) : c'est ce que paie un utilisateur.`);
+  console.log(`Banc entier ≈ ${total.toFixed(2)} $ sans correction, au plus le double (les questions enchaînées relisent le cache : ${usdSuivante.toFixed(4)} $ chacune).`);
 }
 
 async function jouer() {
@@ -288,7 +300,8 @@ async function jouer() {
     `- Requêtes exécutées sans erreur : ${resume.executables}`,
     `- « Impossible » à raison : ${resume.impossibles_justes}`,
     `- Durée : médiane ${resume.duree_p50} ms, 95e centile ${resume.duree_p95} ms`,
-    `- Coût moyen : ${resume.cout_moyen_usd === null ? 'inconnu' : `${resume.cout_moyen_usd} $`}`, '',
+    `- Coût d'une question isolée (cache froid, première question du banc) : ${resume.cout_froid_usd === null ? 'inconnu' : `${resume.cout_froid_usd.toFixed(4)} $, soit ${creditsDepuisCout(resume.cout_froid_usd)} crédit(s)`}`,
+    `- Coût moyen du banc (cache chaud, NON représentatif d'une question isolée) : ${resume.cout_moyen_usd === null ? 'inconnu' : `${resume.cout_moyen_usd} $`}`, '',
     '| Question | Verdict | Raison | Appels | Durée (ms) |', '|---|---|---|---|---|',
     ...resultats.map((r) => `| ${r.id} | ${r.juste ? 'juste' : 'FAUX'} | ${r.raison} | ${r.appels} | ${r.duree_ms} |`), '',
   ].join('\n');

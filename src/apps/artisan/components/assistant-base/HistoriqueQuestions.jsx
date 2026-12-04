@@ -14,9 +14,9 @@ import { resumeDeQuestion } from '@/lib/assistant/ecran';
  * @param {Object} props
  * @param {{ data: { questions?: Array<Record<string, any>> }|null, isLoading: boolean, error: any }} props.etat
  * @param {(questionId: string) => void} props.onRejouer
- * @param {string|null} props.rejeuEnCours  identifiant de la question en cours de rejeu
+ * @param {boolean} props.occupe  une question ou un rejeu est en cours
  */
-export function HistoriqueQuestions({ etat, onRejouer, rejeuEnCours }) {
+export function HistoriqueQuestions({ etat, onRejouer, occupe }) {
   if (etat.isLoading) return <LignesSquelette nombre={5} libelle="Chargement de l’historique" />;
   if (etat.error || !etat.data) {
     return (
@@ -42,7 +42,7 @@ export function HistoriqueQuestions({ etat, onRejouer, rejeuEnCours }) {
                 {resume ? ` · ${resume}` : ''}
               </p>
             </div>
-            <Button variant="secondary" size="sm" onClick={() => onRejouer(q.id)} disabled={rejeuEnCours !== null}>
+            <Button variant="secondary" size="sm" onClick={() => onRejouer(q.id)} disabled={occupe}>
               <RotateCcw aria-hidden="true" />
               Rejouer
             </Button>

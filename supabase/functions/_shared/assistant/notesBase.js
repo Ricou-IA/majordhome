@@ -17,5 +17,5 @@ export const NOTES_BASE = Object.freeze([
   'Une marque ou un modèle d’appareil est saisi de plusieurs façons : comparer avec ILIKE et des jokers (brand ILIKE \'%invicta%\'), jamais avec une égalité.',
   'Un client archivé (is_archived) ou un brouillon du site (is_web_draft) n’est pas un client courant ; un lead supprimé (is_deleted) n’existe plus : les écarter sauf demande contraire.',
   'Un RDV annulé garde sa ligne (status vaut cancelled) : l’écarter quand la question parle de RDV planifiés ou à venir.',
-  'Chaque ligne rend l’identifiant de ce qu’elle désigne : client_id pour un client, lead_id pour un projet, quote_id pour un devis ; pour un appareil ou un contrat, rendre le client_id de son client.',
+  'Chaque ligne rend l’identifiant de ce qu’elle désigne : client_id pour un client, lead_id pour un projet, quote_id pour un devis de public.majordhome_quotes (un devis Pennylane n’a pas de fiche : rendre le lead_id de son projet) ; pour un appareil ou un contrat, rendre le client_id de son client.',
 ]);

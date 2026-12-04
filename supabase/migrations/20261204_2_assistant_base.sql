@@ -203,8 +203,9 @@ BEGIN
       AND v_t !~ '_to_xml|\mts_stat\M|\mts_rewrite\M'
       -- calculs que le délai ne coupe pas
       AND v_t !~ 'xml|xpath|\m(normalize|normalized|is_normalized|repeat)\M'
-      -- noms d'objets et descriptions lus par conversion
-      AND v_t !~ '\m(regclass|regproc|regprocedure|regoper|regoperator|regtype|regrole|regnamespace|regconfig|regdictionary|regcollation)\M|\mto_reg|_description\M'
+      -- noms d'objets et descriptions lus par conversion (les fonctions obj_ / col_ / shobj_description seulement :
+      -- des colonnes de la carte finissent par « _description », sav_description par exemple)
+      AND v_t !~ '\m(regclass|regproc|regprocedure|regoper|regoperator|regtype|regrole|regnamespace|regconfig|regdictionary|regcollation)\M|\mto_reg|\m(obj|col|shobj)_description\M'
       -- tout autre schéma que public
       AND v_t !~ '\m(majordhome|core|auth|vault|net|storage|realtime|extensions|catalog|sources|config|cron|graphql|graphql_public|pgbouncer|information_schema|supabase_migrations)"?\s*\.'
       AND v_t !~ ('\m(' || coalesce(v_schemas, 'pg_catalog') || ')"?\s*\.')

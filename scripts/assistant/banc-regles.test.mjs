@@ -1,7 +1,7 @@
 // Tests des règles du banc de l'assistant (scripts/assistant/banc-regles.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { jugerReponse, resumer } from './banc-regles.mjs';
+import { jugerReponse, lireErreurApi, refuseeParLeFiltre, resumer } from './banc-regles.mjs';
 
 const T1 = '11111111-1111-4111-8111-111111111111';
 const T2 = '22222222-2222-4222-8222-222222222222';
@@ -74,7 +74,29 @@ test('resumer : justes, exécutables, impossibles justes, durées, coût moyen',
     { juste: false, attendu_impossible: true, obtenu: { impossible: false, erreur: null }, duree_ms: 9000, cout_usd: null },
   ];
   assert.deepEqual(resumer(resultats), {
-    questions: 4, justes: 2, executables: 2, impossibles_justes: 1, duree_p50: 2000, duree_p95: 9000, cout_moyen_usd: 0.05,
+    questions: 4, justes: 2, executables: 2, impossibles_justes: 1, duree_p50: 2000, duree_p95: 9000, cout_moyen_usd: 0.05, cout_froid_usd: 0.04,
   });
-  assert.deepEqual(resumer([]), { questions: 0, justes: 0, executables: 0, impossibles_justes: 0, duree_p50: null, duree_p95: null, cout_moyen_usd: null });
+  assert.deepEqual(resumer([]), { questions: 0, justes: 0, executables: 0, impossibles_justes: 0, duree_p50: null, duree_p95: null, cout_moyen_usd: null, cout_froid_usd: null });
+});
+
+test('refuseeParLeFiltre : le banc n’envoie à la base que ce que la lecture de production accepterait', () => {
+  for (const sql of [
+    'select 1; delete from public.majordhome_clients', 'select 1) x; commit; select * from (select 1', 'update public.x set a = 1',
+    'select 1 -- note', 'select 1 /* note */', 'select set_config(\'role\', \'service_role\', true)', 'select pg_sleep(7)',
+    'select * from majordhome.clients', 'select * from core . organizations', 'select * from "auth".users', 'select public.x()::regclass',
+    'select current_setting(\'a\')', 'select obj_description(1)', 'explain select 1', '', 'select ' + 'a'.repeat(8001),
+  ]) assert.equal(refuseeParLeFiltre(sql), true, sql.slice(0, 60));
+  for (const sql of [
+    'select sav_description from public.majordhome_entretien_sav', 'with a as (select 1 as n) select * from a',
+    'SELECT c.id AS client_id FROM public.majordhome_clients c WHERE c.org_id = \'x\'', 'select short_description from public.majordhome_catalog_items',
+  ]) assert.equal(refuseeParLeFiltre(sql), false, sql.slice(0, 60));
+});
+
+test('lireErreurApi : code et message d’une erreur de l’API de management', () => {
+  assert.deepEqual(lireErreurApi('Failed to run sql query: ERROR:  42703: column "x" does not exist\nLINE 3: select x\n        ^\n'),
+    { code: '42703', message: 'column "x" does not exist' });
+  assert.deepEqual(lireErreurApi('Failed to run sql query: ERROR:  57014: canceling statement due to statement timeout\n'),
+    { code: '57014', message: 'canceling statement due to statement timeout' });
+  assert.deepEqual(lireErreurApi('502 Bad Gateway'), { code: '', message: '502 Bad Gateway' });
+  assert.deepEqual(lireErreurApi(null), { code: '', message: '' });
 });

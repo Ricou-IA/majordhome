@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { messageAssistant } from '@/lib/assistant/codes';
-import { libelleLignes, natureDeReponse } from '@/lib/assistant/ecran';
+import { COMMENTAIRE_MAX, libelleLignes, natureDeReponse, texteErreurBase } from '@/lib/assistant/ecran';
 import { TableauResultat } from './TableauResultat';
 
 /** Requête SQL dépliable, copiable. */
@@ -84,7 +84,7 @@ export function ReponseBase({ reponse, onSignaler, envoiEnCours }) {
           {reponse.erreur && (
             <>
               <p className="mt-2">La requête essayée a été refusée par la base :</p>
-              <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-xs">{reponse.erreur}</pre>
+              <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-xs">{texteErreurBase(reponse.erreur)}</pre>
             </>
           )}
         </div>
@@ -123,7 +123,7 @@ export function ReponseBase({ reponse, onSignaler, envoiEnCours }) {
             value={commentaire}
             onChange={(event) => setCommentaire(event.target.value)}
             rows={2}
-            maxLength={2000}
+            maxLength={COMMENTAIRE_MAX}
             className="mt-1 text-body-sm"
           />
           <div className="mt-2 flex justify-end gap-2">

@@ -5,6 +5,7 @@ import { CODES_ASSISTANT } from '../../src/lib/assistant/codes.js';
 import {
   QUESTION_MAX, ECHANGES_MAX, RESERVE_CREDITS, MAX_TOKENS, validerQuestion, OUTIL_REPONSE, construireDemande,
   lireReponseModele, nettoyerErreurSql, codeDeRefus, natureErreurLecture, messageErreurBase, REFUS_DE_LA_LECTURE,
+  corrigeable, erreurPourCorrection, precedentsRetenus,
 } from '../../src/lib/assistant/question.js';
 
 test('valeurs fixées par le cadrage', () => {
@@ -202,4 +203,49 @@ test('messageErreurBase : code, message, détail et indication, pour l’adminis
 test('tout refus levé par la lecture a sa phrase', () => {
   for (const code of REFUS_DE_LA_LECTURE) assert.ok(Object.hasOwn(CODES_ASSISTANT, code), code);
   assert.ok(Object.hasOwn(CODES_ASSISTANT, 'refus_modele'));
+});
+
+// ── Relecture finale de la branche (2026-12-04) ────────────────────────────────────────────────────────────────────
+
+test('corrigeable : une erreur de la requête ou une requête refusée par le filtre, rien d’autre', () => {
+  assert.equal(corrigeable({ code: '42703', message: 'column x does not exist' }), true);
+  assert.equal(corrigeable({ code: '42501', message: 'requete_refusee' }), true, 'le modèle peut réécrire une requête refusée');
+  assert.equal(corrigeable({ code: '57014', message: 'canceling statement due to statement timeout' }), false);
+  assert.equal(corrigeable({ code: '42501', message: 'compte_non_admis' }), false);
+  assert.equal(corrigeable({ code: 'PGRST301', message: 'JWT expired' }), false);
+  assert.equal(corrigeable(null), false);
+});
+
+test('erreurPourCorrection : message fixe pour une requête refusée, message nettoyé sinon', () => {
+  const refus = erreurPourCorrection({ code: '42501', message: 'requete_refusee' });
+  assert.match(refus, /refusée/);
+  assert.match(refus, /public/);
+  assert.match(refus, /point-virgule/);
+  const sql = { code: '22P02', message: 'invalid input syntax for type integer: "Dupont"' };
+  assert.equal(erreurPourCorrection(sql), nettoyerErreurSql(sql));
+  assert.ok(!erreurPourCorrection(sql).includes('Dupont'));
+});
+
+test('precedentsRetenus : identifiants valides, sans doublon, la DERNIÈRE occurrence fait foi', () => {
+  const a = '11111111-1111-4111-8111-111111111111';
+  const b = '22222222-2222-4222-8222-222222222222';
+  const c = '33333333-3333-4333-8333-333333333333';
+  // a, b, c puis « Rejouer » de b : la question suivante s'appuie sur b, pas sur c
+  assert.deepEqual(precedentsRetenus([a, b, c, b]), [a, c, b]);
+  assert.deepEqual(precedentsRetenus([a.toUpperCase(), 'x', 12, null, a]), [a]);
+  assert.deepEqual(precedentsRetenus('texte'), []);
+  const huit = Array.from({ length: 8 }, (_, i) => `${i}0000000-0000-4000-8000-000000000000`);
+  assert.deepEqual(precedentsRetenus(huit), huit.slice(-ECHANGES_MAX));
+});
+
+test('natureErreurLecture : seul le droit d’exécuter LA LECTURE est une panne', () => {
+  assert.equal(natureErreurLecture({ code: '42501', message: 'permission denied for function assistant_base_lire' }), 'panne');
+  // une fonction interdite citée par la requête est une erreur de la requête, pas « service injoignable »
+  assert.equal(natureErreurLecture({ code: '42501', message: 'permission denied for function find_or_create_client' }), 'sql');
+});
+
+test('consigne : quote_id ne désigne qu’un devis de public.majordhome_quotes', () => {
+  const { system } = construireDemande({ carteTexte: 'carte', notes: [], orgCore: 'a', orgMajordhome: 'b', aujourdhui: '2026-12-04', echanges: [], question: 'q', correction: null });
+  assert.match(system, /quote_id est toujours[^;]*public.majordhome_quotes/);
+  assert.match(system, /Pennylane[^.]*lead_id/);
 });
