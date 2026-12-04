@@ -143,3 +143,4 @@ des entreprises (cadrage § 7).
 ## Journal
 
 - 2026-12-04 — code écrit et relu, commits locaux, rien d'appliqué ni de déployé. Fichier d'essai du geste 2 écrit et éprouvé sur le harnais (`ESSAI_OK`, mutant arrêté).
+- 2026-12-04, 16:09 UTC — geste 2, essai annulé en production (oui d'Eric) : `ESSAI_OK questions (1)-(7)` en 0,8 s ; annulation constatée par le script (4 objets absents) puis en lecture seule (table, vue, fonctions absentes, aucune surcharge de droits restée, rien au registre). **La migration n'est pas appliquée** : l'application est un geste à part.
