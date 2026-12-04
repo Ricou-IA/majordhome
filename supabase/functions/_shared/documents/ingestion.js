@@ -9,10 +9,11 @@ import { MODELE_VECTEURS_ACTIF } from './reglages.js';
 export const COUCHES_TRAITEES = Object.freeze(['commune']);
 
 /**
- * Coût constaté de la lecture par l'image, par page, en dollars (claude-sonnet-5-5) : 0,083 $ pour les 9 pages de la
- * notice Lodi 10 le 2026-11-29 (≈ 1 750 jetons d'entrée et ≈ 600 de sortie par page). Sert à l'ESTIMATION du stock.
+ * Coût constaté de la lecture par l'image, par page, en dollars (claude-sonnet-5-5) : mesuré le 2026-11-30 sur
+ * 78 pages lues par l'image (1,41 $ pour les 8 documents du banc), soit près du double de la première mesure
+ * (0,0095 $, 9 pages de la notice Lodi 10 le 2026-11-29). Sert à l'ESTIMATION du stock.
  */
-export const COUT_LECTURE_PAGE_USD = 0.0095;
+export const COUT_LECTURE_PAGE_USD = 0.018;
 const CARACTERES_PAR_JETON = 4;
 
 /**

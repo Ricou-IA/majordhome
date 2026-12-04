@@ -1,7 +1,7 @@
 // node --test scripts/documents/ingestion.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { etapeSuivante, cheminCopieCommune, lignesDePassages, enLots, estimationDuDocument, resumeEstimations } from '../../src/lib/documents/ingestion.js';
+import { etapeSuivante, cheminCopieCommune, lignesDePassages, enLots, estimationDuDocument, resumeEstimations, COUT_LECTURE_PAGE_USD } from '../../src/lib/documents/ingestion.js';
 
 const base = { couche: 'commune', copieCommune: true, texte: 'pret', passagesEcrits: true, vecteursEcrits: true };
 
@@ -56,7 +56,7 @@ test('estimationDuDocument : pages à lire par l’image et coût estimé, sans 
   const e = estimationDuDocument({ nbPages: 56, pagesALire: 9, caracteres: 96000 });
   assert.equal(e.nb_pages, 56);
   assert.equal(e.pages_a_lire, 9);
-  assert.ok(e.cout_lecture_usd > 0.05 && e.cout_lecture_usd < 0.15, `lecture ${e.cout_lecture_usd}`);
+  assert.ok(Math.abs(e.cout_lecture_usd - 9 * 0.018) < 1e-9, `lecture ${e.cout_lecture_usd}`);
   assert.ok(e.cout_vecteurs_usd > 0 && e.cout_vecteurs_usd < 0.01, `vecteurs ${e.cout_vecteurs_usd}`);
   assert.equal(estimationDuDocument({ nbPages: 10, pagesALire: 0, caracteres: 5000 }).cout_lecture_usd, 0);
 });
@@ -70,4 +70,8 @@ test('resumeEstimations : totaux du stock, documents non mesurés comptés à pa
   assert.deepEqual({ documents: r.documents, mesures: r.mesures, non_mesures: r.non_mesures, pages: r.pages, pages_a_lire: r.pages_a_lire },
     { documents: 3, mesures: 2, non_mesures: 1, pages: 66, pages_a_lire: 9 });
   assert.ok(Math.abs(r.cout_usd - 0.0906) < 1e-9);
+});
+
+test('coût mesuré de la lecture par l’image : 0,018 $ la page', () => {
+  assert.equal(COUT_LECTURE_PAGE_USD, 0.018);
 });
