@@ -78,12 +78,26 @@ export function creneauDeSelection({ start, allDay = false }) {
 }
 
 /**
- * Créneau proposé par le bouton « Nouveau RDV » : aujourd'hui, 9 h.
+ * Créneau proposé par le bouton « Nouveau RDV », 9 h, sur la période que l'écran affiche
+ * (Eric 2026-12-04 : « sinon ça ouvre sur la semaine en cours et on doit naviguer ») :
+ * aujourd'hui s'il y figure, sinon le premier jour ouvert de la période. Sans période
+ * connue (calendrier pas encore affiché) : aujourd'hui.
  * @param {Date} [maintenant]
+ * @param {{ periode?: { debut: string, finExclue: string }|null, joursMasques?: number[] }} [options]
+ *   `joursMasques` : jours de la semaine cachés par le calendrier (0 = dimanche)
  * @returns {{ defaultDate: string, defaultTime: string }}
  */
-export function creneauParDefaut(maintenant = new Date()) {
-  return { defaultDate: dateLocale(maintenant), defaultTime: HEURE_PAR_DEFAUT };
+export function creneauParDefaut(maintenant = new Date(), { periode = null, joursMasques = [] } = {}) {
+  const aujourdhui = dateLocale(maintenant);
+  if (!periode?.debut || !periode?.finExclue) return { defaultDate: aujourdhui, defaultTime: HEURE_PAR_DEFAUT };
+  if (aujourdhui >= periode.debut && aujourdhui < periode.finExclue) {
+    return { defaultDate: aujourdhui, defaultTime: HEURE_PAR_DEFAUT };
+  }
+  const [a, m, j] = periode.debut.split('-').map(Number);
+  for (let d = new Date(a, m - 1, j); dateLocale(d) < periode.finExclue; d.setDate(d.getDate() + 1)) {
+    if (!joursMasques.includes(d.getDay())) return { defaultDate: dateLocale(d), defaultTime: HEURE_PAR_DEFAUT };
+  }
+  return { defaultDate: periode.debut, defaultTime: HEURE_PAR_DEFAUT };
 }
 
 /**

@@ -7,6 +7,7 @@
  * - SectionClient : recherche unifiée, bannières client/lead, champs manuels
  * - SectionCommercial : commercial assigné
  * - SectionNotes : description + notes internes
+ * - SectionObjetAutre : teneur d'un RDV « Autre » (création)
  * ============================================================================
  */
 
@@ -697,6 +698,32 @@ export const SectionSouplesse = ({ formData, updateField, isCancelled, souplesse
       disabled={isCancelled}
       compact
     />
+  </div>
+);
+
+/**
+ * Teneur d'un RDV « Autre » à sa création (Eric 2026-12-04) : obligatoire, sinon le RDV
+ * n'est qu'un « Rendez-vous » muet au planning. Rangée dans `description` ; la première
+ * ligne en fait l'objet (`objetRdvAutre`).
+ */
+export const SectionObjetAutre = ({ valeur, onChange, error = null }) => (
+  <div>
+    <h3 className="text-sm font-semibold text-secondary-900 mb-3 flex items-center gap-2">
+      <FileText className="w-4 h-4 text-secondary-500" />
+      Objet du RDV
+      <span className="text-red-500 -ml-1">*</span>
+    </h3>
+    <TextArea
+      value={valeur}
+      onChange={onChange}
+      placeholder="Ex. : réunion fournisseur, passage en agence, formation…"
+      rows={3}
+    />
+    {error ? (
+      <p className="mt-1 text-sm text-red-600">{error}</p>
+    ) : (
+      <p className="mt-1 text-xs text-secondary-500">La première ligne s’affiche au planning.</p>
+    )}
   </div>
 );
 

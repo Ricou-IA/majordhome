@@ -44,6 +44,7 @@ import {
   SectionAssignee,
   SectionNotes,
   SectionSouplesse,
+  SectionObjetAutre,
 } from './EventFormSections';
 import {
   VT_PHONE_REQUIRED_MESSAGE, appointmentToForm, newEventForm, linkedClientFromAppointment,
@@ -741,6 +742,14 @@ export function EventModal({
                         </div>
                       )}
                       {sectionType}
+                      {/* RDV « Autre » : ce qu'il est, obligatoire à la création. */}
+                      {!isEdit && formData.appointment_type === 'other' && (
+                        <SectionObjetAutre
+                          valeur={formData.description || ''}
+                          onChange={(v) => updateField('description', v)}
+                          error={errors.description || null}
+                        />
+                      )}
                       {/* Souplesse à la prise de RDV (Entretien / SAV) : jusqu'où ce RDV pourra glisser
                           ensuite. L'écran d'origine qui porte déjà le sien (sideExtra) le garde. */}
                       {/* Demande SAV : saisie (RDV SAV libre) ou rappel de celle de la carte d'origine */}

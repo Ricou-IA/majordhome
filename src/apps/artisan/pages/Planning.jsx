@@ -147,7 +147,11 @@ export default function Planning() {
   } = usePlanningGestes({
     calendarRef, moveAppointment, ouvrirCreation, ouvrirEdition,
   });
-  const nouveauRdv = useCallback(() => ouvrirCreation(creneauParDefaut()), [ouvrirCreation]);
+  // « Nouveau RDV » s'ouvre sur la période affichée (aujourd'hui s'il en fait partie).
+  const nouveauRdv = useCallback(
+    () => ouvrirCreation(creneauParDefaut(new Date(), { periode, joursMasques: joursFermes })),
+    [ouvrirCreation, periode, joursFermes],
+  );
 
   // La fenêtre de RDV se télécharge en tâche de fond, après le premier affichage :
   // le premier clic l'ouvre sans attendre.

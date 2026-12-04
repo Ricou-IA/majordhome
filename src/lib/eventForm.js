@@ -216,6 +216,24 @@ export function clientLabelOf(formData) {
   return [formData.client_name, formData.client_first_name].filter(Boolean).join(' ').trim();
 }
 
+/** Longueur au-delà de laquelle l'objet d'un RDV « Autre » est coupé (la description garde tout). */
+export const OBJET_AUTRE_MAX = 60;
+
+/**
+ * Objet d'un RDV « Autre » : la première ligne de sa teneur (coupée), puis le client s'il y en
+ * a un (Eric 2026-12-04 : un RDV « Autre » dit ce qu'il est). Teneur vide ⇒ null.
+ * @param {string} teneur  texte saisi dans « Objet du RDV »
+ * @param {object} formData
+ * @returns {string|null}
+ */
+export function objetRdvAutre(teneur, formData) {
+  const ligne = String(teneur || '').split(/\r?\n/).map((l) => l.trim()).find(Boolean) || '';
+  if (!ligne) return null;
+  const courte = ligne.length > OBJET_AUTRE_MAX ? `${ligne.slice(0, OBJET_AUTRE_MAX - 1).trimEnd()}…` : ligne;
+  const clientLabel = clientLabelOf(formData);
+  return clientLabel ? `${courte} — ${clientLabel}` : courte;
+}
+
 /** Objet automatique « Type — Client » (type seul sans client). */
 export function autoSubjectFor(typeLabel, formData) {
   const clientLabel = clientLabelOf(formData);

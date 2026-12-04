@@ -19,7 +19,7 @@ import { hasPhoneNumber } from '@/lib/phoneUtils';
 import { emailRefuse, EMAIL_INVALIDE_MESSAGE } from '@/lib/emailUtils';
 import { logger } from '@lib/logger';
 import { resolveEventActivation, reportActivationError } from './eventActivation';
-import { VT_PHONE_REQUIRED_MESSAGE, dupDecisionOf, clientLabelOf, autoSubjectFor } from '@/lib/eventForm';
+import { VT_PHONE_REQUIRED_MESSAGE, dupDecisionOf, clientLabelOf, autoSubjectFor, objetRdvAutre } from '@/lib/eventForm';
 
 export function useEventSaveActions({
   orgId, userId, isEdit, appointment, attachContext, formData, setErrors, validate,
@@ -155,6 +155,13 @@ export function useEventSaveActions({
       toast.error('Choisissez au moins un créneau');
       return;
     }
+    // RDV « Autre » : sa teneur est obligatoire (sinon un « Rendez-vous » muet au planning).
+    const estAutre = formData.appointment_type === 'other';
+    if (estAutre && !String(formData.description || '').trim()) {
+      setErrors((prev) => ({ ...prev, description: 'Décrivez le RDV' }));
+      toast.error('Décrivez l’objet du RDV');
+      return;
+    }
     // Bouclage R2 : une carte pipeline existante DOIT être sélectionnée (jamais de doublon).
     if (isClosing && !selectedLead) {
       toast.error('Sélectionnez la carte du pipeline à boucler.');
@@ -243,9 +250,9 @@ ${descriptionSav}` : descriptionSav;
       // Libellé imposé par la carte d'origine (ex. « SAV + Entretien »), sinon celui du type
       const typeLabel = attachContext?.subjectLabel || getAppointmentTypeConfig(formData.appointment_type).label;
       const clientLabel = clientLabelOf(formData);
-      const autoSubject = clientLabel
-        ? `${typeLabel} — ${clientLabel}`
-        : (formData.appointment_type === 'other' ? 'Rendez-vous' : typeLabel);
+      const autoSubject = estAutre
+        ? objetRdvAutre(formData.description, formData)
+        : (clientLabel ? `${typeLabel} — ${clientLabel}` : typeLabel);
       const prenomsDe = (ids) => (ids || [])
         .map((id) => (allTeamMembers || []).find((m) => m.id === id)?.display_name?.trim().split(' ')[0])
         .filter(Boolean).join(', ');
@@ -297,7 +304,7 @@ ${descriptionSav}` : descriptionSav;
         city: formData.client_city || null,
         postal_code: formData.client_postal_code || null,
         assigned_commercial_id: assignedCommercialId,
-        description: null,
+        description: estAutre ? String(formData.description).trim() : null,
         subjectPrefix: autoSubject,
       });
       if (batchErr) {

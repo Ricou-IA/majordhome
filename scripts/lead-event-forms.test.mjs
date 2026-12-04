@@ -9,7 +9,7 @@ import { EMPTY_LEAD_FORM, newLeadForm, leadToForm, contactPayload, buildLeadPayl
 import {
   EMPTY_CONTACT, contactFromRecord, appointmentToForm, newEventForm, linkedClientFromAppointment,
   linkedLeadFromAppointment, linkedClientFromPrefill, applyFieldChange, validateEventForm,
-  dupDecisionOf, clientLabelOf, autoSubjectFor, rattachementExplicite,
+  dupDecisionOf, clientLabelOf, autoSubjectFor, rattachementExplicite, objetRdvAutre,
 } from '../src/lib/eventForm.js';
 
 // ---------------------------------------------------------------------------
@@ -246,4 +246,16 @@ test('liaisons restaurées : client et carte depuis le RDV, client depuis la fic
   });
   assert.equal(linkedClientFromPrefill({ last_name: 'Sans id' }), null);
   assert.equal(linkedClientFromPrefill(null), null);
+});
+
+test('objetRdvAutre : première ligne de la teneur, coupée, puis le client', () => {
+  assert.equal(objetRdvAutre('', {}), null);
+  assert.equal(objetRdvAutre('  \n  ', {}), null);
+  assert.equal(objetRdvAutre('Réunion fournisseur Invicta', {}), 'Réunion fournisseur Invicta');
+  assert.equal(objetRdvAutre('\n  Visite showroom  \r\nApporter le catalogue', { client_name: 'DUPONT', client_first_name: 'Jean' }),
+    'Visite showroom — DUPONT Jean');
+  const long = 'x'.repeat(80);
+  const objet = objetRdvAutre(long, {});
+  assert.equal(objet.length, 60);
+  assert.ok(objet.endsWith('…'));
 });

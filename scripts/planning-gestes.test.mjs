@@ -53,6 +53,25 @@ test('creneauParDefaut : aujourd’hui en date locale, 9 h', () => {
   assert.deepEqual(creneauParDefaut(new Date(2026, 10, 16, 0, 20)), { defaultDate: '2026-11-16', defaultTime: '09:00' });
 });
 
+test('creneauParDefaut : la période affichée, aujourd’hui s’il y figure', () => {
+  const lundi16 = new Date(2026, 10, 16, 10);
+  const semaine = (debut, finExclue) => ({ periode: { debut, finExclue }, joursMasques: [0, 6] });
+  // Semaine en cours affichée : aujourd'hui
+  assert.equal(creneauParDefaut(new Date(2026, 10, 18, 10), semaine('2026-11-16', '2026-11-23')).defaultDate, '2026-11-18');
+  // Semaine suivante affichée : son lundi, pas aujourd'hui
+  assert.equal(creneauParDefaut(lundi16, semaine('2026-12-21', '2026-12-28')).defaultDate, '2026-12-21');
+  // Semaine passée affichée
+  assert.equal(creneauParDefaut(lundi16, semaine('2026-11-02', '2026-11-09')).defaultDate, '2026-11-02');
+  // Vue Jour sur un autre jour
+  assert.equal(creneauParDefaut(lundi16, { periode: { debut: '2026-12-23', finExclue: '2026-12-24' } }).defaultDate, '2026-12-23');
+  // Mois qui commence un dimanche masqué : le premier jour ouvert
+  assert.equal(creneauParDefaut(lundi16, semaine('2027-08-01', '2027-09-01')).defaultDate, '2027-08-02');
+  // Lundi fermé par l'entreprise
+  assert.equal(creneauParDefaut(lundi16, { periode: { debut: '2026-12-21', finExclue: '2026-12-28' }, joursMasques: [0, 1, 6] }).defaultDate, '2026-12-22');
+  // Période inconnue : aujourd'hui, 9 h
+  assert.deepEqual(creneauParDefaut(lundi16, { periode: null }), { defaultDate: '2026-11-16', defaultTime: '09:00' });
+});
+
 test('jourDOuverture : en semaine rien à imposer, le week-end le lundi suivant', () => {
   assert.equal(jourDOuverture(le(16, 8)), undefined);          // lundi
   assert.equal(jourDOuverture(le(20, 23, 59)), undefined);     // vendredi soir
