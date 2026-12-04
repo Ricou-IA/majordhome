@@ -36,7 +36,7 @@ import { LIGNES_COMPTEES, mettreEnForme } from '../../src/lib/assistant/resultat
 import { NOTES_BASE } from '../../src/lib/assistant/notesBase.js';
 import { texteDeLaCarte } from '../../src/lib/assistant/carte.js';
 import { CARTE_BASE } from '../../supabase/functions/assistant-base/carteBase.js';
-import { jugerReponse, lireErreurApi, refuseeParLeFiltre, resumer } from './banc-regles.mjs';
+import { jugerReponse, lireErreurApi, refuseLeChoixForce, refuseeParLeFiltre, resumer } from './banc-regles.mjs';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.resolve(ICI, '../..');
@@ -138,8 +138,11 @@ function consigne(question, orgMajordhome, correction = null) {
   });
 }
 
-/** Appel direct à l'API (pas de SDK dans package.json : seul l'edge l'utilise). */
-async function appeler({ system, blocs }) {
+/**
+ * Appel direct à l'API (pas de SDK dans package.json : seul l'edge l'utilise). Comme l'edge : choix d'outil forcé
+ * d'abord, puis choix libre si le modèle refuse le choix forcé (400, rien de facturé).
+ */
+async function appeler({ system, blocs }, choix = 'force') {
   const debut = performance.now();
   const ctrl = new AbortController();
   const minuterie = setTimeout(() => ctrl.abort(), DELAI_MS);
@@ -152,7 +155,7 @@ async function appeler({ system, blocs }) {
         : { 'x-api-key': CLE_ANTHROPIC, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: MODELE, max_tokens: MAX_TOKENS, system, messages: [{ role: 'user', content: blocs }],
-        tools: [OUTIL_REPONSE], tool_choice: { type: 'tool', name: OUTIL_REPONSE.name },
+        tools: [OUTIL_REPONSE], tool_choice: choix === 'force' ? { type: 'tool', name: OUTIL_REPONSE.name } : { type: 'auto' },
       }),
       signal: ctrl.signal,
     });
@@ -163,6 +166,10 @@ async function appeler({ system, blocs }) {
   }
   const dureeMs = performance.now() - debut;
   const texte = await r.text();
+  if (choix === 'force' && refuseLeChoixForce(r.status, texte)) {
+    const suite = await appeler({ system, blocs }, 'auto');
+    return { ...suite, dureeMs: suite.dureeMs + dureeMs };
+  }
   if (!r.ok) return { ok: false, erreur: `HTTP ${r.status} : ${texte.slice(0, 200).replace(/\s+/g, ' ')}`, dureeMs };
   let corps;
   try { corps = JSON.parse(texte); } catch { return { ok: false, erreur: 'réponse non JSON', dureeMs }; }

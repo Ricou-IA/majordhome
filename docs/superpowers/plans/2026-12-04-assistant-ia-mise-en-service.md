@@ -160,4 +160,29 @@
   masquée, adresse `/assistant` renvoyée à l'accueil par la garde du module).
   Non éprouvé : la page dans un navigateur connecté (recette, après le geste 6).
 
-_Gestes 5 à 7 : pas faits._
+- **Geste 5 — banc passé, sur le oui d'Eric, 2026-12-04 (première partie : mesure)**. Attendus relus et validés par
+  Eric (lecture à 38 projets pour la question 1). Le poste n'a pas la clé du modèle : relais temporaire
+  `ia-banc-relais` déployé sur son oui, puis supprimé après les deux passages (404 constaté).
+  - **Premier passage nul, sans rien coûter** : Sonnet 5.5 refuse le choix d'outil forcé (400 « tool_choice: type
+    "tool" and "any" are not supported for this model »). L'edge s'y replie déjà (`appelerClaude` rejoue en choix
+    libre) ; le script du banc ne le faisait pas : aligné (`refuseLeChoixForce`, testé). En production, chaque question
+    paie donc un aller-retour refusé d'environ 0,5 s avant le vrai appel : à retirer (mémoriser le refus par modèle).
+  - **Sonnet 5.5 : 15 justes sur 18**, durée médiane 5,6 s (p95 15,7 s), 0,012 $ la question quand elles
+    s'enchaînent. **Question isolée (cache froid) : 0,13 $, soit 14 crédits** — mesuré une fois, sur l'essai de deux
+    questions qui a précédé (le `cout_froid_usd` du rapport complet, 0,015 $, n'est pas à froid : le cache était
+    encore chaud). L'essai à sec annonçait 0,09 $.
+  - **Haiku 5.5 : 13 justes sur 18**, médiane 2,9 s, 0,0007 $ la question enchaînée, 0,006 $ à froid (1 crédit).
+  - Aucune réponse illisible, aucune requête refusée par le filtre ni par la base, aucune correction, les trois
+    « impossible » justes, chez les deux modèles. En choix libre, le modèle a appelé l'outil 36 fois sur 36.
+  - **Les trois erreurs de Sonnet** : « n'ont pas reçu leur devis » lu comme les devis en brouillon jamais envoyés
+    (18 lignes, lecture défendable, annoncée dans « J'ai compris ») ; « gagnés en novembre » daté par la validation
+    du devis avant `won_date` (28 au lieu de 16 : l'ordre inverse du Dashboard) ; « chantiers à planifier » lu sur le
+    statut `planification`, qui est l'étape « Planifié » (48 au lieu de 4 : l'étape « À planifier » s'appelle
+    `commande_recue`). Les deux dernières sont des pièges du modèle de données : une note chacune.
+  - Haiku se trompe en plus sur les RDV d'entretien (type `service`, qui est le SAV), les devis en attente (devis
+    Majord'home au lieu de Pennylane) et les pompes à chaleur air/eau (33 au lieu de 27).
+  - Dépensé : environ 0,39 $ (essai 0,14 ; Sonnet 0,22 ; Haiku 0,02).
+  Reste du geste 5 : notes pour les trois erreurs et nouvelle mesure, modèle et estimation dans
+  `USAGES.question_base`, `RESERVE_CREDITS`, sync, redéploiement d'`assistant-base`, push.
+
+_Gestes 6 et 7 : pas faits._

@@ -1,7 +1,7 @@
 // Tests des règles du banc de l'assistant (scripts/assistant/banc-regles.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { jugerReponse, lireErreurApi, refuseeParLeFiltre, resumer } from './banc-regles.mjs';
+import { jugerReponse, lireErreurApi, refuseLeChoixForce, refuseeParLeFiltre, resumer } from './banc-regles.mjs';
 
 const T1 = '11111111-1111-4111-8111-111111111111';
 const T2 = '22222222-2222-4222-8222-222222222222';
@@ -99,4 +99,12 @@ test('lireErreurApi : code et message d’une erreur de l’API de management', 
     { code: '57014', message: 'canceling statement due to statement timeout' });
   assert.deepEqual(lireErreurApi('502 Bad Gateway'), { code: '', message: '502 Bad Gateway' });
   assert.deepEqual(lireErreurApi(null), { code: '', message: '' });
+});
+
+test('refuseLeChoixForce : seul le 400 du choix d’outil forcé fait rejouer l’appel en choix libre, comme l’edge', () => {
+  const refus = '{"type":"error","error":{"type":"invalid_request_error","message":"tool_choice: type \\"tool\\" and \\"any\\" are not supported for this model."}}';
+  assert.equal(refuseLeChoixForce(400, refus), true);
+  assert.equal(refuseLeChoixForce(400, '{"error":{"message":"max_tokens: too large"}}'), false);
+  assert.equal(refuseLeChoixForce(429, refus), false);
+  assert.equal(refuseLeChoixForce(400, null), false);
 });

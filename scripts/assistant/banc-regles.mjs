@@ -114,3 +114,14 @@ export function lireErreurApi(message) {
   const m = /ERROR:\s+([0-9A-Z]{5}):\s*([^\n]*)/.exec(texte);
   return m ? { code: m[1], message: m[2].trim() } : { code: '', message: texte.trim() };
 }
+
+/**
+ * Le modèle refuse-t-il le choix d'outil forcé ? Sonnet 5.5, Opus 5.5 et Fable 5.1+ répondent 400 à
+ * `tool_choice: tool | any` ; l'edge (`appelerClaude`, _shared/ia.ts) rejoue alors l'appel en `auto`. Le banc fait de même.
+ * @param {number} statut  statut HTTP de la réponse
+ * @param {unknown} texte  corps de la réponse
+ * @returns {boolean}
+ */
+export function refuseLeChoixForce(statut, texte) {
+  return statut === 400 && typeof texte === 'string' && /tool_choice/i.test(texte);
+}
