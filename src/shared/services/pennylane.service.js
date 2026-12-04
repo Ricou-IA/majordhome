@@ -28,6 +28,7 @@ import { logger } from '@/lib/logger';
 import { buildPennylaneQuotePayload, buildPennylaneQuoteUpdatePayload, TVA_MAPPING, UNIT_MAPPING } from '@/lib/pennylaneQuotePayload.js';
 import { champsClientManquantsPourPennylane, messageClientIncompletPennylane } from '@/lib/pennylaneCustomerRequirements.js';
 import { adressesEmail } from '@/lib/emailUtils.js';
+import { tauxTva } from '@/lib/pennylaneLignesDevis.js';
 import { clientsService } from '@services/clients.service';
 
 // ============================================================================
@@ -68,19 +69,7 @@ function pLimit(concurrency) {
 // `FR_055` (exemple de doc) est refusé en 400 « schema of invoice_lines ». Corrigé le
 // 2026-09-22 ; `FR_055` reste accepté en LECTURE au cas où un ancien devis l'aurait porté.
 
-const VAT_RATE_REVERSE = {
-  FR_200: 20,
-  FR_100: 10,
-  FR_55: 5.5,
-  FR_055: 5.5,
-  exempt: 0,
-};
-
-function parseVatRate(plRate) {
-  if (plRate == null) return null;
-  if (typeof plRate === 'number') return plRate;
-  return VAT_RATE_REVERSE[plRate] ?? null;
-}
+// Taux de TVA d'un code Pennylane : seule définition dans src/lib/pennylaneLignesDevis.js.
 
 
 // ============================================================================
@@ -767,7 +756,7 @@ function formatQuoteLine(l) {
     quantity: Number(l.quantity ?? 0),
     unit: l.unit || 'piece',
     unit_price_ht: Number(l.raw_currency_unit_price ?? l.unit_price ?? 0),
-    vat_rate: parseVatRate(l.vat_rate),
+    vat_rate: tauxTva(l.vat_rate),
     amount_ht: Number(l.currency_amount_before_tax ?? 0),
     amount_ttc: Number(l.currency_amount ?? l.amount ?? 0),
     section_rank: l.section_rank ?? null,
