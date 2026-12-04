@@ -178,7 +178,7 @@ L'étape vient à la fin de `sweepOrg`, après l'upsert, la normalisation des é
 
 ### 6.4 Règles pures et mode mesure
 - Module pur `src/lib/pennylane/lignesDevis.js` (copié pour Deno par `sync:tournee-engine`, testé `scripts/pennylane-lignes-devis.test.mjs`) : lecture d'une ligne et d'une section, conversion des nombres en chaîne, taux de TVA lu dans le code (reprend `parseVatRate` de `pennylane.service.js`, qui l'importera ensuite au lieu de le redéfinir), calcul de `sort_order`, contrôle « somme des HT des lignes = HT du devis » (écart > 0,05 € signalé dans le résultat, jamais bloquant : une remise globale du devis peut l'expliquer).
-- **Premier déploiement en mode mesure** : variable `MDH_PL_QUOTE_LINES` absente ou `mesure` ⇒ l'étape lit 30 devis, n'écrit rien, rend des chiffres (lignes par devis, sections, codes TVA inconnus, unités vues, remises, écarts de total, durée). `ecrire` ⇒ écriture. On relit les chiffres de la mesure avec Eric avant de passer à `ecrire`.
+- **Trois modes**, secret `MDH_PL_QUOTE_LINES` : absent (ou toute autre valeur) ⇒ `off`, aucun appel — le déploiement ne change rien ; `mesure` ⇒ l'étape lit 30 devis, n'écrit rien, rend des chiffres (lignes, sections, codes TVA inconnus, unités vues, remises, écarts de total, devis de plus de 100 lignes, durée) ; `ecrire` ⇒ écriture. On relit les chiffres de la mesure avec Eric avant de passer à `ecrire`. *(Ajusté à la construction : le plan avait d'abord `mesure` par défaut, ce qui aurait relu 30 devis toutes les 5 minutes sans rien écrire.)*
 
 ## 7. Cas particuliers
 
