@@ -1,0 +1,167 @@
+# Recette — Interroger la documentation (POC sur l'Invicta, 2026-12)
+
+- **Adresse testée** : https://majordhome.vercel.app (commit et déploiement à noter le jour de la recette).
+- **Compte** : celui d'Eric, administrateur de Mayer Énergie (`ia_service` et `questions_documents` ouverts).
+  Un compte technicien de Mayer pour C707.
+- **Clients de test** (à confirmer le jour de la recette, après la préparation des documents) :
+  - **BOYER SYLVIE (CLI-00398)**, poêle **LODI 10 NOIR** : appareil rattaché à sa fiche de modèle, notices prêtes.
+  - un client **sans documentation** : un client dont aucun appareil n'a de document prêt (à choisir avec la requête
+    « couverture » ci-dessous).
+- **Légende** : `[x]` validé · `[!]` anomalie · `[-]` non testable ou écarté (raison donnée).
+- Cadrage : `docs/superpowers/specs/2026-12-04-recyclage-arpet-ged-design.md` ; mise en service :
+  `docs/superpowers/plans/2026-12-04-interroger-documentation-mise-en-service.md`.
+- **Rien de cette recette n'est testable avant les gestes 1 à 8 de la mise en service.**
+
+## À relever avant tout test (lecture seule)
+
+```sql
+SELECT (SELECT count(*) FROM majordhome.documents_questions) AS questions,
+       (SELECT count(*) FROM majordhome.ia_usages WHERE usage = 'question_documents') AS usages_question,
+       (SELECT count(*) FROM majordhome.ia_usages WHERE usage = 'recherche_documents') AS usages_recherche,
+       (SELECT count(*) FROM majordhome.rag_documents WHERE statut = 'pret') AS documents_prets;
+```
+
+Dernière question rangée (à relire après chaque test) :
+
+```sql
+SELECT created_at, created_by_name, client_id IS NOT NULL AS sur_client, equipment_model_id IS NOT NULL AS sur_modele,
+       rien_trouve, modele, credits, cout_usd, duree_ms, signalee_at IS NOT NULL AS signalee,
+       jsonb_array_length(reponse -> 'sources') AS sources, reponse ->> 'd_apres_la_fiche' AS fiche,
+       reponse ->> 'sans_source' AS sans_source
+FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
+```
+
+## Tests
+
+- [ ] **C701. La barre est sur la fiche d'un client, avec ce sur quoi elle s'appuie.**
+  Où : Clients → BOYER SYLVIE → onglet Résumé.
+  Saisir : rien.
+  Attendu : en tête de la colonne large, la carte « Demander à la documentation » (« Notices et fiches techniques des
+  appareils »), un champ, un bouton « Demander » pâle tant que rien n'est saisi. Dessous : « Documentation : N appareil(s)
+  sur M. » (le poêle Lodi 10 compte parmi les N) et « Environ N crédits par question. ». Ni erreur, ni « Chargement… ».
+  Vérification : aucune ligne nouvelle dans `documents_questions` ni dans `ia_usages`.
+
+- [ ] **C702. Une question sur un client Invicta documenté : réponse, source, ouverture à la bonne page.**
+  Où : même carte.
+  Saisir : « Quel diamètre de conduit pour son poêle ? » puis Entrée.
+  Attendu : des blocs gris, puis la réponse en phrases courtes ; « D'après la documentation » avec au moins une source
+  de la forme « titre · INVICTA … Lodi 10 · p. N ». Un clic sur la source ouvre le document **à cette page** ; la page
+  dit bien ce que dit la réponse. Le champ est vidé.
+  Vérification : une ligne de plus dans `documents_questions` (sur_client vrai, sources ≥ 1, crédits ≥ 1) ; une ligne
+  `question_documents` réglée et une ligne `recherche_documents` dans `ia_usages`.
+
+- [ ] **C703. La réponse se sert de la fiche du client.**
+  Où : même carte.
+  Saisir : « Quand a eu lieu le dernier entretien et que faut-il vérifier la prochaine fois ? »
+  Attendu : la date du dernier entretien est celle de l'onglet Interventions ; « D'après la fiche du client » est
+  écrit, avec ou sans source de documentation. Ni le nom ni l'adresse du client ne sont demandés ou répétés à tort.
+  Vérification : dernière question : `fiche` = true.
+
+- [ ] **C704. Un client sans documentation : la phrase le dit, la réponse vient de sa fiche.**
+  Où : fiche d'un client dont aucun appareil n'a de document prêt.
+  Saisir : « Quel appareil a ce client et depuis quand ? »
+  Attendu : sous le champ, « Aucune documentation pour les appareils de ce client : la réponse ne s'appuiera que sur
+  sa fiche. » (ou « Ce client n'a aucun appareil enregistré… »). La réponse cite l'appareil de la fiche, « D'après la
+  fiche du client », aucune source de documentation, aucune affirmation technique.
+  Vérification : dernière question : sources = 0, `fiche` = true.
+
+- [ ] **C705. Une question hors sujet : « Rien dans la documentation », sans crédit.**
+  Où : Bibliothèque → carte « Demander à la documentation » (question libre).
+  Saisir : « Quelle est la recette de la pâte à crêpes ? »
+  Attendu : « Rien dans la documentation sur cette question. » (ou un refus du modèle : « Rien dans la
+  documentation. »), aucune source, pas de pastille « Sans source vérifiée ».
+  Vérification : dernière question : `rien_trouve` vrai. Si aucun passage n'est sorti : `modele` nul, crédits 0, aucune
+  ligne `question_documents` nouvelle. Si le modèle a été appelé pour refuser : noter les crédits débités.
+
+- [ ] **C706. Bibliothèque : question libre, puis « Demander sur ce modèle ».**
+  Où : Bibliothèque.
+  Saisir : 1) question libre « Comment régler la vis sans fin du Lodi 10 ? » ; 2) déplier INVICTA, ligne du Lodi 10 →
+  « Demander sur ce modèle », puis « Comment nettoyer la vitre ? ».
+  Attendu : 1) une réponse avec ses sources ; 2) la page remonte à la carte, « Sur : INVICTA … Lodi 10 » s'affiche
+  sous le champ avec une croix ; les sources de la réponse sont des documents de ce modèle, nommé en premier. La
+  croix retire la borne. Une ligne « Toute la marque » ou un modèle sans fiche n'a pas le bouton.
+  Vérification : deux questions rangées, la seconde avec `sur_modele` vrai.
+
+- [ ] **C707. « Ce n'est pas juste », puis « Questions posées ».**
+  Où : sous une réponse (fiche client ou Bibliothèque), puis Bibliothèque → « Questions posées ».
+  Saisir : « Ce n'est pas juste » → un commentaire (« la page citée parle d'un autre modèle ») → « Signaler ».
+  Attendu : « Signalé » à la place du bouton. Dans « Questions posées » (administrateur seulement) : les trente
+  dernières, la question signalée en premier avec la pastille « Signalée » ; un clic la déplie : le commentaire, la
+  réponse et ses sources, sans bouton de signalement. Fermer le panneau rend le focus au bouton.
+  Vérification : dernière question signalée : `signalee_at` posé, `signalement` = le commentaire.
+
+- [ ] **C708. Compte technicien : la barre est là, les devis ne partent pas.**
+  Où : compte technicien de Mayer → fiche de BOYER SYLVIE, puis Bibliothèque.
+  Saisir : « Quel devis a-t-on fait à ce client ? »
+  Attendu : la carte est visible et répond ; la réponse ne cite **aucun devis** (le technicien n'a pas le droit de les
+  voir : ils ne sont pas lus pour lui). Dans la Bibliothèque, pas de bouton « Questions posées ».
+  Vérification : la question est rangée au nom du technicien ; depuis le compte d'Eric, elle apparaît dans « Questions
+  posées ».
+
+- [ ] **C709. Téléphone.**
+  Où : fiche client et Bibliothèque sur un téléphone.
+  Saisir : une question.
+  Attendu : champ et bouton l'un sous l'autre, en pleine largeur ; le champ ne fait pas zoomer la page ; la réponse et
+  ses sources se lisent sans défilement horizontal ; rien n'est caché par la barre du bas ; une source s'ouvre.
+
+- [ ] **C710. Double envoi : une seule question payée.**
+  Où : fiche client.
+  Saisir : une question, puis Entrée deux fois de suite très vite (ou double clic sur « Demander »).
+  Attendu : une seule réponse ; le bouton est inactif pendant la recherche.
+  Vérification : **une** ligne de plus dans `documents_questions`, **une** ligne `question_documents`.
+
+- [ ] **C711. Les crédits au journal « Utilisation de l'IA ».**
+  Où : Paramètres → Utilisation de l'IA.
+  Attendu : les questions de la recette apparaissent sous « Question à la documentation », avec leurs crédits ; le
+  solde a baissé d'autant. La recherche (`recherche_documents`), si elle apparaît, est à 0 crédit. Ni le texte d'une
+  question ni celui d'une réponse n'est affiché là.
+  Vérification : `SELECT usage, statut, credits_reels, cout_usd, modele FROM majordhome.ia_usages WHERE usage IN
+  ('question_documents', 'recherche_documents') ORDER BY created_at DESC LIMIT 10;` — aucune ligne `reservee` restée
+  pendante plus de 15 minutes.
+
+- [ ] **C712. Module fermé : la barre disparaît.**
+  Où : compte d'un administrateur de Cimaj (module fermé) → une fiche client, la Bibliothèque si elle est ouverte.
+  Attendu : aucune carte « Demander à la documentation », aucun bouton « Demander sur ce modèle » ni « Questions
+  posées ».
+
+- [ ] **C713. Dix vraies questions de SAV, notées par Eric.**
+  Où : cinq depuis des fiches de clients Invicta, cinq depuis la Bibliothèque.
+  Saisir : des questions réellement posées en SAV (panne, réglage, pièce, entretien).
+  Attendu, pour chacune, la note d'Eric : **gagne du temps** · **juste mais inutile** · **faux**. Une réponse fausse se
+  signale par « Ce n'est pas juste ».
+  Le POC est concluant si la réponse fait gagner du temps sur **au moins cinq questions sur dix**.
+
+  | # | Entrée | Question | Note d'Eric | Remarque |
+  |---|---|---|---|---|
+  | 1 | | | | |
+  | 2 | | | | |
+  | 3 | | | | |
+  | 4 | | | | |
+  | 5 | | | | |
+  | 6 | | | | |
+  | 7 | | | | |
+  | 8 | | | | |
+  | 9 | | | | |
+  | 10 | | | | |
+
+## Requête « couverture » (choisir les clients de test)
+
+```sql
+SELECT c.client_number, c.display_name, e.brand, e.model, e.equipment_model_id IS NOT NULL AS rattache,
+       count(DISTINCT rd.id) FILTER (WHERE rd.statut = 'pret') AS documents_prets
+FROM majordhome.clients c
+JOIN majordhome.equipments e ON e.project_id = c.project_id
+LEFT JOIN public.majordhome_equipment_model_documents vd ON vd.equipment_id = e.id AND vd.org_id = c.org_id
+LEFT JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = vd.id AND s.org_id = c.org_id
+LEFT JOIN majordhome.rag_documents rd ON rd.id = s.rag_document_id
+WHERE c.org_id = '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1' AND e.brand ILIKE 'invicta%'
+GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
+```
+
+## Anomalies et remarques
+
+(à remplir pendant la recette : `A7xx` pour une anomalie, `R7xx` pour un retest.)
+
+## Résumé
+
+(à remplir : tests validés, anomalies, décision sur le POC.)

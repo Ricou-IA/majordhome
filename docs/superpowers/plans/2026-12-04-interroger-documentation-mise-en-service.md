@@ -1,0 +1,141 @@
+# Interroger la documentation (POC sur l'Invicta) — mise en service
+
+> Construit le 2026-12-04 (commits `b33a8ba2` → dernier commit `docs(documents)`), puis relu en entier par un relecteur
+> indépendant. **Rien n'est appliqué, déployé ni poussé ; aucun appel au modèle n'a été fait.**
+> **Chaque geste ci-dessous se fait sur le oui d'Eric, un geste à la fois.**
+> Plan : `2026-12-04-interroger-documentation-tranche-1.md`. Cadrage : `../specs/2026-12-04-recyclage-arpet-ged-design.md`
+> (§ 6.8 pour le contenu, § 7 pour ce que le POC relâche, § 8 pour la mesure du succès).
+
+## Ce qui est prouvé, ce qui ne l'est pas
+
+| Pièce | Preuve aujourd'hui |
+|---|---|
+| Règles pures (`src/lib/documents/reponseQuestion.js`, `contexteClient.js`, `questionEcran.js`, règles du banc) | 51 tests ; `npm run audit:documents` : 182 tests verts |
+| Migration `20261205_1` (table, vue, quatre fonctions de service) | harnais local, `assert-documents-questions.sql`, chaîne complète rejouée ; un mutant (adhésion active retirée de la règle de lecture) est refusé. **Pas essayée en production** : la RLS de `core` et les droits par objet n'existent pas sur le harnais |
+| Edge `documents-repondre` | typage Deno, 12 contrôles du source (`scripts/documents/edges-question.test.mjs`) ; **jamais exécutée** |
+| Recherche partagée (`_shared/documents/recherche.ts`) | `documents-rechercher` rend la même réponse (typage, contrôles du source) ; **pas redéployée** |
+| Barre « Demander à la documentation » (fiche client, Bibliothèque), « Questions posées », lecteur d'un document commun | lint, build ; **jamais vus dans un navigateur** |
+| Banc de réponses (22 questions) | `--dry-run` liste le jeu ; **jamais joué** (payant). Attendus **non validés par Eric** |
+| Le modèle (`claude-haiku-5-5`, outil strict forcé) | **jamais appelé** : ni la qualité des réponses, ni le coût réel d'une question ne sont connus. L'estimation de 2 crédits est un calcul |
+| Contenu | 9 documents prêts sur 299 ; les documents des appareils Invicta installés ne sont pas préparés |
+
+## Ce que le POC relâche (décision d'Eric du 2026-12-04, pour Mayer seulement)
+
+Des données d'un client partent au modèle (appareils, contrat, interventions, devis — jamais son nom, son adresse, son
+téléphone, son e-mail, ni un prix d'achat ou une marge) ; la question n'est pas contrôlée contre le nom du client ; le
+texte de la question et de la réponse est gardé en base. **Avant d'ouvrir le module à une autre entreprise** : essai
+d'étanchéité à la place d'un membre de cette entreprise, décision d'Eric sur « rien d'un client ne sort », information
+des entreprises (cadrage § 7).
+
+## Ordre des gestes
+
+1. **Rattacher les 13 appareils Invicta sans fiche de modèle** (Eric, à la main, dans l'application : carte de
+   l'équipement → « Choisir le modèle fabricant »). Aucun code. La liste des documents utiles en dépend. Contrôle en
+   lecture seule, avant et après :
+
+   ```sql
+   SELECT count(*) FILTER (WHERE e.equipment_model_id IS NOT NULL) AS rattaches,
+          count(*) FILTER (WHERE e.equipment_model_id IS NULL AND nullif(btrim(e.model), '') IS NOT NULL) AS a_rattacher
+   FROM majordhome.equipments e JOIN majordhome.clients c ON c.project_id = e.project_id
+   WHERE c.org_id = '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1' AND e.brand ILIKE 'invicta%';
+   ```
+
+2. **Migration `20261205_1`** : essai annulé en production, puis application.
+   - Le fichier de contrôles de l'essai (`scripts/documents/essai-20261205-questions.sql`) **reste à écrire** à partir
+     de `scripts/migration-rehearsal/assert-documents-questions.sql` : sans `BEGIN` / `ROLLBACK`, avec de vrais membres
+     de Mayer et de Cimaj à la place des utilisateurs fabriqués (les déclencheurs de production refusent ce que le
+     harnais accepte), terminé par `RAISE EXCEPTION 'ESSAI_OK questions'`. Il doit prouver : aucune écriture ni lecture
+     pour `anon`, aucune écriture pour `authenticated` ; un membre de Cimaj ne lit aucune question de Mayer ; un
+     technicien lit les siennes et celles d'un client, pas les questions libres d'un autre ; `documents_question_ranger`
+     refuse un client ou un modèle d'une autre organisation ; `documents_question_etat_client` et
+     `rag_documents_appareils` ne rendent rien pour une autre organisation.
+   - Essai :
+
+     ```
+     node scripts/documents/essai-en-prod.mjs --absent majordhome.documents_questions,public.majordhome_documents_questions,public.documents_question_ranger,public.rag_documents_appareils supabase/migrations/20261205_1_documents_questions.sql scripts/documents/essai-20261205-questions.sql
+     ```
+
+     Attendu : `ESSAI_OK questions`, puis le constat que les quatre objets n'existent plus.
+   - Application (`scripts/fumisterie/apply-sql.mjs`), inscription au registre `supabase_migrations.schema_migrations`, puis contrôle :
+     `to_regclass('majordhome.documents_questions')` non nul, RLS activée, et
+     `has_function_privilege('anon' | 'authenticated', …, 'EXECUTE')` faux pour les quatre fonctions.
+
+3. **Déployer quatre edges**, dans cet ordre, drapeau `verify_jwt` relu avant chaque déploiement
+   (`npm run sync:tournee-engine` d'abord : les copies `_shared` doivent être à jour) :
+   - `documents-ingestion` (`verify_jwt = false`) : constante de coût de lecture à 0,018 $ la page ;
+   - `documents-rechercher` (`verify_jwt = true`) : passe par la recherche partagée, réponse inchangée ;
+   - `documents-repondre` (`verify_jwt = true`) : nouvelle ;
+   - `baikal-admin` (`verify_jwt = false`) : catalogue des modules avec `questions_documents`.
+
+   Contrôle : chacune démarre ; `documents-repondre` et `documents-rechercher` refusent sans jeton (401) ;
+   `documents-repondre` refuse `module_ferme` avec le jeton d'Eric tant que le geste 8 n'est pas fait.
+
+4. **Mesure gratuite du montant de préparation.** Action `mesurer` de `documents-ingestion` (aucun appel payant ;
+   cinq documents par appel, à répéter jusqu'à ce qu'il n'en reste plus à mesurer), puis lecture seule :
+
+   ```sql
+   WITH docs AS (
+     SELECT DISTINCT rd.id, rd.statut, rd.qualite_estimee
+     FROM majordhome.clients c
+     JOIN majordhome.equipments e ON e.project_id = c.project_id
+     JOIN public.majordhome_equipment_model_documents vd ON vd.equipment_id = e.id AND vd.org_id = c.org_id
+     JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = vd.id AND s.org_id = c.org_id
+     JOIN majordhome.rag_documents rd ON rd.id = s.rag_document_id
+     WHERE c.org_id = '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1' AND e.equipment_model_id IS NOT NULL
+   )
+   SELECT count(*) AS documents,
+          count(*) FILTER (WHERE statut = 'pret') AS prets,
+          count(*) FILTER (WHERE statut <> 'pret' AND qualite_estimee ? 'pages_a_lire') AS mesures,
+          count(*) FILTER (WHERE statut <> 'pret' AND NOT COALESCE(qualite_estimee ? 'pages_a_lire', false)) AS non_mesures,
+          COALESCE(sum((qualite_estimee ->> 'pages_a_lire')::int) FILTER (WHERE statut <> 'pret'), 0) AS pages_a_lire,
+          round(COALESCE(sum((qualite_estimee ->> 'pages_a_lire')::int) FILTER (WHERE statut <> 'pret'), 0) * 0.018, 2) AS montant_usd
+   FROM docs;
+   ```
+
+   Le montant (pages à lire par l'image × 0,018 $) est **annoncé à Eric** ; `non_mesures` doit être à 0, sinon le
+   montant est un minimum et on le dit. Repère du cadrage : ≈ 6 $ pour 36 documents, ordre de grandeur seulement.
+
+5. **Sur le oui d'Eric au montant : préparer ces documents.** `rag_document_prioriser(p_org_id, p_source_ids)` avec
+   les lignes `equipment_documents` de la requête du geste 4 dont le document est en attente (colonne `vd.id`),
+   pour l'organisation de Mayer. La file fait le reste (cron chaque minute ; un document à lire par l'image avance
+   d'environ 4 à 8 pages par minute). Suivi : action `etat` de `documents-ingestion`, et la requête du geste 4 jusqu'à `prets = documents`.
+   Un document passé en échec se regarde un par un (`rag_documents.erreur`). Les autres documents restent en priorité 0.
+
+6. **Banc de réponses** (payant : un appel au modèle par question).
+   - Déployer l'edge temporaire `ia-banc-relais` (le poste n'a pas la clé du modèle).
+   - `node scripts/documents/banc-reponse.mjs --relais`, puis `--relais --sans-filtre`, avec Haiku 5.5.
+   - Si le passage borné est sous 18 sur 22 : même chose avec `--model claude-sonnet-5-5`.
+   - **Supprimer `ia-banc-relais`.**
+   - Fixer le modèle et `USAGES.question_documents.estimation` (`src/lib/ia/credits.js`) sur le coût d'une question
+     **isolée** (`--ids` d'une seule question, la plus chère du rapport), jamais sur la moyenne ; `sync:tournee-engine` ;
+     redéployer `documents-repondre`.
+   - Les attendus du jeu restent à valider par Eric : tant qu'ils ne le sont pas, le score est un repère.
+
+7. **Pousser le site** (`git push`), suivre le déploiement Vercel jusqu'à « prêt ». La barre reste invisible tant que
+   le module est fermé.
+
+8. **Ouvrir `questions_documents` pour Mayer** : Baikal, ou `org_set_modules` (jamais un `UPDATE` de
+   `settings.modules`). `ia_service` est déjà ouvert pour Mayer. Contrôle : ligne au journal `org_modules_journal`.
+
+9. **Recette dans le navigateur d'Eric** : `docs/recette-2026-12-interroger-documentation.md` (skill
+   `recette-navigateur`). Le POC est concluant si, sur dix vraies questions de SAV, la réponse fait gagner du temps à
+   Eric sur au moins la moitié (cadrage § 8).
+
+10. **Harnais** : ajouter `documents_question_ranger`, `documents_question_signaler`,
+    `documents_question_etat_client` et `rag_documents_appareils` à `FUNCTIONS` de
+    `scripts/migration-rehearsal/snapshot.mjs` **avant toute nouvelle photo** (une photo prise après la mise en
+    production d'une migration exige ses fonctions dans la liste). Une nouvelle photo ne se prend que sur le oui
+    d'Eric (incident du 2026-12-04).
+
+## Si un geste échoue
+
+- Essai du geste 2 en échec : rien n'est conservé, on corrige le fichier de contrôles ou la migration et on rejoue.
+- Edge qui ne démarre pas : redéployer la version précédente (`documents-ingestion` et `documents-rechercher` servent
+  déjà la fenêtre « Trouver la pièce ou la panne »).
+- Banc sous le seuil avec les deux modèles : on n'ouvre pas le module ; le rapport dit quelles questions échouent
+  (recherche qui ne sort pas la page, ou réponse qui ne la cite pas) et c'est ce qu'on corrige.
+- Fermer le module (`org_set_modules`) retire la barre et fait refuser l'edge ; rien d'autre n'est à défaire.
+
+## Journal
+
+- 2026-12-04 — code écrit et relu, commits locaux, rien d'appliqué ni de déployé.
