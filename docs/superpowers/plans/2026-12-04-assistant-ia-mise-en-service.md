@@ -131,4 +131,17 @@
   - le module `exploration_base` n'est ouvert pour aucune organisation : la lecture refuse tout le monde.
   Les quatre fonctions sont ajoutées à `FUNCTIONS` de `snapshot.mjs` (non éprouvé sur une photo neuve).
 
-_Gestes 3 à 7 : pas faits._
+- **Geste 3 — edges déployées, sur le oui d'Eric, 2026-12-04, 11 h 32 UTC** : `npm run sync:tournee-engine` sans
+  aucun écart, puis `assistant-base` (version 1, `verify_jwt` vrai, active) et `baikal-admin` (version 25,
+  `verify_jwt` faux, active, connaît `exploration_base`). Aucun des quatre fichiers `_shared` modifiés par d'autres
+  sessions n'est embarqué par ces deux edges. Constaté ensuite :
+  - `assistant-base` sans jeton → 401 ; avec la clé publique seule → 401 (pas d'utilisateur), réponse en 1 s : la
+    fonction démarre, ses imports et la carte de la base se chargent ; corps sans organisation ou qui n'est pas un
+    objet → 400 `org_id requis` ;
+  - `baikal-admin` sans clé et avec une fausse clé → 401 ;
+  - journaux des deux edges sur la fenêtre du déploiement : ces six appels seulement (401 et 400), aucune erreur 5xx.
+  Non éprouvé : un appel d'`assistant-base` par un administrateur connecté (module fermé partout, il serait refusé
+  `module_ferme` — recette, après le geste 6) ; l'action `modules` de `baikal-admin` avec la vraie clé (geste 6) ;
+  le modèle n'a jamais été appelé (geste 5).
+
+_Gestes 4 à 7 : pas faits._
