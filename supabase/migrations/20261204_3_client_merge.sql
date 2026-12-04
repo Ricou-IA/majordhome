@@ -22,7 +22,7 @@
 --
 -- Codes d'erreur (message de l'exception) : unauthenticated, org_admin_required, autre_organisation (42501) ;
 -- paire_invalide (22023) ; fiche_introuvable (P0002) ; refus métier (P0001) : survivant_archive, deja_fusionnee,
--- deux_contrats, pennylane_deux_clients, deux_comptes_portail, rapport_sav_archive, fk_inconnue ;
+-- deux_contrats, pennylane_deux_clients, deux_comptes_portail, rapport_sav_archive, facture_emise, fk_inconnue ;
 -- fiche_fusionnee_garde (42501, trigger).
 
 -- Base partagée : la pose de colonnes sur `clients` demande un verrou exclusif ; mieux vaut échouer et rejouer
@@ -48,7 +48,7 @@ CREATE INDEX clients_merged_into_idx ON majordhome.clients (merged_into) WHERE m
 CREATE OR REPLACE FUNCTION majordhome.clients_garde_fusion()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path TO 'majordhome', 'public'
+SET search_path TO 'majordhome', 'public', 'pg_temp'
 AS $function$
 BEGIN
   IF current_user IN ('postgres', 'service_role', 'supabase_admin') THEN
@@ -63,6 +63,13 @@ BEGIN
   IF NEW.merged_into IS DISTINCT FROM OLD.merged_into
      OR NEW.merged_at IS DISTINCT FROM OLD.merged_at
      OR (OLD.merged_into IS NOT NULL AND NEW.is_archived IS NOT TRUE) THEN
+    RAISE EXCEPTION 'fiche_fusionnee_garde' USING ERRCODE = '42501';
+  END IF;
+  -- Une fiche fusionnée n'a plus ni e-mail ni téléphone (ils sont dans l'instantané) : les lui rendre la
+  -- remettrait à portée des rapprochements automatiques (find_or_create_client ne regarde pas l'archivage).
+  IF OLD.merged_into IS NOT NULL
+     AND (btrim(COALESCE(NEW.email, '')) <> '' OR btrim(COALESCE(NEW.phone, '')) <> ''
+          OR btrim(COALESCE(NEW.phone_secondary, '')) <> '') THEN
     RAISE EXCEPTION 'fiche_fusionnee_garde' USING ERRCODE = '42501';
   END IF;
   RETURN NEW;
@@ -137,7 +144,7 @@ WITH (security_invoker = true) AS
             ELSE false
         END AS has_active_contract,
     external_ref,
-    lower(unaccent(concat_ws(' '::text, display_name, city))) AS recherche,
+    lower(public.unaccent(concat_ws(' '::text, display_name, city))) AS recherche,
     merged_into,
     merged_at
    FROM majordhome.clients c
@@ -181,6 +188,7 @@ CREATE OR REPLACE FUNCTION majordhome.client_merge_cibles()
 RETURNS TABLE(tbl text, col text, cle text, mode text)
 LANGUAGE sql
 IMMUTABLE
+SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
   VALUES
     ('contracts',             'client_id',           'client',  'deplacer'),
@@ -230,7 +238,7 @@ CREATE OR REPLACE FUNCTION majordhome.client_merge_fk_inconnues()
 RETURNS text[]
 LANGUAGE sql
 STABLE
-SET search_path TO 'majordhome', 'public', 'core'
+SET search_path TO 'majordhome', 'public', 'core', 'pg_temp'
 AS $function$
   SELECT COALESCE(array_agg(n.nspname || '.' || r.relname || '.' || a.attname ORDER BY 1), '{}'::text[])
     FROM pg_constraint c
@@ -256,16 +264,18 @@ REVOKE ALL ON FUNCTION majordhome.client_merge_fk_inconnues() FROM PUBLIC, anon,
 -- Comparaison sans casse ni accent, espaces de bord ignorés.
 CREATE OR REPLACE FUNCTION majordhome.client_merge_norm(p text)
 RETURNS text LANGUAGE sql STABLE
+SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$ SELECT lower(public.unaccent(btrim(COALESCE(p, '')))) $function$;
 
 -- Clé d'un téléphone : ses 9 derniers chiffres (« 06 12… », « +33 6 12… », « 612… » ne font qu'un).
--- Un numéro de moins de 9 chiffres se compare tel qu'il est écrit.
+-- Moins de 9 chiffres, ou plus de 13 (deux numéros dans le même champ) : comparé tel qu'il est écrit.
 CREATE OR REPLACE FUNCTION majordhome.client_merge_tel(p text)
 RETURNS text LANGUAGE sql IMMUTABLE
+SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
   SELECT CASE
     WHEN btrim(COALESCE(p, '')) = '' THEN NULL
-    WHEN length(regexp_replace(p, '[^0-9]', '', 'g')) >= 9 THEN right(regexp_replace(p, '[^0-9]', '', 'g'), 9)
+    WHEN length(regexp_replace(p, '[^0-9]', '', 'g')) BETWEEN 9 AND 13 THEN right(regexp_replace(p, '[^0-9]', '', 'g'), 9)
     ELSE lower(btrim(p))
   END
 $function$;
@@ -283,7 +293,7 @@ CREATE OR REPLACE FUNCTION majordhome.client_merge_calcul(s majordhome.clients, 
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
-SET search_path TO 'majordhome', 'public'
+SET search_path TO 'majordhome', 'public', 'pg_temp'
 AS $function$
 DECLARE
   js jsonb := to_jsonb(s);
@@ -306,25 +316,28 @@ DECLARE
   v_note text;
   v_bool boolean;
   v_adr_a text;
-  v_adr_fin text;
   v_libelles constant jsonb := jsonb_build_object(
     'last_name', 'Nom', 'first_name', 'Prénom', 'company_name', 'Société', 'email', 'E-mail', 'phone', 'Tél.',
-    'adresse', 'Adresse', 'siren', 'SIREN', 'external_ref', 'Ancien n°', 'parrainage_code', 'Code de parrainage');
+    'adresse', 'Adresse', 'siren', 'SIREN', 'external_ref', 'Ancien n°', 'parrainage_code', 'Code de parrainage',
+    'pennylane_account_number', 'Compte Pennylane');
 BEGIN
   v_meme_nom := majordhome.client_merge_norm(s.last_name) = majordhome.client_merge_norm(a.last_name);
 
-  -- Même lieu : l'adresse et le logement décrivent une maison. On ne les hérite qu'en bloc, quand la fiche qui
-  -- reste n'a pas de rue et que son code postal ne contredit pas celui de l'absorbée, ou quand les rues sont
-  -- les mêmes. Sinon une rue d'une ville serait accolée au code postal d'une autre.
+  -- Même lieu : l'adresse et le logement décrivent une maison. On ne les hérite qu'en bloc, et seulement quand
+  -- RIEN ne contredit : ni le code postal, ni la ville (égaux, ou absents d'un côté), ni la rue (absente de la
+  -- fiche qui reste, ou la même). Sinon une rue d'une ville serait accolée au code postal ou à la ville d'une
+  -- autre, et le logement d'une maison décrirait l'autre.
   v_meme_lieu :=
-    (btrim(COALESCE(s.address, '')) = ''
-       AND (btrim(COALESCE(s.postal_code, '')) = '' OR btrim(COALESCE(a.postal_code, '')) = ''
-            OR btrim(s.postal_code) = btrim(a.postal_code)))
-    OR (btrim(COALESCE(s.address, '')) <> ''
-        AND majordhome.client_merge_norm(s.address) = majordhome.client_merge_norm(a.address));
+    (btrim(COALESCE(s.postal_code, '')) = '' OR btrim(COALESCE(a.postal_code, '')) = ''
+       OR btrim(s.postal_code) = btrim(a.postal_code))
+    AND (majordhome.client_merge_norm(s.city) = '' OR majordhome.client_merge_norm(a.city) = ''
+       OR majordhome.client_merge_norm(s.city) = majordhome.client_merge_norm(a.city))
+    AND (btrim(COALESCE(s.address, '')) = ''
+       OR majordhome.client_merge_norm(s.address) = majordhome.client_merge_norm(a.address));
 
   -- Champs hérités s'ils manquent (nul ou vide) à la fiche qui reste.
-  FOREACH v_col IN ARRAY ARRAY['last_name', 'company_name', 'email', 'siren', 'external_ref', 'lead_source'] LOOP
+  FOREACH v_col IN ARRAY ARRAY['last_name', 'company_name', 'email', 'siren', 'external_ref', 'lead_source',
+                               'pennylane_account_number'] LOOP
     IF btrim(COALESCE(js ->> v_col, '')) = '' AND btrim(COALESCE(ja ->> v_col, '')) <> '' THEN
       v_patch := v_patch || jsonb_build_object(v_col, ja -> v_col);
     END IF;
@@ -416,15 +429,14 @@ BEGIN
     v_non := v_non || jsonb_build_object('champ', 'phone', 'valeur', v_tel);
   END LOOP;
   v_adr_a := NULLIF(concat_ws(' ', NULLIF(btrim(a.address), ''), NULLIF(btrim(a.postal_code), ''), NULLIF(btrim(a.city), '')), '');
-  v_adr_fin := concat_ws(' ',
-    NULLIF(btrim(COALESCE(v_patch ->> 'address', s.address)), ''),
-    NULLIF(btrim(COALESCE(v_patch ->> 'postal_code', s.postal_code)), ''),
-    NULLIF(btrim(COALESCE(v_patch ->> 'city', s.city)), ''));
-  IF v_adr_a IS NOT NULL AND btrim(COALESCE(a.address, '')) <> ''
-     AND majordhome.client_merge_norm(v_adr_a) <> majordhome.client_merge_norm(v_adr_fin) THEN
+  -- Adresse notée dès qu'un de ses éléments (rue, code postal, ville) n'est pas celui de la fiche finale.
+  IF v_adr_a IS NOT NULL AND EXISTS (
+       SELECT 1 FROM unnest(ARRAY['address', 'postal_code', 'city']) AS e(col)
+        WHERE btrim(COALESCE(ja ->> e.col, '')) <> ''
+          AND majordhome.client_merge_norm(ja ->> e.col) <> majordhome.client_merge_norm(COALESCE(v_patch ->> e.col, js ->> e.col))) THEN
     v_non := v_non || jsonb_build_object('champ', 'adresse', 'valeur', v_adr_a);
   END IF;
-  FOREACH v_col IN ARRAY ARRAY['siren', 'external_ref', 'parrainage_code'] LOOP
+  FOREACH v_col IN ARRAY ARRAY['siren', 'external_ref', 'parrainage_code', 'pennylane_account_number'] LOOP
     IF btrim(COALESCE(ja ->> v_col, '')) <> ''
        AND majordhome.client_merge_norm(ja ->> v_col) <> majordhome.client_merge_norm(COALESCE(v_patch ->> v_col, js ->> v_col)) THEN
       v_non := v_non || jsonb_build_object('champ', v_col, 'valeur', btrim(ja ->> v_col));
@@ -450,3 +462,428 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION majordhome.client_merge_calcul(majordhome.clients, majordhome.clients) FROM PUBLIC, anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 6. Ce que porte une fiche (annoncé par l'aperçu)
+-- ----------------------------------------------------------------------------
+-- Les e-mails sont comptés en SQL dynamique : la table n'existe pas sur le cluster de répétition.
+CREATE OR REPLACE FUNCTION majordhome.client_merge_comptes(c majordhome.clients)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SET search_path TO 'majordhome', 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_emails bigint := 0;
+BEGIN
+  IF to_regclass('majordhome.mailing_logs') IS NOT NULL THEN
+    EXECUTE 'SELECT count(*) FROM majordhome.mailing_logs WHERE client_id = $1' INTO v_emails USING c.id;
+  END IF;
+  RETURN jsonb_build_object(
+    'contrats',      (SELECT count(*) FROM majordhome.contracts WHERE client_id = c.id),
+    'contrat_actif', EXISTS (SELECT 1 FROM majordhome.contracts WHERE client_id = c.id AND status = 'active'),
+    'equipements',   (SELECT count(*) FROM majordhome.equipments WHERE project_id = c.project_id),
+    'interventions', (SELECT count(*) FROM majordhome.interventions
+                       WHERE (client_id = c.id OR project_id = c.project_id) AND parent_id IS NULL),
+    'rdv',           (SELECT count(*) FROM majordhome.appointments WHERE client_id = c.id),
+    'rdv_a_venir',   (SELECT count(*) FROM majordhome.appointments
+                       WHERE client_id = c.id AND scheduled_date >= current_date AND status IS DISTINCT FROM 'cancelled'),
+    'projets',       (SELECT count(*) FROM majordhome.leads WHERE client_id = c.id AND is_deleted IS NOT TRUE),
+    'chantiers',     (SELECT count(*) FROM majordhome.chantiers WHERE client_id = c.id),
+    'devis',         (SELECT count(*) FROM majordhome.quotes WHERE client_id = c.id),
+    'factures',      (SELECT count(*) FROM majordhome.invoices WHERE client_id = c.id),
+    'certificats',   (SELECT count(*) FROM majordhome.certificats WHERE client_id = c.id),
+    'emails',        v_emails,
+    'sms',           (SELECT count(*) FROM majordhome.sms_logs WHERE client_id = c.id));
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION majordhome.client_merge_comptes(majordhome.clients) FROM PUBLIC, anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 7. Ce que la fusion refuse (V1) : codes, dans l'ordre où ils sont rendus
+-- ----------------------------------------------------------------------------
+--   survivant_archive      la fiche qui reste est archivée (ou déjà fusionnée ailleurs)
+--   deja_fusionnee         la fiche à absorber a déjà été fusionnée
+--   deux_contrats          un contrat de chaque côté (une fiche = un contrat, quel que soit son statut)
+--   pennylane_deux_clients deux clients Pennylane différents
+--   deux_comptes_portail   deux comptes du portail client
+--   rapport_sav_archive    un rapport d'intervention SAV archivé sous le projet de la fiche absorbée
+--                          (son chemin de fichier est dérivé du projet par l'edge sav-report-send)
+--   facture_emise          une facture émise par Majord'home : elle est figée (trigger invoices_guard_immutable)
+--   fk_inconnue            une table référence les fiches sans figurer dans client_merge_cibles()
+CREATE OR REPLACE FUNCTION majordhome.client_merge_refus(s majordhome.clients, a majordhome.clients)
+RETURNS text[]
+LANGUAGE plpgsql
+STABLE
+SET search_path TO 'majordhome', 'public', 'core', 'pg_temp'
+AS $function$
+DECLARE
+  v text[] := '{}'::text[];
+  v_ps bigint;
+  v_pa bigint;
+BEGIN
+  IF s.is_archived IS TRUE OR s.merged_into IS NOT NULL THEN
+    v := array_append(v, 'survivant_archive');
+  END IF;
+  IF a.merged_into IS NOT NULL THEN
+    v := array_append(v, 'deja_fusionnee');
+  END IF;
+  IF EXISTS (SELECT 1 FROM majordhome.contracts WHERE client_id = s.id)
+     AND EXISTS (SELECT 1 FROM majordhome.contracts WHERE client_id = a.id) THEN
+    v := array_append(v, 'deux_contrats');
+  END IF;
+  SELECT pennylane_id INTO v_ps FROM majordhome.pennylane_sync WHERE entity_type = 'client' AND local_id = s.id LIMIT 1;
+  SELECT pennylane_id INTO v_pa FROM majordhome.pennylane_sync WHERE entity_type = 'client' AND local_id = a.id LIMIT 1;
+  -- Deux liens vers deux clients Pennylane, ou deux comptes client (411) différents : ce sont deux clients.
+  IF (v_ps IS NOT NULL AND v_pa IS NOT NULL AND v_ps <> v_pa)
+     OR (btrim(COALESCE(s.pennylane_account_number, '')) <> '' AND btrim(COALESCE(a.pennylane_account_number, '')) <> ''
+         AND majordhome.client_merge_norm(s.pennylane_account_number) <> majordhome.client_merge_norm(a.pennylane_account_number)) THEN
+    v := array_append(v, 'pennylane_deux_clients');
+  END IF;
+  IF s.auth_user_id IS NOT NULL AND a.auth_user_id IS NOT NULL THEN
+    v := array_append(v, 'deux_comptes_portail');
+  END IF;
+  IF EXISTS (SELECT 1 FROM majordhome.interventions i
+              WHERE (i.client_id = a.id OR i.project_id = a.project_id) AND i.metadata ? 'rapport_sav') THEN
+    v := array_append(v, 'rapport_sav_archive');
+  END IF;
+  IF EXISTS (SELECT 1 FROM majordhome.invoices f WHERE f.client_id = a.id AND f.status IS DISTINCT FROM 'draft') THEN
+    v := array_append(v, 'facture_emise');
+  END IF;
+  IF array_length(majordhome.client_merge_fk_inconnues(), 1) IS NOT NULL THEN
+    v := array_append(v, 'fk_inconnue');
+  END IF;
+  RETURN v;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION majordhome.client_merge_refus(majordhome.clients, majordhome.clients) FROM PUBLIC, anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 8. Garde commune à l'aperçu et à la fusion : qui appelle, quelles fiches
+-- ----------------------------------------------------------------------------
+-- Rend les deux fiches. `p_verrou` : les verrouille, dans l'ordre de leur identifiant (deux fusions croisées ne
+-- s'attendent pas l'une l'autre). L'organisation est celle de la fiche qui reste, jamais une valeur reçue.
+-- N'est appelée que par les deux fonctions publiques (SECURITY DEFINER) : aucun droit pour un membre.
+CREATE OR REPLACE FUNCTION majordhome.client_merge_lire(p_survivor_id uuid, p_absorbed_id uuid, p_verrou boolean,
+                                                        OUT s majordhome.clients, OUT a majordhome.clients)
+RETURNS record
+LANGUAGE plpgsql
+SET search_path TO 'majordhome', 'public', 'core', 'pg_temp'
+AS $function$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_ok boolean;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = '42501';
+  END IF;
+  IF p_survivor_id IS NULL OR p_absorbed_id IS NULL OR p_survivor_id = p_absorbed_id THEN
+    RAISE EXCEPTION 'paire_invalide' USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO s FROM majordhome.clients c WHERE c.id = p_survivor_id;
+  SELECT * INTO a FROM majordhome.clients c WHERE c.id = p_absorbed_id;
+  IF s.id IS NULL OR a.id IS NULL THEN
+    RAISE EXCEPTION 'fiche_introuvable' USING ERRCODE = 'P0002';
+  END IF;
+  -- Garde POSITIVE : administrateur ACTIF de l'organisation de la fiche qui reste.
+  SELECT EXISTS (
+    SELECT 1 FROM core.organization_members m
+     WHERE m.org_id = s.org_id AND m.user_id = v_uid AND m.status = 'active' AND m.role = 'org_admin'
+  ) INTO v_ok;
+  IF v_ok IS NOT TRUE THEN
+    RAISE EXCEPTION 'org_admin_required' USING ERRCODE = '42501';
+  END IF;
+  IF (a.org_id = s.org_id) IS NOT TRUE THEN
+    RAISE EXCEPTION 'autre_organisation' USING ERRCODE = '42501';
+  END IF;
+  -- Verrous pris APRÈS le contrôle des droits (un compte sans droit ne verrouille rien), puis relecture : ce
+  -- sont les fiches lues sous verrou qui servent à la fusion.
+  IF p_verrou THEN
+    PERFORM 1 FROM majordhome.clients c WHERE c.id IN (p_survivor_id, p_absorbed_id) ORDER BY c.id FOR UPDATE;
+    SELECT * INTO s FROM majordhome.clients c WHERE c.id = p_survivor_id;
+    SELECT * INTO a FROM majordhome.clients c WHERE c.id = p_absorbed_id;
+    IF s.id IS NULL OR a.id IS NULL THEN
+      RAISE EXCEPTION 'fiche_introuvable' USING ERRCODE = 'P0002';
+    END IF;
+  END IF;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION majordhome.client_merge_lire(uuid, uuid, boolean) FROM PUBLIC, anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 9. Clés uniques : ce qui ne peut pas suivre reste sur la fiche absorbée
+-- ----------------------------------------------------------------------------
+-- Rend la condition à ajouter au déplacement d'une colonne pour qu'aucune ligne ne heurte une clé unique de la
+-- fiche qui reste (home_details : une ligne par projet ; project_access : une ligne par projet et par
+-- utilisateur). La ligne laissée n'est pas perdue : la fiche absorbée n'est jamais supprimée, et le retour de la
+-- fusion la compte dans `laissees`. Lu dans le catalogue : une clé unique ajoutée plus tard est couverte.
+-- `t` = la table déplacée, `$1` = la fiche (ou le projet) qui reste.
+CREATE OR REPLACE FUNCTION majordhome.client_merge_sauf(p_rel regclass, p_col text)
+RETURNS text
+LANGUAGE sql
+STABLE
+SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT COALESCE(string_agg(
+           format(' AND NOT EXISTS (SELECT 1 FROM %I.%I x WHERE x.%I = $1%s)', n.nspname, r.relname, p_col,
+                  COALESCE((SELECT string_agg(format(' AND x.%I IS NOT DISTINCT FROM t.%I', o.attname, o.attname), '' ORDER BY k.ord)
+                              FROM unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord)
+                              JOIN pg_attribute o ON o.attrelid = i.indrelid AND o.attnum = k.attnum
+                             WHERE o.attname <> p_col), '')),
+           '' ORDER BY i.indexrelid), '')
+    FROM pg_index i
+    JOIN pg_class r     ON r.oid = i.indrelid
+    JOIN pg_namespace n ON n.oid = r.relnamespace
+   WHERE i.indrelid = p_rel
+     AND i.indisunique
+     AND EXISTS (SELECT 1 FROM pg_attribute c
+                  WHERE c.attrelid = i.indrelid AND c.attnum = ANY (i.indkey::int2[]) AND c.attname = p_col)
+$function$;
+
+REVOKE ALL ON FUNCTION majordhome.client_merge_sauf(regclass, text) FROM PUBLIC, anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 10. Aperçu : ce que la fusion ferait (rien n'est écrit)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.client_merge_preview(p_survivor_id uuid, p_absorbed_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'majordhome', 'public', 'core', 'pg_temp'
+AS $function$
+DECLARE
+  g record;
+  s majordhome.clients;
+  a majordhome.clients;
+  v_cles constant text[] := ARRAY['id', 'client_number', 'display_name', 'first_name', 'last_name', 'company_name', 'email',
+                                  'phone', 'phone_secondary', 'address', 'postal_code', 'city', 'is_archived'];
+BEGIN
+  SELECT * INTO g FROM majordhome.client_merge_lire(p_survivor_id, p_absorbed_id, false);
+  s := g.s;
+  a := g.a;
+  RETURN jsonb_build_object(
+    'survivor',          (SELECT jsonb_object_agg(e.key, e.value) FROM jsonb_each(to_jsonb(s)) e WHERE e.key = ANY (v_cles)),
+    'absorbed',          (SELECT jsonb_object_agg(e.key, e.value) FROM jsonb_each(to_jsonb(a)) e WHERE e.key = ANY (v_cles)),
+    'comptes_survivant', majordhome.client_merge_comptes(s),
+    'comptes_absorbee',  majordhome.client_merge_comptes(a),
+    'calcul',            majordhome.client_merge_calcul(s, a),
+    'refus',             to_jsonb(majordhome.client_merge_refus(s, a)),
+    'pennylane',         jsonb_build_object(
+      'survivant', (SELECT pennylane_id FROM majordhome.pennylane_sync WHERE entity_type = 'client' AND local_id = s.id LIMIT 1),
+      'absorbee',  (SELECT pennylane_id FROM majordhome.pennylane_sync WHERE entity_type = 'client' AND local_id = a.id LIMIT 1)));
+END;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.client_merge_preview(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.client_merge_preview(uuid, uuid) TO authenticated;
+
+COMMENT ON FUNCTION public.client_merge_preview(uuid, uuid) IS
+  'Aperçu de la fusion de deux fiches client (administrateur de l''organisation) : fiches, ce qu''elles portent, sort de chaque champ, refus. Mêmes fonctions internes que client_merge : rien n''est recalculé à l''écran. N''écrit rien.';
+
+-- ----------------------------------------------------------------------------
+-- 11. Fusion
+-- ----------------------------------------------------------------------------
+-- Tout ou rien (une transaction). Ordre : garde et verrous → refus → calcul → déplacements → Pennylane →
+-- fiche absorbée (archivée, marquée, valeurs uniques libérées) → fiche qui reste → paire en attente → instantané.
+-- Le contrat est déplacé AVANT l'archivage de la fiche absorbée : archiver une fiche archive son contrat
+-- (trigger_cascade_client_archive).
+CREATE OR REPLACE FUNCTION public.client_merge(p_survivor_id uuid, p_absorbed_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'majordhome', 'public', 'core', 'pg_temp'
+AS $function$
+DECLARE
+  v_uid uuid := auth.uid();
+  g record;
+  s majordhome.clients;
+  a majordhome.clients;
+  n majordhome.clients;            -- la fiche qui reste, patch appliqué
+  v_refus text[];
+  v_patch jsonb;
+  c record;
+  v_rel regclass;
+  v_de uuid;
+  v_vers uuid;
+  v_sauf text;
+  v_n bigint;
+  v_ids jsonb;
+  v_reste bigint;
+  v_deplacees jsonb := '{}'::jsonb;   -- { "table.colonne": nombre }
+  v_ids_tout jsonb := '{}'::jsonb;    -- { "table.colonne": [identifiants] }
+  v_laissees jsonb := '{}'::jsonb;    -- { "table.colonne": nombre }
+  v_ps_id uuid; v_ps bigint;
+  v_pa_id uuid; v_pa bigint;
+  v_pennylane text := 'aucun';
+  v_paire uuid;
+  v_jour text := to_char(now() AT TIME ZONE 'Europe/Paris', 'DD/MM/YYYY');
+BEGIN
+  -- 1. Garde et verrous, puis refus (rejugés ici : l'aperçu a pu vieillir).
+  SELECT * INTO g FROM majordhome.client_merge_lire(p_survivor_id, p_absorbed_id, true);
+  s := g.s;
+  a := g.a;
+  v_refus := majordhome.client_merge_refus(s, a);
+  IF array_length(v_refus, 1) IS NOT NULL THEN
+    RAISE EXCEPTION '%', v_refus[1] USING ERRCODE = 'P0001';
+  END IF;
+
+  -- 2. Sort des champs : la même fonction que l'aperçu.
+  v_patch := majordhome.client_merge_calcul(s, a) -> 'patch';
+
+  -- 3. Déplacements. La fiche qui reste ne doit pas finir par pointer sur elle-même.
+  UPDATE majordhome.clients
+     SET owner_client_id = NULLIF(owner_client_id, a.id),
+         parrain_id      = NULLIF(parrain_id, a.id)
+   WHERE id = s.id AND (owner_client_id = a.id OR parrain_id = a.id);
+
+  FOR c IN SELECT t.tbl, t.col, t.cle FROM majordhome.client_merge_cibles() t WHERE t.mode = 'deplacer' LOOP
+    v_rel := to_regclass('majordhome.' || quote_ident(c.tbl));
+    CONTINUE WHEN v_rel IS NULL;     -- table absente de cette base
+    v_de   := CASE c.cle WHEN 'client' THEN a.id ELSE a.project_id END;
+    v_vers := CASE c.cle WHEN 'client' THEN s.id ELSE s.project_id END;
+    v_sauf := majordhome.client_merge_sauf(v_rel, c.col);
+    IF EXISTS (SELECT 1 FROM pg_attribute x WHERE x.attrelid = v_rel AND x.attname = 'id' AND NOT x.attisdropped) THEN
+      EXECUTE format('WITH u AS (UPDATE majordhome.%I t SET %I = $1 WHERE t.%I = $2%s RETURNING t.id::text AS id)
+                      SELECT count(*), COALESCE(jsonb_agg(u.id), ''[]''::jsonb) FROM u', c.tbl, c.col, c.col, v_sauf)
+         INTO v_n, v_ids USING v_vers, v_de;
+    ELSE
+      EXECUTE format('UPDATE majordhome.%I t SET %I = $1 WHERE t.%I = $2%s', c.tbl, c.col, c.col, v_sauf)
+        USING v_vers, v_de;
+      GET DIAGNOSTICS v_n = ROW_COUNT;
+      v_ids := to_jsonb(v_n);
+    END IF;
+    IF v_n > 0 THEN
+      v_deplacees := v_deplacees || jsonb_build_object(c.tbl || '.' || c.col, v_n);
+      v_ids_tout  := v_ids_tout  || jsonb_build_object(c.tbl || '.' || c.col, v_ids);
+    END IF;
+    IF v_sauf <> '' THEN
+      EXECUTE format('SELECT count(*) FROM majordhome.%I t WHERE t.%I = $1', c.tbl, c.col) INTO v_reste USING v_de;
+      IF v_reste > 0 THEN
+        v_laissees := v_laissees || jsonb_build_object(c.tbl || '.' || c.col, v_reste);
+      END IF;
+    END IF;
+  END LOOP;
+
+  -- Un contrat resté sur la fiche absorbée serait archivé avec elle : on refuse (contrat apparu sur la fiche qui
+  -- reste entre le contrôle des refus et le déplacement).
+  IF v_laissees ? 'contracts.client_id' THEN
+    RAISE EXCEPTION 'deux_contrats' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- 4. Pennylane (deux clients différents : déjà refusé).
+  SELECT id, pennylane_id INTO v_ps_id, v_ps FROM majordhome.pennylane_sync WHERE entity_type = 'client' AND local_id = s.id LIMIT 1;
+  SELECT id, pennylane_id INTO v_pa_id, v_pa FROM majordhome.pennylane_sync WHERE entity_type = 'client' AND local_id = a.id LIMIT 1;
+  -- Le compte client (411) n'est pas traité ici : il est hérité par le patch s'il manque à la fiche qui reste,
+  -- et deux comptes différents sont refusés. L'envoi en attente de la fiche absorbée est abandonné : l'écran
+  -- renvoie l'identité de la fiche qui reste après la fusion.
+  IF v_ps_id IS NOT NULL AND v_pa_id IS NOT NULL THEN
+    DELETE FROM majordhome.pennylane_sync WHERE id = v_pa_id;
+    v_pennylane := 'meme_client';
+  ELSIF v_pa_id IS NOT NULL THEN
+    UPDATE majordhome.pennylane_sync SET local_id = s.id, metadata = metadata - 'pending_push', updated_at = now() WHERE id = v_pa_id;
+    v_pennylane := 'repris';
+  ELSIF v_ps_id IS NOT NULL THEN
+    v_pennylane := 'garde';
+  END IF;
+
+  -- 5. Fiche absorbée : archivée, marquée, privée de son e-mail, de ses téléphones et de ses valeurs uniques
+  --    (elles sont dans l'instantané). AVANT la fiche qui reste : les valeurs uniques doivent être libres.
+  UPDATE majordhome.clients
+     SET is_archived = true,
+         archived_at = COALESCE(archived_at, now()),
+         merged_into = s.id,
+         merged_at = now(),
+         email = NULL,
+         phone = NULL,
+         phone_secondary = NULL,
+         auth_user_id = NULL,
+         parrainage_code = NULL,
+         pellets_total_token = NULL,
+         pennylane_account_number = NULL,
+         internal_notes = concat_ws(E'\n\n', NULLIF(btrim(COALESCE(internal_notes, '')), ''),
+                                    '[Fusionnée dans ' || s.client_number || ' le ' || v_jour || ']'),
+         updated_at = now()
+   WHERE id = a.id;
+
+  -- 6. Fiche qui reste : liste FERMÉE de colonnes (jamais un nom de colonne lu dans le patch) ; une clé absente
+  --    du patch garde la valeur lue sous verrou.
+  n := jsonb_populate_record(s, v_patch);
+  UPDATE majordhome.clients
+     SET last_name = n.last_name,
+         first_name = n.first_name,
+         company_name = n.company_name,
+         email = n.email,
+         phone = n.phone,
+         phone_secondary = n.phone_secondary,
+         address = n.address,
+         address_complement = n.address_complement,
+         postal_code = n.postal_code,
+         city = n.city,
+         housing_type = n.housing_type,
+         surface = n.surface,
+         floor_count = n.floor_count,
+         construction_year = n.construction_year,
+         access_instructions = n.access_instructions,
+         siren = n.siren,
+         external_ref = n.external_ref,
+         lead_source = n.lead_source,
+         tags = n.tags,
+         notes = n.notes,
+         internal_notes = n.internal_notes,
+         mail_optin = n.mail_optin,
+         sms_optin = n.sms_optin,
+         email_unsubscribed_at = n.email_unsubscribed_at,
+         email_unsubscribe_reason = n.email_unsubscribe_reason,
+         auth_user_id = n.auth_user_id,
+         parrainage_code = n.parrainage_code,
+         pellets_total_token = n.pellets_total_token,
+         pellets_total_token_used_at = n.pellets_total_token_used_at,
+         pellets_total_inscrit_at = n.pellets_total_inscrit_at,
+         pennylane_account_number = n.pennylane_account_number,
+         updated_at = now()
+   WHERE id = s.id;
+
+  -- 7. Paire en attente (rangée dans un sens ou dans l'autre) : décidée.
+  SELECT d.id INTO v_paire FROM majordhome.dedup_candidates d
+   WHERE (d.canonical_client_id = s.id AND d.duplicate_client_id = a.id)
+      OR (d.canonical_client_id = a.id AND d.duplicate_client_id = s.id)
+   ORDER BY d.created_at LIMIT 1;
+  UPDATE majordhome.dedup_candidates d
+     SET decision = 'merge', decided_at = now(), decided_by = v_uid, decision_reason = 'Fusion depuis la fiche client'
+   WHERE (d.canonical_client_id = s.id AND d.duplicate_client_id = a.id)
+      OR (d.canonical_client_id = a.id AND d.duplicate_client_id = s.id);
+
+  -- 8. Instantané : les deux fiches telles qu'elles étaient, ce qui a bougé, ce qui est resté.
+  INSERT INTO majordhome.dedup_merge_history (org_id, pair_id, canonical_client_id, duplicate_client_id, duplicate_project_id,
+                                              duplicate_snapshot, canonical_before, fk_migration, merge_strategy, merged_by)
+  VALUES (s.org_id, v_paire, s.id, a.id, a.project_id, to_jsonb(a), to_jsonb(s),
+          jsonb_build_object('deplacees', v_ids_tout, 'laissees', v_laissees, 'pennylane', v_pennylane, 'patch', v_patch),
+          'manuel', v_uid);
+
+  RETURN jsonb_build_object(
+    'survivor_id', s.id,
+    'absorbed_id', a.id,
+    'deplacees', v_deplacees,
+    'laissees', v_laissees,
+    'herites', COALESCE((SELECT jsonb_agg(k ORDER BY k) FROM jsonb_object_keys(v_patch) k WHERE k <> 'internal_notes'), '[]'::jsonb),
+    'pennylane', v_pennylane);
+END;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.client_merge(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.client_merge(uuid, uuid) TO authenticated;
+
+COMMENT ON FUNCTION public.client_merge(uuid, uuid) IS
+  'Fusionne la fiche p_absorbed_id dans p_survivor_id (administrateur actif de l''organisation des deux fiches). Seul écrivain de clients.merged_into et de dedup_merge_history. La fiche absorbée est archivée, jamais supprimée. Toute table qui référence une fiche ou un projet doit figurer dans majordhome.client_merge_cibles(), sinon la fusion est refusée (fk_inconnue).';
+
+-- ----------------------------------------------------------------------------
+-- 12. Retrait de la fonction de fusion de mai 2026
+-- ----------------------------------------------------------------------------
+-- Sans garde, elle SUPPRIMAIT la fiche absorbée. Aucun appelant (ni écran, ni edge, ni cron ; non exposée par
+-- PostgREST). Décision 7 du cadrage.
+DROP FUNCTION IF EXISTS majordhome.merge_dedup_pair(uuid);
+
+RESET lock_timeout;

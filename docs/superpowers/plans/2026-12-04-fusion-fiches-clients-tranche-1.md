@@ -191,6 +191,14 @@ Ce que le cadrage implique sans le dire, du plus probable au moins probable. Cha
 
 ---
 
+**Écarts au plan, tâche 2 faite (2026-12-04), à reprendre par les tâches suivantes :**
+- huitième refus `facture_emise` (entre `rapport_sav_archive` et `fk_inconnue`) ; `pennylane_deux_clients` couvre aussi deux comptes 411 différents ;
+- retour de `client_merge` = `{ survivor_id, absorbed_id, deplacees, laissees, herites, pennylane }` : `laissees` = `{ "table.colonne": n }` des lignes restées sur la fiche absorbée faute de place (clé unique) ; l'écran les dit par un avertissement après la fusion ;
+- `pennylane_account_number` est un champ du patch (hérité s'il manque) : `herites` peut le citer, libellé « Compte Pennylane » dans la note ;
+- ordre de la garde : fiche introuvable → administrateur de l'organisation de la fiche qui reste → autre organisation ;
+- trigger : une fiche fusionnée ne reçoit plus ni e-mail ni téléphone d'un membre (`fiche_fusionnee_garde`) ;
+- essai en production (tâche 3) : contrôler que CHAQUE table de `client_merge_cibles()` existe, fabriquer une ligne dans chacune des 16 tables absentes du harnais (dont `home_details` et `project_access` des deux côtés pour éprouver `laissees`), et vérifier qu'aucune règle de `dedup_merge_history` ne laisse écrire ou lire un membre.
+
 ### Tâche 3 : essai annulé en production
 
 Demande le oui d'Eric avant l'étape 2. Rien n'est conservé.
@@ -251,6 +259,7 @@ Demande le oui d'Eric avant l'étape 2. Rien n'est conservé.
       pennylane_deux_clients: 'Fusionnez d’abord les deux clients dans Pennylane.',
       deux_comptes_portail: 'Les deux fiches ont un accès au portail.',
       rapport_sav_archive: 'Un rapport d’intervention est archivé sur la fiche absorbée. Fusion impossible pour l’instant.',
+      facture_emise: 'La fiche absorbée porte une facture émise. Fusion impossible pour l’instant.',
       fk_inconnue: 'Fusion impossible : mise à jour nécessaire.',
     };
     for (const [code, phrase] of Object.entries(attendus)) assert.equal(messageRefus(code), phrase);

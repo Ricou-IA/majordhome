@@ -120,7 +120,9 @@ Le journal n'est jamais réécrit. Les écritures passées de l'absorbée resten
 
 **Pennylane, même client des deux côtés** (27 paires). Le lien de l'absorbée est retiré, celui du survivant reste. Sans risque.
 
-**Pennylane, un seul côté lié** (24 paires). Si c'est l'absorbée qui est liée, le lien et le compte 411 passent au survivant. Les champs dont le survivant vient d'hériter (un e-mail, par exemple) partent vers Pennylane par la voie normale, comme après un enregistrement de la fiche.
+**Compte client 411.** Il suit la règle des autres champs : le survivant garde le sien, hérite de celui de l'absorbée s'il n'en a pas (l'aperçu l'annonce). Deux comptes 411 différents sont deux clients Pennylane, même sans lien enregistré : refusé comme le cas « deux clients différents ». Mesuré le 2026-12-04 : aucune fiche active n'a de compte 411 sans lien Pennylane.
+
+**Pennylane, un seul côté lié** (24 paires). Si c'est l'absorbée qui est liée, le lien passe au survivant, et son compte 411 avec lui si le survivant n'en a pas. Les champs dont le survivant vient d'hériter (un e-mail, par exemple) partent vers Pennylane par la voie normale, comme après un enregistrement de la fiche.
 
 **Pennylane, deux clients différents** (17 paires, dont 4 au même nom). Majord'home ne sait pas fusionner deux clients dans Pennylane, et garder un seul lien couperait la fiche des devis et factures de l'autre. V1 : **refusé**, message « Fusionnez d'abord les deux clients dans Pennylane » ; après la fusion côté Pennylane, les deux fiches pointent vers le même client et le cas devient le précédent (c'est ce qui s'est passé en septembre pour le foyer traité à la main).
 
@@ -129,6 +131,14 @@ Le journal n'est jamais réécrit. Les écritures passées de l'absorbée resten
 **Appareils et `project_id`.** Appareils, interventions et leads de l'absorbée passent sur le projet du survivant. Le trigger des équipements contrôle l'organisation du modèle : même organisation, il passe. Deux fiches d'un même foyer peuvent décrire le **même poêle** deux fois : la fusion ne dédoublonne pas les appareils, l'aperçu le signale quand les deux fiches en ont (5 paires).
 
 **Rapport d'intervention SAV.** Son chemin est recalculé à partir du projet de la carte : une carte déplacée ne retrouverait plus son PDF. Aucun rapport n'est archivé à ce jour (0 en production). V1 : **refusé** tant qu'une carte de la fiche absorbée porte un rapport archivé.
+
+**Facture émise par Majord'home.** Une facture émise est figée en base : son client ne se change pas. V1 : **refusé** tant que la fiche absorbée en porte une (un brouillon, lui, suit). Aucune facture en production à ce jour.
+
+**Adresse et logement.** Ils se reprennent en bloc, et seulement quand rien ne contredit : code postal et ville égaux ou absents d'un côté, rue absente du survivant ou identique. Sinon rien n'est repris (ni rue, ni code postal, ni surface, ni consignes d'accès) et l'adresse de l'absorbée est écrite dans les notes internes. Constat de la relecture du 2026-12-04 : la première version accolait la rue d'une ville à la ville d'une autre.
+
+**Après la fusion.** La fiche absorbée ne retrouve ni e-mail ni téléphone par la main d'un membre (la base le refuse) : aucun rapprochement automatique ne retombe sur elle. En revanche rien n'empêche encore d'y rattacher une ligne après coup (un RDV créé au même instant, un contrat créé sur la fiche archivée) et une seconde fusion de la même paire est refusée : pas de rattrapage en V1. À mesurer de temps en temps : lignes portées par une fiche fusionnée.
+
+**Clés uniques du portail client** (`home_details`, `project_access`, vides à ce jour). Une ligne de l'absorbée qui heurterait une clé unique du survivant ne le suit pas : elle reste sur la fiche absorbée et la fusion le dit dans son retour (`laissees`) et dans l'instantané.
 
 **DPE.** Le DPE tient à l'**adresse** de la fiche. Il ne se transfère pas : le survivant garde le sien ; s'il n'en a pas, le bloc Logement le cherchera à son adresse à la prochaine ouverture. Les candidats écartés de l'absorbée ne sont pas repris.
 
@@ -152,9 +162,10 @@ Chaque refus est un code, traduit en une phrase, et **visible dans l'aperçu ava
 | la fiche qui reste est archivée | « Désarchivez cette fiche avant de fusionner. » |
 | l'une des deux est déjà fusionnée | « Cette fiche a déjà été fusionnée. » |
 | un contrat de chaque côté | « Les deux fiches ont un contrat. Gardez-en un seul avant de fusionner. » |
-| deux clients Pennylane différents | « Fusionnez d'abord les deux clients dans Pennylane. » |
+| deux clients Pennylane différents, ou deux comptes 411 différents | « Fusionnez d'abord les deux clients dans Pennylane. » |
 | un compte du portail de chaque côté | « Les deux fiches ont un accès au portail. » |
 | un rapport d'intervention archivé sur la fiche absorbée | « Un rapport d'intervention est archivé sur la fiche absorbée. Fusion impossible pour l'instant. » |
+| une facture émise par Majord'home sur la fiche absorbée | « La fiche absorbée porte une facture émise. Fusion impossible pour l'instant. » |
 | une table inconnue référence la fiche | « Fusion impossible : mise à jour nécessaire. » (alerte pour nous) |
 | pas administrateur | « Action réservée aux administrateurs. » |
 
