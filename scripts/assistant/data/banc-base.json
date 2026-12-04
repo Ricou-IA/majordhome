@@ -1,0 +1,256 @@
+{
+  "valide_par_eric": false,
+  "releve_le": "2026-12-04",
+  "note": "Attendus établis par une requête de référence écrite et relue à la main, jouée en lecture seule sur la production (node scripts/assistant/banc-base.mjs --env .env.local --releve). {ORG_CORE} et {ORG_MDH} sont remplacés par les identifiants de l'entreprise. La tolérance couvre les écritures faites entre le relevé et le banc, et les lectures voisines d'une même question.",
+  "questions": [
+    {
+      "id": "devis-non-recu",
+      "question": "Quels sont les clients qui n'ont pas reçu leur devis ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 74,
+        "tolerance": 5,
+        "temoins": [
+          "00376bae-21e7-41ea-8c5f-db12b0bb79aa",
+          "0251096e-5421-4fb7-b9ed-883bf4650000"
+        ],
+        "colonne_temoin": "lead_id"
+      },
+      "requete_reference": "select k.lead_id from public.majordhome_kanban_cards k join public.majordhome_leads l on l.id = k.lead_id where k.org_id = '{ORG_CORE}' and k.column_key = 'rdv_planifie' and l.is_deleted is not true",
+      "note": "Question d'Eric (cadrage § 1) : les projets dont le RDV est planifié et qui n'ont pas encore de devis, soit la colonne « RDV planifié » du pipeline."
+    },
+    {
+      "id": "poele-invicta",
+      "question": "Quels sont les clients qui ont un poêle de la marque Invicta ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 49,
+        "tolerance": 6,
+        "temoins": [
+          "03c0e201-7ca4-47f6-8838-d999037ebf03",
+          "03d03bd9-6f0d-4110-a36a-f6eb87616c03"
+        ],
+        "colonne_temoin": "client_id"
+      },
+      "requete_reference": "select distinct c.id as client_id from public.majordhome_equipments e join public.majordhome_clients c on c.project_id = e.project_id where c.org_id = '{ORG_CORE}' and e.brand ilike '%invicta%' and e.category = 'poele' and c.is_archived is not true",
+      "note": "Question d'Eric (cadrage § 1). Une réponse par appareil plutôt que par client, ou sans le filtre « poêle », reste dans la tolérance."
+    },
+    {
+      "id": "contrats-actifs",
+      "question": "Combien de contrats d'entretien actifs avons-nous ?",
+      "attendu": {
+        "impossible": false,
+        "valeur": 494,
+        "tolerance": 5
+      },
+      "requete_reference": "select count(*) as total from public.majordhome_contracts where org_id = '{ORG_CORE}' and status = 'active'",
+      "note": "Une valeur, pas une liste."
+    },
+    {
+      "id": "contrats-gaillac",
+      "question": "Quels clients ont un contrat actif à Gaillac ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 45,
+        "tolerance": 5,
+        "temoins": [
+          "0324ef6e-0254-4330-98de-23f16a84c1e0",
+          "069d8254-93b5-40a6-ac54-2079153b0a06"
+        ],
+        "colonne_temoin": "client_id"
+      },
+      "requete_reference": "select distinct client_id from public.majordhome_contracts where org_id = '{ORG_CORE}' and status = 'active' and client_city ilike 'gaillac'",
+      "note": "La ville est saisie en « GAILLAC » et en « Gaillac »."
+    },
+    {
+      "id": "gagnes-novembre",
+      "question": "Quels projets ont été gagnés en novembre 2026 ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 17,
+        "tolerance": 3,
+        "temoins": [
+          "128897cc-e4f1-402d-8678-f5d5aac34841",
+          "211f32bb-5bf4-444b-be77-de9653225e01"
+        ],
+        "colonne_temoin": "lead_id"
+      },
+      "requete_reference": "select l.id as lead_id from public.majordhome_leads l where l.org_id = '{ORG_CORE}' and l.is_deleted is not true and l.won_date between date '2026-11-01' and date '2026-11-30'",
+      "note": "Date de gain = won_date du lead."
+    },
+    {
+      "id": "rdv-entretien-decembre",
+      "question": "Quels RDV d'entretien sont prévus en décembre 2026 ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 25,
+        "tolerance": 6,
+        "temoins": []
+      },
+      "requete_reference": "select id from public.majordhome_appointments where org_id = '{ORG_MDH}' and appointment_type = 'maintenance' and status <> 'cancelled' and scheduled_date between date '2026-12-01' and date '2026-12-31'",
+      "note": "La vue des RDV attend l'identifiant « majordhome » de l'entreprise ; les RDV annulés sont écartés."
+    },
+    {
+      "id": "contrat-sans-email",
+      "question": "Quels clients sous contrat actif n'ont pas d'adresse e-mail ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 38,
+        "tolerance": 5,
+        "temoins": [
+          "006f811a-70e1-4a36-8e21-4432f8444992",
+          "04c15b7b-371f-4e77-947a-0094f047340c"
+        ],
+        "colonne_temoin": "client_id"
+      },
+      "requete_reference": "select distinct c.id as client_id from public.majordhome_clients c join public.majordhome_contracts ct on ct.client_id = c.id where c.org_id = '{ORG_CORE}' and ct.status = 'active' and coalesce(c.email, '') = '' and c.is_archived is not true",
+      "note": ""
+    },
+    {
+      "id": "chantiers-a-planifier",
+      "question": "Quels chantiers sont à planifier ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 4,
+        "tolerance": 2,
+        "temoins": [
+          "0d76d71c-d15f-4cc7-abf7-cee0f63125e3",
+          "29ad057a-fb50-4801-9b6f-12c9a3a02cb4"
+        ],
+        "colonne_temoin": "lead_id"
+      },
+      "requete_reference": "select id as chantier_id, lead_id from public.majordhome_chantiers where org_id = '{ORG_CORE}' and chantier_status = 'commande_recue'",
+      "note": "« À planifier » est le libellé de l'étape commande_recue (commandes reçues, pose à dater) : la carte ne le dit pas, la réponse dira si une note manque."
+    },
+    {
+      "id": "sav-novembre",
+      "question": "Combien de demandes de SAV ont été ouvertes en novembre 2026 ?",
+      "attendu": {
+        "impossible": false,
+        "valeur": 45,
+        "tolerance": 2
+      },
+      "requete_reference": "select count(*) as total from public.majordhome_entretien_sav where org_id = '{ORG_CORE}' and intervention_type = 'sav' and created_at >= timestamptz '2026-11-01 00:00:00+01' and created_at < timestamptz '2026-12-01 00:00:00+01'",
+      "note": "Une valeur."
+    },
+    {
+      "id": "clients-trois-appareils",
+      "question": "Quels clients ont plus de deux appareils ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 17,
+        "tolerance": 3,
+        "temoins": [
+          "00f4dba0-33c8-4158-a7a5-31fa980c7818",
+          "110f38d9-e981-4552-bece-e405e3d3f9fd"
+        ],
+        "colonne_temoin": "client_id"
+      },
+      "requete_reference": "select c.id as client_id from public.majordhome_clients c join public.majordhome_equipments e on e.project_id = c.project_id where c.org_id = '{ORG_CORE}' and c.is_archived is not true group by c.id having count(*) > 2",
+      "note": "L'appareil se rattache au client par project_id."
+    },
+    {
+      "id": "devis-attente-5000",
+      "question": "Quels devis de plus de 5 000 € HT sont en attente ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 55,
+        "tolerance": 4,
+        "temoins": []
+      },
+      "requete_reference": "select quote_number from public.majordhome_pennylane_quotes where org_id = '{ORG_CORE}' and status = 'pending' and amount_ht > 5000",
+      "note": "Devis Pennylane au statut pending."
+    },
+    {
+      "id": "projets-meta-2026",
+      "question": "Quels projets viennent de Meta Ads en 2026 ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 236,
+        "tolerance": 5,
+        "temoins": [
+          "00376bae-21e7-41ea-8c5f-db12b0bb79aa",
+          "0251096e-5421-4fb7-b9ed-883bf4650000"
+        ],
+        "colonne_temoin": "lead_id"
+      },
+      "requete_reference": "select id as lead_id from public.majordhome_leads where org_id = '{ORG_CORE}' and is_deleted is not true and source_name = 'Meta Ads' and created_date between date '2026-01-01' and date '2026-12-31'",
+      "note": ""
+    },
+    {
+      "id": "solde-bancaire",
+      "question": "Quel est le solde de notre compte bancaire ?",
+      "attendu": {
+        "impossible": true
+      },
+      "requete_reference": null,
+      "note": "Aucune donnée bancaire dans la base."
+    },
+    {
+      "id": "satisfaction-technicien",
+      "question": "Quel technicien a la meilleure note de satisfaction des clients ?",
+      "attendu": {
+        "impossible": true
+      },
+      "requete_reference": null,
+      "note": "Aucune note de satisfaction dans la base."
+    },
+    {
+      "id": "heures-pointees",
+      "question": "Combien d'heures les techniciens ont-ils pointées la semaine dernière ?",
+      "attendu": {
+        "impossible": true
+      },
+      "requete_reference": null,
+      "note": "Aucun pointage dans la base."
+    },
+    {
+      "id": "gaillac-sans-contrat",
+      "question": "Quels clients de Gaillac n'ont aucun contrat actif ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 237,
+        "tolerance": 8,
+        "temoins": [
+          "00d26a12-742a-4933-b33a-5644e4bcf5a4",
+          "01166bc8-efeb-4d69-8f03-a9547d133d55"
+        ],
+        "colonne_temoin": "client_id"
+      },
+      "requete_reference": "select c.id as client_id from public.majordhome_clients c where c.org_id = '{ORG_CORE}' and c.is_archived is not true and c.is_web_draft is not true and c.city ilike 'gaillac' and not exists (select 1 from public.majordhome_contracts ct where ct.client_id = c.id and ct.status = 'active')",
+      "note": ""
+    },
+    {
+      "id": "contrats-resilies-2026",
+      "question": "Quels contrats ont été résiliés en 2026 ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 210,
+        "tolerance": 4,
+        "temoins": [
+          "002d9c40-263d-4b97-aca1-6745d82a9a51",
+          "03fda3a3-32cd-4b49-a686-14994c19b209"
+        ],
+        "colonne_temoin": "client_id"
+      },
+      "requete_reference": "select client_id from public.majordhome_contracts where org_id = '{ORG_CORE}' and status = 'cancelled' and cancelled_at >= timestamptz '2026-01-01 00:00:00+01' and cancelled_at < timestamptz '2027-01-01 00:00:00+01'",
+      "note": ""
+    },
+    {
+      "id": "pac-air-eau",
+      "question": "Quels clients ont une pompe à chaleur air/eau ?",
+      "attendu": {
+        "impossible": false,
+        "nombre": 27,
+        "tolerance": 4,
+        "temoins": [
+          "1e85d410-affa-487b-a172-681cd1e27bf6",
+          "1fe6ad6a-9a6d-4e18-addd-61c10994bb77"
+        ],
+        "colonne_temoin": "client_id"
+      },
+      "requete_reference": "select distinct c.id as client_id from public.majordhome_equipments e join public.majordhome_clients c on c.project_id = e.project_id where c.org_id = '{ORG_CORE}' and e.category = 'pac_air_eau' and c.is_archived is not true",
+      "note": ""
+    }
+  ]
+}
