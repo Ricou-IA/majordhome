@@ -16,13 +16,15 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Save, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Save, Loader2, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCertificatMutations } from '@hooks/useCertificats';
 import { useTeamMembers } from '@hooks/useAppointments';
-import { entretienSavKeys } from '@hooks/cacheKeys';
+import { entretienSavKeys, certificatKeys } from '@hooks/cacheKeys';
+import { certificatsService } from '@services/certificats.service';
+import { realignerAttestationApresCorrection } from './attestationExport';
 import { savService } from '@services/sav.service';
 import { doitCreerSav, descriptionSavDepuisCertificat, blocagePhotoPlaque } from '@/lib/certificatAnomalies';
 import { reduireImage } from '@/lib/imageResize';
@@ -327,7 +329,7 @@ export function CertificatWizard({
   };
 
   const goToStep = (index) => {
-    if (index < currentStep) {
+    if (correction || index < currentStep) {
       setCurrentStep(index);
     }
   };
@@ -440,7 +442,11 @@ export function CertificatWizard({
       // n'existe pas en base ne doit pas passer la carte en « Réalisé » (doSave a
       // déjà affiché la cause du refus).
       let currentCertId = certId;
+      // Attestation produite à la facture, avant la correction : elle sera refaite ou retirée.
+      let ancienneAttestation = null;
       if (correction) {
+        const { data: chemin } = await certificatsService.findAttestationPath(intervention.id);
+        ancienneAttestation = chemin || null;
         // Correction d'un certificat signé : la ligne garde son statut « signé » et sa signature
         // (saveDraft ne touche pas aux colonnes de signature). Un refus arrête tout : l'ancien
         // PDF reste le document de référence.
@@ -539,6 +545,8 @@ export function CertificatWizard({
         return;
       }
 
+      if (correction && ancienneAttestation) await realignerAttestation(currentCertId, ancienneAttestation);
+
       toast.success(correction ? 'Certificat corrigé — PDF refait' : 'Certificat généré — entretien marqué réalisé');
       // Retour à la page précédente (modale entretien ou RDV du planning)
       navigate(-1);
@@ -553,7 +561,37 @@ export function CertificatWizard({
     }
   };
 
+  // L'attestation de ramonage ne contredit jamais le certificat corrigé (bilan devenu « anomalie »,
+  // conduit obstrué…) : refaite s'il y a encore droit, retirée sinon. Jamais bloquant.
+  const realignerAttestation = async (certId, ancienChemin) => {
+    try {
+      const r = await realignerAttestationApresCorrection({
+        orgId: organization?.id,
+        racineId: intervention.parent_id || intervention.id,
+        certificatId: certId,
+        ancienChemin,
+        client: { name: client?.display_name || client?.last_name || '', address: client?.address, postal_code: client?.postal_code, city: client?.city },
+        company: buildCompanyInfo(orgSettings),
+        categories: [...referentiel.categoriesByCode.values()],
+      });
+      if (r.refaite) toast.success('Attestation de ramonage refaite');
+      else toast.warning(`Attestation de ramonage retirée : ${r.motif}`, { duration: 12000 });
+      r.warnings.forEach((w) => toast.warning(w, { duration: 12000 }));
+    } catch (err) {
+      logger.error('[CertificatWizard] attestation après correction:', err);
+      toast.error(`Certificat corrigé, mais l'attestation n'a pas été mise à jour : ${err?.message || 'erreur inconnue'}`, { duration: 15000 });
+    }
+    queryClient.invalidateQueries({ queryKey: certificatKeys.all(organization?.id) });
+  };
+
   const handleGeneratePdf = () => finaliser();
+
+  // Correction : enregistrable depuis n'importe quelle étape (même garde que « Suivant » au Bilan).
+  const enregistrerCorrection = () => {
+    const raison = blocagePhotoPlaque(formData);
+    if (raison) { toast.error(raison); return; }
+    finaliser();
+  };
 
   // ── Rendu step courant ──
   const currentStepConfig = steps[currentStep];
@@ -568,12 +606,18 @@ export function CertificatWizard({
         steps={steps}
         currentIndex={currentStep}
         onStepClick={goToStep}
+        toutesAccessibles={correction}
       />
 
       {correction && !pdfUrl && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Correction d&apos;un certificat signé : rien n&apos;est enregistré avant « Enregistrer les corrections »,
-          à la dernière étape. La signature est gardée et le PDF refait.
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span>
+            Vous corrigez un certificat déjà signé. Allez directement à l&apos;étape à changer, puis
+            « Enregistrer les corrections ». La signature est gardée, le PDF refait.
+          </span>
+          <button type="button" onClick={() => navigate(-1)} className="font-medium text-amber-900 underline hover:no-underline">
+            Annuler la correction
+          </button>
         </div>
       )}
 
@@ -593,7 +637,7 @@ export function CertificatWizard({
             client={client}
             certificatId={certificatId}
             onSign={handleSign}
-            onGeneratePdf={handleGeneratePdf}
+            onGeneratePdf={correction ? enregistrerCorrection : handleGeneratePdf}
             isSigning={isSigning}
             isGeneratingPdf={isGeneratingPdf}
             pdfUrl={pdfUrl}
@@ -655,17 +699,31 @@ export function CertificatWizard({
             {correction && !isGeneratingPdf && <>Correction non enregistrée</>}
           </div>
 
-          {/* Suivant */}
+          {/* Suivant (+ enregistrer tout de suite en correction) */}
           {!isLastStep && (
+            <div className="flex items-center gap-2">
+            {correction && (
+              <Button
+                type="button"
+                onClick={enregistrerCorrection}
+                disabled={isGeneratingPdf}
+                className="min-h-[48px] text-base"
+              >
+                {isGeneratingPdf ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
+                Enregistrer les corrections
+              </Button>
+            )}
             <Button
               type="button"
               onClick={goNext}
+              variant={correction ? 'outline' : undefined}
               disabled={!formData.equipement_type && currentStep === 0}
-              className="min-h-[48px] text-base bg-[#1B4F72] hover:bg-[#154360] text-white"
+              className={correction ? 'min-h-[48px] text-base' : 'min-h-[48px] text-base bg-[#1B4F72] hover:bg-[#154360] text-white'}
             >
               Suivant
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
+            </div>
           )}
           {isLastStep && <div />}
         </div>

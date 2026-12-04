@@ -14,14 +14,15 @@ const COLORS = {
   upcoming: '#D1D5DB',
 };
 
-export function StepIndicator({ steps, currentIndex, onStepClick }) {
+/** `toutesAccessibles` : toutes les étapes s'ouvrent d'un clic (correction d'un certificat signé). */
+export function StepIndicator({ steps, currentIndex, onStepClick, toutesAccessibles = false }) {
   return (
     <div className="w-full overflow-x-auto pb-2">
       <div className="flex items-center justify-between min-w-max gap-1 px-1">
         {steps.map((step, index) => {
-          const isCompleted = index < currentIndex;
+          const isCompleted = index < currentIndex || (toutesAccessibles && index !== currentIndex);
           const isCurrent = index === currentIndex;
-          const isClickable = index < currentIndex;
+          const isClickable = toutesAccessibles ? index !== currentIndex : index < currentIndex;
 
           return (
             <div key={step.id} className="flex items-center flex-1 min-w-0">

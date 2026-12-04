@@ -69,6 +69,9 @@ test('plusieurs conduits : accord au pluriel', () => {
 test('garde-fou : pas d’attestation sur conduit obstrué, arrêt d’urgence, non signé, sans signataire', () => {
   assert.deepEqual(eligibiliteAttestation(cert({ donnees_ramonage: { conduits: [{ resultat: 'ramone' }, { resultat: 'obstrue' }] } }), bois, company), { eligible: false, motif: 'conduit_obstrue' });
   assert.deepEqual(eligibiliteAttestation(cert({ bilan_conformite: 'arret_urgence' }), bois, company), { eligible: false, motif: 'arret_urgence' });
+  // Installation non conforme : pas d'attestation qui déclare l'appareil « apte à un usage normal » (Eric 2026-12-04)
+  assert.deepEqual(eligibiliteAttestation(cert({ bilan_conformite: 'anomalie' }), bois, company), { eligible: false, motif: 'anomalie' });
+  assert.equal(MOTIFS.anomalie.silencieux, false);
   assert.deepEqual(eligibiliteAttestation(cert({ statut: 'brouillon' }), bois, company), { eligible: false, motif: 'certificat_non_signe' });
   assert.deepEqual(eligibiliteAttestation(cert(), bois, { ...company, signatoryName: '' }), { eligible: false, motif: 'signataire_manquant' });
   assert.deepEqual(eligibiliteAttestation(cert({ date_intervention: null }), bois, company), { eligible: false, motif: 'date_manquante' });

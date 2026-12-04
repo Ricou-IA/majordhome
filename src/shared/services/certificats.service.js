@@ -367,6 +367,26 @@ export const certificatsService = {
   },
 
   /**
+   * Date de facturation d'une carte (racine), `null` si elle n'est pas facturée.
+   * @param {string} interventionId
+   * @returns {Promise<{ data: string|null, error: object|null }>}
+   */
+  async getInvoicedAt(interventionId) {
+    try {
+      const { data, error } = await supabase
+        .from('majordhome_interventions')
+        .select('invoiced_at')
+        .eq('id', interventionId)
+        .maybeSingle();
+      if (error) return { data: null, error };
+      return { data: data?.invoiced_at || null, error: null };
+    } catch (err) {
+      logger.error('[certificats] getInvoicedAt error:', err);
+      return { data: null, error: err };
+    }
+  },
+
+  /**
    * Chemin de l'attestation d'une intervention si elle a été générée (null sinon).
    * @param {string} interventionId
    * @returns {Promise<{ data: string|null, error: object|null }>}

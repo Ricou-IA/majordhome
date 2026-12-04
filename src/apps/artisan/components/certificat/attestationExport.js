@@ -10,6 +10,7 @@ import { buildAttestationEntretien, attestationPathFor, MOTIFS } from '@/lib/att
 import { CONTROLES_SECURITE_ITEMS, getNettoyageItems, sectionsPourProfil } from './constants';
 import { generateAttestationPdfBlob } from './AttestationEntretienPDF';
 import { fetchAsDataUrl } from '@/lib/imageDataUrl';
+import { formatDateForInput } from '@/lib/utils';
 
 const SIGNATURE_BUCKET = 'product-documents';
 
@@ -34,6 +35,42 @@ export async function chargerVisuelsLettre(company) {
     visuels.warnings.push('Aucune signature dans Organisation → Identité : document édité sans signature.');
   }
   return visuels;
+}
+
+/**
+ * Correction d'un certificat signé dont l'attestation existait déjà (carte facturée) : la lettre
+ * est refaite depuis le certificat corrigé, à la date de la facture ; si le certificat n'y a plus
+ * droit (anomalie, conduit obstrué…), l'ancienne lettre est retirée. Jamais une lettre qui
+ * contredit le certificat.
+ * @param {object} p
+ * @param {string} p.orgId  org core
+ * @param {string} p.racineId  carte d'entretien (racine)
+ * @param {string} p.certificatId  certificat corrigé
+ * @param {string} p.ancienChemin  son attestation avant la correction
+ * @param {{ name: string, address?: string, postal_code?: string, city?: string }} p.client
+ * @param {object} p.company
+ * @param {Array<{ code: string, label: string, certificate_profile?: string }>} p.categories
+ * @returns {Promise<{ refaite: boolean, motif: string|null, warnings: string[] }>}
+ *   `motif` : pourquoi le certificat corrigé n'a plus d'attestation (lettre retirée)
+ */
+export async function realignerAttestationApresCorrection({ orgId, racineId, certificatId, ancienChemin, client, company, categories = [] }) {
+  const { data: invoicedAt, error } = await certificatsService.getInvoicedAt(racineId);
+  if (error) throw new Error(`date de facture illisible : ${error.message}`);
+  const r = await genererAttestationsIntervention({
+    orgId,
+    interventionId: racineId,
+    client,
+    company,
+    categories,
+    invoiceDate: formatDateForInput(invoicedAt ? new Date(invoicedAt) : new Date()),
+  });
+  const nouvelle = r.generated.find((g) => g.certificatId === certificatId);
+  if (!nouvelle || nouvelle.path !== ancienChemin) {
+    const { error: rmErr } = await certificatsService.removeFiles([ancienChemin]);
+    if (rmErr) throw new Error(`ancienne attestation non retirée : ${rmErr.message}`);
+  }
+  const motif = nouvelle ? null : (r.skipped.find((sk) => sk.certificatId === certificatId)?.message || 'plus d’attestation pour ce certificat');
+  return { refaite: !!nouvelle, motif, warnings: r.warnings };
 }
 
 /**

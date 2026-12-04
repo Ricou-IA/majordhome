@@ -126,6 +126,7 @@ export const MOTIFS = {
   attestation_dans_certificat: { silencieux: true, message: 'Le certificat « Conforme » vaut attestation de ramonage' },
   conduit_obstrue: { silencieux: false, message: 'Conduit noté obstrué : vacuité non attestable' },
   arret_urgence: { silencieux: false, message: 'Bilan « arrêt d’urgence » : appareil non apte à l’usage' },
+  anomalie: { silencieux: false, message: 'Bilan avec anomalie : pas d’attestation de bon fonctionnement' },
   certificat_non_signe: { silencieux: false, message: 'Certificat non signé' },
   signataire_manquant: { silencieux: false, message: 'Signataire non renseigné (Organisation → Identité)' },
   date_manquante: { silencieux: false, message: 'Date d’intervention absente du certificat' },
@@ -146,6 +147,9 @@ export function eligibiliteAttestation(certificat, sections, company) {
   if (certificat.mode === 'allege') return { eligible: false, motif: 'attestation_dans_certificat' };
   if (certificat.statut !== 'signe' && certificat.statut !== 'envoye') return { eligible: false, motif: 'certificat_non_signe' };
   if (certificat.bilan_conformite === 'arret_urgence') return { eligible: false, motif: 'arret_urgence' };
+  // La lettre déclare l'appareil apte à un usage normal en sécurité : jamais sur une installation
+  // non conforme (Eric 2026-12-04). Le certificat, lui, porte l'anomalie.
+  if (certificat.bilan_conformite !== 'conforme') return { eligible: false, motif: 'anomalie' };
   if (conduits.some((c) => c.resultat !== 'ramone')) return { eligible: false, motif: 'conduit_obstrue' };
   if (!company?.signatoryName?.trim()) return { eligible: false, motif: 'signataire_manquant' };
   if (!formatDateLettre(certificat.date_intervention)) return { eligible: false, motif: 'date_manquante' };
