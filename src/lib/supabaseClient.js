@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { logger } from '@lib/logger';
+import { creerVerrouSession } from '@lib/verrouSession';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -31,6 +32,13 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     // ⚠️ Ne pas re-changer cette clé sans raison : chaque changement déconnecte
     // tout le monde.
     storageKey: AUTH_STORAGE_KEY,
+    // Verrou entre onglets qui reprend la main au lieu d'abandonner quand un
+    // autre onglet le garde trop longtemps (incident du 2026-12-04, voir
+    // src/lib/verrouSession.js). 5 s : un rafraîchissement normal dure moins.
+    lock: creerVerrouSession({
+      delaiMaxMs: 5000,
+      avertir: (message) => logger.warn('[auth]', message),
+    }),
   },
   global: {
     headers: { 'x-app-name': 'majordhome-artisan' },
