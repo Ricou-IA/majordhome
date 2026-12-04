@@ -61,3 +61,14 @@ restent, eux, figés sur la prod du jour où la migration a été répétée (ch
 - Un snapshot pris **après** la mise en prod d'une migration exige que ses nouvelles fonctions soient
   listées dans `FUNCTIONS` (vécu : `user_can` absente ⇒ l'assertion `20261028_3` échouait sur un snapshot
   frais). Étendre la liste, ne pas contourner.
+
+## Piège vécu (2026-12-04) : la photo a fait redémarrer la production
+
+`snapshot.mjs` lisait chaque table en UN `json_agg`. Avec `majordhome.clients` passée à « toutes les colonnes »
+(20 258 fiches depuis l'import de Cimaj), l'appel a rendu 520 et PostgreSQL a redémarré dans la foulée : deux
+minutes d'API indisponible ou instable pour toutes les organisations. Depuis, les lignes sont lues **par pages de
+2 000** (`PAGE`) : ne pas revenir à un appel par table, et compter les lignes avant d'ajouter une table avec ses
+données. Après un échec de photo, vérifier `select pg_postmaster_start_time()` avant de relancer.
+
+Quand les assertions fabriquent leurs propres fiches, il n'est pas nécessaire de reprendre les données :
+`schema-generated.sql` neuf et `data.json` ancien se rejouent ensemble (la photo échoue après le schéma).

@@ -45,14 +45,8 @@ const TABLES = [
   { schema: 'majordhome', table: 'team_members', columns: null },
   { schema: 'majordhome', table: 'commercials', columns: null }, // 20261005_1 : commercial_set_for_user (liste « Commercial assigné »)
   // auth_user_id : cité par les policies portail client (client_portal_select_own_*) des tables contracts/equipments/interventions
-  { schema: 'majordhome', table: 'clients', columns: ['id', 'org_id', 'project_id', 'email', 'first_name', 'last_name', 'display_name', 'phone', 'phone_secondary', 'sms_optin', 'address', 'postal_code', 'city', 'lead_source', 'is_web_draft', 'auth_user_id', 'created_at', 'updated_at', 'client_number', 'pennylane_account_number', 'is_archived', 'address_complement', 'company_name', 'client_category', 'dpe_number',
-    // 20261121_13 (import de clients) : colonnes des vues majordhome_clients / _all (recréées avec external_ref en fin),
-    // colonnes écrites par clients_import_batch, auto-références (parrain_id, owner_client_id) lues par le retrait,
-    // geocode_attempts / address_precision écrites par le trigger BEFORE UPDATE (TRIGGER_TABLES)
-    'country', 'housing_type', 'surface', 'floor_count', 'construction_year', 'dpe_rating', 'access_instructions', 'tags',
-    'is_reliable', 'import_source', 'notes', 'internal_notes', 'created_by', 'archived_at', 'siren', 'latitude', 'longitude',
-    'geocoded_at', 'owner_client_id', 'parrain_id', 'mail_optin', 'email_unsubscribed_at', 'email_unsubscribe_reason',
-    'geocode_attempts', 'address_precision', 'external_ref'] },
+  // 20261204_3 (fusion de fiches) : toutes les colonnes — client_merge_calcul lit la fiche entière (%ROWTYPE)
+  { schema: 'majordhome', table: 'clients', columns: null },
   { schema: 'majordhome', table: 'client_dpe', columns: null, data: false }, // 20261121_13 : une fiche importée qui n'a qu'une ligne client_dpe reste retirable (sa ligne client_dpe part en cascade)
   // 20261116_5 : lue par le trigger tr_equipments_check_model_org à CHAQUE écriture d'un équipement (PL/pgSQL
   // planifie toute la condition, même sans modèle) — sans elle, aucun INSERT d'équipement ne se répète
@@ -74,6 +68,7 @@ const TABLES = [
   { schema: 'majordhome', table: 'audit_log', columns: null, data: false }, // 20261030_2 : écrite par le trigger d'audit des leads
   { schema: 'majordhome', table: 'client_creation_audit', columns: null, data: false }, // 20261021_1 : find_or_create_client trace ses décisions (dont « ambiguous »)
   { schema: 'majordhome', table: 'dedup_candidates', columns: null, data: false }, // 20261021_1 : find_or_create_client y signale un e-mail partagé
+  { schema: 'majordhome', table: 'dedup_merge_history', columns: null, data: false }, // 20261204_3 : instantané d'une fusion de fiches (écrit par client_merge)
   { schema: 'majordhome', table: 'lead_pennylane_quotes', columns: null, data: false }, // 20260930_16 : chantier_id + trigger chantier_ensure_for_quote
   { schema: 'majordhome', table: 'appointments', columns: null, data: false }, // toutes les colonnes : auto_rdv_poser en écrit une vingtaine
   { schema: 'majordhome', table: 'appointment_technicians', columns: null, data: false },
@@ -83,9 +78,9 @@ const TABLES = [
   { schema: 'majordhome', table: 'chantier_pv', columns: null, data: false }, // 20261117_3 : lue par majordhome_chantiers (pv_sent_at, pv_signed_at, pv_avec_reserves)
   { schema: 'majordhome', table: 'chantier_line_receptions', columns: null, data: false }, // 20260930_16 : chantier_id → majordhome.chantiers
   { schema: 'majordhome', table: 'lead_activities', columns: null, data: false }, // 20260930_17 : activités chantier_*
-  { schema: 'majordhome', table: 'sms_logs', columns: ['id', 'intervention_id', 'campaign_name', 'sent_at'], data: false },
+  { schema: 'majordhome', table: 'sms_logs', columns: null, data: false }, // 20261204_3 : client_id déplacé par la fusion de fiches
   { schema: 'majordhome', table: 'invoices', columns: null, data: false }, // lue par la vue majordhome_entretien_sav (20260923_3) ; toutes les colonnes : la vue majordhome_invoices (i.*) est photographiée depuis 20261010_1
-  { schema: 'majordhome', table: 'service_requests', columns: ['id', 'intervention_id'], data: false }, // 20261019_2 : garde du retrait d'une carte entretien sans contrat
+  { schema: 'majordhome', table: 'service_requests', columns: null, data: false }, // 20261019_2 : garde du retrait d'une carte entretien sans contrat ; 20261204_3 : project_id déplacé par la fusion de fiches
   { schema: 'majordhome', table: 'maintenance_visits', columns: null, data: false }, // 20260928_1 : garde-fou date de visite (triggers ci-dessous)
   // 20260930_12..15 (droits app-level phases 4-6) : défauts app + surcharges par org AVEC données
   // (la purge se vérifie sur les vraies lignes). `tasks` (policies role_can) a quitté la liste
@@ -338,6 +333,7 @@ const POLICY_TABLES = [
   // 20261116_5 : le journal d'audit n'est lisible que par les membres de l'org — une ligne dont l'org est
   // dérivée de la fiche client (equipments, contract_equipments) doit rester invisible d'une autre org
   'audit_log',
+  'dedup_merge_history', // 20261204_3 : la règle « tout membre écrit » est remplacée par une lecture d'administrateur
 ];
 
 function lireEnv(fichier) {
@@ -506,13 +502,21 @@ async function main() {
   fs.writeFileSync(path.join(SCRATCH, 'schema-generated.sql'), ddl.join('\n\n') + '\n');
 
   // 6. Données
+  const PAGE = 2000;
   const data = {};
   for (const t of TABLES) {
     if (t.data === false) { data[`${t.schema}.${t.table}`] = []; continue; }
     const cols = [...keptCols.get(`${t.schema}.${t.table}`)].map(qid).join(', ');
-    const rows = await one(`select json_agg(t) as x from (select ${cols} from ${rel(t)}) t`);
-    data[`${t.schema}.${t.table}`] = rows || [];
-    console.log(`${t.schema}.${t.table}: ${(rows || []).length} lignes`);
+    // Lecture par pages : une table de 20 000 fiches ne tient plus dans une seule réponse (520 vécu le 2026-12-04,
+    // après l'import de Cimaj). Tri sur la première colonne (la clé) pour des pages stables.
+    const rows = [];
+    for (let debut = 0; ; debut += PAGE) {
+      const page = (await one(`select json_agg(t) as x from (select ${cols} from ${rel(t)} order by 1 offset ${debut} limit ${PAGE}) t`)) || [];
+      rows.push(...page);
+      if (page.length < PAGE) break;
+    }
+    data[`${t.schema}.${t.table}`] = rows;
+    console.log(`${t.schema}.${t.table}: ${rows.length} lignes`);
   }
   fs.writeFileSync(path.join(SCRATCH, 'data.json'), JSON.stringify(data));
   console.log(`Écrit : ${path.join(SCRATCH, 'schema-generated.sql')}, data.json`);
