@@ -98,7 +98,7 @@ test('modulesVisibles : la tuile Fournisseurs & catalogue suit le droit articles
 
 test('modulesEffectifs : état de chaque module du catalogue, défauts appliqués', () => {
   assert.deepEqual(modulesEffectifs({ modules: { maintenance: true, crm: false } }), {
-    crm: false, entretiens: true, communication: false, telephonie: false, solaire: true, thermique: true, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, assistant: false, ia: false, ia_service: false,
+    crm: false, entretiens: true, communication: false, telephonie: false, solaire: true, thermique: true, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, assistant: false, ia: false, ia_service: false, exploration_base: false,
   });
 });
 
@@ -198,4 +198,10 @@ test('Fonctions IA : tuile « Utilisation de l’IA » dans le groupe ia_service
   assert.ok(!cles({}).includes('ia'), 'tuile cachée quand ia_service est fermé');
   assert.ok(cles({ modules: { ia_service: true } }).includes('ia'), 'tuile visible quand ia_service est ouvert');
   assert.ok(!modulesVisibles({ modules: { ia_service: true } }, { isOrgAdmin: false }).flatMap((m) => m.tiles).some((t) => t.key === 'ia'), 'réservée à l’admin');
+});
+
+test('exploration_base : fermé par défaut, sa route est celle de l’assistant', () => {
+  assert.equal(moduleActif({}, 'exploration_base'), false);
+  assert.equal(moduleActif({ modules: { exploration_base: true } }, 'exploration_base'), true);
+  assert.equal(moduleDeRoute('assistant'), 'exploration_base');
 });

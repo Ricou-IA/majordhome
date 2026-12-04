@@ -165,6 +165,9 @@ export const CATALOGUE = [
   // interrupteur de mise en service des fonctions IA, il porte la tuile « Utilisation de l'IA ».
   { key: 'ia', label: 'Version IA', description: "Palier de l'abonnement : beaucoup plus de crédits IA chaque mois.", parDefaut: false, accueil: null, sansReglage: true },
   { key: 'ia_service', label: 'Fonctions IA, mise en service', description: 'Rend visibles les nouvelles fonctions IA pendant leur mise en service.', parDefaut: false, accueil: null },
+  // Assistant, bêta « explorer la base » : page réservée à l'administrateur, rien à régler (`sansReglage`).
+  // L'edge et la lecture en base exigent en plus `ia_service`.
+  { key: 'exploration_base', label: 'Assistant, exploration de la base (bêta)', description: 'Questions en français sur les données de l’entreprise. Réservé à l’administrateur.', parDefaut: false, accueil: null, sansReglage: true },
 ];
 
 const PAR_CLE = new Map(CATALOGUE.map((m) => [m.key, m]));
@@ -253,6 +256,7 @@ const ROUTES_PAR_MODULE = {
   meta_ads: ['meta-ads'],
   maintenance: ['maintenance', 'settings/maintenance'],
   ia_service: ['settings/ia'],
+  exploration_base: ['assistant'],
 };
 const MODULE_PAR_ROUTE = new Map(
   Object.entries(ROUTES_PAR_MODULE).flatMap(([module, chemins]) => chemins.map((c) => [c, module])),

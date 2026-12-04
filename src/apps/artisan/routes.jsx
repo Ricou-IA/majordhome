@@ -59,6 +59,7 @@ const PipelineContrats = lazy(() => import('./pages/PipelineContrats'));
 // Explorateur de devis Pennylane
 const Devis = lazy(() => import('./pages/Devis'));
 const Bibliotheque = lazy(() => import('./pages/Bibliotheque'));
+const Assistant = lazy(() => import('./pages/Assistant'));
 
 // Webshop (commandes site web + tarifs produits)
 const Webshop = lazy(() => import('./pages/Webshop'));
@@ -247,6 +248,17 @@ export const artisanRoutes = [
       <SuspenseWrapper>
         <RouteGuard resource="documents">
           <Bibliotheque />
+        </RouteGuard>
+      </SuspenseWrapper>
+    ),
+  },
+  {
+    // Assistant, bêta « explorer la base » : module exploration_base, administrateur seul (garde dans la page)
+    path: 'assistant',
+    element: (
+      <SuspenseWrapper>
+        <RouteGuard resource="dashboard">
+          <Assistant />
         </RouteGuard>
       </SuspenseWrapper>
     ),
