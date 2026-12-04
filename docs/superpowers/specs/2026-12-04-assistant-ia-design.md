@@ -400,6 +400,11 @@ La bêta reste « Mayer, administrateur » tant que ces conditions ne sont pas r
 
 ## 11. Questions pour Eric
 
+> **Cadrage approuvé par Eric le 2026-12-04**, sans réponse particulière à ces questions : les propositions du
+> document valent donc pour la bêta. Question 1 : lecture (a). Question 2 : administrateur seul. Question 3 : non
+> tranchée, donc pas de lien sur un modèle d'appareil dans la bêta (§ 5.6). Question 4 : je propose la liste du banc.
+> Les questions 1 et 3 lui seront reposées à la recette.
+
 1. **Une question qui nomme un client part au modèle.** Trois lectures possibles : (a) on l'accepte pour
    l'assistant (c'est l'administrateur qui tape le nom, les lignes ne partent jamais) et la règle du socle devient
    « aucune fiche ni ligne de client ne part au modèle » ; (b) on garde la règle stricte, tenue par la seule consigne
