@@ -92,12 +92,16 @@ BEGIN
   VALUES (v_mayer, 990000001, 'D-TEST-1', 'pending', current_date, 200, 240, 880000001, 'Clim Hitachi', '2026-12-02T10:00:00Z'),
          (v_mayer, 990000002, 'D-TEST-2', 'accepted', current_date, 100, 120, 880000001, 'Natif lié', now()),
          (v_mayer, 990000003, 'D-TEST-3', 'pending', current_date, 100, 120, 880000001, 'Natif lié par sync', now()),
-         (v_mayer, 990000004, 'D-TEST-4', 'denied', current_date, 50, 60, 880000002, 'Pas encore relevé', now());
+         (v_mayer, 990000004, 'D-TEST-4', 'denied', current_date, 50, 60, 880000002, 'Pas encore relevé', now()),
+         (v_mayer, 990000006, 'D-TEST-6', 'pending', current_date, 70, 84, 880000002, 'Lien sync orphelin', now());
+  -- devis Majord'home supprimé après envoi : sa ligne pennylane_sync reste (pas de clé étrangère)
+  INSERT INTO majordhome.pennylane_sync (org_id, entity_type, local_id, pennylane_id, sync_status)
+  VALUES (v_mayer, 'quote', gen_random_uuid(), 990000006, 'synced');
   INSERT INTO majordhome.pennylane_sync (org_id, entity_type, local_id, pennylane_id, sync_status)
   VALUES (v_mayer, 'client', v_client, 880000001, 'synced');
 
-  INSERT INTO majordhome.quotes (org_id, quote_number, status, subject, total_ht, total_ttc, pennylane_quote_id)
-  VALUES (v_mayer, 'TEST-N1', 'envoye', 'Natif envoyé', 100, 120, '990000002') RETURNING id INTO v_natif_lie;
+  INSERT INTO majordhome.quotes (org_id, quote_number, status, subject, total_ht, total_ttc, pennylane_quote_id, sent_at)
+  VALUES (v_mayer, 'TEST-N1', 'envoye', 'Natif envoyé', 100, 120, '990000002', '2026-12-04T23:30:00Z') RETURNING id INTO v_natif_lie;
   INSERT INTO majordhome.quotes (org_id, quote_number, status, subject, total_ht, total_ttc)
   VALUES (v_mayer, 'TEST-N2', 'envoye', 'Natif lié seulement par sync', 100, 120) RETURNING id INTO v_natif_sync;
   INSERT INTO majordhome.pennylane_sync (org_id, entity_type, local_id, pennylane_id, sync_status)
@@ -183,6 +187,22 @@ BEGIN
   END IF;
   UPDATE majordhome.pennylane_quotes SET lines_synced_at = now() WHERE org_id = v_mayer AND pennylane_quote_id = 990000001;
 
+  -- lien pennylane_sync orphelin : le devis Pennylane reste visible et relevable
+  IF NOT EXISTS (SELECT 1 FROM public.majordhome_quotes_all WHERE origine = 'pennylane' AND pennylane_quote_id = 990000006) THEN
+    RAISE EXCEPTION 'lien pennylane_sync orphelin : le devis Pennylane disparaît de la vue';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.pennylane_quotes_lines_due(v_mayer, 100) d WHERE d.pennylane_quote_id = 990000006) THEN
+    RAISE EXCEPTION 'lien pennylane_sync orphelin : le devis n''est plus relevé';
+  END IF;
+  -- date d'un devis natif = jour de Paris (23 h 30 UTC le 4 décembre = 5 décembre à Paris)
+  IF (SELECT quote_date FROM public.majordhome_quotes_all WHERE quote_id = v_natif_lie) <> date '2026-12-05' THEN
+    RAISE EXCEPTION 'date d''un devis natif : pas le jour de Paris';
+  END IF;
+  -- anti-doublon inlinable (perf des vues) : pas de SET dans la fonction
+  IF (SELECT proconfig FROM pg_proc WHERE oid = 'majordhome.devis_natif_lie(uuid,bigint)'::regprocedure) IS NOT NULL THEN
+    RAISE EXCEPTION 'devis_natif_lie porte un SET : PostgreSQL ne peut plus l''insérer dans les vues';
+  END IF;
+
   -- ── (e) Statut commun ──────────────────────────────────────────────────────────────────────────────────
   IF (SELECT statut FROM public.majordhome_quotes_all WHERE quote_id = v_natif_lie) <> 'valide' THEN
     RAISE EXCEPTION 'statut : natif « envoyé » accepté dans Pennylane ≠ valide';
@@ -236,11 +256,17 @@ BEGIN
   IF v_n <> 2 THEN RAISE EXCEPTION 'admin Mayer : % lignes Pennylane visibles, 2 attendues', v_n; END IF;
   SELECT count(*) INTO v_n FROM public.majordhome_quotes_all WHERE quote_id = v_natif_cimaj;
   IF v_n <> 0 THEN RAISE EXCEPTION 'admin Mayer voit un devis de Cimaj'; END IF;
+  SELECT count(*) INTO v_n FROM public.majordhome_quotes_all
+  WHERE origine = 'pennylane' AND pennylane_quote_id IN (990000002, 990000003);
+  IF v_n <> 0 THEN RAISE EXCEPTION 'admin Mayer : anti-doublon en défaut sous authenticated (%)', v_n; END IF;
 
   PERFORM set_config('request.jwt.claim.sub', v_tech::text, true);
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_tech, 'role', 'authenticated')::text, true);
   SELECT count(*) INTO v_n FROM public.majordhome_quote_lines_all WHERE origine = 'pennylane';
   IF v_n <> 0 THEN RAISE EXCEPTION 'technicien Mayer : % lignes Pennylane visibles, 0 attendue', v_n; END IF;
+  SELECT count(*) INTO v_n FROM public.majordhome_quotes_all
+  WHERE origine = 'pennylane' AND pennylane_quote_id IN (990000002, 990000003);
+  IF v_n <> 0 THEN RAISE EXCEPTION 'technicien Mayer : anti-doublon en défaut sous authenticated (%)', v_n; END IF;
 
   PERFORM set_config('request.jwt.claim.sub', v_cimaj_user::text, true);
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_cimaj_user, 'role', 'authenticated')::text, true);

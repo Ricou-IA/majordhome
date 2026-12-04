@@ -16,7 +16,7 @@ import {
 type LigneMiroir = ReturnType<typeof lignesDuDevis>[number];
 
 export const DEVIS_PAR_PASSAGE = 30;
-export const BUDGET_MS = 45_000; // aucun nouveau devis entamé au-delà (le cron attend 120 s, l'edge en a 150)
+export const BUDGET_MS = 45_000; // par organisation ; borné aussi par l'échéance de l'appel entier (index.ts)
 const EN_PARALLELE = 2;          // avec le 429 géré par callPennylane : sous 25 requêtes / 5 s
 const LOT_ECRITURE = 10;
 const PAGES_MAX = 20;            // 2 000 lignes : au-delà, on refuse plutôt que d'écrire un devis partiel
@@ -42,7 +42,6 @@ export interface ResultatLignes {
   unites: string[];
   remises: { relative: number; absolute: number };
   ecarts_total: { id: number; ecart: number }[];
-  devis_sans_ligne: number;
   plus_de_100_lignes: number;
   duree_ms: number;
   budget_atteint: boolean;
@@ -63,7 +62,10 @@ async function lireToutesLesPages(appel: AppelPennylane, chemin: string): Promis
     const items = (data as { items?: unknown }).items;
     if (!Array.isArray(items)) throw new EchecLecture("forme_inattendue");
     tout.push(...items);
-    curseur = pagesSuivantes(data as { has_more?: boolean; next_cursor?: string | null });
+    const suite = data as { has_more?: boolean; next_cursor?: string | null };
+    curseur = pagesSuivantes(suite);
+    // Pennylane annonce une suite sans curseur : on ne sait pas la lire, on n'écrit pas un devis tronqué.
+    if (!curseur && suite.has_more === true) throw new EchecLecture("pagination");
     if (!curseur) return tout;
   }
   throw new EchecLecture("pagination");
@@ -71,6 +73,9 @@ async function lireToutesLesPages(appel: AppelPennylane, chemin: string): Promis
 
 async function lireDevis(appel: AppelPennylane, d: DevisDu): Promise<{ releve: Releve; bruts: number }> {
   const brutes = await lireToutesLesPages(appel, `/quotes/${d.pennylane_quote_id}/invoice_lines?limit=100&sort=rank`) as Record<string, unknown>[];
+  // Un devis Pennylane a toujours au moins une ligne : une liste vide est une lecture ratée, jamais
+  // « devis sans ligne » (sinon les lignes connues seraient effacées et le devis dit relevé).
+  if (brutes.length === 0) throw new EchecLecture("sans_ligne");
   const sections = besoinDesSections(brutes)
     ? await lireToutesLesPages(appel, `/quotes/${d.pennylane_quote_id}/invoice_line_sections?limit=100`) as Record<string, unknown>[]
     : [];
@@ -85,11 +90,13 @@ export async function releverLignes(
   orgId: string,
   mode: "mesure" | "ecrire",
   appel: AppelPennylane,
+  echeance: number = Number.POSITIVE_INFINITY, // heure limite de l'appel de l'edge entier (toutes organisations)
 ): Promise<ResultatLignes> {
   const debut = Date.now();
+  const fin = Math.min(debut + BUDGET_MS, echeance);
   const r: ResultatLignes = {
     mode, devis_lus: 0, devis_ecrits: 0, echecs: [], lignes: 0, sections: 0, codes_tva_inconnus: [], unites: [],
-    remises: { relative: 0, absolute: 0 }, ecarts_total: [], devis_sans_ligne: 0, plus_de_100_lignes: 0,
+    remises: { relative: 0, absolute: 0 }, ecarts_total: [], plus_de_100_lignes: 0,
     duree_ms: 0, budget_atteint: false,
   };
 
@@ -106,13 +113,12 @@ export async function releverLignes(
 
   const travailleur = async () => {
     while (file.length > 0) {
-      if (Date.now() - debut > BUDGET_MS) { r.budget_atteint = true; return; }
+      if (Date.now() >= fin) { r.budget_atteint = true; return; }
       const d = file.shift()!;
       try {
         const { releve, bruts } = await lireDevis(appel, d);
         r.devis_lus++;
         if (bruts > 100) r.plus_de_100_lignes++;
-        if (bruts === 0) r.devis_sans_ligne++;
         for (const l of releve.lignes) {
           if (l.line_type === "section_title") { r.sections++; continue; }
           r.lignes++;
@@ -150,9 +156,10 @@ export async function releverLignes(
         const seul = await supabase.rpc("pennylane_quote_lines_replace", { p_org_id: orgId, p_rows: [devis] });
         if (!seul.error) { r.devis_ecrits += Number(seul.data ?? 0); continue; }
         r.echecs.push({ id: devis.pennylane_quote_id, code: "ecriture_refusee" });
-        await supabase.rpc("pennylane_quote_lines_mark_error", {
+        const { error: errNote } = await supabase.rpc("pennylane_quote_lines_mark_error", {
           p_org_id: orgId, p_pennylane_quote_id: devis.pennylane_quote_id, p_code: "ecriture_refusee",
         });
+        if (errNote) console.warn("[pennylane-quotes-sweep] mark_error", sanitizeError(errNote, "mark_error"));
       }
     }
   }

@@ -86,17 +86,21 @@ COMMENT ON TABLE majordhome.pennylane_quote_lines IS
 -- ── 3. Règles partagées par la vue et le relevé ──────────────────────────────────────────────────────────────
 -- Un devis Pennylane est « lié » à un devis Majord'home quand l'un des deux liens écrits par pushQuote le désigne :
 -- quotes.pennylane_quote_id OU pennylane_sync (type quote). Un lien présent d'un seul côté suffit (échec partiel).
+-- Le lien pennylane_sync ne compte que si le devis Majord'home existe encore : supprimer un devis envoyé laisse sa
+-- ligne pennylane_sync (pas de clé étrangère), et le devis Pennylane disparaîtrait sinon des vues et du relevé.
+-- Volontairement SANS clause SET (noms entièrement qualifiés, SECURITY INVOKER) : PostgreSQL peut ainsi l'insérer
+-- dans les vues et en faire une anti-jointure, au lieu d'un appel par ligne.
 CREATE OR REPLACE FUNCTION majordhome.devis_natif_lie(p_org_id uuid, p_pennylane_quote_id bigint)
 RETURNS boolean
 LANGUAGE sql
 STABLE
-SET search_path = ''
 AS $$
   SELECT EXISTS (
            SELECT 1 FROM majordhome.quotes q
            WHERE q.org_id = p_org_id AND q.pennylane_quote_id = p_pennylane_quote_id::text)
       OR EXISTS (
            SELECT 1 FROM majordhome.pennylane_sync s
+           JOIN majordhome.quotes q ON q.id = s.local_id AND q.org_id = s.org_id
            WHERE s.org_id = p_org_id AND s.entity_type = 'quote' AND s.pennylane_id = p_pennylane_quote_id);
 $$;
 
@@ -238,7 +242,7 @@ AS $$
     AND (
       q.lines_synced_at IS NULL
       OR q.lines_pl_updated_at IS DISTINCT FROM q.pl_updated_at
-      OR (q.status IN ('pending', 'expired') AND q.lines_synced_at < now() - interval '7 days')
+      OR (majordhome.quote_status_bucket(q.status) = 'pending' AND q.lines_synced_at < now() - interval '7 days')
     )
   ORDER BY
     (q.lines_synced_at IS NOT NULL AND q.lines_pl_updated_at IS NOT DISTINCT FROM q.pl_updated_at),  -- filet en dernier
@@ -273,7 +277,7 @@ SELECT
   n.pl_id                                                AS pennylane_quote_id,
   n.quote_number,
   n.subject,
-  coalesce(n.sent_at, n.created_at)::date                AS quote_date,
+  (coalesce(n.sent_at, n.created_at) AT TIME ZONE 'Europe/Paris')::date AS quote_date,
   n.validity_date,
   n.total_ht,
   n.total_ttc,
@@ -324,7 +328,7 @@ LEFT JOIN LATERAL (
   SELECT min(s.local_id::text)::uuid AS client_id
   FROM majordhome.pennylane_sync s
   WHERE s.org_id = p.org_id AND s.entity_type = 'client' AND s.pennylane_id = p.customer_id
-  HAVING count(*) = 1
+  HAVING count(DISTINCT s.local_id) = 1
 ) payeur ON true
 WHERE NOT majordhome.devis_natif_lie(p.org_id, p.pennylane_quote_id);
 

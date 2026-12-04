@@ -127,6 +127,7 @@ async function sweepOrg(
   apiToken: string,
   applyDeadlines: boolean,
   modeLignes: "off" | "mesure" | "ecrire" = "off",
+  echeanceLignes: number = Number.POSITIVE_INFINITY,
 ) {
   const sweepStarted = new Date().toISOString();
   const filter = encodeURIComponent(
@@ -358,7 +359,12 @@ async function sweepOrg(
   let lignes: unknown = undefined;
   if (modeLignes !== "off") {
     try {
-      lignes = await releverLignes(supabase, orgId, modeLignes, (path) => callPennylane(path, apiToken));
+      lignes = await releverLignes(
+        supabase, orgId, modeLignes,
+        // délai par appel : un appel Pennylane bloqué ne doit pas tenir l'edge jusqu'à sa coupure
+        (path) => callPennylane(path, apiToken, { signal: AbortSignal.timeout(15_000) }),
+        echeanceLignes,
+      );
     } catch (e) {
       lignes = { erreur: sanitizeError(e, "lines failed") };
     }
@@ -426,6 +432,9 @@ Deno.serve(async (req) => {
   // (absent : aucun appel), mesure (lit 30 devis, n'écrit rien, rend des chiffres), ecrire. Préfixe MDH_ : les
   // secrets d'edge sont au niveau du projet, partagé avec d'autres applications.
   const modeLignes = MODE_LIGNES(Deno.env.get("MDH_PL_QUOTE_LINES"));
+  // Échéance du relevé pour l'appel ENTIER (toutes organisations) : aucun devis entamé après 75 s, le cron
+  // n'attend que 120 s et l'edge est coupée à 150 s.
+  const echeanceLignes = Date.now() + 75_000;
 
   const supabase = getAdminClient();
 
@@ -444,7 +453,7 @@ Deno.serve(async (req) => {
     const results: Record<string, unknown>[] = [];
     for (const org of plOrgs) {
       try {
-        results.push({ org_id: org.id, ...(await sweepOrg(supabase, org.id, apiToken, applyDeadlines, modeLignes)) });
+        results.push({ org_id: org.id, ...(await sweepOrg(supabase, org.id, apiToken, applyDeadlines, modeLignes, echeanceLignes)) });
       } catch (e) {
         results.push({ org_id: org.id, error: sanitizeError(e, "sweep failed") });
       }
