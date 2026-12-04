@@ -6,14 +6,14 @@
  * ============================================================================
  */
 
-import { ListeChoix } from '@/components/ui/liste-choix';
 import { useState } from 'react';
 import { useAuth } from '@contexts/AuthContext';
 import { useDevisDetail, useDevisLines, useDevisMutations } from '@hooks/useDevis';
-import { computeQuoteTotals, devisService, hasUnpricedLines, UNPRICED_LINES_MESSAGE } from '@services/devis.service';
+import { computeQuoteTotals, hasUnpricedLines, UNPRICED_LINES_MESSAGE } from '@services/devis.service';
 import DevisStatusBadge from './DevisStatusBadge';
 import DevisTvaSummary from './DevisTvaSummary';
 import CreateDevisModal from './CreateDevisModal';
+import EnregistrerDevisType from './EnregistrerDevisType';
 import CompleterClientPennylaneModal from './CompleterClientPennylaneModal';
 import { champsClientManquantsPourPennylane } from '@/lib/pennylaneCustomerRequirements.js';
 import { formatEuro, formatDateFR } from '@/lib/utils';
@@ -51,10 +51,6 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
   const [confirmPdfAChiffrer, setConfirmPdfAChiffrer] = useState(false); // PDF client avec une ligne à 0 €
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showTemplateForm, setShowTemplateForm] = useState(false);
-  const [templateName, setTemplateName] = useState('');
-  const [templateDesc, setTemplateDesc] = useState('');
-  const [templateFamily, setTemplateFamily] = useState('');
-  const [savingTemplate, setSavingTemplate] = useState(false);
   const [edition, setEdition] = useState(false); // fenêtre de devis en mode édition, ouverte par « Modifier »
   const [completion, setCompletion] = useState(null); // { client, champs } : fiche client à compléter avant l'envoi Pennylane
   const [rafraichissement, setRafraichissement] = useState(false); // « Rafraîchir les prix » en cours
@@ -257,55 +253,6 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
     }
   };
 
-  const handleSaveAsTemplate = async () => {
-    if (!templateName.trim()) return toast.error('Donnez un nom au devis type');
-    try {
-      setSavingTemplate(true);
-      // Préparer les lignes sans IDs spécifiques
-      const templateLines = lines.map((l) => ({
-        line_type: l.line_type,
-        // l'article Majord'home et la marque suivent le devis type (sans eux, un devis né du modèle n'est plus relié)
-        catalog_item_id: l.catalog_item_id || null,
-        brand: l.brand || null,
-        supplier_product_id: l.supplier_product_id || null,
-        supplier_id: l.supplier_id || null,
-        supplier_name: l.supplier_name || null,
-        designation: l.designation,
-        description: l.description || '',
-        show_specs: l.show_specs === true,
-        hide_prices: l.hide_prices === true,
-        reference: l.reference || '',
-        quantity: l.quantity,
-        unit: l.unit || 'pièce',
-        purchase_price_ht: l.purchase_price_ht,
-        unit_price_ht: l.unit_price_ht,
-        tva_rate: l.tva_rate,
-      }));
-
-      const { error } = await devisService.createTemplate({
-        orgId,
-        userId: user?.id,
-        name: templateName.trim(),
-        description: templateDesc.trim() || null,
-        family: templateFamily || null,
-        lines: templateLines,
-        globalDiscountPercent: quote.global_discount_percent,
-      });
-
-      if (error) throw error;
-      toast.success('Devis type enregistré');
-      setShowTemplateForm(false);
-      setTemplateName('');
-      setTemplateDesc('');
-      setTemplateFamily('');
-    } catch (err) {
-      logger.error('[DevisModal] saveTemplate:', err);
-      toast.error(err?.message || 'Erreur lors de l\'enregistrement');
-    } finally {
-      setSavingTemplate(false);
-    }
-  };
-
   const handleDownloadPdf = async () => {
     if (!quote.quote_pdf_path) return;
     try {
@@ -450,42 +397,12 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
           )}
         </div>
 
-        {/* Template save form */}
+        {/* Enregistrer en devis type (formulaire partagé avec la fenêtre « Nouveau devis ») */}
         {showTemplateForm && (
-          <div className="px-6 py-3 border-t bg-amber-50 space-y-2">
-            <p className="text-sm font-medium text-secondary-700">Enregistrer en devis type</p>
-            <input
-              type="text"
-              value={templateName}
-              onChange={(e) => setTemplateName(e.target.value)}
-              placeholder="Nom du devis type *"
-              className="w-full px-3 py-2 border border-secondary-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              autoFocus
-            />
-            <ListeChoix
-              libelle="Famille de produit"
-              value={templateFamily}
-              onChange={setTemplateFamily}
-              options={[
-                { value: '', label: '— Famille de produit —' },
-                ...famillesActives(devisConfig).map((f) => f.label).map((f) => ({ value: f, label: f })),
-              ]}
-            />
-            <input
-              type="text"
-              value={templateDesc}
-              onChange={(e) => setTemplateDesc(e.target.value)}
-              placeholder="Description (optionnel)"
-              className="w-full px-3 py-2 border border-secondary-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            />
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setShowTemplateForm(false)} className="btn-secondary btn-sm">Annuler</button>
-              <button onClick={handleSaveAsTemplate} disabled={savingTemplate} className="btn-primary btn-sm">
-                {savingTemplate ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <BookmarkPlus className="w-4 h-4 mr-1" />}
-                Enregistrer
-              </button>
-            </div>
-          </div>
+          <EnregistrerDevisType
+            orgId={orgId} userId={user?.id} lines={lines} globalDiscountPercent={quote.global_discount_percent}
+            familles={famillesActives(devisConfig).map((f) => f.label)} onFermer={() => setShowTemplateForm(false)}
+          />
         )}
 
         {/* Motif d'un envoi Pennylane impossible, en clair (pas seulement dans l'infobulle du bouton grisé) */}

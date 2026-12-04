@@ -25,7 +25,8 @@ import { formatEuro } from '@/lib/utils';
 import DevisEntete from './DevisEntete';
 import DevisStepLines from './DevisStepLines';
 import DevisConditions from './DevisConditions';
-import { X, Loader2, Eye } from 'lucide-react';
+import EnregistrerDevisType from './EnregistrerDevisType';
+import { X, Loader2, Eye, BookmarkPlus } from 'lucide-react';
 import ApercuDevis from '@/apps/artisan/pages/settings/devis/ApercuDevis';
 import { buildDevisDocumentModel } from '@/lib/devisDocumentModel.js';
 import { quoteApercu } from '@/lib/devisApercu.js';
@@ -100,6 +101,8 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   const [templates, setTemplates] = useState([]);
   const [selectedFamily, setSelectedFamily] = useState(initialFamily || '');
   const [selectedTemplateId, setSelectedTemplateId] = useState(null);
+  // « Enregistrer en devis type » depuis la saisie, sans créer le devis (Eric 2026-12-04, ouvert aux commerciaux)
+  const [devisTypeOuvert, setDevisTypeOuvert] = useState(false);
 
   // Installation présélectionnée depuis le « Projet » du lead, repli sur le libellé de son équipement (une seule fois, réglages chargés),
   // seulement pour un nouveau devis vide : ni en édition, ni par-dessus des lignes déjà là (clim, devis type).
@@ -300,6 +303,15 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
         </aside>
         </div>
 
+        {devisTypeOuvert && (
+          <EnregistrerDevisType
+            orgId={orgId} userId={user?.id} lines={lines} globalDiscountPercent={form.globalDiscountPercent}
+            familles={famillesActives(devisConfig).map((f) => f.label)} familleParDefaut={selectedFamily}
+            onFermer={() => setDevisTypeOuvert(false)}
+            onEnregistre={(t) => { if (t) setTemplates((prev) => [...prev, t].sort((a, b) => a.name.localeCompare(b.name, 'fr'))); }}
+          />
+        )}
+
         {/* Pied : totaux vivants + action unique */}
         <div className={`flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-t bg-white min-w-0 ${MODAL_FOOTER_PHONE}`}>
           <div className="text-sm text-secondary-600 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -323,6 +335,11 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
                   {manques.raison}
                 </button>
               </span>
+            )}
+            {nbLignes > 0 && !devisTypeOuvert && (
+              <button type="button" onClick={() => setDevisTypeOuvert(true)} className="btn-secondary inline-flex items-center gap-1.5" title="Garder ces lignes comme modèle pour les prochains devis">
+                <BookmarkPlus className="w-4 h-4" aria-hidden="true" />Enregistrer en devis type
+              </button>
             )}
             <button type="button" onClick={() => setApercuOuvert(true)} className="btn-secondary xl:hidden inline-flex items-center gap-1.5"><Eye className="w-4 h-4" aria-hidden="true" />Aperçu</button>
             <button type="button" onClick={demanderFermeture} className="btn-secondary">Annuler</button>

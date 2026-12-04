@@ -21,7 +21,7 @@ export default function DevisEntete({ lead, form, setField, selectedFamily, onSe
   const familyTemplates = selectedFamily ? templates.filter((t) => t.family === selectedFamily) : [];
   // Des modèles existent pour la famille choisie (ou pour une famille, tant qu'aucune n'est choisie).
   const aDesModeles = selectedFamily ? familyTemplates.length > 0 : (templates || []).length > 0;
-  // Un devis type s'enregistre depuis un devis créé (« … » → Enregistrer en devis type), ouvert à qui crée des devis
+  // Un devis type s'enregistre depuis la saisie (bouton du pied) ou un devis créé (« … »), ouvert à qui crée des devis
   // (commercial compris, Eric 2026-12-04) ; les réglages des devis, réservés à l'administrateur, n'en créent pas.
   const { can } = useCanAccess();
 
@@ -83,7 +83,7 @@ export default function DevisEntete({ lead, form, setField, selectedFamily, onSe
           </div>
         ) : can('devis', 'create') ? (
           <p className="self-end pb-2 text-xs text-secondary-500">
-            Pas encore de devis type : une fois ce devis créé, « … » puis « Enregistrer en devis type ».
+            Pas encore de devis type : composez les lignes, puis « Enregistrer en devis type » en bas de la fenêtre.
           </p>
         ) : <span />}
         {onImportOffre && (
