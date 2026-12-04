@@ -54,6 +54,9 @@ const IA = ['credits', 'lisibilite', 'codes', 'reponseNotice'];
 // Outil Documents (RAG) → edges documents-ingestion, documents-rechercher. Copiés dans _shared/documents/.
 const DOCUMENTS = ['motsCles', 'poidsCouche', 'reglages', 'decoupage', 'vecteursLots', 'ingestion', 'reponseRecherche', 'classement'];
 
+// Assistant IA, bêta « explorer la base » → edge assistant-base. Copiés dans _shared/assistant/.
+const ASSISTANT = ['codes', 'question', 'resultat', 'notesBase'];
+
 export const FICHIERS = [
   ...ORGANISATION.map((n) => ({
     source: path.join(racine, 'src', 'lib', 'organisation', `${n}.js`),
@@ -79,6 +82,10 @@ export const FICHIERS = [
   ...DOCUMENTS.map((n) => ({
     source: path.join(racine, 'src', 'lib', 'documents', `${n}.js`),
     cible: path.join(racine, 'supabase', 'functions', '_shared', 'documents', `${n}.js`),
+  })),
+  ...ASSISTANT.map((n) => ({
+    source: path.join(racine, 'src', 'lib', 'assistant', `${n}.js`),
+    cible: path.join(racine, 'supabase', 'functions', '_shared', 'assistant', `${n}.js`),
   })),
   ...CATALOGUE.map((n) => ({
     source: path.join(racine, 'src', 'lib', 'catalogue', `${n}.js`),

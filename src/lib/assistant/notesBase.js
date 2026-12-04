@@ -1,0 +1,20 @@
+// src/lib/assistant/notesBase.js — ce que la structure de la base ne dit pas. Module PUR, copié pour Deno.
+// Écrit à la main, une phrase par note, sans aucune donnée de personne ni identifiant d'entreprise. Chaque
+// signalement traité enrichit ces notes, ou les allège quand la dette est corrigée à la source (cadrage § 5.5).
+// Toute modif : `npm run sync:tournee-engine` puis redéployer l'edge `assistant-base`.
+
+/** Notes jointes à la carte de la base dans la demande au modèle. */
+export const NOTES_BASE = Object.freeze([
+  'La colonne du pipeline d’un projet (nouveau, contacté, RDV planifié, devis envoyé, gagné, perdu) se lit dans public.majordhome_kanban_cards (column_key, une ou deux cartes par lead_id), jamais dans le statut du lead (status_id, status_label), qui reste figé dès qu’un devis est rattaché.',
+  'Il y a deux identifiants d’entreprise : la carte dit, pour chaque vue, lequel sa colonne org_id attend (« core » pour presque toutes, « majordhome » pour public.majordhome_appointments notamment) ; ne jamais comparer org_id à l’autre.',
+  'Un appareil (public.majordhome_equipments) n’a pas de colonne d’entreprise : il se rattache à son client par project_id, égal au project_id de public.majordhome_clients, et c’est le client qui porte l’entreprise.',
+  'Un appareil est « sous contrat » quand il a une ligne dans public.majordhome_contract_equipments reliée à un contrat de public.majordhome_contracts au statut actif ; la colonne contract_status de l’appareil est ancienne et fausse.',
+  'Qui est passé sur une intervention, et quand, se lit sur ses RDV : public.majordhome_appointments (intervention_id, scheduled_date) puis public.majordhome_appointment_technicians (appointment_id, technician_id vers public.majordhome_team_members) ; technician_name d’une intervention n’est jamais rempli.',
+  'Le commercial d’un RDV (assigned_commercial_id de public.majordhome_appointments) porte selon le cas un id de public.majordhome_commercials ou un id de public.majordhome_team_members : joindre les deux (LEFT JOIN) et prendre le nom trouvé.',
+  'Le commercial d’un projet est assigned_user_id du lead, égal à l’id de public.majordhome_commercials.',
+  'Le montant d’un contrat (amount) est TTC ; les montants d’un devis et d’une carte du pipeline sont HT, sauf colonne nommée ttc.',
+  'Une marque ou un modèle d’appareil est saisi de plusieurs façons : comparer avec ILIKE et des jokers (brand ILIKE \'%invicta%\'), jamais avec une égalité.',
+  'Un client archivé (is_archived) ou un brouillon du site (is_web_draft) n’est pas un client courant ; un lead supprimé (is_deleted) n’existe plus : les écarter sauf demande contraire.',
+  'Un RDV annulé garde sa ligne (status vaut cancelled) : l’écarter quand la question parle de RDV planifiés ou à venir.',
+  'Chaque ligne rend l’identifiant de ce qu’elle désigne : client_id pour un client, lead_id pour un projet, quote_id pour un devis ; pour un appareil ou un contrat, rendre le client_id de son client.',
+]);
