@@ -73,23 +73,32 @@ for (const [g, p, sfx, f] of [['SW BOIS', 100, 'SW', '0390'], ['SW PELLETS', 200
 ligne('plaque_arp', 'PRH', 'SW BOIS', 'plaque_autre', '^0390{D2}854SW$', { notes: 'Plaque de départ avec manchon' });
 ligne('plaque_arp', 'PRH', 'SW PELLETS', 'plaque_autre', '^0390{D2}85BSW$', { priorite: 200, notes: 'Plaque de finition pour conduit maçonné' });
 
-// ── Concentrique PLA → DIFLUX PELLETS (80/125, 100/150) ─────────────────────────────────────────────────
-const DF = 'DIFLUX PELLETS'; const ELT_DF = '^0301{D2}02[0345]EV$';
-ligne('pla_chapeau_ar', 'PLA', DF, 'terminal', '^0311{D2}010EV$', { notes: 'Terminal vertical' });
-for (const c of ['pla_element_exterieur', 'pla_element_interieur', 'pla_element_raccord', 'pla_element_vertical', 'pla_element_horizontal']) ligne(c, 'PLA', DF, 'element_droit', ELT_DF, { notes: 'Élément droit DIFLUX (930 / 430 / 265)' });
-ligne('pla_collier_jonction', 'PLA', DF, 'collier_jonction', null, { notes: "Collier d'union" });
-ligne('solin_pla', 'PLA', DF, 'solin', null, { notes: 'Solin de toit inox en pente' });
-ligne('pla_coude_devoiement', 'PLA', DF, 'coude', null);
-ligne('pla_coude_90', 'PLA', DF, 'coude', '^0301{D2}433EV$', { notes: 'Coude 90°' });
-ligne('pla_plaque_proprete', 'PLA', DF, 'rosace', null, { notes: 'Rosace de finition' });
-ligne('support_plancher', 'PLA', DF, 'collier_mural', '^0309{D2}903EV$', { notes: 'Collier à dalle renforcé 180°' });
-// Support au toit DIFLUX : la référence porte le Ø extérieur (80/125 → 12), d'où {=D}.
-ligne('collier_sous_toiture', 'PLA', DF, 'collier_sous_toiture', '{=D}^0392\\d{2}824SW$', { notes: 'Support de toiture : support au toit avec profil' });
-ligne('pla_couronne_coupe_feu', 'PLA', DF, 'plaque_ecart_feu_ventilee', null, { notes: "Plaque d'écart au feu ventilée" });
-ligne('pla_raccord_air', 'PLA', DF, 'te_special', '^0301{D2}33GEP$', { notes: "Té 90° piquage M pour amenée d'air" });
-ligne('pla_terminal_horizontal', 'PLA', DF, 'terminal', '^0301{D2}11REV$', { notes: 'Sortie horizontale courte' });
-for (const c of ['pla_adapt_chapeau', 'pla_adapt_chapeau_ar']) ligne(c, 'PLA', DF, 'plaque_autre', '^0301{D2}85GEP$', { notes: 'Plaque de finition haute boisseau Flex - Diflux' });
-for (const c of ['pla_adapt_bas', 'pla_adapt_bas_isole']) ligne(c, 'PLA', DF, 'plaque_autre', '^0301{D2}675EP$', { notes: 'Plaque de départ Dinaflex' });
+// ── Concentrique PLA → DIFLUX PELLETS (inox) / DIFLUX PELLETS BLACK (noir), 80/125 et 100/150 ─────────────────
+// DIFLUX INOX est la gamme des chaudières GAZ (Eric 2026-12-04) : jamais une équivalence du PLA, et absente de l'extrait.
+// La finition est dans la référence : inox 03 01… / 03 11… sans suffixe, noir 03 21…N ou même référence suivie de N.
+// Une pièce qui a sa version noire a deux lignes (noir, inox) : un relevé noir ne retombe jamais sur une pièce inox.
+const DF = 'DIFLUX PELLETS'; const DF_N = 'DIFLUX PELLETS BLACK';
+const pla = (composant, type_piece, motifInox, motifNoir, notes) => {
+  ligne(composant, 'PLA', DF_N, type_piece, motifNoir, { finition: 'noir', ...(notes ? { notes } : {}) });
+  ligne(composant, 'PLA', DF, type_piece, motifInox, { finition: 'inox', ...(notes ? { notes } : {}) });
+};
+pla('pla_chapeau_ar', 'terminal', '^0311{D2}010EV$', '^0311{D2}010EVN$', 'Terminal vertical');
+for (const c of ['pla_element_exterieur', 'pla_element_interieur', 'pla_element_raccord', 'pla_element_vertical', 'pla_element_horizontal']) {
+  pla(c, 'element_droit', '^0301{D2}02[0345]EV$', '^0321{D2}02[0345]EVN$', 'Élément droit DIFLUX (930 / 430 / 265)');
+}
+pla('pla_collier_jonction', 'collier_jonction', null, null, "Collier d'union");
+pla('solin_pla', 'solin', null, null, 'Solin de toit inox en pente');
+ligne('pla_coude_devoiement', 'PLA', DF, 'coude', null); // DIFLUX n'a pas de coude à 30° : à chiffrer dans les deux finitions
+pla('pla_coude_90', 'coude', '^0301{D2}433EV$', '^0321{D2}433EVN$', 'Coude 90°');
+pla('pla_plaque_proprete', 'rosace', null, null, 'Rosace de finition');
+pla('support_plancher', 'collier_mural', '^0309{D2}903EV$', '^0309{D2}903EVN$', 'Collier à dalle renforcé 180°');
+// Support au toit DIFLUX : même référence dans les deux finitions ; elle porte le Ø extérieur (80/125 → 12), d'où {=D}.
+ligne('collier_sous_toiture', 'PLA', DF, 'collier_sous_toiture', '{=D}^0392\\d{2}824SW$', { notes: 'Support de toiture : support au toit avec profil (même pièce en noir et en inox)' });
+pla('pla_couronne_coupe_feu', 'plaque_ecart_feu_ventilee', null, null, "Plaque d'écart au feu ventilée");
+pla('pla_raccord_air', 'te_special', '^0301{D2}33GEP$', '^0321{D2}33GEPN$', "Té 90° piquage M pour amenée d'air");
+pla('pla_terminal_horizontal', 'terminal', '^0301{D2}11REV$', '^0321{D2}11REVN$', 'Sortie horizontale courte');
+for (const c of ['pla_adapt_chapeau', 'pla_adapt_chapeau_ar']) pla(c, 'plaque_autre', '^0301{D2}85GEP$', '^0301{D2}85GEPN$', 'Plaque de finition haute boisseau Flex - Diflux');
+for (const c of ['pla_adapt_bas', 'pla_adapt_bas_isole']) pla(c, 'plaque_autre', '^0301{D2}675EP$', '^0321{D2}675EPN$', 'Plaque de départ Dinaflex');
 
 writeFileSync(process.argv[2] || fileURLToPath(new URL('./data/dinak-mapping.json', import.meta.url)),`${JSON.stringify(L, null, 0).replace(/^\[/, '[\n  ').replace(/\},\{/g, '},\n  {').replace(/\]$/, '\n]')}\n`);
 console.log(L.length, 'lignes');

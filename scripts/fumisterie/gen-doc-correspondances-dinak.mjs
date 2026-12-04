@@ -29,6 +29,12 @@ out.push('- **CFG-32 / CFG-42** : souche Polytoit et ses deux pièces (DINASOUCH
 out.push('- **CFG-45** : en Ø80/100 le tuyau court DEKO pellets fait 200 mm (285 en bois) ; rosace à sceller (entrée par le mur) absente en bois.');
 out.push('- **CFG-37 / CFG-39** (gaine isolée POLYPERF vendue en kit) et **CFG-40** (conduit MFI) : aucune correspondance DINAK préparée. La gamme DINAFLEX ISOLÉ (15 articles, extraite) n’a pas encore été étudiée.');
 out.push('');
+out.push('## Concentrique granulés : noir ou inox (Eric, 2026-12-04)');
+out.push('- **DIFLUX PELLETS** = finition inox, **DIFLUX PELLETS BLACK** = finition noire, pour les appareils à granulés. **DIFLUX INOX est la gamme des chaudières gaz** : jamais une équivalence du PLA (et absente du tarif extrait).');
+out.push('- La finition se lit dans la référence : noir = référence suffixée N (éléments droits, coudes, tés, plaque de départ en 03 21… au lieu de 03 01…). Chaque pièce qui existe dans les deux finitions a deux lignes de correspondance : un relevé noir ne retombe jamais sur une pièce inox.');
+out.push('- Même pièce dans les deux finitions : support au toit avec profil. Sans équivalent dans aucune : coude à 30° (dévoiement) et manchon sur l’appareil.');
+out.push('- La finition est demandée au relevé pour CFG-28, 33, 48 (« Finition extérieure »), CFG-29 (« Finition du conduit ») et CFG-30, 31 (« Finition du raccordement »).');
+out.push('');
 out.push('## Supports et coquille isolante (règles du 2026-11-28)');
 out.push('');
 out.push('- **Support au plancher**, un par plancher traversé (NF DTU 24.1 § 5.4.3), sur les configurations à conduit intérieur (CFG-24, 28, 32, 40, 42, 48). MODINOX : support au plancher galva, coté au Ø extérieur du conduit. DINAK : collier à dalle renforcé 180° (galva : la gamme DW BOIS BLACK n’en a pas).');

@@ -175,9 +175,19 @@ test('supports et coquille chez DINAK : collier à dalle par plancher, support a
   assert.equal(ligne(ptr, 'support_plancher').reference, '030915903');
   assert.equal(ligne(ptr, 'support_plancher').quantite, 2);
   assert.ok(ligne(ptr, 'collier_sous_toiture').article_id);
-  const pla = calc('CFG-28', 80, {});
-  assert.equal(ligne(pla, 'support_plancher').reference, '030908903EV');
-  assert.equal(ligne(pla, 'collier_sous_toiture').reference, '039212824SW'); // DIFLUX 80/125 : la référence porte le Ø extérieur
+  // PLA : noir → DIFLUX PELLETS BLACK (références suffixées N), inox → DIFLUX PELLETS ; jamais de mélange.
+  // DIFLUX INOX (chaudières gaz) n'est jamais une équivalence (Eric 2026-12-04).
+  const plaNoir = calc('CFG-28', 80, { finition: 'noir' });
+  const plaInox = calc('CFG-28', 80, { finition: 'inox' });
+  assert.equal(ligne(plaNoir, 'support_plancher').reference, '030908903EVN');
+  assert.equal(ligne(plaInox, 'support_plancher').reference, '030908903EV');
+  assert.equal(ligne(plaNoir, 'pla_chapeau_ar').reference, '031108010EVN');
+  assert.equal(ligne(plaInox, 'pla_chapeau_ar').reference, '031108010EV');
+  for (const l of plaNoir.resultat.lignes.filter((x) => x.article_id && x.composant_code !== 'collier_sous_toiture')) assert.match(l.reference, /N$/, l.composant_code);
+  for (const l of plaInox.resultat.lignes.filter((x) => x.article_id)) assert.doesNotMatch(l.reference, /N$/, l.composant_code);
+  // Support au toit : même pièce dans les deux finitions ; DIFLUX 80/125, la référence porte le Ø extérieur.
+  assert.equal(ligne(plaNoir, 'collier_sous_toiture').reference, '039212824SW');
+  assert.equal(ligne(plaInox, 'collier_sous_toiture').reference, '039212824SW');
   const coq = calc('CFG-24', 150, { coquille: 1 });
   for (const code of ['coquille_isolante', 'protection_ecart_feu']) {
     assert.equal(ligne(coq, code).article_id, null, code);

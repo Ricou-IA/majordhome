@@ -17,7 +17,8 @@
         },
   { "cle": "lHoriz", "libelle": "Longueur horizontale jusqu'au conduit", "unite": "m", "min": 0.1, "max": 3, "pas": 0.05, "defaut": 0.5, "optionnel": true, "si": {
             "entree": "mur" }
-        } ] },
+        },
+  { "cle": "finition", "libelle": "Finition du raccordement", "choix": ["noir", "inox"], "defaut": "noir" } ] },
   { "type": "conduit_existant", "libelle": "Conduit existant", "parametres": [
   { "cle": "hConduit", "libelle": "Hauteur du conduit (entrée → haut de souche)", "unite": "m", "min": 1, "max": 25, "pas": 0.1, "defaut": 6 },
   { "cle": "boisseau", "libelle": "Section intérieure du boisseau (cm)", "choix": [

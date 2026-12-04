@@ -9,5 +9,6 @@
   { "type": "sortie_facade", "libelle": "Sortie en façade", "parametres": [
   { "cle": "hSortie", "libelle": "Hauteur de l'axe de sortie", "unite": "m", "min": 0.5, "max": 4, "pas": 0.05, "defaut": 1.8 },
   { "cle": "lHoriz", "libelle": "Longueur horizontale jusqu'au mur", "unite": "m", "min": 0.1, "max": 4, "pas": 0.05, "defaut": 0.6 },
-  { "cle": "epMur", "libelle": "Épaisseur du mur", "unite": "m", "min": 0.1, "max": 0.8, "pas": 0.05, "defaut": 0.3 } ] } ]
+  { "cle": "epMur", "libelle": "Épaisseur du mur", "unite": "m", "min": 0.1, "max": 0.8, "pas": 0.05, "defaut": 0.3 },
+  { "cle": "finition", "libelle": "Finition du conduit", "choix": ["noir", "inox"], "defaut": "noir" } ] } ]
 }
