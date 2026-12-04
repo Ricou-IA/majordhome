@@ -35,12 +35,17 @@ import {
   Search,
   LifeBuoy,
   Library,
+  Sparkles,
 } from 'lucide-react';
 import { chantierGaillacVisible } from '@apps/chantier-gaillac/config';
+import { peutOuvrirAssistant } from '@/lib/assistant/ecran';
 
 // =============================================================================
 // CONFIGURATION NAVIGATION
 // =============================================================================
+
+// Assistant (bêta « explorer la base ») : administrateur ET module `exploration_base` ouvert, hors registre de droits.
+const assistantVisible = (_organization, { settings, isOrgAdmin }) => peutOuvrirAssistant({ isOrgAdmin, settings });
 
 // `groupe` = clé de GROUPES_MENU (src/lib/menuGroupes.js). Au-delà de 8 entrées visibles le
 // menu se range en groupes repliables ; en dessous il reste cette liste, dans cet ordre.
@@ -71,6 +76,7 @@ const navigation = [
   { name: 'Climatisation', href: '/clim',      icon: Snowflake,     resource: 'devis', module: 'climatisation', groupe: 'etudes' },
   // Tâches récurrentes : libellé = vocabulaire de l'org (« Maintenance », « Traçabilité »…).
   { name: 'Maintenance', href: '/maintenance', icon: ClipboardCheck, resource: 'maintenance', module: 'maintenance', groupe: 'terrain' },
+  { name: 'Assistant', href: '/assistant', icon: Sparkles, visible: assistantVisible, module: 'exploration_base', groupe: 'outils' },
   // Module PROVISOIRE : visible des membres Mayer tant que CHANTIER_GAILLAC_ACTIF (hors registre de droits)
   { name: 'Chantier Gaillac', href: '/chantier-gaillac', icon: ClipboardList, visible: chantierGaillacVisible, groupe: 'terrain' },
 ];
@@ -109,7 +115,7 @@ function lireMenuReplie(cle) {
 
 export default function AppLayout() {
   const navigate = useNavigate();
-  const { user, profile, organization, effectiveRole, signOut } = useAuth();
+  const { user, profile, organization, effectiveRole, isOrgAdmin, signOut } = useAuth();
   const { can } = useCanAccess();
   const { settings: orgSettings } = useOrgSettings();
   // Paramètres : admins, ou un rôle qui a une tuile à droit (team_leader → Fournisseurs & catalogue, Eric 2026-10-27)
@@ -123,7 +129,7 @@ export default function AppLayout() {
   // Menu : entrées visibles pour cette personne, rangées en groupes au-delà d'un menu court.
   const { pathname } = useLocation();
   const entreesVisibles = navigation.filter((item) => (item.visible
-    ? item.visible(organization)
+    ? item.visible(organization, { settings: orgSettings, isOrgAdmin })
     : itemVisiblePourOrg(item, orgSettings) && can(item.resource, 'view')));
   const groupesDuMenu = grouperMenu(entreesVisibles);
   // Groupes repliés ou dépliés par la personne, gardés sur son appareil (clé par utilisateur :

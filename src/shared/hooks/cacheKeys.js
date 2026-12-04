@@ -618,6 +618,13 @@ export const iaKeys = {
   solde: (orgId) => [...iaKeys.all(orgId), 'solde'],
 };
 
+/** Assistant IA, bêta « explorer la base » : questions gardées et signalements de l'organisation. */
+export const assistantKeys = {
+  all: (orgId) => ['assistant', orgId],
+  historique: (orgId) => [...assistantKeys.all(orgId), 'historique'],
+  signalements: (orgId) => [...assistantKeys.all(orgId), 'signalements'],
+};
+
 export const savPieceKeys = {
   all: (orgId) => ['sav-pieces', orgId],
   byCard: (orgId, interventionId) => [...savPieceKeys.all(orgId), 'card', interventionId],

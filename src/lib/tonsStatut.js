@@ -88,9 +88,16 @@ const DOCUMENT = Object.freeze({
   non_indexe: 'neutre',
 });
 
+// Signalement de l'assistant (`majordhome.assistant_signalements.statut`).
+const SIGNALEMENT = Object.freeze({
+  ouvert: 'attente',
+  traite: 'ok',
+});
+
 const TABLES = Object.freeze({
   cee: CEE,
   document: DOCUMENT,
+  signalement: SIGNALEMENT,
   lead: LEAD,
   devis: DEVIS,
   chantier: CHANTIER,

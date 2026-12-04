@@ -87,3 +87,9 @@ test('document : état d’un document de la bibliothèque', () => {
   assert.equal(toneFor('document', 'echec'), 'alerte');
   assert.equal(toneFor('document', 'non_indexe'), 'neutre');
 });
+
+test('signalement : réponse de l’assistant signalée fausse', () => {
+  assert.equal(toneFor('signalement', 'ouvert'), 'attente');
+  assert.equal(toneFor('signalement', 'traite'), 'ok');
+  assert.equal(toneFor('signalement', 'autre'), 'neutre');
+});
