@@ -7,6 +7,8 @@
  *
  * La page assemble : lecture `useBibliotheque` (RPC `bibliotheque_lire`), règles `src/lib/documents/bibliotheque.js`,
  * filtres dans l'URL. Lecture seule : l'administration de la bibliothèque commune se fait depuis Baikal.
+ * Quand le module est ouvert : la barre « Demander à la documentation » (question libre, ou bornée à un modèle par
+ * « Demander sur ce modèle ») et, pour l'administrateur, le panneau « Questions posées ».
  * ============================================================================
  */
 
@@ -15,6 +17,8 @@ import { useSearchParams } from 'react-router-dom';
 import { Library, RefreshCw } from 'lucide-react';
 import { useAuth } from '@contexts/AuthContext';
 import { useBibliotheque } from '@hooks/useBibliotheque';
+import { useOrgSettings } from '@hooks/useOrgSettings';
+import { moduleActif } from '@/lib/modules';
 import { bibliothequeService } from '@services/bibliotheque.service';
 import { unwrapResult } from '@/lib/serviceHelpers';
 import { PageHeader } from '@/components/ui/page-header';
@@ -24,6 +28,8 @@ import { Squelette, LignesSquelette } from '@/components/ui/squelette';
 import { FiltresBibliotheque } from '@apps/artisan/components/bibliotheque/FiltresBibliotheque';
 import { TableauCroise } from '@apps/artisan/components/bibliotheque/TableauCroise';
 import { PanneauDocuments } from '@apps/artisan/components/bibliotheque/PanneauDocuments';
+import { QuestionDocuments } from '@apps/artisan/components/documents/QuestionDocuments';
+import { QuestionsPosees } from '@apps/artisan/components/documents/QuestionsPosees';
 import {
   FILTRES_VIDES, LIBELLES_TYPE, compterDocuments, construireTableau, documentsDeCase, filtresActifs, filtresDepuisUrl,
   idDeCase, optionsDeFiltre, urlDepuisFiltres,
@@ -32,7 +38,12 @@ import {
 const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 
 export default function Bibliotheque() {
-  const { organization, loading: authLoading } = useAuth();
+  const { organization, loading: authLoading, isOrgAdmin } = useAuth();
+  const { settings } = useOrgSettings();
+  const questionsOuvertes = moduleActif(settings, 'ia_service') && moduleActif(settings, 'questions_documents');
+  // Modèle sur lequel la question est bornée (« Demander sur ce modèle ») ; nul = question libre.
+  const [modeleQuestion, setModeleQuestion] = useState(null);
+  const [questionsPosees, setQuestionsPosees] = useState(false);
   const { donnees, isLoading, error, refetch } = useBibliotheque();
   const [searchParams, setSearchParams] = useSearchParams();
   // La case reste connue après la fermeture du panneau : c'est elle qui reprend le focus (R405, recette 2026-12-02).
@@ -77,6 +88,19 @@ export default function Bibliotheque() {
     <div className="p-4 md:p-8 space-y-6">
       <PageHeader title="Bibliothèque" subtitle={sousTitre} />
 
+      {questionsOuvertes && (
+        <div id="demander-documentation" className="scroll-mt-4 space-y-2">
+          <QuestionDocuments equipmentModel={modeleQuestion} onRetirerModele={() => setModeleQuestion(null)} />
+          {isOrgAdmin && (
+            <div className="flex justify-end">
+              <Button type="button" variant="link" size="sm" data-questions-posees onClick={() => setQuestionsPosees(true)}>
+                Questions posées
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
       {error || !donnees ? (
         // Lecture en échec : un bandeau, jamais un tableau vide (« aucun document » serait faux).
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-st-alerte bg-st-alerte-bg px-4 py-3">
@@ -95,6 +119,10 @@ export default function Bibliotheque() {
               tableau={tableau}
               onCase={ouvrirCase}
               toutOuvert={!!filtres.q || tableau.marques.length === 1}
+              onDemanderSurModele={questionsOuvertes ? (modele) => {
+                setModeleQuestion(modele);
+                document.getElementById('demander-documentation')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              } : null}
             />
           ) : filtresActifs(filtres) ? (
             <EmptyState
@@ -116,6 +144,9 @@ export default function Bibliotheque() {
         onOuvrir={ouvrirDocument}
         retourFocus={cellule ? `[data-case="${CSS.escape(idDeCase(cellule))}"]` : undefined}
       />
+      {questionsOuvertes && isOrgAdmin && (
+        <QuestionsPosees ouvert={questionsPosees} onFermer={() => setQuestionsPosees(false)} retourFocus="[data-questions-posees]" />
+      )}
     </div>
   );
 }

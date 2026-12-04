@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   creerVerrou, etatBarre, phraseCouverture, libelleSource, provenances, documentsEnPreparation, messageErreurQuestion,
+  modelePourQuestion,
 } from '../../src/lib/documents/questionEcran.js';
 
 test('verrou : un seul envoi à la fois', () => {
@@ -63,4 +64,14 @@ test('messageErreurQuestion : la phrase du code, sinon une phrase générique', 
   assert.equal(messageErreurQuestion({ code: 'service_injoignable' }), 'Le service est injoignable pour le moment. Réessayez.');
   assert.equal(messageErreurQuestion({ code: 'code_jamais_vu' }), 'La demande n’a pas abouti. Réessayez.');
   assert.equal(messageErreurQuestion(new Error('boum')), 'La demande n’a pas abouti. Réessayez.');
+});
+
+test('modelePourQuestion : seulement une ligne de modèle qui a une fiche de modèle', () => {
+  const id = '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';
+  assert.deepEqual(modelePourQuestion({ marque: 'INVICTA' }, { cle: id, nom: 'Lodi 10', genre: 'modele' }), { id, libelle: 'INVICTA Lodi 10' });
+  assert.equal(modelePourQuestion({ marque: 'INVICTA' }, { cle: 'texte:invicta|lodi', nom: 'Lodi', genre: 'modele' }), null);
+  assert.equal(modelePourQuestion({ marque: 'INVICTA' }, { cle: '@marque', nom: 'Toute la marque', genre: 'marque' }), null);
+  assert.equal(modelePourQuestion({ marque: 'INVICTA' }, { cle: id, nom: 'Autres modèles', genre: 'autres' }), null);
+  assert.equal(modelePourQuestion(null, null), null);
+  assert.deepEqual(modelePourQuestion({ marque: '' }, { cle: id, nom: 'Lodi 10', genre: 'modele' }), { id, libelle: 'Lodi 10' });
 });

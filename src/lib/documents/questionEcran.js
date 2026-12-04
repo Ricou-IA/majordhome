@@ -83,6 +83,21 @@ export function provenances(reponse) {
   return liste;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Modèle sur lequel borner une question, depuis une ligne du tableau croisé de la Bibliothèque : seulement une
+ * ligne de modèle qui a une fiche de modèle (sa clé est l'identifiant de la fiche). Un modèle saisi à la main sans
+ * fiche, « Toute la marque » et « Autres modèles » n'ont pas de borne possible.
+ * @param {{ marque?: string }|null|undefined} marque
+ * @param {{ cle?: string, nom?: string, genre?: string }|null|undefined} ligne
+ * @returns {{ id: string, libelle: string }|null}
+ */
+export function modelePourQuestion(marque, ligne) {
+  if (ligne?.genre !== 'modele' || typeof ligne.cle !== 'string' || !UUID.test(ligne.cle)) return null;
+  return { id: ligne.cle, libelle: [String(marque?.marque || '').trim(), String(ligne.nom || '').trim()].filter(Boolean).join(' ') };
+}
+
 /**
  * Phrase d'une erreur du service : celle du code de l'edge, sinon une phrase générique (jamais un message technique).
  * @param {{ code?: string }|null|undefined} erreur

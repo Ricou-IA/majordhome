@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Tag } from '@/components/ui/tag';
 import { LIBELLES_TYPE, idDeCase } from '@/lib/documents/bibliotheque';
+import { modelePourQuestion } from '@/lib/documents/questionEcran';
 
 const pluriel = (n) => `${n} document${n > 1 ? 's' : ''}`;
 
@@ -36,8 +37,10 @@ function Case({ nombre, cellule, description, onCase, gras = false }) {
  * @param {ReturnType<typeof import('@/lib/documents/bibliotheque').construireTableau>} props.tableau
  * @param {(cellule: { marque: string, ligne?: string, type?: string }) => void} props.onCase
  * @param {boolean} [props.toutOuvert] - toutes les marques dépliées (recherche d'un modèle, une seule marque)
+ * @param {(modele: { id: string, libelle: string }) => void} [props.onDemanderSurModele] - « Demander sur ce modèle »
+ *   (seulement sur une ligne qui a une fiche de modèle) ; absent : pas de bouton
  */
-export function TableauCroise({ tableau, onCase, toutOuvert = false }) {
+export function TableauCroise({ tableau, onCase, toutOuvert = false, onDemanderSurModele = null }) {
   const [ouvertes, setOuvertes] = useState(() => new Set());
   const basculer = (cle) => setOuvertes((s) => { const n = new Set(s); if (n.has(cle)) n.delete(cle); else n.add(cle); return n; });
   const { colonnes } = tableau;
@@ -74,12 +77,23 @@ export function TableauCroise({ tableau, onCase, toutOuvert = false }) {
                 ))}
                 <Case nombre={m.total} cellule={{ marque: m.cle }} description={`tous les types, ${m.marque}`} onCase={onCase} gras />
               </tr>,
-              ...(ouverte ? m.lignes.map((l) => (
+              ...(ouverte ? m.lignes.map((l) => {
+                const modele = onDemanderSurModele ? modelePourQuestion(m, l) : null;
+                return (
                 <tr key={`${m.cle}|${l.cle}`} className="border-b border-secondary-100 bg-secondary-50/40">
                   <th scope="row" className="py-2 pl-9 pr-3 text-left font-normal text-secondary-700">
                     <span className="inline-flex flex-wrap items-center gap-2">
                       <span className={l.genre === 'modele' ? '' : 'italic text-secondary-600'}>{l.nom}</span>
                       {l.installe && <Tag>Installé</Tag>}
+                      {modele && (
+                        <button
+                          type="button"
+                          onClick={() => onDemanderSurModele(modele)}
+                          className="rounded-md px-1.5 py-0.5 text-xs font-medium text-primary-700 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                        >
+                          Demander sur ce modèle
+                        </button>
+                      )}
                     </span>
                   </th>
                   {colonnes.map((t) => (
@@ -87,7 +101,8 @@ export function TableauCroise({ tableau, onCase, toutOuvert = false }) {
                   ))}
                   <Case nombre={l.total} cellule={{ marque: m.cle, ligne: l.cle }} description={`tous les types, ${m.marque} ${l.nom}`} onCase={onCase} />
                 </tr>
-              )) : []),
+                );
+              }) : []),
             ];
           })}
         </tbody>
