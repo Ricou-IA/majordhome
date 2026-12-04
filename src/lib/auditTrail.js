@@ -163,6 +163,8 @@ export const AUDIT_FIELD_LABELS = {
     internal_notes: 'Notes internes',
     is_archived: 'Archivé',
     archived_at: 'Archivé le',
+    merged_into: 'Fusionnée dans',
+    merged_at: 'Fusionnée le',
     siren: 'SIREN',
     owner_client_id: 'Propriétaire lié',
     mail_optin: 'Accepte les emails',
@@ -405,7 +407,7 @@ const TIME_FIELDS = new Set([
 const TIMESTAMP_FIELDS = new Set([
   'last_call_date', 'last_followup_date', 'long_term_started_at', 'email_unsubscribed_at',
   'cancelled_at', 'completed_at', 'hour_confirmed_at', 'created_at', 'updated_at',
-  'archived_at', 'signed_at', 'invoiced_at',
+  'archived_at', 'signed_at', 'invoiced_at', 'merged_at',
 ]);
 const AMOUNT_FIELDS = new Set([
   'order_amount_ht', 'estimated_revenue', 'estimated_amount', 'final_amount',

@@ -151,12 +151,22 @@ export function useFichesAbsorbees(clientId) {
  * @returns {{ fusion: { mergedInto: string, mergedAt: string, survivant: object | null } | null | undefined, isLoading: boolean, error: Error | null }}
  */
 export function useEtatFusion(client) {
+  return useEtatFusionDe(client?.id, client?.is_archived === true);
+}
+
+/**
+ * Même lecture, par identifiant, quand l'appelant sait qu'elle sert (Timeline d'une fiche
+ * dont le journal porte un marqueur de fusion). Même clé de cache que `useEtatFusion`.
+ * @param {string | null | undefined} clientId
+ * @param {boolean} actif
+ */
+export function useEtatFusionDe(clientId, actif) {
   const { organization } = useAuth();
   const orgId = organization?.id;
   const { data, isLoading, error } = useQuery({
-    queryKey: [...clientKeys.detail(orgId, client?.id), 'fusion'],
-    queryFn: () => unwrapResult(clientMergeService.etatFusion(orgId, client.id)),
-    enabled: !!orgId && !!client?.id && client.is_archived === true,
+    queryKey: [...clientKeys.detail(orgId, clientId), 'fusion'],
+    queryFn: () => unwrapResult(clientMergeService.etatFusion(orgId, clientId)),
+    enabled: !!orgId && !!clientId && actif === true,
     staleTime: 30_000,
   });
   return { fusion: data, isLoading, error: error || null };

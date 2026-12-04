@@ -12,7 +12,8 @@
 
 import { useMemo, useCallback } from 'react';
 import { useClientActivities, useClientAuditTrail, useClientEquipments } from '@hooks/useClients';
-import { useFichesAbsorbees } from '@hooks/useClientMerge';
+import { useFichesAbsorbees, useEtatFusionDe } from '@hooks/useClientMerge';
+import { casseTitre } from '@/lib/clientsAffichage';
 import { useAuditResolvers } from '@hooks/useAuditResolvers';
 import { useProjectInterventions } from '@hooks/useInterventions';
 import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
@@ -44,6 +45,14 @@ export function useHistoriqueClient(clientId, projectId) {
   const autresIds = useMemo(() => (absorbees ?? []).map((f) => f.id), [absorbees]);
   const { rows, truncated, isLoading: loadingAudit, error: auditTrailError, refresh: refreshAudit } = useClientAuditTrail(clientId, autresIds);
   const auditError = auditTrailError || absorbeesError;
+  // Fiche absorbée : « Fusionnée dans » se lit avec le nom de la fiche qui reste (lu seulement si le journal le porte).
+  const porteFusion = rows.some((r) => r.table_name === 'clients' && r.record_id === clientId && r.changed_fields?.includes('merged_into'));
+  const { fusion } = useEtatFusionDe(clientId, porteFusion);
+  const ficheQuiReste = useMemo(() => {
+    const s = fusion?.survivant;
+    if (!fusion?.mergedInto || !s) return new Map();
+    return new Map([[String(fusion.mergedInto), `${casseTitre(s.display_name || 'Fiche')}${s.client_number ? ` (${s.client_number})` : ''}`]]);
+  }, [fusion]);
   const { equipments } = useClientEquipments(clientId);
   const { interventions } = useProjectInterventions(projectId);
   const { categories, index: referentiel } = useEquipmentReferential();
@@ -75,6 +84,7 @@ export function useHistoriqueClient(clientId, projectId) {
     'clients.client_category': toNameMap(CLIENT_CATEGORIES, 'value'),
     'clients.housing_type': toNameMap(HOUSING_TYPES, 'value'),
     'clients.lead_source': toNameMap(LEAD_SOURCES, 'value'),
+    'clients.merged_into': ficheQuiReste,
     'interventions.intervention_type': toNameMap(INTERVENTION_TYPES, 'value'),
     'interventions.workflow_status': toNameMap([...ENTRETIEN_STATUSES, ...SAV_STATUSES], 'value'),
     'interventions.status': STATUTS_TECHNIQUES,
@@ -82,7 +92,7 @@ export function useHistoriqueClient(clientId, projectId) {
     'interventions.sav_origin': ORIGINES_SAV,
     'interventions.devis_status': toNameMap(DEVIS_STATUSES, 'value'),
     'interventions.parts_order_status': toNameMap(PARTS_ORDER_STATUSES, 'value'),
-  }), [baseResolvers, categories, libellesEquipements]);
+  }), [baseResolvers, categories, libellesEquipements, ficheQuiReste]);
 
   const timeline = useMemo(
     () => mergeTimeline(

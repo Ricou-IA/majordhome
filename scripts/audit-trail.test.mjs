@@ -398,3 +398,12 @@ test('la source d’une fusion a son libellé', () => {
   const e = buildAuditEntry({ table_name: 'clients', action: 'UPDATE', source: 'client_merge', changed_fields: ['internal_notes'], old_values: {}, new_values: { internal_notes: 'x' }, changed_at: '2026-12-04T10:00:00Z' });
   assert.equal(e.sourceLabel, 'fusion de fiches');
 });
+
+test('R701 : le marqueur de fusion se lit en français dans l’historique', () => {
+  assert.equal(AUDIT_FIELD_LABELS.clients.merged_into, 'Fusionnée dans');
+  assert.equal(AUDIT_FIELD_LABELS.clients.merged_at, 'Fusionnée le');
+  const quand = '2026-12-04T21:22:33Z';
+  assert.equal(formatAuditValue('clients', 'merged_at', quand), formatAuditValue('clients', 'archived_at', quand));
+  const id = '9d4706cd-57a8-4343-90e6-c591b9548205';
+  assert.equal(formatAuditValue('clients', 'merged_into', id, { 'clients.merged_into': new Map([[id, 'Fiche Essai (CLI-00001)']]) }), 'Fiche Essai (CLI-00001)');
+});
