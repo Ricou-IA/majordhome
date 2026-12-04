@@ -1,9 +1,12 @@
 /**
  * EventModalFrame.jsx — en-tête et pied de la modale RDV (présentation seule).
  */
-import { X, Save, Loader2, Trash2, CalendarDays } from 'lucide-react';
+import { useState } from 'react';
+import { X, Save, Loader2, Trash2, CalendarDays, RotateCcw } from 'lucide-react';
 import { MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
 import { Button } from '@/components/ui/button';
+import { StatusPill } from '@/components/ui/status-pill';
+import { Tag } from '@/components/ui/tag';
 
 /** En-tête : pastille de la couleur du type, titre, client du RDV en édition. */
 export function EventModalHeader({ typeConfig, title, subtitle, onClose }) {
@@ -29,6 +32,53 @@ export function EventModalHeader({ typeConfig, title, subtitle, onClose }) {
       >
         <X className="w-5 h-5" />
       </button>
+    </div>
+  );
+}
+
+/**
+ * Bandeau d'état (édition), fixe sous le titre : type, confirmation, annulation et motif,
+ * « J2/3 », pose provisoire — pastilles calculées par pastillesEtatRdv (src/lib/etatRdv.js).
+ * RDV annulé : « Rétablir le RDV » (le créneau devenu occupé est dit avant).
+ * @param {object} props
+ * @param {string} props.typeLabel
+ * @param {{ cle: string, texte: string, ton: string }[]} props.pastilles
+ * @param {((o?: { force?: boolean }) => Promise<{ ok: boolean, conflits?: object[] }>)|null} [props.onRetablir]
+ */
+export function EventModalEtat({ typeLabel, pastilles, onRetablir = null }) {
+  const [conflits, setConflits] = useState(null);
+  const [enCours, setEnCours] = useState(false);
+  const retablir = async (force = false) => {
+    setEnCours(true);
+    const r = await onRetablir({ force });
+    setEnCours(false);
+    setConflits(r?.conflits?.length ? r.conflits : null);
+  };
+  return (
+    <div className="px-4 sm:px-6 py-2 border-b border-secondary-200 bg-white shrink-0 space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {typeLabel && <Tag>{typeLabel}</Tag>}
+        {pastilles.map((p) => (
+          <StatusPill key={p.cle} tone={p.ton} className="h-auto min-h-6 whitespace-normal py-0.5">{p.texte}</StatusPill>
+        ))}
+        {onRetablir && (
+          <Button type="button" variant="secondary" size="sm" className="ml-auto mdh-tactile" disabled={enCours} onClick={() => retablir(false)}>
+            <RotateCcw aria-hidden="true" />
+            Rétablir le RDV
+          </Button>
+        )}
+      </div>
+      {conflits && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-st-attente-bg px-3 py-2 text-sm text-st-attente">
+          <span>
+            Ce créneau est désormais occupé ({conflits.length} RDV
+            {conflits[0]?.client_name ? `, dont ${conflits[0].client_name}` : ''}).
+          </span>
+          <Button type="button" variant="secondary" size="sm" disabled={enCours} onClick={() => retablir(true)}>
+            Rétablir quand même
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

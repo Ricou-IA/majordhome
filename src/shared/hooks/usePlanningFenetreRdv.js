@@ -10,6 +10,7 @@
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { logger } from '@lib/logger';
+import { conflitsAuRetablissement } from '@/lib/imprevus';
 
 const FERMEE = Object.freeze({ open: false, mode: 'create', appointment: null, defaultDate: null, defaultTime: null });
 
@@ -18,13 +19,16 @@ const FERMEE = Object.freeze({ open: false, mode: 'create', appointment: null, d
  * @param {(data: object) => Promise<unknown>} p.createAppointment
  * @param {(id: string, data: object) => Promise<unknown>} p.updateAppointment
  * @param {(id: string) => Promise<unknown>} p.deleteAppointment
+ * @param {(id: string) => Promise<unknown>} p.restoreAppointment  rétablir un RDV annulé
+ * @param {object[]} [p.appointments]  RDV de la plage affichée (créneau devenu occupé au rétablissement)
  * @param {(id: string, saisie: { motif: string, commentaire?: string|null }) => Promise<unknown>} p.cancelAppointment  annulation avec motif (src/lib/imprevus.js)
  * @returns {{ fenetre: { open: boolean, mode: 'create'|'edit', appointment: object|null, defaultDate: string|null, defaultTime: string|null },
  *   ouvrirCreation: (creneau: { defaultDate: string, defaultTime: string }) => void, ouvrirEdition: (rdv: object) => void,
  *   fermer: () => void, enregistrer: (formData: object) => Promise<boolean>, supprimer: () => Promise<void>,
- *   annuler: (saisie: { motif: string, commentaire?: string|null }) => Promise<void> }}
+ *   annuler: (saisie: { motif: string, commentaire?: string|null }) => Promise<void>,
+ *   retablir: (o?: { force?: boolean }) => Promise<{ ok: boolean, conflits?: object[] }> }}
  */
-export function usePlanningFenetreRdv({ createAppointment, updateAppointment, deleteAppointment, cancelAppointment }) {
+export function usePlanningFenetreRdv({ createAppointment, updateAppointment, deleteAppointment, cancelAppointment, restoreAppointment, appointments = [] }) {
   const [fenetre, setFenetre] = useState(FERMEE);
 
   const ouvrirCreation = useCallback((creneau) => {
@@ -79,5 +83,24 @@ export function usePlanningFenetreRdv({ createAppointment, updateAppointment, de
     }
   }, [fenetre, cancelAppointment, fermer]);
 
-  return { fenetre, ouvrirCreation, ouvrirEdition, fermer, enregistrer, supprimer, annuler };
+  // Rétablir un RDV annulé : si le créneau est désormais occupé pour l'une de ses personnes, on
+  // le dit d'abord (la fenêtre propose « Rétablir quand même »).
+  const retablir = useCallback(async ({ force = false } = {}) => {
+    const rdv = fenetre.appointment;
+    if (!rdv?.id) return { ok: false };
+    const conflits = conflitsAuRetablissement(rdv, appointments);
+    if (conflits.length > 0 && !force) return { ok: false, conflits };
+    try {
+      await restoreAppointment(rdv.id);
+      toast.success('RDV rétabli');
+      fermer();
+      return { ok: true };
+    } catch (err) {
+      logger.error('[Planning] restoreAppointment error:', err);
+      toast.error('Le RDV n’a pas pu être rétabli');
+      return { ok: false };
+    }
+  }, [fenetre, appointments, restoreAppointment, fermer]);
+
+  return { fenetre, ouvrirCreation, ouvrirEdition, fermer, enregistrer, supprimer, annuler, retablir };
 }

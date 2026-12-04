@@ -56,6 +56,7 @@ import { PlanningDayHeader, TexteDuJour } from '@/apps/artisan/components/planni
 import { RemplirJourneePanel } from '@/apps/artisan/components/tournees/RemplirJourneePanel';
 import { PageHeader } from '@/components/ui/page-header';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { MotifImprevuField } from '@/apps/artisan/components/planning/MotifImprevuField';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { joursMasques, lireJoursOuverture } from '@/lib/joursOuverture';
 
@@ -110,6 +111,7 @@ export default function Planning() {
     updateAppointment,
     moveAppointment,
     cancelAppointment,
+    restoreAppointment,
     deleteAppointment,
     isCreating,
     isUpdating,
@@ -137,10 +139,11 @@ export default function Planning() {
   // Fenêtre de RDV (création sur un créneau, édition d'un RDV) et gestes du
   // calendrier : clic dans le vide, clic sur un RDV, RDV glissé ou étiré.
   const {
-    fenetre, ouvrirCreation, ouvrirEdition, fermer: fermerFenetre, enregistrer, supprimer, annuler,
-  } = usePlanningFenetreRdv({ createAppointment, updateAppointment, deleteAppointment, cancelAppointment });
+    fenetre, ouvrirCreation, ouvrirEdition, fermer: fermerFenetre, enregistrer, supprimer, annuler, retablir,
+  } = usePlanningFenetreRdv({ createAppointment, updateAppointment, deleteAppointment, cancelAppointment, restoreAppointment, appointments });
   const {
     surSelection, surClic, surDeplacement, surEtirement, deplacementEnAttente, confirmerDeplacement, annulerDeplacement,
+    motifDeplacement, setMotifDeplacement, motifDeplacementValide,
   } = usePlanningGestes({
     calendarRef, moveAppointment, ouvrirCreation, ouvrirEdition,
   });
@@ -401,6 +404,8 @@ export default function Planning() {
         onSave={enregistrer}
         onDelete={supprimer}
         onCancel={annuler}
+        onRetablir={retablir}
+        onOpenAppointment={ouvrirEdition}
         isSaving={isCreating || isUpdating}
       />
       </Suspense>
@@ -429,8 +434,13 @@ export default function Planning() {
         description={`${[deplacementEnAttente?.rdv?.client_name, deplacementEnAttente?.rdv?.client_first_name].filter(Boolean).join(' ') || 'Le client'} a eu cette heure. Le déplacer retire la confirmation : il faudra le prévenir puis reconfirmer le RDV.`}
         confirmLabel="Déplacer quand même"
         variant="default"
+        confirmDisabled={!motifDeplacementValide}
         onConfirm={confirmerDeplacement}
-      />
+      >
+        <div className="mt-4">
+          <MotifImprevuField valeur={motifDeplacement} onChange={setMotifDeplacement} question="Pourquoi le déplacer ?" />
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }

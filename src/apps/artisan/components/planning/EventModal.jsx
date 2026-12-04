@@ -7,7 +7,8 @@
  * Orchestrateur : état + composition. Extraits :
  *   - EventFormSections.jsx (SectionType, SectionDateTime, SectionClient, SectionAssignee, SectionNotes, SectionSouplesse)
  *   - EventConfirmations.jsx (CancelConfirmation, DeleteConfirmation)
- *   - AppointmentHistorySection.jsx (mouchard : historique des écritures du RDV)
+ *   - SectionRepliee.jsx (sections repliées : type et objet, souplesse, notes, historique)
+ *   - ImprevusSection.jsx + useImprevusRdv.js (décaler / annuler avec motif)
  *   - @/lib/eventForm.js (formulaire ↔ RDV, validation, objet auto — pur)
  *   - eventActivation.js (carte du RDV : walk-in, filet doublon, carte du client)
  *   - useEventClientLinking.js (client / carte pipeline liés)
@@ -35,7 +36,7 @@ import { MODAL_PANEL_PHONE } from '@/lib/modalClasses';
 import { CancelConfirmation, DeleteConfirmation } from './EventConfirmations';
 import { SchedulingAssistant } from './scheduling/SchedulingAssistant';
 import { DuplicateLeadDialog } from '../shared/DuplicateLeadDialog';
-import { AppointmentHistorySection } from './AppointmentHistorySection';
+import { SectionRepliee, HistoriqueReplie } from './SectionRepliee';
 import {
   SectionType,
   SectionDateTime,
@@ -44,7 +45,6 @@ import {
   SectionNotes,
   SectionSouplesse,
 } from './EventFormSections';
-import { Ban } from 'lucide-react';
 import {
   VT_PHONE_REQUIRED_MESSAGE, appointmentToForm, newEventForm, linkedClientFromAppointment,
   linkedLeadFromAppointment, linkedClientFromPrefill, applyFieldChange, validateEventForm,
@@ -56,7 +56,8 @@ import { PlannedOrderFields } from './scheduling/PlannedOrderFields';
 import { ParcoursJournee } from './ParcoursJournee';
 import { useCoordonneesRdv } from '@hooks/useCoordonneesRdv';
 import { useAppointmentEntretien } from './useAppointmentEntretien';
-import { EventModalHeader, EventModalFooter } from './EventModalFrame';
+import { EventModalHeader, EventModalFooter, EventModalEtat } from './EventModalFrame';
+import { pastillesEtatRdv } from '@/lib/etatRdv';
 import { JoursDePoseSection } from './JoursDePoseSection';
 import { ImprevusSection } from './ImprevusSection';
 import { MotifImprevuField } from './MotifImprevuField';
@@ -83,6 +84,8 @@ import { useImprevusRdv } from './useImprevusRdv';
  * @param {Function} props.onSave - (formData) => Promise<boolean>
  * @param {Function} props.onDelete - () => Promise
  * @param {Function} props.onCancel - ({ motif, commentaire }) => Promise (annulation avec motif, src/lib/imprevus.js)
+ * @param {Function} [props.onRetablir] - ({ force }) => Promise<{ ok, conflits? }> : rétablir un RDV annulé
+ * @param {Function} [props.onOpenAppointment] - (rdv) => void : ouvrir un autre jour du même chantier / de la même carte
  * @param {boolean} props.isSaving
  * @param {Object|null} [props.attachContext] - Rattachement direct depuis un kanban : { leadId?, interventionId?, lockedType? }. Le type est figé et la carte pré-liée.
  *   Options de la carte d'origine : subjectLabel (objet « SAV + Entretien »), multi (plusieurs créneaux),
@@ -106,6 +109,8 @@ export function EventModal({
   onSave,
   onDelete,
   onCancel,
+  onRetablir = null,
+  onOpenAppointment = null,
   isSaving = false,
   attachContext = null,
   onCreated = null,
@@ -126,6 +131,8 @@ export function EventModal({
   const [continuationMode, setContinuationMode] = useState(false);
   // Aperçu de la tournée d'une personne (clic sur son prénom dans la grille) : { memberId, date } | null
   const [apercu, setApercu] = useState(null);
+  // Ce que la fenêtre vient d'écrire sur le RDV (confirmation au client) : le bandeau d'état le suit.
+  const [ecritLocal, setEcritLocal] = useState({});
   // Gestes « Choisir / Ajouter / Retirer » sous les parcours, branchés par l'assistant
   const slotActionsRef = useRef(null);
   // Décalages qu'impliquerait la pose, par personne retenue (remontés par son parcours) :
@@ -322,6 +329,7 @@ export function EventModal({
     setBatchSaving(false);
     setRescheduleMode(false);
     setContinuationMode(false);
+    setEcritLocal({});
 
     if (isEdit && appointment) {
       // Mode édition : pré-remplir avec les données existantes, restaurer client et carte liés
@@ -545,6 +553,9 @@ export function EventModal({
   const parcours = avecParcours ? rendreParcours('liste') : null;
   const parcoursCarte = avecParcours ? rendreParcours('carte') : null;
 
+  // Notes remplies (résumé de la section repliée)
+  const nbNotes = [formData.description, formData.internal_notes].filter((t) => String(t || '').trim()).length;
+
   // Si fermée, on ne rend rien
   if (!isOpen) return null;
 
@@ -566,6 +577,18 @@ export function EventModal({
           subtitle={isEdit ? appointment?.client_name : null}
           onClose={onClose}
         />
+
+        {/* État du RDV (édition) : fixe, lisible sans défiler */}
+        {isEdit && appointment && (
+          <EventModalEtat
+            typeLabel={typeConfig.label}
+            pastilles={pastillesEtatRdv({ ...appointment, ...ecritLocal }, {
+              position: imprevus.position,
+              auteur: allTeamMembers.find((m) => m.user_id && m.user_id === (ecritLocal.client_confirmed_by ?? appointment.client_confirmed_by))?.display_name?.split(' ')[0] || null,
+            })}
+            onRetablir={isCancelled && onRetablir ? onRetablir : null}
+          />
+        )}
 
         {/* ---- Contenu scrollable ---- */}
         <div className="flex-1 min-h-0 overflow-auto p-4 sm:p-6">
@@ -592,21 +615,6 @@ export function EventModal({
           {/* Formulaire principal */}
           {!confirmAction && (
             <div className="space-y-6">
-              {/* Badge annulé */}
-              {isCancelled && (
-                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
-                  <Ban className="w-4 h-4 text-red-500" />
-                  <span className="text-sm font-medium text-red-700">Ce rendez-vous a été annulé</span>
-                  {appointment?.cancellation_reason && (
-                    <span className="text-sm text-red-600 ml-1">
-                      — {appointment.cancellation_reason}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {!usesAssistant && sectionType}
-
               {/* Date/heure (édition) : lecture seule + bouton « Modifier le RDV » →
                   assistant créneaux. Le déplacement reste possible par drag & drop calendrier. */}
               {!usesAssistant && (
@@ -643,6 +651,27 @@ export function EventModal({
                 />
               )}
 
+              {/* Confirmé au client / rappel SMS (édition) : enregistrés tout de suite. */}
+              {!usesAssistant && isEdit && !isCancelled && appointment?.id && (
+                <ConfirmationClientSection
+                  appointment={appointment}
+                  orgId={orgId}
+                  teamMembers={allTeamMembers}
+                  onEcrit={(ligne) => { setEcritLocal((l) => ({ ...l, ...ligne })); setFormData((f) => ({
+                    ...f,
+                    time_flex_minutes: ligne.time_flex_minutes ?? f.time_flex_minutes,
+                    hour_confirmed_at: ligne.hour_confirmed_at ?? f.hour_confirmed_at,
+                  })); }}
+                />
+              )}
+
+              {/* Client : masqué si on vient d'une fiche (implicite) et pour des Congés
+                  (une absence n'a pas de client). Sinon recherche/lien (« Autre » inclus →
+                  lié au client, sans carte kanban).
+                  Bouclage R2 : toujours affiché (même depuis une fiche) en mode leadOnly —
+                  la sélection d'une carte pipeline existante est obligatoire. */}
+              {!usesAssistant && sectionClient}
+
               {/* Autres jours du RDV (Eric 2026-11-25 : « on n'a que la date du jour ») :
                   installation = jours de pose du client par chantier ; entretien / SAV = RDV
                   de la même carte. Les autres jours s'y suppriment. */}
@@ -655,29 +684,9 @@ export function EventModal({
                   appointment={appointment}
                   members={allTeamMembers}
                   disabled={isCancelled}
+                  onOpenAppointment={onOpenAppointment}
                 />
               )}
-
-              {/* Confirmé au client / rappel SMS (édition) : enregistrés tout de suite. */}
-              {!usesAssistant && isEdit && !isCancelled && appointment?.id && (
-                <ConfirmationClientSection
-                  appointment={appointment}
-                  orgId={orgId}
-                  teamMembers={allTeamMembers}
-                  onEcrit={(ligne) => setFormData((f) => ({
-                    ...f,
-                    time_flex_minutes: ligne.time_flex_minutes ?? f.time_flex_minutes,
-                    hour_confirmed_at: ligne.hour_confirmed_at ?? f.hour_confirmed_at,
-                  }))}
-                />
-              )}
-
-              {/* Client : masqué si on vient d'une fiche (implicite) et pour des Congés
-                  (une absence n'a pas de client). Sinon recherche/lien (« Autre » inclus →
-                  lié au client, sans carte kanban).
-                  Bouclage R2 : toujours affiché (même depuis une fiche) en mode leadOnly —
-                  la sélection d'une carte pipeline existante est obligatoire. */}
-              {!usesAssistant && sectionClient}
 
               {/* Assistant créneaux INTÉGRÉ : création VT/entretien/SAV/install.
                   Colonnes filtrées par type (VT→commerciaux/direction, entretien/SAV→techs).
@@ -788,30 +797,48 @@ export function EventModal({
                 />
               )}
 
+              {/* Type et objet : replié (le type ne change que par un admin, l'objet rarement). */}
+              {!usesAssistant && (
+                <SectionRepliee
+                  titre="Type et objet"
+                  resume={[typeConfig.label, formData.subject ? `« ${formData.subject} »` : null].filter(Boolean).join(' · ')}
+                  ouverte={!!errors.appointment_type}
+                >
+                  {sectionType}
+                </SectionRepliee>
+              )}
+
               {/* Souplesse : édition uniquement (à la création par l'assistant, la
                   souplesse est demandée à la pose ; « Autre » prend le défaut d'org). */}
               {isEdit && !continuationMode && estTypeAdaptable(formData.appointment_type) && (
-                <SectionSouplesse
-                  formData={formData}
-                  updateField={updateField}
-                  isCancelled={isCancelled}
-                  souplesseDefaut={souplesseDefaut}
-                />
+                <SectionRepliee titre="Souplesse">
+                  <SectionSouplesse
+                    formData={formData}
+                    updateField={updateField}
+                    isCancelled={isCancelled}
+                    souplesseDefaut={souplesseDefaut}
+                  />
+                </SectionRepliee>
               )}
 
               {/* Notes : édition + « Autre » uniquement. Dans le flux assistant, le RDV va
                   droit au but (type + créneau) ; objet auto, notes éditables après coup. */}
               {!usesAssistant && (
-                <SectionNotes
-                  formData={formData}
-                  updateField={updateField}
-                  isCancelled={isCancelled}
-                />
+                <SectionRepliee
+                  titre="Notes"
+                  resume={nbNotes ? `(${nbNotes})` : null}
+                >
+                  <SectionNotes
+                    formData={formData}
+                    updateField={updateField}
+                    isCancelled={isCancelled}
+                  />
+                </SectionRepliee>
               )}
 
               {/* Mouchard : qui a créé / déplacé / annulé ce RDV, et par où (édition seule). */}
               {editIdle && appointment?.id && (
-                <AppointmentHistorySection appointmentId={appointment.id} />
+                <HistoriqueReplie appointmentId={appointment.id} />
               )}
 
               {/* Certificats d'entretien — un par equipement.

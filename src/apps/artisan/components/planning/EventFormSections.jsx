@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { FormField, TextInput, SelectInput, TextArea } from '@/apps/artisan/components/FormFields';
 import { formatDateFR, formatPhoneNumber, formatEuro } from '@/lib/utils';
+import { formatDuree } from '@/lib/dureeFr';
 import { InfoTip } from '@components/ui/info-tip';
 import { DateInput } from '@components/ui/date-input';
 import {
@@ -34,15 +35,15 @@ import { ClientLocationMap } from '@/apps/artisan/components/clients/ClientLocat
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { getOrgHeadquarters } from '@lib/territoire-config';
 
-const DURATION_OPTIONS = [
-  { value: 30, label: '30 min' },
-  { value: 45, label: '45 min' },
-  { value: 60, label: '1h' },
-  { value: 90, label: '1h30' },
-  { value: 120, label: '2h' },
-  { value: 180, label: '3h' },
-  { value: 240, label: '4h' },
-];
+const DURATION_OPTIONS = [30, 45, 60, 90, 120, 180, 240].map((value) => ({ value, label: formatDuree(value) }));
+
+/** Options de durée, la valeur courante comprise même hors liste (une journée de 8 h 30). */
+const optionsDeDuree = (minutes) => {
+  const n = Number(minutes);
+  return !n || DURATION_OPTIONS.some((o) => o.value === n)
+    ? DURATION_OPTIONS
+    : [...DURATION_OPTIONS, { value: n, label: formatDuree(n) }].sort((a, b) => a.value - b.value);
+};
 
 // ============================================================================
 // SECTION TYPE
@@ -111,13 +112,12 @@ export const SectionDateTime = ({ formData, updateField, errors, isCancelled, re
   // ou plusieurs RDV sur la même carte (chantier pas fini le jour prévu).
   if (readOnly) {
     const timeRange = [formData.scheduled_start, formData.scheduled_end].filter(Boolean).join(' – ');
-    const durationLabel = DURATION_OPTIONS.find((o) => o.value === Number(formData.duration_minutes))?.label
-      || (formData.duration_minutes ? `${formData.duration_minutes} min` : '');
+    const durationLabel = formData.duration_minutes ? formatDuree(Number(formData.duration_minutes)) : '';
     return (
       <div>
         <h3 className="text-sm font-semibold text-secondary-900 mb-3 flex items-center gap-2">
           <Clock className="w-4 h-4 text-secondary-500" />
-          Date & Heure
+          Date et heure
         </h3>
         <div className="flex items-center justify-between gap-3 px-3 py-2.5 bg-secondary-50 border border-secondary-200 rounded-lg">
           <div className="text-sm text-secondary-900 min-w-0">
@@ -133,7 +133,8 @@ export const SectionDateTime = ({ formData, updateField, errors, isCancelled, re
                 <button
                   type="button"
                   onClick={onRequestReschedule}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors"
+                  title="Corriger la date, l’heure ou la personne (erreur de saisie). Pour un imprévu, utilisez « Décaler le RDV… »."
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-secondary-700 bg-white border border-secondary-200 rounded-lg hover:bg-secondary-100 transition-colors"
                 >
                   <CalendarClock className="w-4 h-4" />
                   Modifier le RDV
@@ -161,7 +162,7 @@ export const SectionDateTime = ({ formData, updateField, errors, isCancelled, re
   <div>
     <h3 className="text-sm font-semibold text-secondary-900 mb-3 flex items-center gap-2">
       <Clock className="w-4 h-4 text-secondary-500" />
-      Date & Heure
+      Date et heure
     </h3>
     <div className="grid grid-cols-2 gap-4">
       <FormField label="Date" required error={errors.scheduled_date}>
@@ -176,7 +177,7 @@ export const SectionDateTime = ({ formData, updateField, errors, isCancelled, re
         <SelectInput
           value={formData.duration_minutes}
           onChange={(v) => updateField('duration_minutes', Number(v))}
-          options={DURATION_OPTIONS}
+          options={optionsDeDuree(formData.duration_minutes)}
           disabled={isCancelled}
         />
       </FormField>

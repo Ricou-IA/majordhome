@@ -1,7 +1,7 @@
 // Tests du module pur src/lib/joursIntervention.js — `node --test scripts/jours-intervention.test.mjs`
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joursParChantier, joursDeLaCarte, positionDuJour } from '../src/lib/joursIntervention.js';
+import { joursParChantier, joursDeLaCarte, positionDuJour, annulesDeLaCarte } from '../src/lib/joursIntervention.js';
 
 const rdv = (id, chantierId, date, extra = {}) => ({
   id, chantier_id: chantierId, scheduled_date: date, scheduled_start: '08:00:00',
@@ -70,4 +70,21 @@ test('positionDuJour : rang, total et jours suivants', () => {
   assert.deepEqual(positionDuJour(jours, 'j3').suivants, []);
   assert.equal(positionDuJour(jours, 'absent'), null);
   assert.equal(positionDuJour(undefined, 'j1'), null);
+});
+
+test('jours annulés à part : barrés à la fin, hors de « J1/N »', () => {
+  const g = joursParChantier([
+    rdv('j1', 'A', '2026-12-16'),
+    rdv('x2', 'A', '2026-12-17', { status: 'cancelled' }),
+    rdv('x0', 'A', '2026-12-15', { status: 'cancelled' }),
+    rdv('xB', 'B', '2026-12-20', { status: 'cancelled' }),
+    rdv('abs', 'A', '2026-12-18', { status: 'no_show' }),
+  ], chantiers, 'A');
+  assert.equal(g.length, 1, 'un chantier sans jour actif n’est pas créé par ses annulés');
+  assert.deepEqual(g[0].jours.map((j) => j.id), ['j1']);
+  assert.deepEqual(g[0].annules.map((j) => j.id), ['x0', 'x2']);
+  assert.deepEqual(annulesDeLaCarte([
+    { id: 'a', status: 'cancelled', scheduled_date: '2026-12-02' },
+    { id: 'b', status: 'scheduled', scheduled_date: '2026-12-01' },
+  ]).map((r) => r.id), ['a']);
 });

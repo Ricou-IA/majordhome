@@ -15,6 +15,7 @@
  */
 
 import { etatConfirmation, deplacementDemandeAccord } from './confirmationRdv.js';
+import { findMemberConflicts } from './scheduleConflicts.js';
 
 /** Motifs proposés (clés stockées en base, libellés affichés). */
 export const MOTIFS_IMPREVU = Object.freeze([
@@ -142,4 +143,29 @@ export function messageJoursSuivants(suivants) {
   return suivants.length > 1
     ? `Les jours suivants (${liste}) n’ont pas bougé : vérifiez leurs dates.`
     : `Le jour suivant (${liste}) n’a pas bougé : vérifiez sa date.`;
+}
+
+/**
+ * RDV actifs qui occupent déjà le créneau d'un RDV annulé qu'on veut rétablir, pour l'une de
+ * ses personnes (techniciens ou commercial). Le RDV lui-même n'est jamais compté.
+ * @param {{ id: string, scheduled_date: string, scheduled_start?: string|null, scheduled_end?: string|null,
+ *   duration_minutes?: number|null, technician_ids?: string[], assigned_commercial_id?: string|null }} rdv
+ * @param {object[]} rdvsConnus  RDV chargés (plage affichée du planning)
+ * @returns {object[]}
+ */
+export function conflitsAuRetablissement(rdv, rdvsConnus) {
+  if (!rdv?.scheduled_date || !rdv?.scheduled_start) return [];
+  const debut = heure(rdv.scheduled_start);
+  const fin = heure(rdv.scheduled_end) || (() => {
+    const [h, m] = debut.split(':').map(Number);
+    const t = h * 60 + m + (rdv.duration_minutes || 60);
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  })();
+  const autres = (rdvsConnus || []).filter((a) => a.id !== rdv.id)
+    .map((a) => ({ ...a, scheduled_start: heure(a.scheduled_start), scheduled_end: heure(a.scheduled_end) }));
+  const personnes = [...(rdv.technician_ids || []), rdv.assigned_commercial_id].filter(Boolean);
+  const trouves = new Map();
+  personnes.forEach((p) => findMemberConflicts({ date: rdv.scheduled_date, startTime: debut, endTime: fin }, p, autres)
+    .forEach((a) => trouves.set(a.id, a)));
+  return [...trouves.values()];
 }

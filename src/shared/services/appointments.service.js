@@ -725,6 +725,19 @@ export const appointmentsService = {
   },
 
   /**
+   * Rétablir un RDV annulé (annulation par erreur). updateAppointment refait avancer la carte
+   * liée (reflux 'status') et recrée l'événement Google Agenda supprimé à l'annulation.
+   * Le journal d'audit trace le retour à « scheduled » (qui, quand) ; rien au journal des imprévus.
+   */
+  async restoreAppointment(appointmentId) {
+    return this.updateAppointment(appointmentId, {
+      status: 'scheduled',
+      cancelled_at: null,
+      cancellation_reason: null,
+    });
+  },
+
+  /**
    * Supprimer un RDV
    */
   async deleteAppointment(appointmentId) {

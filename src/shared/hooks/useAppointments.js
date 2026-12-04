@@ -266,6 +266,17 @@ export function useAppointments({ orgId, startDate, endDate } = {}) {
     },
   });
 
+  // Mutation : rétablir un RDV annulé — mêmes recharges que l'annulation (la carte liée avance).
+  const restoreMutation = useMutation({
+    mutationFn: (appointmentId) => unwrapResult(appointmentsService.restoreAppointment(appointmentId)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: appointmentKeys.all(orgId) });
+      queryClient.invalidateQueries({ queryKey: leadKeys.all(orgId) });
+      queryClient.invalidateQueries({ queryKey: chantierKeys.all(orgId) });
+      queryClient.invalidateQueries({ queryKey: entretienSavKeys.all(orgId) });
+    },
+  });
+
   // Mutation : supprimer un RDV
   const deleteMutation = useMutation({
     mutationFn: (appointmentId) => unwrapResult(appointmentsService.deleteAppointment(appointmentId)),
@@ -313,6 +324,7 @@ export function useAppointments({ orgId, startDate, endDate } = {}) {
     updateAppointment,
     moveAppointment,
     cancelAppointment,
+    restoreAppointment: restoreMutation.mutateAsync,
     deleteAppointment: deleteMutation.mutateAsync,
 
     // États mutations
@@ -589,7 +601,8 @@ export function usePosesDuLead(orgId, leadId) {
           .eq('org_id', mhOrg)
           .eq('lead_id', leadId)
           .eq('appointment_type', 'installation')
-          .not('status', 'in', '(cancelled,no_show)'),
+          // Annulés lus aussi : affichés barrés à la fin (joursParChantier les met à part).
+          .neq('status', 'no_show'),
         supabase
           .from('majordhome_chantiers')
           .select('*')
@@ -622,7 +635,8 @@ export function useRdvsDeLaCarte(orgId, interventionId) {
         .select('*')
         .eq('org_id', mhOrg)
         .eq('intervention_id', interventionId)
-        .not('status', 'in', '(cancelled,no_show)');
+        // Annulés lus aussi : affichés barrés à la fin (annulesDeLaCarte).
+        .neq('status', 'no_show');
       if (rdvError) throw rdvError;
       return avecTechniciens(rows || []);
     },

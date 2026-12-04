@@ -9,11 +9,11 @@
  * (src/lib/joursIntervention.js).
  */
 import { useMemo, useState } from 'react';
-import { CalendarDays, Trash2 } from 'lucide-react';
+import { CalendarDays, Trash2, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePosesDuLead, useRdvsDeLaCarte, useSupprimerRdv } from '@hooks/useAppointments';
 import { getChantierAmount } from '@services/chantiers.service';
-import { joursParChantier, joursDeLaCarte } from '@/lib/joursIntervention';
+import { joursParChantier, joursDeLaCarte, annulesDeLaCarte } from '@/lib/joursIntervention';
 import { formatDateLongueFR } from '@/lib/datesFr';
 import { formatEuroCeil } from '@/lib/utils';
 import { MenuActions } from '@/components/ui/menu-actions';
@@ -41,8 +41,10 @@ function titreGroupe(groupe) {
  *   carte Entretien / SAV avec `intervention_id`
  * @param {object[]} props.members - team_members (noms des personnes posées)
  * @param {boolean} [props.disabled]
+ * @param {(rdv: object) => void} [props.onOpenAppointment]  ouvrir un autre jour dans la fenêtre
+ *   (pour l'annuler ou le décaler avec la zone « Un imprévu ? »)
  */
-export function JoursDePoseSection({ orgId, appointment, members = [], disabled = false }) {
+export function JoursDePoseSection({ orgId, appointment, members = [], disabled = false, onOpenAppointment = null }) {
   const estPose = appointment?.appointment_type === 'installation';
   const poses = usePosesDuLead(orgId, estPose ? appointment?.lead_id : null);
   const carte = useRdvsDeLaCarte(orgId, estPose ? null : appointment?.intervention_id);
@@ -52,13 +54,16 @@ export function JoursDePoseSection({ orgId, appointment, members = [], disabled 
 
   const groupes = useMemo(() => {
     if (!rdvs) return null;
-    if (!estPose) return [{ chantierId: 'carte', chantier: null, courant: true, jours: joursDeLaCarte(rdvs), sansTitre: true }];
+    if (!estPose) return [{ chantierId: 'carte', chantier: null, courant: true, jours: joursDeLaCarte(rdvs), annules: annulesDeLaCarte(rdvs), sansTitre: true }];
     return joursParChantier(rdvs, poses.chantiers, appointment?.chantier_id || null);
   }, [rdvs, estPose, poses.chantiers, appointment?.chantier_id]);
   const titre = estPose ? 'Jours de pose' : "Jours d'intervention";
   const motJour = estPose ? 'jour de pose' : "jour d'intervention";
   const nomDe = (id) => members.find((m) => m.id === id)?.display_name?.split(' ')[0] || null;
   const totalJours = groupes ? groupes.reduce((n, g) => n + g.jours.length, 0) : 0;
+  // Un seul jour, ce RDV, rien d'annulé : une ligne suffit (« 1 jour · ce chantier · 4 628 € HT »).
+  const unSeulJour = groupes?.length === 1 && groupes[0].jours.length === 1
+    && groupes[0].jours[0].id === appointment?.id && groupes[0].annules.length === 0;
 
   const confirmerSuppression = async () => {
     try {
@@ -69,6 +74,16 @@ export function JoursDePoseSection({ orgId, appointment, members = [], disabled 
       toast.error('Suppression refusée');
     }
   };
+
+  if (unSeulJour) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-secondary-700">
+        <CalendarDays className="w-4 h-4 text-secondary-500" aria-hidden="true" />
+        <span className="font-semibold text-secondary-900">{titre}</span>
+        <span>· 1 jour{estPose && groupes[0].chantier ? ` · ${titreGroupe(groupes[0]).replace(/^Ce chantier/, 'ce chantier')}` : ''}</span>
+      </p>
+    );
+  }
 
   return (
     <div>
@@ -115,6 +130,7 @@ export function JoursDePoseSection({ orgId, appointment, members = [], disabled 
                           <MenuActions
                             libelle={`Actions sur ce ${motJour}`}
                             actions={[
+                              ...(onOpenAppointment ? [{ label: 'Ouvrir ce jour', icon: ExternalLink, onClick: () => onOpenAppointment(jour) }, { separateur: true }] : []),
                               { label: 'Supprimer ce jour', icon: Trash2, danger: true, onClick: () => setASupprimer(jour) },
                             ]}
                           />
@@ -122,6 +138,25 @@ export function JoursDePoseSection({ orgId, appointment, members = [], disabled 
                       </li>
                     );
                   })}
+                </ul>
+              )}
+              {/* Jours annulés : barrés, avec leur motif ; ils ne comptent pas dans « J1/N ». */}
+              {g.annules.length > 0 && (
+                <ul className="mt-1.5 space-y-1">
+                  {g.annules.map((jour) => (
+                    <li key={jour.id} className="flex items-center gap-2 rounded-lg border border-secondary-200 px-3 py-1.5 text-xs text-secondary-500">
+                      <span className="min-w-0 flex-1">
+                        <span className="line-through">{formatDateLongueFR(jour.scheduled_date)} {heures(jour)}</span>
+                        <span> · annulé{jour.cancellation_reason ? ` · ${jour.cancellation_reason}` : ''}</span>
+                        {jour.id === appointment?.id && <span className="font-medium text-secondary-700"> · ce RDV</span>}
+                      </span>
+                      {jour.id !== appointment?.id && onOpenAppointment && (
+                        <button type="button" onClick={() => onOpenAppointment(jour)} className="shrink-0 font-medium text-primary-700 hover:underline">
+                          Ouvrir
+                        </button>
+                      )}
+                    </li>
+                  ))}
                 </ul>
               )}
             </div>

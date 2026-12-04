@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   MOTIFS_IMPREVU, libelleMotif, validerImprevu, texteAnnulation, avertissementConfirmation, ligneImprevu,
-  effetAnnulation, messageJoursSuivants,
+  effetAnnulation, messageJoursSuivants, conflitsAuRetablissement,
 } from '../src/lib/imprevus.js';
 
 const maintenant = new Date(2026, 11, 4, 10, 0); // 4 déc. 2026, heure locale
@@ -90,4 +90,14 @@ test('messageJoursSuivants : singulier, pluriel, rien', () => {
   assert.equal(messageJoursSuivants([]), null);
   assert.match(messageJoursSuivants([{ rang: 2 }]), /Le jour suivant \(J2\)/);
   assert.match(messageJoursSuivants([{ rang: 2 }, { rang: 3 }]), /Les jours suivants \(J2, J3\)/);
+});
+
+test('conflitsAuRetablissement : un RDV actif de la même personne au même moment', () => {
+  const annule = rdv({ status: 'cancelled', technician_ids: ['t1'] });
+  const occupe = { id: 'x', status: 'scheduled', scheduled_date: '2026-12-10', scheduled_start: '09:00:00', scheduled_end: '11:00:00', technician_ids: ['t1'] };
+  const ailleurs = { ...occupe, id: 'y', technician_ids: ['t2'] };
+  const annuleAussi = { ...occupe, id: 'z', status: 'cancelled' };
+  assert.deepEqual(conflitsAuRetablissement(annule, [annule, occupe, ailleurs, annuleAussi]).map((a) => a.id), ['x']);
+  assert.deepEqual(conflitsAuRetablissement(annule, [{ ...occupe, scheduled_start: '10:00:00' }]), []);
+  assert.deepEqual(conflitsAuRetablissement({ ...annule, scheduled_end: null, duration_minutes: 120 }, [{ ...occupe, scheduled_start: '10:00:00' }]).length, 1);
 });

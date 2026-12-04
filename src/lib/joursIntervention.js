@@ -19,9 +19,10 @@ const parDate = (a, b) => (a.scheduled_date || '').localeCompare(b.scheduled_dat
  * @param {object[]} rdvs - RDV du lead (tous types ; seuls les `installation` actifs comptent)
  * @param {object[]} chantiers - lignes `majordhome_chantiers` du lead
  * @param {string|null} chantierCourantId - chantier du RDV ouvert
- * @returns {{ chantier: object|null, chantierId: string|null, courant: boolean, jours: object[] }[]}
+ * @returns {{ chantier: object|null, chantierId: string|null, courant: boolean, jours: object[], annules: object[] }[]}
  *   Chantier du RDV ouvert d'abord, puis les autres par premier jour. Un chantier sans jour
- *   n'apparaît que s'il est le chantier courant.
+ *   n'apparaît que s'il est le chantier courant. `annules` : jours annulés du groupe, à part
+ *   (affichés barrés, ils ne comptent pas dans « J1/N »).
  */
 export function joursParChantier(rdvs, chantiers, chantierCourantId) {
   const groupes = new Map();
@@ -32,6 +33,7 @@ export function joursParChantier(rdvs, chantiers, chantierCourantId) {
         chantierId: id,
         courant: id === (chantierCourantId || null),
         jours: [],
+        annules: [],
       });
     }
     return groupes.get(id);
@@ -40,8 +42,11 @@ export function joursParChantier(rdvs, chantiers, chantierCourantId) {
   (rdvs || [])
     .filter((r) => r.appointment_type === 'installation' && !INACTIFS.has(r.status))
     .forEach((r) => groupe(r.chantier_id || null).jours.push(r));
+  (rdvs || [])
+    .filter((r) => r.appointment_type === 'installation' && r.status === 'cancelled')
+    .forEach((r) => groupes.get(r.chantier_id || null)?.annules.push(r));
   const liste = [...groupes.values()];
-  liste.forEach((g) => g.jours.sort(parDate));
+  liste.forEach((g) => { g.jours.sort(parDate); g.annules.sort(parDate); });
   return liste.sort((a, b) => {
     if (a.courant !== b.courant) return a.courant ? -1 : 1;
     return (a.jours[0]?.scheduled_date || '').localeCompare(b.jours[0]?.scheduled_date || '');
@@ -55,6 +60,15 @@ export function joursParChantier(rdvs, chantiers, chantierCourantId) {
  */
 export function joursDeLaCarte(rdvs) {
   return (rdvs || []).filter((r) => !INACTIFS.has(r.status)).sort(parDate);
+}
+
+/**
+ * RDV annulés d'une carte Entretien / SAV, dans l'ordre chronologique (affichés barrés).
+ * @param {object[]} rdvs
+ * @returns {object[]}
+ */
+export function annulesDeLaCarte(rdvs) {
+  return (rdvs || []).filter((r) => r.status === 'cancelled').sort(parDate);
 }
 
 /**
