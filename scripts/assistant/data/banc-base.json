@@ -1,5 +1,6 @@
 {
-  "valide_par_eric": false,
+  "valide_par_eric": true,
+  "valide_le": "2026-12-04",
   "releve_le": "2026-12-04",
   "note": "Attendus établis par une requête de référence écrite et relue à la main, jouée en lecture seule sur la production (node scripts/assistant/banc-base.mjs --env .env.local --releve). {ORG_CORE} et {ORG_MDH} sont remplacés par les identifiants de l'entreprise. La tolérance couvre les écritures faites entre le relevé et le banc, et les lectures voisines d'une même question.",
   "questions": [
