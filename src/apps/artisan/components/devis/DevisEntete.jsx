@@ -6,8 +6,7 @@
  */
 
 import { ListeChoix } from '@/components/ui/liste-choix';
-import { Link } from 'react-router-dom';
-import { useAuth } from '@contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { AlertTriangle, User, Phone, Mail, MapPin, FileUp } from 'lucide-react';
 import { QUOTE_TEMPLATE_FAMILIES } from '@services/devis.service';
 
@@ -22,7 +21,9 @@ export default function DevisEntete({ lead, form, setField, selectedFamily, onSe
   const familyTemplates = selectedFamily ? templates.filter((t) => t.family === selectedFamily) : [];
   // Des modèles existent pour la famille choisie (ou pour une famille, tant qu'aucune n'est choisie).
   const aDesModeles = selectedFamily ? familyTemplates.length > 0 : (templates || []).length > 0;
-  const { isOrgAdmin } = useAuth();
+  // Un devis type s'enregistre depuis un devis créé (« … » → Enregistrer en devis type), ouvert à qui crée des devis
+  // (commercial compris, Eric 2026-12-04) ; les réglages des devis, réservés à l'administrateur, n'en créent pas.
+  const { can } = useCanAccess();
 
   return (
     <div className="space-y-4">
@@ -64,8 +65,8 @@ export default function DevisEntete({ lead, form, setField, selectedFamily, onSe
           />
           {erreurObjet && <p id="devis-objet-erreur" className="mt-1 text-xs text-st-alerte">{erreurObjet}</p>}
         </div>
-        {/* Liste « Devis type » seulement s'il y a des modèles ; sinon un lien vers leur création
-            pour l'administrateur, rien pour les autres (brief UX P1-20 : plus de liste à une option). */}
+        {/* Liste « Devis type » seulement s'il y a des modèles ; sinon comment en créer un
+            (brief UX P1-20 : plus de liste à une option). */}
         {aDesModeles ? (
           <div>
             <label className="block text-xs font-medium text-secondary-600 mb-1.5">Devis type</label>
@@ -80,8 +81,10 @@ export default function DevisEntete({ lead, form, setField, selectedFamily, onSe
               ]}
             />
           </div>
-        ) : isOrgAdmin ? (
-          <Link to="/settings/devis" className="self-end pb-2 text-sm text-primary-700 underline">Créer un modèle de devis</Link>
+        ) : can('devis', 'create') ? (
+          <p className="self-end pb-2 text-xs text-secondary-500">
+            Pas encore de devis type : une fois ce devis créé, « … » puis « Enregistrer en devis type ».
+          </p>
         ) : <span />}
         {onImportOffre && (
           <button type="button" onClick={onImportOffre} className="btn-secondary whitespace-nowrap" title="Reprendre les lignes d'une offre de prix fournisseur (PDF)">
