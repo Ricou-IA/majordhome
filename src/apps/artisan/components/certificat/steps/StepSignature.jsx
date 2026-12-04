@@ -23,6 +23,7 @@ export function StepSignature({
   isSigning,
   isGeneratingPdf,
   pdfUrl,
+  libelleValider = 'Valider et générer le certificat PDF',
   pdfError,
 }) {
   const [signatureBase64, setSignatureBase64] = useState(formData.signature_client_base64 || null);
@@ -131,7 +132,7 @@ export function StepSignature({
           className="w-full min-h-[52px] text-base bg-[#1B4F72] hover:bg-[#154360] text-white"
         >
           <FileText className="w-5 h-5 mr-2" />
-          Valider et générer le certificat PDF
+          {libelleValider}
         </Button>
       )}
 

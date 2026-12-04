@@ -7,6 +7,8 @@
  * - Auto-save brouillon à chaque changement d'étape
  * - Navigation Précédent/Suivant + StepIndicator
  * - Signature + génération PDF + transition réalisé
+ * - Correction d'un certificat signé (`correction`) : saisie rouverte, rien n'est enregistré
+ *   avant « Enregistrer les corrections », signature gardée, PDF refait, carte non retouchée
  *
  * @version 1.0.0 - Module Certificat d'Entretien & Ramonage
  * ============================================================================
@@ -91,6 +93,7 @@ export function CertificatWizard({
   orgId,
   userId,
   assignedTechnician = '',
+  correction = false,
 }) {
   const navigate = useNavigate();
   const { profile, effectiveRole, organization } = useAuth();
@@ -164,7 +167,8 @@ export function CertificatWizard({
   const [currentStep, setCurrentStep] = useState(0);
   const [certificatId, setCertificatId] = useState(existingCertificat?.id || null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [pdfUrl, setPdfUrl] = useState(existingCertificat?.pdf_url || null);
+  // En correction, l'ancien PDF ne ferme pas la saisie : il sera remplacé.
+  const [pdfUrl, setPdfUrl] = useState(correction ? null : (existingCertificat?.pdf_url || null));
   const [pdfError, setPdfError] = useState(null);
   // Photo de la plaque signalétique (étape Bilan) : URL signée pour l'aperçu, le chemin vit dans formData
   const [photoPlaqueUrl, setPhotoPlaqueUrl] = useState(null);
@@ -218,22 +222,26 @@ export function CertificatWizard({
     setFormData(prev => ({ ...prev, [field]: value }));
   }, []);
 
+  // ── Ligne enregistrée (brouillon ou correction) ──
+  const payloadDe = useCallback((data) => ({
+    ...data,
+    intervention_id: intervention.id,
+    client_id: client.id,
+    equipment_id: equipment?.id || data.equipment_id || null,
+    contract_id: contract?.id || intervention.contract_id || null,
+    org_id: orgId,
+    created_by: data.created_by || userId,
+    type_document: getTypeDocument(profil),
+  }), [intervention, client, equipment, contract, orgId, userId, profil]);
+
   // ── Auto-save brouillon ──
   const doSave = useCallback(async () => {
+    if (correction) return certificatId; // Correction : enregistrée seulement à « Enregistrer les corrections »
     if (!formData.equipement_type || !formData.date_intervention) return certificatId;
     if (pdfUrl) return certificatId; // Déjà signé + PDF → ne pas écraser
     if (formData.signature_client_base64) return certificatId; // Signé → ne pas écraser le statut
 
-    const payload = {
-      ...formData,
-      intervention_id: intervention.id,
-      client_id: client.id,
-      equipment_id: equipment?.id || formData.equipment_id || null,
-      contract_id: contract?.id || intervention.contract_id || null,
-      org_id: orgId,
-      created_by: userId,
-      type_document: getTypeDocument(profil),
-    };
+    const payload = payloadDe(formData);
 
     // Best effort : un refus se signale (toast) mais ne bloque pas le wizard —
     // on retombe sur l'id déjà connu (null tant que rien n'est enregistré).
@@ -248,7 +256,7 @@ export function CertificatWizard({
       setCertificatId(saved.id);
     }
     return saved?.id || certificatId;
-  }, [formData, intervention, client, equipment, contract, orgId, userId, saveDraft, certificatId, pdfUrl, profil]);
+  }, [formData, payloadDe, saveDraft, certificatId, pdfUrl, correction]);
 
   // ── Photo de la plaque signalétique ──
   // Envoyée tout de suite (réduite à 1600 px), rattachée au brouillon : s'il n'existe pas encore
@@ -432,6 +440,21 @@ export function CertificatWizard({
       // n'existe pas en base ne doit pas passer la carte en « Réalisé » (doSave a
       // déjà affiché la cause du refus).
       let currentCertId = certId;
+      if (correction) {
+        // Correction d'un certificat signé : la ligne garde son statut « signé » et sa signature
+        // (saveDraft ne touche pas aux colonnes de signature). Un refus arrête tout : l'ancien
+        // PDF reste le document de référence.
+        try {
+          const saved = await saveDraft(payloadDe({ ...data, statut: 'signe' }));
+          currentCertId = saved?.id || currentCertId;
+        } catch (err) {
+          logger.error('[CertificatWizard] correction non enregistrée:', err);
+          const msg = `Corrections non enregistrées : ${err?.message || 'erreur inconnue'}`;
+          setPdfError(msg);
+          toast.error(msg);
+          return;
+        }
+      }
       if (!currentCertId) currentCertId = await doSave();
       if (!currentCertId) {
         const msg = "Certificat non enregistré en base — l'entretien reste à faire.";
@@ -450,9 +473,10 @@ export function CertificatWizard({
       //    qui redescendrait « Facturé » en « Réalisé » et reposerait une visite.
       //    Un enfant, lui, repasse toujours (un « Néant » posé à la main redevient
       //    « Rempli » ; le parent déjà clos n'est pas retouché).
+      //    Correction d'un certificat signé : la carte est déjà close, on n'y touche pas.
       const racineDejaClose = !intervention.parent_id
         && ['realise', 'facture'].includes(intervention.workflow_status);
-      const { error: realiseError } = racineDejaClose
+      const { error: realiseError } = (racineDejaClose || correction)
         ? { error: null }
         : await savService.markRealise(intervention.id, { visitDate: data.date_intervention || null });
       if (realiseError) {
@@ -515,7 +539,7 @@ export function CertificatWizard({
         return;
       }
 
-      toast.success('Certificat généré — entretien marqué réalisé');
+      toast.success(correction ? 'Certificat corrigé — PDF refait' : 'Certificat généré — entretien marqué réalisé');
       // Retour à la page précédente (modale entretien ou RDV du planning)
       navigate(-1);
     } catch (err) {
@@ -546,6 +570,13 @@ export function CertificatWizard({
         onStepClick={goToStep}
       />
 
+      {correction && !pdfUrl && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Correction d&apos;un certificat signé : rien n&apos;est enregistré avant « Enregistrer les corrections »,
+          à la dernière étape. La signature est gardée et le PDF refait.
+        </div>
+      )}
+
       {/* Contenu step */}
       <div className="min-h-[400px]">
         {codeInconnu && (
@@ -567,6 +598,7 @@ export function CertificatWizard({
             isGeneratingPdf={isGeneratingPdf}
             pdfUrl={pdfUrl}
             pdfError={pdfError}
+            libelleValider={correction ? 'Enregistrer les corrections' : undefined}
           />
         ) : StepComponent ? (
           <StepComponent
@@ -607,11 +639,11 @@ export function CertificatWizard({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => navigate('/entretiens')}
+                onClick={() => (correction ? navigate(-1) : navigate('/entretiens'))}
                 className="min-h-[48px] text-base"
               >
                 <ArrowLeft className="w-4 h-4 mr-2" />
-                Retour
+                {correction ? 'Annuler' : 'Retour'}
               </Button>
             )}
           </div>

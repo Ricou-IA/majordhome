@@ -7,7 +7,9 @@
  * puis monte le CertificatWizard.
  *
  * Cas :
- * - Certificat signé → affiche PDF + lien téléchargement
+ * - Certificat signé → affiche PDF + lien téléchargement, et « Modifier le certificat »
+ *   (`?modifier=1` y entre directement) : la saisie est rouverte, la signature gardée,
+ *   le PDF refait à « Enregistrer les corrections »
  * - Certificat brouillon → reprend le wizard
  * - Aucun certificat → wizard vierge pré-rempli
  *
@@ -15,8 +17,8 @@
  * ============================================================================
  */
 
-import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Loader2, AlertCircle, FileText, Download } from 'lucide-react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Loader2, AlertCircle, FileText, Download, Pencil } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIntervention } from '@hooks/useInterventions';
 import { useCertificat } from '@hooks/useCertificats';
@@ -110,6 +112,9 @@ function useAssignedTechnician(clientId, scheduledDate) {
 export default function CertificatEntretien() {
   const { interventionId } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Correction d'un certificat signé (« je suis allé trop vite ») : jamais un certificat allégé.
+  const [correction, setCorrection] = useState(searchParams.get('modifier') === '1');
   const { organization, user } = useAuth();
   const orgId = organization?.id;
 
@@ -166,6 +171,8 @@ export default function CertificatEntretien() {
   const [freshPdfUrl, setFreshPdfUrl] = useState(null);
   const hasPdf = !!(certificat?.pdf_storage_path || certificat?.pdf_url);
   const isSigned = certificat?.statut === 'signe' || certificat?.signed_at;
+  // Un certificat allégé ne rouvre jamais la saisie complète (elle l'écraserait), même par l'URL.
+  const enCorrection = correction && !!isSigned && !estAllege(certificat);
 
   useEffect(() => {
     if (!certificat?.pdf_storage_path) return;
@@ -264,7 +271,7 @@ export default function CertificatEntretien() {
   }
 
   // ── Certificat signé avec PDF → Afficher le résultat ──
-  if (isSigned && hasPdf && freshPdfUrl) {
+  if (isSigned && hasPdf && freshPdfUrl && !enCorrection) {
     return (
       <div className="max-w-2xl mx-auto p-6 space-y-6">
         {/* Header */}
@@ -299,6 +306,17 @@ export default function CertificatEntretien() {
             <Download className="w-5 h-5" />
             Télécharger le PDF
           </a>
+          {!estAllege(certificat) && (
+            <div>
+              <button
+                onClick={() => setCorrection(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-secondary-700 border border-secondary-300 bg-white rounded-lg hover:bg-secondary-50 transition-colors"
+              >
+                <Pencil className="w-4 h-4" />
+                Modifier le certificat
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="text-center">
@@ -338,6 +356,7 @@ export default function CertificatEntretien() {
         contract={contract}
         clientEquipments={clientEquipments}
         existingCertificat={certificat}
+        correction={enCorrection}
         orgId={orgId}
         userId={user?.id}
         assignedTechnician={assignedTechnician}

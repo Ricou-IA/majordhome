@@ -13,7 +13,8 @@
  * ============================================================================
  */
 
-import { Loader2, Ban, Undo2, BadgeCheck, FileText } from 'lucide-react';
+import { Loader2, Ban, Undo2, BadgeCheck, FileText, Pencil } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { CertificatLink } from '@/apps/artisan/components/certificat/CertificatLink';
 import { AttestationLink } from '@/apps/artisan/components/certificat/AttestationLink';
 import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
@@ -57,6 +58,7 @@ export function CertificatEquipmentRow({
   canAnnulerConforme = false,
   onAnnulerConforme,
 }) {
+  const navigate = useNavigate();
   const status = getChildStatus(childIntervention, certificat);
   const badge = STATUS_BADGES[status];
 
@@ -130,6 +132,17 @@ export function CertificatEquipmentRow({
             onClick={onCloseModal}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md bg-green-600 text-white hover:bg-green-700 transition-colors"
           />
+        )}
+        {/* Certificat rempli trop vite : rouvrir la saisie, même signature, PDF refait */}
+        {status === 'done' && childIntervention && (
+          <button
+            onClick={() => { onCloseModal?.(); navigate(`/certificat/${childIntervention.id}?modifier=1`); }}
+            className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md border border-secondary-300 text-secondary-700 hover:bg-secondary-100 transition-colors"
+            title="Corriger le certificat : la signature est gardée, le PDF est refait"
+          >
+            <Pencil className="w-3 h-3" />
+            Modifier
+          </button>
         )}
         {status === 'conforme' && childIntervention && (
           <button
