@@ -58,10 +58,17 @@
 
 ## Anomalies et remarques
 
-- [ ] **R701. Historique d'une fiche absorbée : noms techniques.** (C705) La Timeline de la fiche absorbée affiche « merged_at » et « merged_into », une date au format technique et un identifiant tronqué. Correctif proposé : libellés « Fusionnée le » (date lisible) et « Fusionnée dans » (nom de la fiche qui reste), dans `src/lib/auditTrail.js`. En attente de l'accord d'Eric.
+- [ ] **R701. Historique d'une fiche absorbée : noms techniques.** (C705) La Timeline de la fiche absorbée affiche « merged_at » et « merged_into », une date au format technique et un identifiant tronqué. Correctif proposé : libellés « Fusionnée le » (date lisible) et « Fusionnée dans » (nom de la fiche qui reste), dans `src/lib/auditTrail.js`. Corrigé par `a056efcd` (accord d'Eric le 2026-12-04), test `R701` de `scripts/audit-trail.test.mjs` vu échouer puis passer. Retest : R701-bis.
 - [ ] **A701. « Supprimer définitivement » reste proposé sur une fiche fusionnée.** (C705) Sans danger : la fiche absorbée ne porte plus rien et l'historique de la fusion n'a pas de lien vers elle (il est gardé). C'est même le geste pour retirer les fiches d'essai. À trancher par Eric : garder ou masquer.
 - [x] **A702. Note interne « en double » dans la ligne de fusion.** (C706) Vérifié dans le journal : la ligne montre l'ancienne note (« [Fiche CLI-20545 …] ») puis la nouvelle, qui la contient et y ajoute « [Fiche CLI-20546 …] Adresse : Albi ». Les données sont justes ; c'est l'affichage d'un texte long modifié, comme pour toute note.
 - [ ] **A703. Création d'une fiche en doublon** (hors fusion, remarques de Grok) : l'avertissement ne signale pas une ville différente ; il affiche le téléphone sous deux formats ; deux confirmations à la suite (« Créer quand même », puis « Oui, c'est une autre personne ») ; nom saisi « Eric Pudebat » affiché en capitales. À trier dans un passage dédié.
+
+## Retest des corrections
+
+- [ ] **R701-bis. Historique d'une fiche absorbée.**
+  Où : la fiche absorbée CLI-20545 (ou CLI-20547), onglet Échanges, après mise à jour de l'application.
+  Attendu : « Fusionnée le » suivi d'une date lisible, « Fusionnée dans » suivi de « Pudebat Eric (CLI-20544) » ; plus de « merged_at » ni « merged_into ».
+  Vérification : rien (affichage seul).
 
 ## Fiches d'essai à retirer
 
