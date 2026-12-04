@@ -29,6 +29,8 @@ import { EventModal } from '../components/planning/EventModal';
 // Sous-composants extraits
 import { ClientInvestigationPanel } from '../components/clients/ClientInvestigationPanel';
 import { FusionClientModal } from '../components/clients/fusion/FusionClientModal';
+import { BandeauFusionnee } from './client-detail/BandeauFusionnee';
+import { useEtatFusion } from '@hooks/useClientMerge';
 import { EnTeteFicheClient } from './client-detail/EnTeteFicheClient';
 import { TabResume } from './client-detail/TabResume';
 import { PanneauModifierClient } from './client-detail/PanneauModifierClient';
@@ -84,6 +86,9 @@ export default function ClientDetail() {
     archiveClient, isArchiving, unarchiveClient, isUnarchiving, refresh,
     hardDeleteClient, isHardDeleting,
   } = useClient(id);
+
+  // Fiche absorbée par une fusion : son bandeau remplace celui de l'archive (pas de « Désarchiver »).
+  const { fusion, isLoading: lectureFusion } = useEtatFusion(client);
 
   const { members } = useTeamMembers(organization?.id);
 
@@ -346,8 +351,10 @@ export default function ClientDetail() {
 
   return (
     <div className="space-y-6">
-      {/* Bannière client archivé */}
-      {isArchived && (
+      {fusion && <BandeauFusionnee fusion={fusion} />}
+
+      {/* Bannière client archivé (le temps de lire le marqueur de fusion, pas de « Désarchiver ») */}
+      {isArchived && !fusion && (
         <div className="flex items-center justify-between gap-3 px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg">
           <div className="flex items-center gap-2 text-amber-800">
             <Archive className="w-5 h-5" />
@@ -355,14 +362,14 @@ export default function ClientDetail() {
               Ce client est archivé{client.archived_at ? ` depuis le ${formatDateFR(client.archived_at)}` : ''}
             </span>
           </div>
-          <button
+          {!lectureFusion && <button
             onClick={handleUnarchive}
             disabled={isUnarchiving}
             className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-amber-700 bg-amber-100 hover:bg-amber-200 rounded-lg transition-colors disabled:opacity-50"
           >
             {isUnarchiving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArchiveRestore className="w-4 h-4" />}
             Désarchiver
-          </button>
+          </button>}
         </div>
       )}
 

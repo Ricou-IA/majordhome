@@ -382,3 +382,19 @@ test('rapport d’intervention SAV : le journal dit « édité » ou « envoyé 
   assert.equal(formatAuditValue('interventions', 'metadata', { autre: 1 }), '{"autre":1}');
   assert.equal(formatAuditValue('equipments', 'metadata', { rapport_sav: {} }), '{"rapport_sav":{}}');
 });
+
+// ── Fusion de deux fiches client (2026-12-04) ──────────────────────────────────
+test('les déplacements d’une fusion ne font pas de ligne, la fiche qui reste en fait une', () => {
+  const deplacement = { table_name: 'equipments', action: 'UPDATE', source: 'client_merge', record_id: 'e1' };
+  const fiche = { table_name: 'clients', action: 'UPDATE', source: 'client_merge', record_id: 'c-reste' };
+  const absorbee = { table_name: 'clients', action: 'UPDATE', source: 'client_merge', record_id: 'c-absorbee' };
+  assert.equal(estEcritureMecanique(deplacement, 'c-reste'), true);
+  assert.equal(estEcritureMecanique(fiche, 'c-reste'), false);
+  assert.equal(estEcritureMecanique(absorbee, 'c-reste'), true);
+  assert.equal(estEcritureMecanique({ table_name: 'clients', action: 'UPDATE', source: 'majordhome_clients', record_id: 'c-absorbee' }, 'c-reste'), false);
+});
+
+test('la source d’une fusion a son libellé', () => {
+  const e = buildAuditEntry({ table_name: 'clients', action: 'UPDATE', source: 'client_merge', changed_fields: ['internal_notes'], old_values: {}, new_values: { internal_notes: 'x' }, changed_at: '2026-12-04T10:00:00Z' });
+  assert.equal(e.sourceLabel, 'fusion de fiches');
+});

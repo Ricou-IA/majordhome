@@ -337,6 +337,7 @@ const AUDIT_SOURCE_LABELS = {
   contract_activation_promote_cards: 'activation du contrat',
   assign_pending_contract: 'rattachement du contrat',
   merge_dedup_pair: 'fusion de doublons',
+  client_merge: 'fusion de fiches',
 };
 
 /** Sujet affiché selon la table auditée. */
@@ -587,10 +588,17 @@ export function buildAuditEntry(row, { resolvers = {}, subjectOf = null } = {}) 
  * à chaque RDV posé. Le journal les garde (la base enregistre tout) ; l'écran les saute.
  * Leurs MODIFICATIONS, elles, restent affichées : c'est là qu'on lit qui a rempli un
  * certificat ou marqué un équipement « néant ».
+ *
+ * Une fusion de fiches (`source = 'client_merge'`) écrit une ligne par contrat, appareil, RDV…
+ * déplacé : on ne garde que la ligne de la fiche qui reste (`ficheId`), qui dit ce qu'elle a repris.
  * @param {object} row - ligne de `majordhome_audit_log`
+ * @param {string} [ficheId] - fiche dont on lit la Timeline
  * @returns {boolean}
  */
-export function estEcritureMecanique(row) {
+export function estEcritureMecanique(row, ficheId) {
+  if (row?.source === 'client_merge') {
+    return !(row.table_name === 'clients' && ficheId && row.record_id === ficheId);
+  }
   if (row?.table_name !== 'interventions') return false;
   if (row.action === 'INSERT') return !!row.new_values?.parent_id;
   if (row.action === 'DELETE') return !!row.old_values?.parent_id;

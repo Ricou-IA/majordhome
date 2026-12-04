@@ -399,13 +399,15 @@ export function useClientActivities(clientId) {
  * Mise en forme côté appelant via `buildAuditEntry` (src/lib/auditTrail.js).
  * Toute écriture sous `clientKeys.all` (fiche, équipement, contrat) relance la lecture.
  */
-export function useClientAuditTrail(clientId) {
+export function useClientAuditTrail(clientId, autresIds = []) {
   const { organization } = useAuth();
   const orgId = organization?.id;
+  // Fiches absorbées par une fusion : leur historique suit la fiche qui reste.
+  const autres = [...new Set(autresIds.filter((x) => x && x !== clientId))].sort();
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: clientKeys.audit(orgId, clientId),
+    queryKey: autres.length ? [...clientKeys.audit(orgId, clientId), autres] : clientKeys.audit(orgId, clientId),
     queryFn: async () => {
-      const { data: result, error: err } = await auditService.getForClient(orgId, clientId);
+      const { data: result, error: err } = await auditService.getForClient(orgId, [clientId, ...autres]);
       if (err) throw err;
       return result;
     },

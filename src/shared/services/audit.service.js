@@ -51,14 +51,16 @@ export const auditService = {
    * Toutes les écritures rattachées à une fiche client (`audit_log.client_id`, posé par le
    * trigger — migration 20261116_5). `truncated` : la limite a été atteinte, l'écran le dit.
    */
-  async getForClient(orgId, clientId, { limit = 200 } = {}) {
-    if (!orgId || !clientId) return { data: { rows: [], truncated: false }, error: null };
+  async getForClient(orgId, clientIds, { limit = 200 } = {}) {
+    // Une fiche, ou une fiche et celles qu'elle a absorbées (fusion de fiches).
+    const ids = (Array.isArray(clientIds) ? clientIds : [clientIds]).filter(Boolean);
+    if (!orgId || ids.length === 0) return { data: { rows: [], truncated: false }, error: null };
     return withErrorHandling(async () => {
       const { data, error } = await supabase
         .from('majordhome_audit_log')
         .select(AUDIT_COLUMNS)
         .eq('org_id', orgId)
-        .eq('client_id', clientId)
+        .in('client_id', ids)
         .in('table_name', CLIENT_TIMELINE_TABLES)
         .order('changed_at', { ascending: false })
         .limit(limit);

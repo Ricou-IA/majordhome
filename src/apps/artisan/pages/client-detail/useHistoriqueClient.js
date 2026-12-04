@@ -12,6 +12,7 @@
 
 import { useMemo, useCallback } from 'react';
 import { useClientActivities, useClientAuditTrail, useClientEquipments } from '@hooks/useClients';
+import { useFichesAbsorbees } from '@hooks/useClientMerge';
 import { useAuditResolvers } from '@hooks/useAuditResolvers';
 import { useProjectInterventions } from '@hooks/useInterventions';
 import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
@@ -37,7 +38,12 @@ const ORIGINES_SAV = new Map([['appel_client', 'Appel du client'], ['entretien',
  */
 export function useHistoriqueClient(clientId, projectId) {
   const { activities, isLoading: loadingActivities, error: activitiesError, refresh: refreshActivities } = useClientActivities(clientId);
-  const { rows, truncated, isLoading: loadingAudit, error: auditError, refresh: refreshAudit } = useClientAuditTrail(clientId);
+  // Fiches absorbées par une fusion : leur historique suit la fiche. Liste inconnue (chargement,
+  // erreur) : la fiche seule est lue, et l'erreur se dit dans le bandeau de l'historique.
+  const { fiches: absorbees, error: absorbeesError } = useFichesAbsorbees(clientId);
+  const autresIds = useMemo(() => (absorbees ?? []).map((f) => f.id), [absorbees]);
+  const { rows, truncated, isLoading: loadingAudit, error: auditTrailError, refresh: refreshAudit } = useClientAuditTrail(clientId, autresIds);
+  const auditError = auditTrailError || absorbeesError;
   const { equipments } = useClientEquipments(clientId);
   const { interventions } = useProjectInterventions(projectId);
   const { categories, index: referentiel } = useEquipmentReferential();
@@ -81,9 +87,9 @@ export function useHistoriqueClient(clientId, projectId) {
   const timeline = useMemo(
     () => mergeTimeline(
       activities,
-      rows.filter((row) => !estEcritureMecanique(row)).map((row) => buildAuditEntry(row, { resolvers, subjectOf })),
+      rows.filter((row) => !estEcritureMecanique(row, clientId)).map((row) => buildAuditEntry(row, { resolvers, subjectOf })),
     ),
-    [activities, rows, resolvers, subjectOf],
+    [activities, rows, resolvers, subjectOf, clientId],
   );
 
   const refresh = useCallback(() => { refreshAudit(); refreshActivities(); }, [refreshAudit, refreshActivities]);

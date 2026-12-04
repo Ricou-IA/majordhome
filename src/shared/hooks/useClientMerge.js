@@ -143,6 +143,23 @@ export function useFichesAbsorbees(clientId) {
 }
 
 /**
+ * Marqueur de fusion d'une fiche archivée (une fiche fusionnée est toujours archivée).
+ * @param {object | null | undefined} client fiche ouverte
+ * @returns {{ fusion: { mergedInto: string, mergedAt: string, survivant: object | null } | null | undefined, isLoading: boolean }}
+ */
+export function useEtatFusion(client) {
+  const { organization } = useAuth();
+  const orgId = organization?.id;
+  const { data, isLoading } = useQuery({
+    queryKey: [...clientKeys.detail(orgId, client?.id), 'fusion'],
+    queryFn: () => unwrapResult(clientMergeService.etatFusion(orgId, client.id)),
+    enabled: !!orgId && !!client?.id && client.is_archived === true,
+    staleTime: 30_000,
+  });
+  return { fusion: data, isLoading };
+}
+
+/**
  * Doublons probables d'une fiche (téléphones, e-mail, nom), sans attente de saisie.
  * Une lecture en échec est rendue comme telle : jamais une liste vide à la place.
  * @param {object | null | undefined} client fiche ouverte

@@ -45,6 +45,33 @@ export const clientMergeService = {
   },
 
   /**
+   * Une fiche a-t-elle été fusionnée, et dans quelle fiche ? La page de la fiche lit
+   * `majordhome_clients_all`, qui ne porte pas le marqueur : on le lit ici.
+   * Rend `null` si la fiche n'a pas été fusionnée ; `survivant` vaut `null` s'il est illisible.
+   * @param {string} orgId
+   * @param {string} clientId
+   */
+  async etatFusion(orgId, clientId) {
+    return withErrorHandling(async () => {
+      const { data, error } = await supabase
+        .from('majordhome_clients')
+        .select('merged_into, merged_at')
+        .eq('org_id', orgId)
+        .eq('id', clientId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data?.merged_into) return null;
+      const { data: survivant } = await supabase
+        .from('majordhome_clients')
+        .select('id, display_name, client_number')
+        .eq('org_id', orgId)
+        .eq('id', data.merged_into)
+        .maybeSingle();
+      return { mergedInto: data.merged_into, mergedAt: data.merged_at, survivant: survivant ?? null };
+    }, 'clientMerge.etatFusion');
+  },
+
+  /**
    * Fiches absorbées par une fiche (pour la Timeline et le rappel sur la fiche qui reste).
    * @param {string} orgId
    * @param {string} clientId
