@@ -1,0 +1,103 @@
+# Assistant IA (bêta « explorer la base ») — mise en service
+
+> Construit le 2026-12-04 (commits `56fa5a16` → dernier commit `docs(assistant)`), la migration et l'edge relues
+> chacune par un relecteur indépendant, puis l'ensemble relu en entier. **Rien n'est appliqué, déployé ni poussé.**
+> **Chaque geste ci-dessous se fait sur le oui d'Eric, un geste à la fois.**
+> Plan : `2026-12-04-assistant-ia.md`. Cadrage : `../specs/2026-12-04-assistant-ia-design.md` (§ 7).
+
+## Ce qui est prouvé, ce qui ne l'est pas
+
+| Pièce | Preuve aujourd'hui |
+|---|---|
+| Règles pures (`src/lib/assistant/*`, `scripts/assistant/banc-regles.mjs`) | 89 tests (`npm run audit:assistant`) |
+| Migration `20261204_2` (tables, vues, garde, lecture, écritures) | harnais local, `assert-assistant-base.sql` ; rejouable deux fois ; sans la lecture seule, l'assertion (5) échoue |
+| Étanchéité entre entreprises d'une requête libre | **pas prouvée** : le harnais n'a ni la RLS de `core` ni les droits par objet. `scripts/assistant/essai-etancheite.sql` la mesure en production (geste 1) ; sur le harnais il s'arrête à (e), comme attendu, et passe (g) à (j) |
+| Edge `assistant-base` | typage Deno (`deno check`), 20 contrôles du source (`scripts/assistant/edge.test.mjs`) ; **jamais exécutée** |
+| Carte de la base (146 vues, 2 585 colonnes, ≈ 34 700 jetons) | relevée en lecture seule le 2026-12-04 ; aucune valeur de personne (test + relecture) |
+| Page « Assistant » | lint, build ; **jamais vue dans un navigateur** |
+| Banc (18 questions) | attendus relevés en lecture seule le 2026-12-04, **non validés par Eric** ; **jamais joué** (payant) |
+| Le modèle (`claude-sonnet-5-5`, outil strict forcé) | **jamais appelé** : ni la qualité des requêtes, ni le coût réel, ni l'acceptation du schéma d'outil ne sont connus |
+
+## Ce que la relecture laisse à faire avant d'ouvrir plus large
+
+- **Six fonctions SECURITY DEFINER de `public` à EXECUTE dynamique**, exécutables par `authenticated`
+  (`find_or_create_client`, `mail_fetch_recipients`, `mail_segment_count`, `mail_segment_preview`, `rag_rechercher`,
+  `update_majordhome_technical_visit`) : une requête libre peut les appeler. Ce n'est pas un risque nouveau (elles sont
+  déjà appelables par PostgREST par tout compte connecté), mais elles sont à relire une à une avant toute ouverture à
+  une autre entreprise ou à un autre rôle (cadrage § 5.4 et § 8).
+- **Le filtre de noms est LA barrière contre le changement d'identité** : sous PostgREST la session peut prendre le
+  rôle de service. Toute modification de la liste de refus de `assistant_base_lire` se répète sur le harnais.
+
+## Ordre des gestes
+
+1. **Essai annulé en production** : la migration et l'essai d'étanchéité, en une transaction annulée (rien n'est
+   conservé ; quelques secondes ; le module de Mayer n'est ouvert que dans cette transaction) :
+
+   ```
+   node scripts/documents/essai-en-prod.mjs --absent majordhome.assistant_questions,majordhome.assistant_signalements,public.assistant_base_lire supabase/migrations/20261204_2_assistant_base.sql scripts/assistant/essai-etancheite.sql
+   ```
+
+   Attendu : `ESSAI_OK assistant, étanchéité (a)-(j)`, puis le constat que les trois objets n'existent plus.
+   Ce que l'essai mesure : (a) module fermé ⇒ même l'administrateur de Mayer est refusé ; (b) (c) (g) l'administrateur
+   de Cimaj est refusé sur Mayer (`non_autorise`) et sur sa propre entreprise ; (d) (e) (f) à la place de
+   l'administrateur de Mayer, cinq vues témoins ne rendent que l'entreprise de Mayer, une seule organisation et les
+   profils d'une seule organisation sont visibles ; (h) attente, changement d'identité, schéma interne, deux
+   instructions : refusés ; (i) une écriture par une vue de `public` est arrêtée par la lecture seule (25006) ;
+   (j) rien pour `anon`, les écritures au serveur seul.
+   Toute autre issue = défaut à corriger avant d'aller plus loin. Un `ESSAI_KO (e)` ou `(f)` serait une fuite entre
+   entreprises par les vues elles-mêmes (elle existerait déjà sans l'assistant) : s'arrêter et la traiter d'abord.
+
+2. **Migration en production** `20261204_2_assistant_base.sql`, inscrite au registre. Puis constater (lecture seule) :
+   - `has_function_privilege('anon', …, 'EXECUTE')` faux sur `public.assistant_base_lire(uuid, text)`,
+     `public.assistant_question_ranger(uuid, uuid, jsonb)`, `public.assistant_signalement_creer(uuid, uuid, uuid, text)` ;
+     `authenticated` : vrai sur la première seulement ;
+   - `to_regclass('majordhome.assistant_questions')` et `to_regclass('majordhome.assistant_signalements')` non nuls,
+     RLS active, aucune écriture pour `authenticated` ;
+   - `node scripts/permissions-coherence.mjs --env .env.local` : 0 erreur (§ 6 : rien d'ouvert à `anon`).
+   Ensuite seulement : ajouter les quatre fonctions (`majordhome.assistant_base_garde` et les trois de `public`) à `FUNCTIONS` de `scripts/migration-rehearsal/snapshot.mjs` (une
+   photo prise après l'application les exige).
+
+3. `npm run sync:tournee-engine` (diff vide attendu), puis **déployer** `assistant-base` et `baikal-admin`
+   (`--use-api`). `baikal-admin` : le catalogue des modules a changé, sans lui Baikal refuse la clé
+   `exploration_base` (`unknown_module`). Contrôles : `assistant-base` sans jeton → 401 ; `baikal-admin` sans clé →
+   refus ; journaux : démarrages seuls. `assistant-base` ne se déploie jamais avant la migration.
+
+4. **Pousser `main`** ; déploiement Vercel prêt. Rien de visible : le module est fermé partout, l'entrée « Assistant »
+   n'apparaît dans aucun menu, `/assistant` renvoie à l'accueil.
+
+5. **Banc** (payant, coût annoncé avant). Eric relit les 18 questions et leurs attendus
+   (`scripts/assistant/data/banc-base.json`, chaque question porte sa requête de référence) et corrige la liste ;
+   `valide_par_eric` passe à vrai. Puis, le jour même :
+
+   ```
+   node scripts/assistant/banc-base.mjs --env .env.local --releve
+   node scripts/assistant/banc-base.mjs --dry-run
+   node scripts/assistant/banc-base.mjs --env .env.local --modele claude-sonnet-5-5
+   node scripts/assistant/banc-base.mjs --env .env.local --modele claude-haiku-5-5
+   ```
+
+   Essai à sec du 2026-12-04 : consigne de 104 206 caractères (≈ 34 700 jetons) ; avec `claude-sonnet-5-5`, ≈ 0,09 $ la
+   première question (écriture du cache) puis ≈ 0,0075 $ les suivantes, soit ≈ 0,22 $ le banc entier sans correction,
+   au plus le double. `--releve` remet `valide_par_eric` à faux : Eric confirme le relevé du jour avant le banc.
+   Ensuite : le modèle retenu et l'estimation mesurée sont écrits dans `USAGES.question_base`
+   (`src/lib/ia/credits.js`) ; `RESERVE_CREDITS` (`src/lib/assistant/question.js`) = deux fois le pire coût mesuré ;
+   sync ; edge redéployée ; site repoussé.
+   La clé du modèle n'est jamais lue ni affichée : elle vient de l'environnement, ou l'appel passe par `--relais`.
+
+6. **Module `exploration_base` ouvert pour Mayer dans Baikal** (jamais par un `UPDATE`). Constat : une ligne dans
+   `majordhome.org_modules_journal` ; l'entrée « Assistant » apparaît dans le menu d'Eric (groupe Outils), pas dans
+   celui d'un autre rôle.
+
+7. **Recette dans le navigateur d'Eric** : `docs/recette-2026-12-assistant.md`. Le délai de 5 s de la lecture ne se
+   prouve que là (une fonction appelée au milieu d'un essai SQL ne l'applique pas). Les questions 1 et 3 du § 11 du
+   cadrage lui sont reposées à cette occasion.
+
+## Retour en arrière
+
+- Fermer le module `exploration_base` pour Mayer dans Baikal : l'entrée de menu disparaît, la page renvoie à
+  l'accueil, l'edge et la fonction de lecture refusent (`module_ferme`). C'est le geste d'arrêt.
+- Les tables gardent les questions et les signalements : ne rien supprimer.
+
+## Journal des gestes
+
+_Rien n'est fait. Chaque geste accompli est noté ici avec sa vérification._

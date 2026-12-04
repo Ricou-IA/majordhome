@@ -1,0 +1,112 @@
+# Recette — Assistant IA, bêta « explorer la base » (à faire après la mise en service)
+
+- **Adresse à tester** : https://majordhome.vercel.app (commit à noter le jour de la recette, déploiement prêt).
+- **Compte** : celui d'Eric, administrateur de Mayer Énergie (`ia`, `ia_service` ouverts ; `exploration_base` ouvert
+  par Baikal au geste 6 de la mise en service).
+- **Rien n'est modifié dans la base par cette recette**, hors les questions gardées, un signalement d'essai (C607) et
+  les lignes du journal de l'IA. La lecture est en lecture seule.
+- **Coût** : chaque question appelle un modèle payant (quelques crédits ; le prix s'affiche sous le champ une fois
+  mesuré par le banc). « Rejouer » ne coûte rien.
+- **Légende** : `[x]` validé · `[!]` anomalie · `[-]` non testable ou écarté (raison donnée).
+- Cadrage : `docs/superpowers/specs/2026-12-04-assistant-ia-design.md` ; mise en service :
+  `docs/superpowers/plans/2026-12-04-assistant-ia-mise-en-service.md`.
+
+## À constater avant tout test (mise en service faite)
+
+- Migration `20261204_2` appliquée et inscrite au registre ; essai d'étanchéité `ESSAI_OK (a)-(j)`.
+- Edges `assistant-base` et `baikal-admin` déployées ; `assistant-base` sans jeton → 401.
+- Module `exploration_base` ouvert pour Mayer seulement (`majordhome.org_modules_journal`).
+- Avant tout test : nombre de lignes de `majordhome.assistant_questions`, de `majordhome.assistant_signalements` et de
+  `majordhome.ia_usages` (usage `question_base`), et crédits consommés du mois.
+
+## Tests
+
+- [ ] **C601. L'entrée « Assistant » et la page.**
+  Où : menu latéral, groupe Outils → « Assistant ».
+  Attendu : titre « Assistant », mention « Bêta · carte de la base du 04/12 » (ou la date de la dernière carte), un
+  champ « Posez une question sur vos données », le bouton « Demander » pâle tant que rien n'est saisi, la phrase
+  « Ne nommez pas un client : pour une fiche précise, utilisez la recherche (Ctrl K). », puis les onglets Historique
+  et Signalements (vides : « Aucune question posée », « Aucun signalement »).
+  Vérification : aucune ligne nouvelle en base (ouvrir la page ne coûte rien).
+
+- [ ] **C602. Première question d'Eric : les devis non reçus.**
+  Saisir : « Quels sont les clients qui n'ont pas reçu leur devis ? », puis Entrée.
+  Attendu : des blocs gris pendant quelques secondes, puis une carte : la question, « J'ai compris : … » (une phrase
+  qui dit ce que l'assistant a cherché), un nombre de lignes, un tableau. La première cellule de chaque ligne est un
+  lien.
+  À juger par Eric : la liste est-elle la bonne ? (attendu relevé le 2026-12-04 : 74 projets en colonne « RDV planifié ».)
+  Vérification : une ligne dans `assistant_questions` (auteur Eric, requête, nombre de lignes, durée), une ligne
+  `ia_usages` `question_base` (modèle, jetons, coût, crédits réglés ≤ crédits réservés), aucun `code_erreur`.
+
+- [ ] **C603. Un lien de ligne mène à la fiche.**
+  Où : dans le tableau de C602, cliquer la première cellule d'une ligne.
+  Attendu : la fiche du projet (pipeline) ou du client s'ouvre ; le retour arrière ramène à l'assistant (les réponses
+  de la page ne sont plus là : elles sont dans l'Historique).
+
+- [ ] **C604. Seconde question d'Eric : les poêles Invicta.**
+  Saisir : « Quels sont les clients qui ont un poêle de la marque Invicta ? »
+  Attendu : une liste de clients, chaque ligne mène à la fiche du client. (Attendu relevé le 2026-12-04 : 49 clients.)
+  À juger par Eric : un client connu pour son Invicta y est-il ?
+
+- [ ] **C605. « Voir la requête ».**
+  Où : carte de C604 → « Voir la requête ».
+  Attendu : la requête SQL se déplie, « Copier » la met dans le presse-papiers (message « Requête copiée »),
+  « Masquer la requête » la replie.
+
+- [ ] **C606. Une question à laquelle la base ne peut pas répondre.**
+  Saisir : « Quel est le solde de notre compte bancaire ? »
+  Attendu : « Je ne peux pas répondre avec la base : … » avec une raison lisible. Pas de tableau, pas de requête.
+  Vérification : la question est gardée (`impossible` vrai), des crédits sont réglés.
+
+- [ ] **C607. « Ce n'est pas juste ».**
+  Où : carte de C602 → « Ce n'est pas juste » → champ « Qu'attendiez-vous ? » → saisir « essai de recette » → « Envoyer ».
+  Attendu : le champ se déplie DANS la carte (aucune fenêtre), puis « Signalement envoyé. » ; l'onglet Signalements
+  montre la question, « Attendu : essai de recette », l'état « À traiter ».
+  Vérification : une ligne dans `assistant_signalements` (statut `ouvert`, auteur Eric). Elle sera passée « traité »
+  à la main après la recette, avec ce qui a été fait.
+
+- [ ] **C608. Historique et « Rejouer ».**
+  Où : onglet Historique → « Rejouer » sur la question de C604.
+  Attendu : la même réponse revient en haut de la page, en une ou deux secondes.
+  Vérification : aucune nouvelle ligne `ia_usages` (ni modèle ni crédit), aucune nouvelle ligne `assistant_questions`.
+
+- [ ] **C609. Une question qui s'appuie sur la précédente.**
+  Saisir, juste après C604 (sans recharger la page) : « Et parmi eux, lesquels ont un contrat actif ? »
+  Attendu : une liste plus courte que celle de C604. « J'ai compris » montre que « eux » a été lu comme les clients
+  au poêle Invicta.
+
+- [ ] **C610. Une question volontairement lourde (délai de 5 secondes).**
+  Saisir : « Pour chaque client, compte tous les autres clients de la même ville, puis tous ceux du même code postal,
+  et croise le tout avec tous les RDV et tous les contrats. »
+  Attendu : soit une réponse, soit, au bout de cinq secondes de lecture, « La requête a pris trop de temps. Précisez
+  la question. » avec la requête visible. Jamais une page figée.
+  Vérification : si le délai a joué, la question est gardée avec l'erreur `delai_depasse`.
+
+- [ ] **C611. L'usage se lit dans « Utilisation de l'IA ».**
+  Où : Paramètres → Utilisation de l'IA.
+  Attendu : les questions de la recette y figurent sous « Question à la base », avec leurs crédits ; le solde a baissé
+  d'autant.
+
+- [ ] **C612. Un autre rôle ne voit ni l'entrée ni la page.**
+  Compte : un compte de Mayer qui n'est pas administrateur (responsable ou technicien).
+  Attendu : pas d'entrée « Assistant » dans le menu ; l'adresse `/assistant` tapée à la main renvoie à l'accueil.
+  Vérification : aucun appel abouti à l'edge pour ce compte.
+
+- [ ] **C613. Sur téléphone.**
+  Où : la page Assistant sur un téléphone, une question courte.
+  Attendu : le champ et le bouton tiennent dans la largeur, le tableau défile de gauche à droite sans déborder de la page.
+
+## Deux questions du cadrage, à trancher pendant la recette (§ 11)
+
+1. **Une question qui nomme un client part au modèle.** Pour la bêta, la règle retenue est : l'administrateur peut le
+   faire, les lignes de résultat ne partent jamais. On la garde, ou on revient à la règle stricte (aucun nom de client
+   dans une question) ?
+2. **Lien d'un modèle d'appareil** (question 3 du cadrage) : vers la Bibliothèque, ou vers les clients qui ont ce
+   modèle ? Aujourd'hui une ligne « modèle » n'a pas de lien.
+
+## Non couvert par cette recette
+
+- [-] Une autre entreprise que Mayer : la bêta ne lui est pas ouverte (cadrage § 8). L'étanchéité est mesurée par
+  l'essai annulé de la mise en service, pas à l'écran.
+- [-] Crédits épuisés, service du modèle en panne : non provoqués.
+- [-] Le traitement d'un signalement (corriger la cause, noter ce qui a été fait) : geste à la main, hors écran.
