@@ -99,6 +99,9 @@ export default function MetreFumisterie({ orgId, leadId, dossier = null, family,
   );
   const [fabricantChoisi, setFabricantChoisi] = useFabricantPrefere(orgId);
   const colonne = choisirColonne(comparaison, fabricantChoisi, fab.fabricants);
+  // Aucun fabricant de l'organisation n'a cette solution (pas de correspondance ni d'équivalence de gamme) : on le dit,
+  // au lieu d'un « Calcul du métré » sans fin (Cimaj, DINAK seul : CFG-37, 39, 40).
+  const solutionSansFabricant = !!comparaison && comparaison.colonnes.length === 0;
   const resultat = useMemo(() => (colonne ? resultatDeColonne(colonne) : null), [colonne]);
   // Articles d'un autre Ø affichés le temps du fetch (placeholder) : on n'injecte pas ça.
   const injectable = !!resultat && !resultat.erreur && !fab.isPlaceholder && !sansFournisseur && !erreurRequete;
@@ -173,8 +176,9 @@ export default function MetreFumisterie({ orgId, leadId, dossier = null, family,
       <main className="flex-1 overflow-y-auto p-4">
         {erreurRequete ? <Blocage titre="Le catalogue n’a pas pu être chargé." message="Vérifiez la connexion puis réessayez."
               action={<Button variant="secondary" size="sm" onClick={reessayer}><RotateCcw className="w-4 h-4" />Réessayer</Button>} />
-          : sansFournisseur ? <Blocage titre="Aucun fabricant n’est configuré." message="Importez le tarif d’un fabricant de conduits dans Réglages → Fumisterie." />
+          : sansFournisseur ? <Blocage titre="Aucun fabricant n’est configuré." message="Le tarif d’un fabricant de conduits n’est pas encore préparé pour le métré. Prévenez l’administrateur." />
           : etape === 0 ? (confsQ.isLoading ? <Chargement libelle="Chargement des configurations" /> : <QualificationStep configurations={configurations} criteres={criteres} setCriteres={setCriteres} selectedId={configurationId} onContinue={choisirEtContinuer} />)
+          : solutionSansFabricant ? <Blocage titre="Aucun fabricant n’a de tarif pour cette solution." message="Changez de solution, ou prévenez l’administrateur." />
           : (!bundle || !releve || fab.isLoading || !resultat) ? <Chargement libelle="Calcul du métré" />
           : etape === 2 ? (
             <RecapMetre configLibelle={configLibelle} releve={releve} fabricant={colonne?.nom} resultat={resultat} tvaDevis={tvaDevis} aConfirmer={aConfirmer}

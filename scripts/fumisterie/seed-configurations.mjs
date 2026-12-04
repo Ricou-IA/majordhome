@@ -6,7 +6,9 @@
 // les composants avec repère/règle de quantité ne sont posés QUE pour les configurations
 // décrites dans data/ (tranche 1 : CFG-24 ; tranche 2 : CFG-26/27/34/35). Les autres gardent
 // leur nomenclature brute. Le mapping MODINOX est REMPLACÉ par l'union des fichiers de mapping.
-// Usage : node scripts/fumisterie/seed-configurations.mjs [--org <uuid>]
+// Usage : node scripts/fumisterie/seed-configurations.mjs [--org <uuid>] [--sans-modinox]
+//   --sans-modinox : organisation qui n'a pas le tarif MODINOX (Cimaj : DINAK seul) — configurations, gabarits,
+//   règles et guide sont posés, le mapping MODINOX ne l'est pas. Sans ce drapeau, MODINOX absent = refus.
 // ============================================================================
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -14,7 +16,9 @@ import { fileURLToPath } from 'node:url';
 
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
-const ORG = args[args.indexOf('--org') + 1] || '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';
+const ORG = args.includes('--org') ? args[args.indexOf('--org') + 1] : '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';
+const SANS_MODINOX = args.includes('--sans-modinox');
+if (!/^[0-9a-f-]{36}$/.test(ORG)) throw new Error(`--org invalide : ${ORG}`);
 const lire = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const biblio = lire(path.join(racine, 'docs', 'devis-fumisterie', 'bibliotheque_configurations_modinox_v1.json'));
 const data = (f) => lire(path.join(racine, 'scripts', 'fumisterie', 'data', f));
@@ -39,7 +43,9 @@ DO $$
 DECLARE v_org uuid := '${ORG}'; v_sup uuid; v_g uuid; v_c uuid; v_r uuid;
 BEGIN
   SELECT id INTO v_sup FROM majordhome.suppliers WHERE org_id = v_org AND name = 'MODINOX / ALTEMA';
-  IF v_sup IS NULL THEN RAISE EXCEPTION 'Fournisseur MODINOX / ALTEMA absent : lancer l''import du tarif d''abord'; END IF;`];
+  ${SANS_MODINOX
+    ? "IF v_sup IS NOT NULL THEN RAISE EXCEPTION 'MODINOX / ALTEMA présent : relancer sans --sans-modinox'; END IF;"
+    : "IF v_sup IS NULL THEN RAISE EXCEPTION 'Fournisseur MODINOX / ALTEMA absent : lancer l''import du tarif d''abord (ou --sans-modinox)'; END IF;"}`];
 
 // Gabarits (G1, G4, G4R)
 for (const g of GABARITS) {
@@ -98,12 +104,15 @@ for (const [ligne, cols] of Object.entries(biblio.guide_de_choix_gammes.lignes))
 // Mapping (fournisseur MODINOX) : les composants présents dans les fichiers sont remplacés en bloc
 // Composants retirés des nomenclatures (data/composants-retires.json) : leurs lignes de mapping partent aussi.
 const COMPOSANTS_RETIRES = data('composants-retires.json');
-sql.push(`  DELETE FROM majordhome.fum_composant_mapping WHERE org_id = v_org AND supplier_id = v_sup AND composant_code IN (${[...new Set([...MAPPING.map((m) => m.composant_code), ...COMPOSANTS_RETIRES])].map(q).join(',')});`);
-for (const m of MAPPING) {
-  sql.push(`  INSERT INTO majordhome.fum_composant_mapping (org_id, supplier_id, composant_code, gamme_catalogue, finition, gamme_tarif, type_piece, quantite_par_unite, motif_code, priorite, statut, notes)
-  VALUES (v_org, v_sup, ${q(m.composant_code)}, ${q(m.gamme_catalogue)}, ${q(m.finition)}, ${q(m.gamme_tarif)}, ${q(m.type_piece)}, ${m.quantite_par_unite ?? 1}, ${q(m.motif_code)}, ${m.priorite ?? 100}, ${q(m.statut || 'catalogue')}, ${q(m.notes)});`);
+if (!SANS_MODINOX) {
+  sql.push(`  DELETE FROM majordhome.fum_composant_mapping WHERE org_id = v_org AND supplier_id = v_sup AND composant_code IN (${[...new Set([...MAPPING.map((m) => m.composant_code), ...COMPOSANTS_RETIRES])].map(q).join(',')});`);
+  for (const m of MAPPING) {
+    sql.push(`  INSERT INTO majordhome.fum_composant_mapping (org_id, supplier_id, composant_code, gamme_catalogue, finition, gamme_tarif, type_piece, quantite_par_unite, motif_code, priorite, statut, notes)
+    VALUES (v_org, v_sup, ${q(m.composant_code)}, ${q(m.gamme_catalogue)}, ${q(m.finition)}, ${q(m.gamme_tarif)}, ${q(m.type_piece)}, ${m.quantite_par_unite ?? 1}, ${q(m.motif_code)}, ${m.priorite ?? 100}, ${q(m.statut || 'catalogue')}, ${q(m.notes)});`);
+  }
 }
 sql.push('END $$;');
 mkdirSync(path.join(racine, 'scripts', 'fumisterie', 'out'), { recursive: true });
-writeFileSync(path.join(racine, 'scripts', 'fumisterie', 'out', 'seed_configurations.sql'), sql.join('\n'), 'utf8');
-console.log(`seed : ${biblio.configurations.length} configurations, ${GABARITS.length} gabarits, ${Object.keys(COMPOSANTS_PAR_CODE).length} nomenclatures, ${biblio.regles_techniques.length} règles, ${MAPPING.length} lignes de mapping`);
+const sortie = ORG === '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1' ? 'seed_configurations.sql' : `seed_configurations_${ORG.slice(0, 8)}.sql`;
+writeFileSync(path.join(racine, 'scripts', 'fumisterie', 'out', sortie), sql.join('\n'), 'utf8');
+console.log(`seed : ${biblio.configurations.length} configurations, ${GABARITS.length} gabarits, ${Object.keys(COMPOSANTS_PAR_CODE).length} nomenclatures, ${biblio.regles_techniques.length} règles, ${SANS_MODINOX ? 0 : MAPPING.length} lignes de mapping MODINOX → out/${sortie}`);
