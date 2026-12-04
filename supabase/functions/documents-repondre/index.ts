@@ -28,10 +28,11 @@ import { moduleActif } from "../_shared/modules.js";
 import { USAGES, coutUsd } from "../_shared/ia/credits.js";
 import { annulerCredits, appelerClaude, iaConfiguree, reglerCredits, reserverCredits } from "../_shared/ia.ts";
 import { MODELE_VECTEURS_ACTIF } from "../_shared/documents/reglages.js";
-import { rechercherPassages } from "../_shared/documents/recherche.ts";
+import { rechercherPassages, type LigneRecherche } from "../_shared/documents/recherche.ts";
 import {
-  MAX_TOKENS_QUESTION, OUTIL_REPONSE_QUESTION, PASSAGES_MAX, construireConsigneQuestion, creditsMaxQuestion,
-  decisionAppel, reponseAGarder, reponseSansModele, validerDemande, verifierReponseQuestion,
+  ELARGISSEMENT, MAX_TOKENS_QUESTION, OUTIL_REPONSE_QUESTION, PASSAGES_MAX, construireConsigneQuestion, creditsMaxQuestion,
+  decisionAppel, documentsAElargir, elargirPassages, reponseAGarder, reponseSansModele, validerDemande,
+  verifierReponseQuestion,
 } from "../_shared/documents/reponseQuestion.js";
 import { COLONNES_CONTEXTE, DEVIS_MAX, INTERVENTIONS_MAX, construireContexteClient } from "../_shared/documents/contexteClient.js";
 
@@ -228,7 +229,28 @@ Deno.serve(async (req) => {
       });
       if (errJournal) console.error(`[documents-repondre] journal de la recherche impossible (code ${errJournal.code ?? "inconnu"})`);
     }
-    const lignes = [...r.lignes].sort((a, b) => Number(b.score ?? 0) - Number(a.score ?? 0)).slice(0, PASSAGES_MAX);
+    const trouves = [...r.lignes].sort((a, b) => Number(b.score ?? 0) - Number(a.score ?? 0)).slice(0, PASSAGES_MAX);
+
+    // 2 bis. Documents COURTS trouvés lus en entier (liste d'alarmes, procédure courte : elargirPassages). Lecture au
+    //        jeton de la personne, la RLS décide ; une lecture en échec laisse les passages trouvés, jamais d'erreur.
+    let lignes: LigneRecherche[] = trouves;
+    const aElargir = documentsAElargir(trouves);
+    if (aElargir.length) {
+      const { data: complets, error: errComplets } = await user.rpc("rag_passages_des_documents", {
+        p_document_ids: aElargir, p_passages_max: ELARGISSEMENT.passagesDocumentMax,
+      });
+      if (errComplets) {
+        console.error(`[documents-repondre] documents courts illisibles (code ${errComplets.code ?? "inconnu"})`);
+      } else {
+        type Complet = { passage_id: string; document_id: string; page_debut: number | null; page_fin: number | null; titre_section: string | null; contenu: string };
+        const parDocument = new Map<string, Complet[]>();
+        for (const c of (complets ?? []) as Complet[]) {
+          if (!parDocument.has(c.document_id)) parDocument.set(c.document_id, []);
+          parDocument.get(c.document_id)!.push(c);
+        }
+        lignes = elargirPassages(trouves, parDocument).lignes;
+      }
+    }
 
     // 3. À quels appareils appartient chaque document trouvé (par les lignes de l'organisation seulement).
     const appareilsParDocument = new Map<string, string[]>();

@@ -108,3 +108,51 @@ export function requeteMots(termes) {
     .map((t) => `"${t}"`)
     .join(' OR ');
 }
+
+/**
+ * Vocabulaire du métier : les mots de la question ne sont pas ceux des notices (2026-12-04 : « codes erreurs » quand
+ * le guide dit « ALARME »). Un mot d'un groupe présent dans la question ajoute les autres mots du groupe à la
+ * recherche par mots (en OU, comme le reste). Le mot déclencheur est lu dans la QUESTION, pas dans les termes : « panne »
+ * est un mot vide pour la recherche de pièces mais doit pouvoir appeler « dépannage ». Groupes courts et sûrs : un
+ * synonyme trop large ramènerait n'importe quel passage.
+ */
+export const SYNONYMES_METIER = Object.freeze([
+  Object.freeze(['alarme', 'erreur']),
+  Object.freeze(['dépannage', 'panne', 'inconvénient']),
+  Object.freeze(['granulés', 'pellet']),
+  Object.freeze(['extracteur', 'ventilateur']),
+  Object.freeze(['bougie', 'résistance']),
+  Object.freeze(['brûleur', 'creuset']),
+  Object.freeze(['sonde', 'capteur']),
+  Object.freeze(['dépression', 'tirage']),
+  Object.freeze(['entretien', 'nettoyage']),
+  Object.freeze(['wifi', 'wi-fi']),
+]);
+
+const TERMES_AVEC_SYNONYMES_MAX = 14;
+
+/** Racine grossière d'un mot sans accent, pour reconnaître « alarmes », « erreurs », « granule ». */
+const racine = (mot) => sansAccent(mot).replace(/(?:s|x)$/, '');
+
+/**
+ * Termes de la recherche par mots, complétés par le vocabulaire du métier (14 au plus, termes d'origine d'abord).
+ * @param {unknown} question
+ * @param {string[]} termes ceux d'extraireTermes(question)
+ * @returns {string[]}
+ */
+export function termesAvecSynonymes(question, termes) {
+  const base = Array.isArray(termes) ? termes.filter((t) => typeof t === 'string' && t) : [];
+  const mots = new Set(
+    sansAccent(String(question ?? '')).replace(/[’']/g, ' ').split(/[^a-z0-9-]+/).filter(Boolean).map(racine),
+  );
+  const presents = new Set(base.map(racine));
+  const sortie = [...base];
+  for (const groupe of SYNONYMES_METIER) {
+    if (!groupe.some((m) => mots.has(racine(m)))) continue;
+    for (const m of groupe) {
+      if (sortie.length >= TERMES_AVEC_SYNONYMES_MAX) return sortie;
+      if (!presents.has(racine(m))) { presents.add(racine(m)); sortie.push(m); }
+    }
+  }
+  return sortie;
+}

@@ -234,3 +234,79 @@ export function creditsMaxQuestion({ caracteres, maxTokens, modele }) {
   const cout = coutUsd(modele, { input_tokens: Math.ceil(n(caracteres) / 3), output_tokens: n(maxTokens) });
   return Math.max(1, creditsDepuisCout(cout ?? 0));
 }
+
+/**
+ * Élargissement aux documents courts (2026-12-04, « donne-moi la liste des codes erreurs » : le guide des alarmes du
+ * LP9 tient en 11 passages, la recherche n'en ramenait qu'un). Un passage trouvé dans un document COURT fait lire au
+ * modèle tout ce document, dans son ordre : une liste, un tableau d'alarmes ou une procédure courte arrive entière.
+ * Un document long (une notice de 90 passages) n'est jamais élargi : seuls ses passages trouvés partent.
+ * `passagesDocumentMax` est passé tel quel à la base (rag_passages_des_documents), qui ne rend que les documents
+ * qui en ont autant ou moins ; `caracteresMax` borne ce qui est AJOUTÉ (la consigne, donc le prix, reste bornée).
+ */
+export const ELARGISSEMENT = Object.freeze({ passagesDocumentMax: 15, documentsMax: 3, caracteresMax: 24000, passagesTotalMax: 40 });
+
+/**
+ * Documents à demander entiers : ceux des passages trouvés, dans l'ordre du classement, `documentsMax` au plus.
+ * @param {Array<{ document_id: string }>} lignes passages trouvés, du meilleur au moins bon
+ * @param {number} [documentsMax]
+ * @returns {string[]}
+ */
+export function documentsAElargir(lignes, documentsMax = ELARGISSEMENT.documentsMax) {
+  const ids = [];
+  for (const l of Array.isArray(lignes) ? lignes : []) {
+    const id = l?.document_id;
+    if (typeof id === 'string' && id && !ids.includes(id)) ids.push(id);
+    if (ids.length >= documentsMax) break;
+  }
+  return ids;
+}
+
+/**
+ * Passages donnés au modèle après élargissement. On suit le classement : au premier passage trouvé d'un document
+ * rendu entier par la base (`complets`), on pose TOUT ce document dans son ordre (s'il tient dans le budget), puis on
+ * saute ses autres passages trouvés ; sinon le passage trouvé part seul, comme avant. Les passages trouvés partent
+ * toujours, même au-delà du budget (le budget ne borne que l'ajout). Les champs propres au document (titre, type,
+ * fichier) sont repris du passage trouvé.
+ * @template {{ passage_id: string, document_id: string, contenu: string }} L
+ * @param {L[]} lignes passages trouvés, du meilleur au moins bon
+ * @param {Map<string, Array<{ passage_id: string, document_id: string, page_debut: number|null, page_fin: number|null, titre_section: string|null, contenu: string }>>} complets
+ *   passages de chaque document court, dans l'ordre du document
+ * @param {{ caracteresMax?: number, passagesTotalMax?: number }} [bornes]
+ * @returns {{ lignes: L[], elargis: string[] }}
+ */
+export function elargirPassages(lignes, complets, bornes = {}) {
+  const caracteresMax = bornes.caracteresMax ?? ELARGISSEMENT.caracteresMax;
+  const passagesTotalMax = bornes.passagesTotalMax ?? ELARGISSEMENT.passagesTotalMax;
+  const taille = (p) => String(p?.contenu ?? '').length;
+  const parDocument = complets instanceof Map ? complets : new Map();
+  /** @type {L[]} */
+  const sortie = [];
+  const vus = new Set();
+  const elargis = [];
+  let ajoute = 0;
+  for (const l of Array.isArray(lignes) ? lignes : []) {
+    if (!l || vus.has(l.passage_id)) continue;
+    const doc = parDocument.get(l.document_id);
+    if (Array.isArray(doc) && doc.length && !elargis.includes(l.document_id)) {
+      const neufs = doc.filter((p) => p && p.document_id === l.document_id && !vus.has(p.passage_id));
+      const enPlus = neufs.filter((p) => p.passage_id !== l.passage_id).reduce((n, p) => n + taille(p), 0);
+      const resteATrouver = (Array.isArray(lignes) ? lignes : []).filter((x) => x && !vus.has(x.passage_id) && x.document_id !== l.document_id).length;
+      if (neufs.some((p) => p.passage_id === l.passage_id) && ajoute + enPlus <= caracteresMax
+        && sortie.length + neufs.length + resteATrouver <= passagesTotalMax) {
+        elargis.push(l.document_id);
+        for (const p of neufs) {
+          sortie.push(/** @type {L} */ ({
+            ...l, passage_id: p.passage_id, page_debut: p.page_debut ?? null, page_fin: p.page_fin ?? null,
+            titre_section: p.titre_section ?? null, contenu: p.contenu,
+          }));
+          vus.add(p.passage_id);
+        }
+        ajoute += enPlus;
+        continue;
+      }
+    }
+    sortie.push(l);
+    vus.add(l.passage_id);
+  }
+  return { lignes: sortie, elargis };
+}

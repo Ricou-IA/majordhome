@@ -69,3 +69,37 @@ test('requeteMots : chaque terme entre guillemets, joints par OR', () => {
   assert.equal(requeteMots([]), '');
   assert.equal(requeteMots(['a"b']), '"ab"');
 });
+
+// ---- vocabulaire du métier (2026-12-04)
+import { termesAvecSynonymes, SYNONYMES_METIER } from '../../src/lib/documents/motsCles.js';
+
+test('« codes erreurs » appelle « alarme » (cas du guide des alarmes du LP9)', () => {
+  const q = 'Donne moi la liste des codes erreurs';
+  const t = termesAvecSynonymes(q, extraireTermes(q));
+  assert.ok(t.includes('alarme'), `attendu alarme dans ${t}`);
+  assert.ok(t.includes('erreurs'), 'le terme d’origine reste');
+  assert.ok(!t.includes('erreur'), 'pas de doublon au pluriel près');
+  assert.ok(requeteMots(t).includes('"alarme"'));
+});
+
+test('le déclencheur est lu dans la question, même quand c’est un mot vide (« panne »)', () => {
+  const q = 'Mon poêle est en panne, que faire ?';
+  assert.ok(!extraireTermes(q).includes('panne'));
+  const t = termesAvecSynonymes(q, extraireTermes(q));
+  assert.ok(t.includes('dépannage') && t.includes('inconvénient'), `attendu dépannage dans ${t}`);
+});
+
+test('accents et pluriels reconnus, termes d’origine d’abord, rien sans déclencheur', () => {
+  const q = 'Les granules ne tombent plus dans le bruleur';
+  const t = termesAvecSynonymes(q, extraireTermes(q));
+  assert.deepEqual(t.slice(0, extraireTermes(q).length), extraireTermes(q));
+  assert.ok(t.includes('pellet') && t.includes('creuset'), `attendu pellet et creuset dans ${t}`);
+  const neutre = 'Quel diamètre de conduit ?';
+  assert.deepEqual(termesAvecSynonymes(neutre, extraireTermes(neutre)), extraireTermes(neutre));
+});
+
+test('borné à 14 termes ; entrées vides tolérées', () => {
+  const q = SYNONYMES_METIER.map((g) => g[0]).join(' ');
+  assert.ok(termesAvecSynonymes(q, extraireTermes(q)).length <= 14);
+  assert.deepEqual(termesAvecSynonymes(null, null), []);
+});

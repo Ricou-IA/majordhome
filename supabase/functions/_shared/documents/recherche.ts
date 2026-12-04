@@ -8,7 +8,7 @@
 // Rien de la question n'est journalisé.
 
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
-import { extraireTermes, requeteMots } from "./motsCles.js";
+import { extraireTermes, requeteMots, termesAvecSynonymes } from "./motsCles.js";
 import { poidsCoucheCommune } from "./poidsCouche.js";
 import { MODELE_VECTEURS_ACTIF, RECHERCHE } from "./reglages.js";
 import { vectoriser } from "./vecteurs.ts";
@@ -36,7 +36,9 @@ export async function rechercherPassages(user: SupabaseClient, p: {
   orgId: string; question: string; couches: string[]; clientId: string | null; equipmentModelId: string | null; nombre: number;
 }): Promise<ResultatRecherche> {
   const termes: string[] = extraireTermes(p.question);
-  const requete: string = requeteMots(termes);
+  // Vocabulaire du métier (« codes erreurs » → « alarme ») : seulement dans la requête par mots ; les termes rendus
+  // restent ceux de la question.
+  const requete: string = requeteMots(termesAvecSynonymes(p.question, termes));
 
   // Vecteur de la question, au modèle actif. En panne : mots seuls.
   const debut = performance.now();
