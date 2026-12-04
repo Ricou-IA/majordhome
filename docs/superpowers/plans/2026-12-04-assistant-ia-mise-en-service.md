@@ -209,4 +209,15 @@
   lisent pas ; elles la prendront à leur prochain déploiement.
   Non éprouvé : un appel par un administrateur connecté, le prix affiché sous le champ (recette, après le geste 6).
 
-_Gestes 6 et 7 : pas faits._
+- **Geste 6 — module `exploration_base` ouvert pour Mayer, à la demande d'Eric, 2026-12-04, 12 h 21 UTC** (« ouvre-le,
+  tu as accès à tout »). La clé de Baikal (`MDH_BAIKAL_KEY`) n'est pas sur le poste : l'ouverture ne passe donc ni par
+  l'écran de Baikal ni par l'edge `baikal-admin`, mais par la fonction que celle-ci appelle, `public.org_set_modules`
+  (seul écrivain : fusionne et journalise), envoyée par l'API de management avec `{"exploration_base": true}` seul.
+  Aucun `UPDATE` à la main. Constaté ensuite, en lecture seule : Mayer Energie est la seule organisation où le module
+  est ouvert ; `ia_service` y est ouvert ; une ligne au journal des modules (16 lignes, auteur « Eric Pudebat
+  (ouverture demandée à Claude Code, hors écran Baikal, 2026-12-04) », la clé absente avant).
+  Avant la recette : 0 question gardée, 0 signalement, 0 usage `question_base` ; 4 crédits consommés par Mayer en
+  décembre (10 lignes d'usage).
+  Non éprouvé : l'action `modules` de `baikal-admin` avec la vraie clé (Baikal n'a pas servi).
+
+_Geste 7 (recette) : en cours._

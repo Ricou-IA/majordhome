@@ -1,6 +1,6 @@
 # Recette — Assistant IA, bêta « explorer la base » (à faire après la mise en service)
 
-- **Adresse à tester** : https://majordhome.vercel.app (commit à noter le jour de la recette, déploiement prêt).
+- **Adresse à tester** : https://majordhome.vercel.app (commit `995664cd`, déploiement de production prêt le 2026-12-04).
 - **Compte** : celui d'Eric, administrateur de Mayer Énergie (`ia`, `ia_service` ouverts ; `exploration_base` ouvert
   par Baikal au geste 6 de la mise en service).
 - **Rien n'est modifié dans la base par cette recette**, hors les questions gardées, un signalement d'essai (C607) et
@@ -11,7 +11,16 @@
 - Cadrage : `docs/superpowers/specs/2026-12-04-assistant-ia-design.md` ; mise en service :
   `docs/superpowers/plans/2026-12-04-assistant-ia-mise-en-service.md`.
 
-## À constater avant tout test (mise en service faite)
+## Déjà fait, vérifié le 2026-12-04
+
+- Migration `20261204_2` appliquée et inscrite au registre ; essai d'étanchéité `ESSAI_OK (a)-(j)`.
+- Edges `assistant-base` (version 2) et `baikal-admin` (version 25) déployées ; `assistant-base` sans jeton → 401.
+- Module `exploration_base` ouvert pour Mayer seule (une ligne au journal des modules, 12 h 21 UTC).
+- Banc : Sonnet 5.5 juste sur 18 questions sur 18 ; une question isolée coûte 13 à 14 crédits (14 affichés).
+- Avant tout test : 0 ligne dans `assistant_questions`, 0 dans `assistant_signalements`, 0 usage `question_base` ;
+  4 crédits consommés par Mayer en décembre.
+
+## À constater avant tout test (liste d'origine)
 
 - Migration `20261204_2` appliquée et inscrite au registre ; essai d'étanchéité `ESSAI_OK (a)-(j)`.
 - Edges `assistant-base` et `baikal-admin` déployées ; `assistant-base` sans jeton → 401.
