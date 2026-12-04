@@ -55,7 +55,7 @@ const IA = ['credits', 'lisibilite', 'codes', 'reponseNotice'];
 const DOCUMENTS = ['motsCles', 'poidsCouche', 'reglages', 'decoupage', 'vecteursLots', 'ingestion', 'reponseRecherche', 'classement'];
 
 // Assistant IA, bêta « explorer la base » → edge assistant-base. Copiés dans _shared/assistant/.
-const ASSISTANT = ['codes', 'question', 'resultat', 'notesBase'];
+const ASSISTANT = ['codes', 'question', 'resultat', 'notesBase', 'carte'];
 
 export const FICHIERS = [
   ...ORGANISATION.map((n) => ({

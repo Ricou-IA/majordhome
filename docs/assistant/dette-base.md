@@ -1,0 +1,167 @@
+# Dette du modèle de données, vue par l’assistant
+
+Fichier produit par `scripts/assistant/carte-base.mjs` le 2026-12-04, à partir des vues du schéma `public` et des données de l’entreprise pilote. Ne pas l’éditer : le régénérer avec la carte.
+
+## Colonnes jamais remplies (202)
+
+Une question qui en dépend reçoit « cette information n’est pas saisie ». À remplir, ou à retirer de la vue.
+
+- `majordhome_appointment_technicians` : `google_event_id`, `google_synced_at`, `notified_at`, `confirmed_at`, `actual_start_time`, `actual_end_time`, `actual_duration_minutes`
+- `majordhome_appointments` : `service_request_id`, `equipment_type`, `completion_notes`, `parts_used`, `photos_urls`, `signature_url`, `completed_at`, `estimated_amount`, `final_amount`, `invoice_id`, `invoice_status`, `recurrence_rule`, `parent_appointment_id`, `google_event_id`, `google_calendar_id`, `google_synced_at`, `slack_message_ts`, `slack_channel_id`
+- `majordhome_call_sessions` : `ended_at`
+- `majordhome_catalog_items` : `description`, `code`
+- `majordhome_catalog_items_list` : `description`, `code`
+- `majordhome_certificats` : `technicien_num_fgaz`, `photo_plaque_path`
+- `majordhome_chantier_line_receptions` : `line_vat_rate`, `notes`, `fae_link_id`
+- `majordhome_chantier_pv` : `info_recues`, `notices_recues`, `entretien_recues`, `reserves_reponse`, `reserves_echeance`, `reserves_repondu_at`, `reserves_repondu_par`, `levee_demandee_at`, `levee_sent_to`, `levee_signed_at`, `levee_signataire_nom`, `levee_signature_png`, `observation`
+- `majordhome_chantiers` : `pv_reserves_levees_at`, `pv_levee_path`
+- `majordhome_client_dpe` : `carte_erreur`
+- `majordhome_clients` : `floor_count`, `construction_year`, `dpe_rating`, `access_instructions`, `is_reliable`, `owner_client_id`, `external_ref`
+- `majordhome_contracts` : `renewal_date`
+- `majordhome_entretien_sav` : `scheduled_time_start`, `scheduled_time_end`, `technician_id`, `technician_name`, `photo_before_url`, `photo_after_url`, `signature_url`, `signed_at`, `signed_by_name`, `duration_minutes`, `location_lat`, `location_lng`, `parent_id`, `slot_date`, `slot_start_time`, `slot_end_time`, `slot_notes`, `planned_team_size`, `planned_days`, `invoice_import_status`
+- `majordhome_equipment_models` : `catalog_item_id`, `merged_into`, `catalog_source_product_id`
+- `majordhome_equipments` : `install_date`, `warranty_end_date`, `last_maintenance_date`, `next_maintenance_due`, `contract_type`, `contract_tarif`, `contract_start_date`, `invoice_file_id`, `manual_file_id`, `created_by`
+- `majordhome_fum_articles` : `ledger_account_pl_id`
+- `majordhome_geogrid_benchmarks` : `city_min_population`, `error_message`
+- `majordhome_ia_usages` : `intervention_id`, `code_erreur`
+- `majordhome_interventions` : `scheduled_time_start`, `scheduled_time_end`, `technician_id`, `technician_name`, `photo_before_url`, `photo_after_url`, `signature_url`, `signed_at`, `signed_by_name`, `duration_minutes`, `location_lat`, `location_lng`, `planned_team_size`, `planned_days`
+- `majordhome_leads` : `next_action`, `next_action_date`, `chantier_notes`, `planification_date`, `pv_reception_path`
+- `majordhome_mail_campaigns` : `created_by`
+- `majordhome_mail_segments` : `created_by`
+- `majordhome_maintenance_visits` : `legacy_contract_id_int`, `technician_id`, `appointment_id`
+- `majordhome_meta_ads_daily_stats` : `parent_adset_id`, `parent_adset_name`
+- `majordhome_notice_questions` : `intervention_id`
+- `majordhome_pennylane_quotes` : `missing_since`
+- `majordhome_pennylane_sync` : `sync_error`
+- `majordhome_pv_dossiers` : `lead_id`, `client_id`, `notes`
+- `majordhome_pv_simulations` : `lead_id`, `client_id`, `comment`
+- `majordhome_quote_lines` : `brand`
+- `majordhome_quotes` : `conditions`, `notes_internes`, `commentaire`, `intervention_id`
+- `majordhome_sms_logs` : `read_at`
+- `majordhome_supplier_products` : `description`, `pennylane_product_id`, `ledger_account_pl_id`, `ledger_account_pl_number`
+- `majordhome_suppliers` : `siret`, `catalog_sync_error`, `customer_account`
+- `majordhome_team_members` : `phone`, `default_zone`, `depart_point`, `retour_point`
+- `majordhome_technical_visit_photos` : `caption`
+- `majordhome_technical_visits` : `locked_at`, `locked_by`, `building_type`, `building_surface`, `building_year`, `building_levels`, `building_rooms`, `insulation_type`, `glazing_type`, `dpe_rating`, `dpe_number`, `existing_brand_model`, `existing_year`, `existing_ac`, `existing_ac_type`, `electrical_panel_ok`, `electrical_panel_notes`, `specific_constraints`, `next_other`, `pdf_path`
+- `majordhome_thermal_studies` : `client_id`, `lead_id`
+- `majordhome_travel_cache` : `km`
+- `majordhome_webshop_categories` : `description`, `image_url`
+- `majordhome_webshop_delivery_slots` : `km_estimated`, `km_actual`, `status_note`, `route_sheet_request_id`, `route_sheet_requested_at`, `departed_at`, `delivered_at`
+- `majordhome_webshop_orders` : `internal_notes`, `lead_id`, `client_id`, `carrier`, `tracking_number`, `shipped_at`, `delivered_at`, `lead_name`, `delivery_instructions`
+- `majordhome_webshop_products` : `description`, `ean`, `purchase_price_ht`
+- `organization_members` : `invited_email`, `invited_by`, `invited_at`, `org_description`
+- `profiles` : `avatar_url`, `bio`
+- `projects` : `description`, `created_by`
+
+## Colonnes à valeur unique (171)
+
+La colonne porte la même valeur sur toutes les lignes : elle ne distingue rien.
+
+- `catalog_products` : `is_active` (« true »), `has_embedding` (« false »), `currency` (« EUR »)
+- `majordhome_appointment_technicians` : `notified` (« false »), `confirmed` (« false »)
+- `majordhome_appointments` : `priority` (« normal »), `is_billable` (« true »), `is_recurring` (« false »), `reminder_24h_sent` (« false »), `reminder_1h_sent` (« false »), `source` (« manual »)
+- `majordhome_aspirations` : `domaine` (« pro.invicta-group.fr »), `genre` (« apprentissage »), `plafond_usd`
+- `majordhome_call_sessions` : `kanban` (« entretien »), `status` (« active »)
+- `majordhome_catalog_item_offers` : `en_stock` (« true »)
+- `majordhome_catalog_item_proposals` : `source` (« cle »), `ecart_pct`
+- `majordhome_catalog_items` : `origin` (« auto »)
+- `majordhome_catalog_items_list` : `origin` (« auto »)
+- `majordhome_certificats` : `action_corrective` (« devis »), `photo_plaque_absence` (« Non précisé »)
+- `majordhome_chantier_pv` : `levee_sent_count`
+- `majordhome_client_activities` : `is_system` (« true »), `is_pinned` (« false »)
+- `majordhome_client_dpe` : `voisinage` (« false »), `version_carte`
+- `majordhome_clients` : `country` (« France »), `housing_type` (« maison »), `is_web_draft` (« false »)
+- `majordhome_commercials` : `is_active` (« true »)
+- `majordhome_contract_pricing_items` : `unit_label` (« split »), `included_units`
+- `majordhome_contracts` : `frequency` (« annuel »)
+- `majordhome_dedup_candidates` : `canonical_import_source` (« excel_import_2026 »), `duplicate_import_source` (« excel_import_2026 »)
+- `majordhome_entretien_sav` : `is_billable` (« true »)
+- `majordhome_equipment_brands` : `is_active` (« true »)
+- `majordhome_equipment_categories` : `is_active` (« true »), `created_at`
+- `majordhome_equipment_documents` : `brand_key` (« invicta »), `mime_type` (« application/pdf »)
+- `majordhome_equipment_model_documents` : `mime_type` (« application/pdf »)
+- `majordhome_equipment_model_files` : `mime_type` (« application/pdf »)
+- `majordhome_equipment_model_parts` : `piece_active` (« true »), `taux_remise`
+- `majordhome_equipment_models` : `lifecycle` (« en_vente »), `is_active` (« true »), `review_status` (« controle »), `reviewed_at`
+- `majordhome_equipments` : `maintenance_frequency_months`, `status` (« active »)
+- `majordhome_fum_appareils_valides` : `gamme` (« PLA »), `source` (« catalogue p.48 »), `created_at`
+- `majordhome_fum_articles` : `default_tva_rate`
+- `majordhome_fum_config_composants` : `created_at`
+- `majordhome_fum_configurations` : `statut` (« catalogue »), `principe`, `source_version` (« modinox_2026 »), `actif` (« true »), `created_at`, `updated_at`
+- `majordhome_fum_gabarits` : `updated_at`
+- `majordhome_fum_gamme_equivalences` : `validee_le`
+- `majordhome_fum_guide_choix` : `page`
+- `majordhome_fum_regles` : `statut` (« catalogue »), `reference` (« DTA CSTB n°14.2/20-2290_V2 publié le 09/07/2024 »), `consequence_devis`, `created_at`
+- `majordhome_geogrid_benchmarks` : `scan_mode` (« grid »), `radius_km`, `grid_size`, `search_radius_m`, `status` (« completed »), `total_keywords`, `completed_keywords`
+- `majordhome_geogrid_results` : `status` (« ok »)
+- `majordhome_google_reviews` : `language_code` (« fr »), `hidden` (« false »)
+- `majordhome_gsc_keyword_metrics` : `created_at`
+- `majordhome_ia_usages` : `statut` (« reglee »)
+- `majordhome_interventions` : `is_billable` (« true »), `slot_start_time`, `slot_end_time`
+- `majordhome_journees_secteur` : `grand_secteur` (« Albi »)
+- `majordhome_kanban_cards` : `card_type` (« lead »)
+- `majordhome_lead_interactions` : `next_action_date`
+- `majordhome_lead_multi_customers` : `customer_count`
+- `majordhome_leads` : `sort_order`
+- `majordhome_mail_campaigns` : `is_archived` (« false »), `auto_cadence_days`, `auto_cadence_minutes`, `auto_time_of_day`
+- `majordhome_mail_segments` : `is_archived` (« false »)
+- `majordhome_meta_ads_daily_stats` : `campaign_objective` (« OUTCOME_LEADS »), `lifetime_budget_cents`
+- `majordhome_pennylane_customer_duplicates` : `last_seen_at`
+- `majordhome_pennylane_sync` : `sync_status` (« synced »)
+- `majordhome_pieces_catalogue` : `en_stock` (« true »)
+- `majordhome_planification_runs` : `erreur`
+- `majordhome_pricing_discounts` : `is_active` (« true »), `created_at`, `updated_at`
+- `majordhome_pricing_equipment_types` : `is_active` (« true »)
+- `majordhome_pricing_extras` : `is_active` (« true »), `created_at`, `updated_at`
+- `majordhome_pricing_rates` : `created_at`
+- `majordhome_pricing_zones` : `is_active` (« true »), `created_at`
+- `majordhome_product_documents` : `document_type` (« Fiche technique »), `mime_type` (« application/pdf »)
+- `majordhome_quote_templates` : `global_discount_percent`, `is_active` (« true »)
+- `majordhome_quotes` : `validity_days`, `global_discount_percent`, `accepted_at`, `refused_at`
+- `majordhome_role_permissions` : `allowed` (« true »)
+- `majordhome_sms_logs` : `status` (« sent »), `channel` (« sms »)
+- `majordhome_sources` : `is_active` (« true »)
+- `majordhome_statuses` : `created_at`
+- `majordhome_supplier_products` : `client_visible` (« true »)
+- `majordhome_suppliers` : `is_active` (« true »)
+- `majordhome_team_members` : `is_active` (« true »)
+- `majordhome_technical_visit_photos` : `sort_order`
+- `majordhome_technical_visits` : `status` (« in_progress »), `locked` (« false »), `existing_condition` (« bon »), `existing_ecs` (« thermodynamique »), `outdoor_access` (« facile »), `key_points`, `product_recommendation`, `next_devis` (« false »), `next_etude_technique` (« false »), `next_visite_complementaire` (« false »), `next_dossier_aides` (« false »)
+- `majordhome_thermal_studies` : `engine_version` (« 1.0.0 »), `status` (« completed »)
+- `majordhome_webshop_categories` : `is_active` (« true »), `created_at`, `updated_at`
+- `majordhome_webshop_delivery_slots` : `capacity_slots`
+- `majordhome_webshop_order_items` : `qty`
+- `majordhome_webshop_orders` : `quantity`, `unit_price_ttc`, `product_slug` (« borne-v2c-trydan »), `product_brand` (« V2C »), `pallet_delivery_mode` (« delivery »), `parcel_delivery_mode` (« pickup »), `delivery_slot_changed` (« false »), `needs_manual_planning` (« false »)
+- `majordhome_webshop_products` : `model` (« Trydan »), `install_price_ttc`, `pro_install_price_ttc`, `install_vat_rate`, `lead_time_days`, `pallet_slots`
+- `majordhome_webshop_sectors` : `depot` (« castanet »), `max_km`, `slot_price_ttc_cents`, `is_active` (« true »)
+- `organization_members` : `status` (« active »), `org_slug` (« mayer-energie »), `org_plan` (« free »), `org_is_active` (« true »), `org_created_at`
+- `projects` : `status` (« active »)
+
+## Vues sans aucune ligne (26)
+
+- `majordhome_appointment_imprevus`
+- `majordhome_auto_rdv_invitations`
+- `majordhome_call_attempt_stats`
+- `majordhome_call_attempts`
+- `majordhome_campaign_inscriptions`
+- `majordhome_catalog_imports`
+- `majordhome_catalogue_propositions`
+- `majordhome_client_imports`
+- `majordhome_equipment_models_a_controler`
+- `majordhome_home_details`
+- `majordhome_invoice_lines`
+- `majordhome_invoices`
+- `majordhome_maint_last_logs`
+- `majordhome_maint_operators`
+- `majordhome_maint_task_logs`
+- `majordhome_maint_tasks`
+- `majordhome_maint_units`
+- `majordhome_member_org_roles`
+- `majordhome_org_roles`
+- `majordhome_pennylane_quote_dismissals`
+- `majordhome_prospect_interactions`
+- `majordhome_prospects`
+- `majordhome_sav_part_selections`
+- `majordhome_team_member_day_endpoints`
+- `majordhome_voice_memos`
+- `majordhome_webshop_order_actions`
