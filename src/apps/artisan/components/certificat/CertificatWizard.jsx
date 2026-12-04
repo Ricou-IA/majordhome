@@ -651,7 +651,8 @@ export function CertificatWizard({
           {/* Indicateur sauvegarde */}
           <div className="text-xs text-secondary-400 flex items-center gap-1">
             {isSaving && <><Loader2 className="w-3 h-3 animate-spin" /> Sauvegarde...</>}
-            {!isSaving && certificatId && <><Save className="w-3 h-3" /> Brouillon sauvegardé</>}
+            {!isSaving && certificatId && !correction && <><Save className="w-3 h-3" /> Brouillon sauvegardé</>}
+            {correction && !isGeneratingPdf && <>Correction non enregistrée</>}
           </div>
 
           {/* Suivant */}
