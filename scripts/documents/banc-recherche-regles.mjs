@@ -81,7 +81,8 @@ const nombre = (nom, v) => {
  * l'appel, et l'appel dépend de cette pose (p_org_id) pour que l'ordre d'évaluation ne soit pas laissé au planificateur.
  * `rag_rechercher` dérive les couches permises d'auth.uid() : le banc voit ce que verrait cette personne.
  * @param {{userId: string, orgId: string, modele: string, vecteur: number[]|null, requeteMots: string, nombre: number,
- *   equipmentModelId: string|null, poidsCommune: number, seuil: number, couches?: string[]}} p
+ *   equipmentModelId: string|null, poidsCommune: number, seuil: number, couches?: string[], contenuEntier?: boolean}} p
+ *   `contenuEntier` : le passage entier et l'emplacement du fichier (banc de réponses), au lieu d'un extrait
  * @returns {string}
  */
 export function sqlRecherche(p) {
@@ -104,7 +105,7 @@ export function sqlRecherche(p) {
          set_config('request.jwt.claim.sub', ${texte(sub)}, true) AS b
 )
 SELECT r.passage_id, r.document_id, r.couche, r.titre, r.document_type, r.page_debut, r.page_fin, r.titre_section,
-       left(r.contenu, 200) AS extrait, r.similarite, r.score, r.provenance
+       ${p.contenuEntier === true ? 'r.contenu, r.bucket, r.storage_path' : 'left(r.contenu, 200) AS extrait'}, r.similarite, r.score, r.provenance
 FROM qui, LATERAL public.rag_rechercher(
   p_org_id := CASE WHEN qui.a IS NOT NULL AND qui.b IS NOT NULL THEN ${org} END,
   p_modele := ${texte(p.modele)},
