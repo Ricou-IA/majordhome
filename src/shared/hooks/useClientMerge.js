@@ -14,6 +14,7 @@ import { clientMergeService } from '@services/clientMerge.service';
 import { clientsService } from '@services/clients.service';
 import { pennylaneService } from '@services/pennylane.service';
 import { unwrapResult } from '@/lib/serviceHelpers';
+import { colonnesPennylane } from '@/lib/clientMerge';
 import { useAuth } from '@contexts/AuthContext';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import {
@@ -25,11 +26,10 @@ import {
   chantierKeys,
   kanbanCardKeys,
   pennylaneKeys,
+  devisKeys,
+  invoiceKeys,
+  certificatKeys,
 } from '@hooks/cacheKeys';
-import { changedPushableColumns } from '../../../supabase/functions/_shared/pennylaneIdentity.js';
-
-/** Une fusion qui laisse un client Pennylane rattaché à la fiche qui reste. */
-const PENNYLANE_A_ALIGNER = ['garde', 'repris', 'meme_client'];
 
 const lireApercu = (survivorId, absorbedId) => () =>
   unwrapResult(clientMergeService.preview(survivorId, absorbedId));
@@ -42,14 +42,14 @@ const lireApercu = (survivorId, absorbedId) => () =>
 export function useClientMergePreview(survivorId, absorbedId) {
   const { organization } = useAuth();
   const orgId = organization?.id;
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: clientKeys.mergePreview(orgId, survivorId, absorbedId),
     queryFn: lireApercu(survivorId, absorbedId),
     enabled: !!orgId && !!survivorId && !!absorbedId && survivorId !== absorbedId,
     staleTime: 0,
     retry: false,
   });
-  return { apercu: data, isLoading, error: error || null };
+  return { apercu: data, isLoading, error: error || null, reessayer: refetch };
 }
 
 /**
@@ -103,11 +103,14 @@ export function useClientMerge() {
         chantierKeys.all(orgId),
         kanbanCardKeys.all(orgId),
         pennylaneKeys.all(orgId),
+        devisKeys.all(orgId),
+        invoiceKeys.all(orgId),
+        certificatKeys.all(orgId),
       ].forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
 
-      if (!pennylaneEnabled || !PENNYLANE_A_ALIGNER.includes(resultat?.pennylane) || !apercu?.survivor) return;
-      const apres = { ...apercu.survivor, ...(apercu.calcul?.patch ?? {}) };
-      const colonnes = changedPushableColumns(apercu.survivor, apres);
+      // Pennylane connaît la fiche qui reste (lien gardé) ou la fiche absorbée (lien repris) : on envoie ce qui diffère.
+      if (!pennylaneEnabled) return;
+      const colonnes = colonnesPennylane(apercu, resultat);
       if (colonnes.length === 0) return;
       pennylaneService
         .pushClientIdentity(orgId, survivorId, colonnes, context?.editedAt ?? new Date().toISOString())
@@ -145,18 +148,18 @@ export function useFichesAbsorbees(clientId) {
 /**
  * Marqueur de fusion d'une fiche archivée (une fiche fusionnée est toujours archivée).
  * @param {object | null | undefined} client fiche ouverte
- * @returns {{ fusion: { mergedInto: string, mergedAt: string, survivant: object | null } | null | undefined, isLoading: boolean }}
+ * @returns {{ fusion: { mergedInto: string, mergedAt: string, survivant: object | null } | null | undefined, isLoading: boolean, error: Error | null }}
  */
 export function useEtatFusion(client) {
   const { organization } = useAuth();
   const orgId = organization?.id;
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: [...clientKeys.detail(orgId, client?.id), 'fusion'],
     queryFn: () => unwrapResult(clientMergeService.etatFusion(orgId, client.id)),
     enabled: !!orgId && !!client?.id && client.is_archived === true,
     staleTime: 30_000,
   });
-  return { fusion: data, isLoading };
+  return { fusion: data, isLoading, error: error || null };
 }
 
 /**

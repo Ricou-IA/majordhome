@@ -6,6 +6,7 @@
  * sont jamais recalculés ici. Ce module ne fait que les dire.
  */
 import { normaliser } from './catalogue/recherchePieces.js';
+import { changedPushableColumns } from '../../supabase/functions/_shared/pennylaneIdentity.js';
 
 const REFUS = {
   survivant_archive: 'Désarchivez cette fiche avant de fusionner.',
@@ -28,6 +29,21 @@ const ERREURS = {
 
 const PAR_DEFAUT = 'Fusion impossible.';
 
+/** Une erreur sans code de la base (réseau, délai) : la fusion a pu se faire, on ne la dit pas refusée. */
+export const MESSAGE_PANNE = 'Pas de réponse de la base. Rechargez la fiche avant de réessayer : la fusion a peut-être été faite.';
+
+const code = (error) => String(error?.message ?? '').trim();
+
+/**
+ * Vrai pour une erreur qui n'est pas un code de la base (réseau, délai, réponse illisible).
+ * @param {{ message?: string } | null | undefined} error
+ * @returns {boolean}
+ */
+export function estPanne(error) {
+  const c = code(error);
+  return !(c in ERREURS) && !(c in REFUS) && c !== 'autre_organisation';
+}
+
 /**
  * Phrase d'un refus rendu par la base.
  * @param {string} code
@@ -43,8 +59,9 @@ export function messageRefus(code) {
  * @returns {string}
  */
 export function messageErreurFusion(error) {
-  const code = String(error?.message ?? '').trim();
-  return ERREURS[code] ?? REFUS[code] ?? PAR_DEFAUT;
+  if (estPanne(error)) return MESSAGE_PANNE;
+  const c = code(error);
+  return ERREURS[c] ?? REFUS[c] ?? PAR_DEFAUT;
 }
 
 /** Comptes affichés, dans l'ordre. `singulier` / `pluriel` reçoivent le nombre. */
@@ -162,9 +179,11 @@ export function lignesChamps(apercu) {
 
   const lignes = CHAMPS.map(({ champ, libelle, tel, lieu }) => {
     const survivant = texte(s[champ]);
-    const absorbee = texte(a[champ]);
+    const herite = Object.prototype.hasOwnProperty.call(patch, champ);
+    // Champ repris : la colonne montre la valeur reprise (un second téléphone vient du téléphone de l'absorbée).
+    const absorbee = herite ? texte(patch[champ]) : texte(a[champ]);
     let sort;
-    if (Object.prototype.hasOwnProperty.call(patch, champ)) sort = 'herite';
+    if (herite) sort = 'herite';
     else if (!absorbee) sort = survivant ? 'garde' : 'vide';
     else if (memeValeur(survivant, absorbee, tel)) sort = 'identique';
     else if (lieu && adresseNonReprise) sort = 'non_repris';
@@ -268,4 +287,21 @@ export function messageSucces(resultat) {
   }
   const resume = resumeComptes(parTable);
   return resume === 'Vide' ? 'Fusion faite.' : `Fusion faite : ${resume} repris.`;
+}
+
+/**
+ * Colonnes d'identité à envoyer à Pennylane après la fusion : ce qui diffère entre la fiche que
+ * Pennylane connaît et la fiche qui reste. Lien gardé (`garde`, `meme_client`) : Pennylane connaît la
+ * fiche qui reste, seuls les champs hérités changent. Lien repris (`repris`) : il connaît la fiche
+ * absorbée, tout ce qui diffère part.
+ * @param {object | undefined} apercu aperçu lu avant la fusion
+ * @param {{ pennylane?: string } | null | undefined} resultat retour de `client_merge`
+ * @returns {string[]}
+ */
+export function colonnesPennylane(apercu, resultat) {
+  const lien = resultat?.pennylane;
+  if (!apercu?.survivor || !['garde', 'meme_client', 'repris'].includes(lien)) return [];
+  const apres = { ...apercu.survivor, ...(apercu.calcul?.patch ?? {}) };
+  const avant = lien === 'repris' ? (apercu.absorbed ?? {}) : apercu.survivor;
+  return changedPushableColumns(avant, apres);
 }

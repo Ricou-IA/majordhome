@@ -88,7 +88,7 @@ export default function ClientDetail() {
   } = useClient(id);
 
   // Fiche absorbée par une fusion : son bandeau remplace celui de l'archive (pas de « Désarchiver »).
-  const { fusion, isLoading: lectureFusion } = useEtatFusion(client);
+  const { fusion, isLoading: lectureFusion, error: erreurFusion } = useEtatFusion(client);
 
   const { members } = useTeamMembers(organization?.id);
 
@@ -362,7 +362,7 @@ export default function ClientDetail() {
               Ce client est archivé{client.archived_at ? ` depuis le ${formatDateFR(client.archived_at)}` : ''}
             </span>
           </div>
-          {!lectureFusion && <button
+          {!lectureFusion && !erreurFusion && <button
             onClick={handleUnarchive}
             disabled={isUnarchiving}
             className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-amber-700 bg-amber-100 hover:bg-amber-200 rounded-lg transition-colors disabled:opacity-50"
@@ -399,7 +399,9 @@ export default function ClientDetail() {
           client={client}
           onFusionnee={(resultat) => {
             if (resultat?.survivor_id && resultat.survivor_id !== id) navigate(`/clients/${resultat.survivor_id}`);
-            else refresh();
+            // La fiche a hérité (e-mail, notes internes, désinscription…) : le formulaire repart de la fiche relue,
+            // sinon « Modifier » puis « Enregistrer » réécrirait les valeurs d'avant la fusion.
+            else refresh().finally(() => setHasInitialized(false));
           }}
         />
       )}

@@ -8,10 +8,11 @@
  */
 
 import { AlertCircle, AlertTriangle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { LignesSquelette } from '@/components/ui/squelette';
 import { casseTitre } from '@/lib/clientsAffichage';
 import {
-  avertissements, libelleSort, lignesChamps, lignesTransfert, messageErreurFusion, messageRefus,
+  avertissements, estPanne, libelleSort, lignesChamps, lignesTransfert, messageErreurFusion, messageRefus,
 } from '@/lib/clientMerge';
 
 function Cellule({ valeur }) {
@@ -23,15 +24,21 @@ function Cellule({ valeur }) {
  * @param {object | undefined} props.apercu
  * @param {boolean} props.isLoading
  * @param {Error | null} props.error
+ * @param {() => void} [props.onReessayer] relit l'aperçu (après une panne)
  */
-export function ApercuFusion({ apercu, isLoading, error }) {
+export function ApercuFusion({ apercu, isLoading, error, onReessayer }) {
   if (isLoading) return <LignesSquelette nombre={6} libelle="Lecture de l’aperçu" />;
   if (error) {
     return (
-      <p className="flex items-center gap-2 rounded-lg bg-st-alerte-bg px-3 py-2 text-sm text-st-alerte">
-        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {messageErreurFusion(error)}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-st-alerte-bg px-3 py-2">
+        <p className="flex items-center gap-2 text-sm text-st-alerte">
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {messageErreurFusion(error)}
+        </p>
+        {estPanne(error) && onReessayer && (
+          <Button type="button" variant="secondary" size="sm" onClick={() => onReessayer()}>Réessayer</Button>
+        )}
+      </div>
     );
   }
   if (!apercu) return null;

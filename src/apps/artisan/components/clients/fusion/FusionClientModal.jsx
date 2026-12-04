@@ -40,7 +40,7 @@ export function FusionClientModal({ open, onClose, client, onFusionnee }) {
 
   const survivorId = choix.absorbee ? (choix.inverse ? choix.absorbee.id : client.id) : null;
   const absorbedId = choix.absorbee ? (choix.inverse ? client.id : choix.absorbee.id) : null;
-  const { apercu, isLoading, error } = useClientMergePreview(survivorId, absorbedId);
+  const { apercu, isLoading, error, reessayer } = useClientMergePreview(survivorId, absorbedId);
 
   if (!open) return null;
 
@@ -59,7 +59,8 @@ export function FusionClientModal({ open, onClose, client, onFusionnee }) {
       onFusionnee?.(resultat);
     } catch (err) {
       toast.error(messageErreurFusion(err));
-      queryClient.invalidateQueries({ queryKey: clientKeys.mergePreview(organization?.id, survivorId, absorbedId) });
+      // Refus ou panne : la fiche et l'aperçu se relisent (sur une panne, la fusion a pu se faire).
+      queryClient.invalidateQueries({ queryKey: clientKeys.all(organization?.id) });
     }
   };
 
@@ -75,7 +76,7 @@ export function FusionClientModal({ open, onClose, client, onFusionnee }) {
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {etapeApercu
-            ? <ApercuFusion apercu={apercu} isLoading={isLoading} error={error} />
+            ? <ApercuFusion apercu={apercu} isLoading={isLoading} error={error} onReessayer={reessayer} />
             : <ChoixFicheAAbsorber client={client} onChoisir={(fiche) => setChoix({ absorbee: fiche, inverse: false })} />}
         </div>
 

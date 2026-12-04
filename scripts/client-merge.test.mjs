@@ -13,6 +13,9 @@ import {
   messageSucces,
   libelleSort,
   raisonsDoublon,
+  colonnesPennylane,
+  estPanne,
+  MESSAGE_PANNE,
 } from '../src/lib/clientMerge.js';
 
 test('les raisons d’un doublon probable se disent en clair', () => {
@@ -46,8 +49,11 @@ test('une erreur de la base devient une phrase', () => {
   assert.equal(messageErreurFusion({ message: 'paire_invalide' }), 'Choisissez deux fiches différentes.');
   assert.equal(messageErreurFusion({ message: 'fiche_introuvable' }), 'Fiche introuvable.');
   assert.equal(messageErreurFusion({ message: 'fiche_fusionnee_garde' }), messageRefus('deja_fusionnee'));
-  assert.equal(messageErreurFusion(new Error('TypeError: Failed to fetch')), 'Fusion impossible.');
-  assert.equal(messageErreurFusion(null), 'Fusion impossible.');
+  // Une panne (réseau, délai) n'est pas un refus : la fusion a pu se faire.
+  assert.equal(messageErreurFusion(new Error('TypeError: Failed to fetch')), MESSAGE_PANNE);
+  assert.equal(messageErreurFusion(null), MESSAGE_PANNE);
+  assert.equal(estPanne(new Error('TypeError: Failed to fetch')), true);
+  assert.equal(estPanne({ message: 'deux_contrats' }), false);
 });
 
 test('une fiche vide se dit vide', () => {
@@ -153,4 +159,30 @@ test('le message de succès compte une fois chaque table', () => {
     'appointments.client_id': 3, 'leads.client_id': 1, 'leads.project_id': 1,
     'interventions.project_id': 2, 'clients.parrain_id': 1,
   } }), 'Fusion faite : 1 contrat, 2 appareils, 2 interventions, 3 RDV, 1 projet repris.');
+});
+
+test('un second téléphone repris se montre dans sa ligne', () => {
+  const apercu = {
+    survivor: { phone: '0612345678', phone_secondary: '' },
+    absorbed: { phone: '0699999999', phone_secondary: '' },
+    calcul: { patch: { phone_secondary: '0699999999' }, non_repris: [] },
+  };
+  const l = lignesChamps(apercu).find((x) => x.champ === 'phone_secondary');
+  assert.equal(l.sort, 'herite');
+  assert.equal(l.absorbee, '0699999999');
+});
+
+test('Pennylane reçoit ce qui diffère de la fiche qu’il connaît', () => {
+  const apercu = {
+    survivor: { last_name: 'DURAND', email: '', city: 'Albi', display_name: 'DURAND Jean' },
+    absorbed: { last_name: 'DURANT', email: 'j@exemple.fr', city: 'Gaillac', display_name: 'DURANT Jean' },
+    calcul: { patch: { email: 'j@exemple.fr' }, non_repris: [] },
+  };
+  // Le client Pennylane était celui de la fiche qui reste : seul l'e-mail hérité change.
+  assert.deepEqual(colonnesPennylane(apercu, { pennylane: 'garde' }), ['email']);
+  assert.deepEqual(colonnesPennylane(apercu, { pennylane: 'meme_client' }), ['email']);
+  // Il était celui de la fiche absorbée : tout ce que la fiche qui reste a gardé de différent part aussi.
+  assert.deepEqual(colonnesPennylane(apercu, { pennylane: 'repris' }), ['last_name', 'display_name', 'city']);
+  assert.deepEqual(colonnesPennylane(apercu, { pennylane: 'aucun' }), []);
+  assert.deepEqual(colonnesPennylane(undefined, { pennylane: 'garde' }), []);
 });
