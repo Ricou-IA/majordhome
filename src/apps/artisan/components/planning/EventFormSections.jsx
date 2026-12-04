@@ -3,7 +3,6 @@
  * ============================================================================
  * Sections JSX du formulaire RDV, extraites de EventModal.jsx
  * - SectionType : type de RDV, objet, contexte, statut
- * - SectionDateTime : date, durée, heure début/fin
  * - SectionClient : recherche unifiée, bannières client/lead, champs manuels
  * - SectionCommercial : commercial assigné
  * - SectionNotes : description + notes internes
@@ -13,15 +12,13 @@
 
 import { useState } from 'react';
 import {
-  Clock, User, UserCircle, Tag, FileText, Wrench,
+  User, UserCircle, Tag, FileText, Wrench,
   Search, ExternalLink, Link2, X, Loader2,
-  Phone, CalendarClock, CalendarPlus, MoveHorizontal, AlertTriangle,
+  Phone, MoveHorizontal, AlertTriangle,
 } from 'lucide-react';
 import { FormField, TextInput, SelectInput, TextArea } from '@/apps/artisan/components/FormFields';
-import { formatDateFR, formatPhoneNumber, formatEuro } from '@/lib/utils';
-import { formatDuree } from '@/lib/dureeFr';
+import { formatPhoneNumber, formatEuro } from '@/lib/utils';
 import { InfoTip } from '@components/ui/info-tip';
-import { DateInput } from '@components/ui/date-input';
 import {
   APPOINTMENT_TYPES,
   COMMERCIAL_TYPES,
@@ -35,16 +32,6 @@ import { AdresseItineraire } from '@/apps/artisan/components/shared/AdresseItine
 import { ClientLocationMap } from '@/apps/artisan/components/clients/ClientLocationMap';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { getOrgHeadquarters } from '@lib/territoire-config';
-
-const DURATION_OPTIONS = [30, 45, 60, 90, 120, 180, 240].map((value) => ({ value, label: formatDuree(value) }));
-
-/** Options de durée, la valeur courante comprise même hors liste (une journée de 8 h 30). */
-const optionsDeDuree = (minutes) => {
-  const n = Number(minutes);
-  return !n || DURATION_OPTIONS.some((o) => o.value === n)
-    ? DURATION_OPTIONS
-    : [...DURATION_OPTIONS, { value: n, label: formatDuree(n) }].sort((a, b) => a.value - b.value);
-};
 
 // ============================================================================
 // SECTION TYPE
@@ -101,109 +88,6 @@ export const SectionType = ({
     )}
   </div>
 );
-
-// ============================================================================
-// SECTION DATE & HEURE
-// ============================================================================
-
-export const SectionDateTime = ({ formData, updateField, errors, isCancelled, readOnly = false, onRequestReschedule, onRequestContinuation }) => {
-  // Lecture seule (édition) : la planification se modifie via l'assistant
-  // (« Modifier le RDV ») ou par glisser-déposer sur le calendrier.
-  // « Programmer une suite » : le RDV courant reste tel quel, on ajoute un
-  // ou plusieurs RDV sur la même carte (chantier pas fini le jour prévu).
-  if (readOnly) {
-    const timeRange = [formData.scheduled_start, formData.scheduled_end].filter(Boolean).join(' – ');
-    const durationLabel = formData.duration_minutes ? formatDuree(Number(formData.duration_minutes)) : '';
-    return (
-      <div>
-        <h3 className="text-sm font-semibold text-secondary-900 mb-3 flex items-center gap-2">
-          <Clock className="w-4 h-4 text-secondary-500" />
-          Date et heure
-        </h3>
-        <div className="flex items-center justify-between gap-3 px-3 py-2.5 bg-secondary-50 border border-secondary-200 rounded-lg">
-          <div className="text-sm text-secondary-900 min-w-0">
-            <span className="font-medium">
-              {formData.scheduled_date ? formatDateFR(formData.scheduled_date) : '—'}
-            </span>
-            {timeRange && <span className="text-secondary-600"> · {timeRange}</span>}
-            {durationLabel && <span className="text-secondary-500"> ({durationLabel})</span>}
-          </div>
-          {!isCancelled && (onRequestReschedule || onRequestContinuation) && (
-            <div className="flex items-center gap-2 shrink-0">
-              {onRequestReschedule && (
-                <button
-                  type="button"
-                  onClick={onRequestReschedule}
-                  title="Corriger la date, l’heure ou la personne (erreur de saisie). Pour un imprévu, utilisez « Décaler le RDV… »."
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-secondary-700 bg-white border border-secondary-200 rounded-lg hover:bg-secondary-100 transition-colors"
-                >
-                  <CalendarClock className="w-4 h-4" />
-                  Modifier le RDV
-                </button>
-              )}
-              {onRequestContinuation && (
-                <button
-                  type="button"
-                  onClick={onRequestContinuation}
-                  title="Ajouter un ou plusieurs RDV sur la même carte, sans toucher à celui-ci"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-secondary-700 bg-white border border-secondary-200 rounded-lg hover:bg-secondary-100 transition-colors"
-                >
-                  <CalendarPlus className="w-4 h-4" />
-                  Programmer une suite
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-  <div>
-    <h3 className="text-sm font-semibold text-secondary-900 mb-3 flex items-center gap-2">
-      <Clock className="w-4 h-4 text-secondary-500" />
-      Date et heure
-    </h3>
-    <div className="grid grid-cols-2 gap-4">
-      <FormField label="Date" required error={errors.scheduled_date}>
-        <DateInput
-          libelle="Date"
-          value={formData.scheduled_date}
-          onChange={(v) => updateField('scheduled_date', v)}
-          disabled={isCancelled}
-        />
-      </FormField>
-      <FormField label="Durée">
-        <SelectInput
-          value={formData.duration_minutes}
-          onChange={(v) => updateField('duration_minutes', Number(v))}
-          options={optionsDeDuree(formData.duration_minutes)}
-          disabled={isCancelled}
-        />
-      </FormField>
-    </div>
-    <div className="grid grid-cols-2 gap-4 mt-4">
-      <FormField label="Début" required error={errors.scheduled_start}>
-        <TextInput
-          type="time"
-          value={formData.scheduled_start}
-          onChange={(v) => updateField('scheduled_start', v)}
-          disabled={isCancelled}
-        />
-      </FormField>
-      <FormField label="Fin">
-        <TextInput
-          type="time"
-          value={formData.scheduled_end}
-          onChange={(v) => updateField('scheduled_end', v)}
-          disabled={isCancelled}
-        />
-      </FormField>
-    </div>
-  </div>
-  );
-};
 
 // ============================================================================
 // SECTION CLIENT

@@ -5,10 +5,10 @@
  * Utilisée par Planning.jsx pour le CRUD des événements calendrier.
  *
  * Orchestrateur : état + composition. Extraits :
- *   - EventFormSections.jsx (SectionType, SectionDateTime, SectionClient, SectionAssignee, SectionNotes, SectionSouplesse)
+ *   - EventFormSections.jsx (SectionType, SectionClient, SectionAssignee, SectionNotes, SectionSouplesse)
  *   - EventConfirmations.jsx (CancelConfirmation, DeleteConfirmation)
  *   - SectionRepliee.jsx (sections repliées : type et objet, souplesse, notes, historique)
- *   - ImprevusSection.jsx + useImprevusRdv.js (décaler / annuler avec motif)
+ *   - SectionEvenement.jsx (date, confirmation au client, imprévu) + useImprevusRdv.js (décaler / annuler avec motif)
  *   - @/lib/eventForm.js (formulaire ↔ RDV, validation, objet auto — pur)
  *   - eventActivation.js (carte du RDV : walk-in, filet doublon, carte du client)
  *   - useEventClientLinking.js (client / carte pipeline liés)
@@ -39,7 +39,6 @@ import { DuplicateLeadDialog } from '../shared/DuplicateLeadDialog';
 import { SectionRepliee, HistoriqueReplie } from './SectionRepliee';
 import {
   SectionType,
-  SectionDateTime,
   SectionClient,
   SectionAssignee,
   SectionNotes,
@@ -60,7 +59,7 @@ import { useAppointmentEntretien } from './useAppointmentEntretien';
 import { EventModalHeader, EventModalFooter, EventModalEtat } from './EventModalFrame';
 import { pastillesEtatRdv } from '@/lib/etatRdv';
 import { JoursDePoseSection } from './JoursDePoseSection';
-import { ImprevusSection } from './ImprevusSection';
+import { SectionEvenement } from './SectionEvenement';
 import { MotifImprevuField } from './MotifImprevuField';
 import { useImprevusRdv } from './useImprevusRdv';
 
@@ -616,21 +615,20 @@ export function EventModal({
           {/* Formulaire principal */}
           {!confirmAction && (
             <div className="space-y-6">
-              {/* Date/heure (édition) : lecture seule + bouton « Modifier le RDV » →
-                  assistant créneaux. Le déplacement reste possible par drag & drop calendrier. */}
+              {/* Événement (édition au repos, Eric 2026-12-04) : date et heure, confirmation au
+                  client et imprévu dans un seul bloc. « Modifier le RDV » = corriger une saisie
+                  (assistant, sans motif) ; « Un imprévu ? » = décaler ou annuler avec motif.
+                  Le déplacement reste possible par glisser-déposer au calendrier. */}
               {!usesAssistant && (
-                <SectionDateTime
+                <SectionEvenement
                   formData={formData}
-                  updateField={updateField}
-                  errors={errors}
                   isCancelled={isCancelled}
-                  readOnly={isEdit}
-                  onRequestReschedule={() => {
+                  onCorriger={() => {
                     setAssistantSlots([]);
                     setRescheduleMode('correction');
                   }}
                   // « Suite » sans carte liée (RDV « Autre » / « Congés » libre) = simple nouveau RDV : pas proposé.
-                  onRequestContinuation={
+                  onSuite={
                     (appointment?.lead_id || appointment?.intervention_id || !isFreeType)
                       ? () => {
                         setAssistantSlots([]);
@@ -638,31 +636,24 @@ export function EventModal({
                       }
                       : null
                   }
-                />
-              )}
-
-              {/* Imprévu : décaler ou annuler avec un motif (visible sans menu, sous la date). */}
-              {editIdle && !isCancelled && (
-                <ImprevusSection
-                  onDecaler={() => {
+                  onDecaler={editIdle ? () => {
                     setAssistantSlots([]);
                     setRescheduleMode('imprevu');
-                  }}
-                  onAnnuler={() => setConfirmAction('cancel')}
-                />
-              )}
-
-              {/* Confirmé au client / rappel SMS (édition) : enregistrés tout de suite. */}
-              {!usesAssistant && isEdit && !isCancelled && appointment?.id && (
-                <ConfirmationClientSection
-                  appointment={appointment}
-                  orgId={orgId}
-                  teamMembers={allTeamMembers}
-                  onEcrit={(ligne) => { setEcritLocal((l) => ({ ...l, ...ligne })); setFormData((f) => ({
-                    ...f,
-                    time_flex_minutes: ligne.time_flex_minutes ?? f.time_flex_minutes,
-                    hour_confirmed_at: ligne.hour_confirmed_at ?? f.hour_confirmed_at,
-                  })); }}
+                  } : null}
+                  onAnnuler={editIdle ? () => setConfirmAction('cancel') : null}
+                  // Confirmé au client / rappel SMS : enregistrés tout de suite.
+                  confirmation={isEdit && !isCancelled && appointment?.id ? (
+                    <ConfirmationClientSection
+                      appointment={appointment}
+                      orgId={orgId}
+                      teamMembers={allTeamMembers}
+                      onEcrit={(ligne) => { setEcritLocal((l) => ({ ...l, ...ligne })); setFormData((f) => ({
+                        ...f,
+                        time_flex_minutes: ligne.time_flex_minutes ?? f.time_flex_minutes,
+                        hour_confirmed_at: ligne.hour_confirmed_at ?? f.hour_confirmed_at,
+                      })); }}
+                    />
+                  ) : null}
                 />
               )}
 

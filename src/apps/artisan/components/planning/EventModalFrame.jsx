@@ -85,7 +85,7 @@ export function EventModalEtat({ typeLabel, pastilles, onRetablir = null }) {
 
 /**
  * Pied : « Supprimer le RDV » à gauche (édition au repos), Retour / Fermer, bouton principal.
- * Annuler ou décaler un RDV se fait dans la zone « Un imprévu ? » (ImprevusSection), avec motif.
+ * Annuler ou décaler un RDV se fait dans la zone « Un imprévu ? » du bloc Événement (SectionEvenement), avec motif.
  * Bouton principal = assistant (créer / enregistrer le créneau / ajouter la suite)
  * ou chemin classique (Enregistrer / Créer le RDV).
  */

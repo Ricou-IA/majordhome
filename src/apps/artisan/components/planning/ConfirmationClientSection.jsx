@@ -68,23 +68,21 @@ export function ConfirmationClientSection({ appointment, orgId, teamMembers = []
     }
   };
 
+  // Une ligne du bloc « Événement » (SectionEvenement) : l'état à gauche, les gestes à droite.
+  const Icone = confirme ? CheckCircle2 : etat === 'a_confirmer' ? AlertTriangle : PhoneCall;
   return (
-    <div>
-      <h3 className="text-sm font-semibold text-secondary-900 mb-3 flex items-center gap-2">
-        <PhoneCall className="w-4 h-4 text-secondary-500" />
-        Confirmation au client
-      </h3>
-      <div className={`rounded-lg border p-3 space-y-3 ${confirme ? 'bg-st-ok-bg border-st-ok/30' : etat === 'a_confirmer' ? 'bg-st-attente-bg border-st-attente/30' : 'bg-secondary-25 border-secondary-200'}`}>
-        <p className={`text-sm flex items-start gap-2 ${confirme ? 'text-st-ok' : etat === 'a_confirmer' ? 'text-st-attente' : 'text-secondary-700'}`}>
-          {confirme ? <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" /> : etat === 'a_confirmer' ? <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> : null}
-          <span>
-            {confirme
-              ? `Confirmé au client le ${formatDateShortFR(rdv.client_confirmed_at)}${auteur ? ` par ${auteur.first_name || auteur.display_name}` : ''}. Le déplacer oblige à le rappeler.`
-              : etat === 'a_confirmer'
-                ? `À confirmer : posé il y a ${joursDepuisPose} jours sans confirmation au client.`
-                : 'Provisoire : pas encore confirmé au client.'}
-          </span>
-        </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <p className={`min-w-0 flex-1 basis-60 text-sm flex items-start gap-2 ${confirme ? 'text-st-ok' : etat === 'a_confirmer' ? 'text-st-attente' : 'text-secondary-700'}`}>
+        <Icone className={`w-4 h-4 mt-0.5 shrink-0 ${confirme || etat === 'a_confirmer' ? '' : 'text-secondary-500'}`} aria-hidden="true" />
+        <span>
+          {confirme
+            ? `Confirmé au client le ${formatDateShortFR(rdv.client_confirmed_at)}${auteur ? ` par ${auteur.first_name || auteur.display_name}` : ''}. Le déplacer oblige à le rappeler.`
+            : etat === 'a_confirmer'
+              ? `À confirmer : posé il y a ${joursDepuisPose} jours sans confirmation au client.`
+              : 'Pas encore confirmé au client.'}
+        </span>
+      </p>
+      <div>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" variant={confirme ? 'ghost' : 'secondary'} onClick={basculer} disabled={isConfirming}>
             {isConfirming ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
