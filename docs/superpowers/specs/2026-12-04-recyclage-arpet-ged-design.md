@@ -3,7 +3,7 @@
 > Cadrage du 2026-12-04 avec Eric. Suite de `2026-11-29-outil-documents-rag-design.md` (outil Documents),
 > `2026-12-01-depot-par-profil-type-ia-bibliotheque-design.md` (Bibliothèque) et `2026-12-04-assistant-ia-design.md`
 > (assistant sur la base). Rien n'est codé, rien n'est appliqué. Approche choisie : « POC sur l'Invicta, puis le
-> contenu » (C, § 5).
+> contenu » (C, § 5). **Validé par Eric le 2026-12-04**, choix du § 12.2 compris.
 
 ## 1. Intention
 
