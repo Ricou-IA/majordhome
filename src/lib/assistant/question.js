@@ -17,7 +17,9 @@ export const MAX_TOKENS = 2000;
  * @returns {{ ok: true, question: string } | { ok: false, code: 'question_requise' | 'question_trop_longue' }}
  */
 export function validerQuestion(texte) {
-  const question = typeof texte === 'string' ? texte.trim() : '';
+  // Caractères de contrôle retirés (sauf saut de ligne et tabulation) : un caractère nul ferait refuser le rangement.
+  // eslint-disable-next-line no-control-regex
+  const question = typeof texte === 'string' ? texte.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim() : '';
   if (!question) return { ok: false, code: 'question_requise' };
   if (question.length > QUESTION_MAX) return { ok: false, code: 'question_trop_longue' };
   return { ok: true, question };
@@ -125,20 +127,19 @@ export function lireReponseModele(entree) {
 
 /**
  * Message d'erreur de la base tel qu'il peut partir au modèle : son code et son texte, SANS aucune valeur. Tout ce
- * qui est entre guillemets, toute adresse e-mail et toute longue suite sans espace sont masqués (une erreur de
- * conversion cite la valeur d'une ligne). Un nom de colonne entre guillemets est masqué aussi : on ne sait pas le
- * distinguer d'une valeur.
+ * qui va du premier au dernier guillemet (une valeur citée peut contenir elle-même des guillemets), toute adresse
+ * e-mail et toute longue suite sans espace sont masqués. Un nom de colonne entre guillemets est masqué aussi : on ne
+ * sait pas le distinguer d'une valeur. Hors erreurs de valeur (classe 22) et de requête (classe 42), le code seul
+ * part : le message d'un RAISE peut citer une valeur sans guillemets.
  * @param {{ code?: string, message?: string } | null | undefined} erreur
  * @returns {string}
  */
 export function nettoyerErreurSql(erreur) {
   const code = typeof erreur?.code === 'string' ? erreur.code.slice(0, 10) : '';
-  let message = typeof erreur?.message === 'string' ? erreur.message : '';
+  let message = /^(22|42)/.test(code) && typeof erreur?.message === 'string' ? erreur.message : '';
   message = message
-    .replace(/"[^"]*"/g, '…')
-    .replace(/'[^']*'/g, '…')
-    .replace(/«[^»]*»/g, '…')
-    .replace(/["'«].*$/s, '…') // guillemet resté seul : tout ce qui suit est masqué
+    .replace(/["'«»].*["'«»]/s, '…') // du premier au dernier guillemet
+    .replace(/["'«»].*$/s, '…') // guillemet resté seul : tout ce qui suit est masqué
     .replace(/\S*@\S*/g, '…')
     .replace(/\S{41,}/g, '…')
     .replace(/\s+/g, ' ')
@@ -146,7 +147,8 @@ export function nettoyerErreurSql(erreur) {
   return `${code || 'erreur'} : ${message || 'requête refusée'}`.slice(0, 300);
 }
 
-const REFUS_DE_LA_LECTURE = ['non_autorise', 'module_ferme', 'plusieurs_organisations', 'compte_non_admis', 'requete_refusee'];
+/** Codes que lève `public.assistant_base_lire` (42501, message = le code). */
+export const REFUS_DE_LA_LECTURE = ['non_autorise', 'module_ferme', 'plusieurs_organisations', 'compte_non_admis', 'requete_refusee'];
 
 /**
  * Refus levé par `public.assistant_base_lire` (42501, message = le code) ou délai dépassé. `null` pour une erreur SQL
@@ -160,4 +162,38 @@ export function codeDeRefus(erreur) {
   const message = typeof erreur.message === 'string' ? erreur.message.trim() : '';
   if (erreur.code === '42501' && REFUS_DE_LA_LECTURE.includes(message)) return message;
   return null;
+}
+
+/** Classes SQLSTATE d'une panne (connexion, authentification, ressources, intervention, système, interne) : rien à corriger. */
+const CLASSES_DE_PANNE = ['08', '28', '53', '57', '58', 'F0', 'HV', 'XX'];
+
+/**
+ * Ce qu'est une erreur rendue par la lecture : un refus connu (garde de la fonction, délai), une erreur de la requête
+ * (le modèle peut la corriger, l'administrateur la lit), ou une panne (jeton expiré, fonction absente du cache,
+ * réseau, base indisponible) — celle-là ne part ni en correction ni dans l'historique.
+ * @param {{ code?: string, message?: string } | null | undefined} erreur
+ * @returns {'refus' | 'sql' | 'panne'}
+ */
+export function natureErreurLecture(erreur) {
+  if (!erreur) return 'panne';
+  if (codeDeRefus(erreur)) return 'refus';
+  const code = typeof erreur.code === 'string' ? erreur.code : '';
+  if (!/^[0-9A-Z]{5}$/.test(code) || code.startsWith('PGRST')) return 'panne';
+  if (CLASSES_DE_PANNE.includes(code.slice(0, 2))) return 'panne';
+  // Le droit d'exécuter la fonction de lecture manque : ce n'est pas la requête qui est en cause.
+  if (code === '42501' && /permission denied for function/i.test(String(erreur.message ?? ''))) return 'panne';
+  return 'sql';
+}
+
+/**
+ * Message de la base rendu à l'ADMINISTRATEUR SEUL (jamais au modèle, jamais au journal) : code, message, détail et
+ * indication (« rien n'est avalé »).
+ * @param {{ code?: string, message?: string, details?: string|null, hint?: string|null } | null | undefined} erreur
+ * @returns {string}
+ */
+export function messageErreurBase(erreur) {
+  const lignes = [`${erreur?.code || 'erreur'} : ${erreur?.message ?? ''}`];
+  if (erreur?.details) lignes.push(`Détail : ${erreur.details}`);
+  if (erreur?.hint) lignes.push(`Indication : ${erreur.hint}`);
+  return lignes.join('\n').slice(0, 2000);
 }

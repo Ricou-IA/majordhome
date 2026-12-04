@@ -6,6 +6,31 @@ export const LIGNES_AFFICHEES = 200;
 /** Au-delà, le total n'est plus compté : l'écran dit « plus de 500 ». */
 export const LIGNES_COMPTEES = 500;
 
+/** Au-delà, le texte d'une cellule est coupé (HTML d'un mail, note, objet lourd). */
+export const CELLULE_MAX = 2000;
+
+/** @param {unknown} v @returns {unknown} la valeur, coupée si son texte dépasse CELLULE_MAX */
+function borner(v) {
+  if (typeof v === 'string') return v.length > CELLULE_MAX ? `${v.slice(0, CELLULE_MAX)}…` : v;
+  if (v && typeof v === 'object') {
+    const texte = JSON.stringify(v);
+    return texte.length > CELLULE_MAX ? `${texte.slice(0, CELLULE_MAX)}…` : v;
+  }
+  return v;
+}
+
+/**
+ * La lecture a-t-elle rendu ce que rend `public.assistant_base_lire` ({ lignes: [objets], nombre }) ? Une autre forme
+ * est une panne : elle ne se lit jamais « Aucune ligne ».
+ * @param {unknown} json
+ * @returns {boolean}
+ */
+export function formeAttendue(json) {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return false;
+  const { lignes } = /** @type {{ lignes?: unknown }} */ (json);
+  return Array.isArray(lignes) && lignes.every((l) => l && typeof l === 'object' && !Array.isArray(l));
+}
+
 const VIDE = Object.freeze({ colonnes: [], lignes: [], total: 0, plus: false });
 
 /**
@@ -21,7 +46,7 @@ export function mettreEnForme(json) {
   const n = Number.isInteger(nombre) && /** @type {number} */ (nombre) >= recues.length ? /** @type {number} */ (nombre) : recues.length;
   return {
     colonnes: recues.length > 0 ? Object.keys(recues[0]) : [],
-    lignes: recues.slice(0, LIGNES_AFFICHEES),
+    lignes: recues.slice(0, LIGNES_AFFICHEES).map((l) => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, borner(v)]))),
     total: Math.min(n, LIGNES_COMPTEES),
     plus: n > LIGNES_COMPTEES,
   };

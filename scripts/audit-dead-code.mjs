@@ -123,6 +123,10 @@ const ALLOW_ORPHAN = new Set([
   'src/lib/documents/ingestion.js',
   'src/lib/documents/reponseRecherche.js',
   'src/lib/documents/poidsCouche.js',
+  // Assistant (bêta « explorer la base ») : consommés par l'edge assistant-base via leurs copies _shared/assistant
+  // (sync-tournee-engine) et par scripts/assistant/ (carte de la base, banc), jamais importés depuis src/.
+  'src/lib/assistant/carte.js',
+  'src/lib/assistant/notesBase.js',
 ]);
 
 const allFiles = walk(SRC);

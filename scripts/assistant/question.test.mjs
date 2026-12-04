@@ -1,9 +1,10 @@
 // Tests des règles de la question et de la réponse du modèle (src/lib/assistant/question.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CODES_ASSISTANT } from '../../src/lib/assistant/codes.js';
 import {
   QUESTION_MAX, ECHANGES_MAX, RESERVE_CREDITS, MAX_TOKENS, validerQuestion, OUTIL_REPONSE, construireDemande,
-  lireReponseModele, nettoyerErreurSql, codeDeRefus,
+  lireReponseModele, nettoyerErreurSql, codeDeRefus, natureErreurLecture, messageErreurBase, REFUS_DE_LA_LECTURE,
 } from '../../src/lib/assistant/question.js';
 
 test('valeurs fixées par le cadrage', () => {
@@ -141,4 +142,64 @@ test('codeDeRefus : refus de la fonction, délai, erreur ordinaire', () => {
   assert.equal(codeDeRefus({ code: '42703', message: 'column x does not exist' }), null);
   assert.equal(codeDeRefus({ code: '22P02', message: 'non_autorise' }), null, 'le code SQL fait foi, pas le texte');
   assert.equal(codeDeRefus(null), null);
+});
+
+// ── Relecture indépendante de l'edge (2026-12-04) ──────────────────────────────────────────────────────────────────
+
+test('nettoyerErreurSql : une valeur qui contient elle-même des guillemets est masquée en entier', () => {
+  const m = nettoyerErreurSql({ code: '22P02', message: 'invalid input syntax for type integer: "SARL "Les Tilleuls" Dupont"' });
+  assert.ok(!m.includes('Tilleuls') && !m.includes('Dupont') && !m.includes('SARL'), m);
+  const m2 = nettoyerErreurSql({ code: '22P02', message: `invalid input syntax for type integer: "O'Brien dit "Bob" Martin"` });
+  assert.ok(!m2.includes('Bob') && !m2.includes('Brien') && !m2.includes('Martin'), m2);
+  assert.ok(m2.includes('invalid input syntax'));
+});
+
+test('nettoyerErreurSql : hors erreurs de valeur (22) et de requête (42), le code seul part au modèle', () => {
+  // le message d'un RAISE d'une fonction appelée par une vue peut citer une valeur SANS guillemets
+  assert.equal(nettoyerErreurSql({ code: 'P0001', message: 'client Dupont introuvable' }), 'P0001 : requête refusée');
+  assert.equal(nettoyerErreurSql({ code: '21000', message: 'more than one row returned by a subquery used as an expression' }), '21000 : requête refusée');
+  assert.ok(nettoyerErreurSql({ code: '42703', message: 'column x does not exist' }).includes('does not exist'));
+});
+
+test('natureErreurLecture : refus connu, erreur de la requête, ou panne', () => {
+  assert.equal(natureErreurLecture({ code: '42501', message: 'compte_non_admis' }), 'refus');
+  assert.equal(natureErreurLecture({ code: '57014', message: 'canceling statement due to statement timeout' }), 'refus');
+  assert.equal(natureErreurLecture({ code: '42703', message: 'column x does not exist' }), 'sql');
+  assert.equal(natureErreurLecture({ code: '22P02', message: 'invalid input syntax' }), 'sql');
+  assert.equal(natureErreurLecture({ code: '21000', message: 'more than one row' }), 'sql');
+  assert.equal(natureErreurLecture({ code: '25006', message: 'cannot execute INSERT in a read-only transaction' }), 'sql');
+  assert.equal(natureErreurLecture({ code: 'P0001', message: 'x' }), 'sql');
+  // ce que le modèle ne peut pas corriger : jeton expiré, fonction absente du cache, réseau, base indisponible
+  assert.equal(natureErreurLecture({ code: 'PGRST301', message: 'JWT expired' }), 'panne');
+  assert.equal(natureErreurLecture({ code: 'PGRST202', message: 'Could not find the function' }), 'panne');
+  assert.equal(natureErreurLecture({ code: '', message: 'TypeError: fetch failed' }), 'panne');
+  assert.equal(natureErreurLecture({ message: '<html>502</html>' }), 'panne');
+  assert.equal(natureErreurLecture({ code: '53300', message: 'too many connections' }), 'panne');
+  assert.equal(natureErreurLecture({ code: '08006', message: 'connection failure' }), 'panne');
+  assert.equal(natureErreurLecture({ code: 'XX000', message: 'internal error' }), 'panne');
+  assert.equal(natureErreurLecture({ code: '42501', message: 'permission denied for function assistant_base_lire' }), 'panne');
+  assert.equal(natureErreurLecture({ code: '42501', message: 'permission denied for table clients' }), 'sql');
+  assert.equal(natureErreurLecture(null), 'panne');
+});
+
+test('validerQuestion : les caractères de contrôle sont retirés (un caractère nul ferait refuser le rangement)', () => {
+  assert.deepEqual(validerQuestion('Combien\u0000 de\u0007 clients ?'), { ok: true, question: 'Combien de clients ?' });
+  assert.deepEqual(validerQuestion('ligne 1\nligne 2'), { ok: true, question: 'ligne 1\nligne 2' });
+  assert.deepEqual(validerQuestion('\u0000\u0001'), { ok: false, code: 'question_requise' });
+});
+
+test('messageErreurBase : code, message, détail et indication, pour l’administrateur seul', () => {
+  assert.equal(messageErreurBase({ code: '42703', message: 'column x does not exist' }), '42703 : column x does not exist');
+  assert.equal(
+    messageErreurBase({ code: '42703', message: 'column x does not exist', details: null, hint: 'Perhaps you meant "y".' }),
+    '42703 : column x does not exist\nIndication : Perhaps you meant "y".',
+  );
+  assert.equal(messageErreurBase({ code: '22P02', message: 'm', details: 'd', hint: 'h' }), '22P02 : m\nDétail : d\nIndication : h');
+  assert.ok(messageErreurBase({ code: '42601', message: 'x'.repeat(5000) }).length <= 2000);
+  assert.equal(messageErreurBase(null), 'erreur : ');
+});
+
+test('tout refus levé par la lecture a sa phrase', () => {
+  for (const code of REFUS_DE_LA_LECTURE) assert.ok(Object.hasOwn(CODES_ASSISTANT, code), code);
+  assert.ok(Object.hasOwn(CODES_ASSISTANT, 'refus_modele'));
 });

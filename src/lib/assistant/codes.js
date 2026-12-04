@@ -14,6 +14,7 @@ export const CODES_ASSISTANT = Object.freeze({
   credits_epuises: 'Les crédits IA du mois sont épuisés.',
   ia_indisponible: 'L’assistant n’a pas répondu. Réessayez.',
   reponse_illisible: 'La réponse de l’assistant n’a pas pu être lue.',
+  refus_modele: 'L’assistant a refusé de répondre à cette question. Reformulez-la.',
   requete_refusee: 'La requête proposée a été refusée.',
   requete_en_erreur: 'La base a refusé la requête.',
   delai_depasse: 'La requête a pris trop de temps. Précisez la question.',

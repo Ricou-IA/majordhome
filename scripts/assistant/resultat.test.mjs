@@ -1,7 +1,7 @@
 // Tests de la mise en forme du résultat (src/lib/assistant/resultat.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIGNES_AFFICHEES, LIGNES_COMPTEES, mettreEnForme, valeurAffichee } from '../../src/lib/assistant/resultat.js';
+import { CELLULE_MAX, LIGNES_AFFICHEES, LIGNES_COMPTEES, formeAttendue, mettreEnForme, valeurAffichee } from '../../src/lib/assistant/resultat.js';
 
 const lignes = (n) => Array.from({ length: n }, (_, i) => ({ n: i + 1, nom: `L${i + 1}` }));
 
@@ -84,4 +84,25 @@ test('valeurAffichee : objet et tableau en JSON tronqué', () => {
   assert.equal(valeurAffichee([1, 2]), '[1,2]');
   const long = valeurAffichee({ t: 'x'.repeat(300) });
   assert.ok(long.length <= 121 && long.endsWith('…'));
+});
+
+test('formeAttendue : ce que rend assistant_base_lire, rien d’autre', () => {
+  assert.equal(formeAttendue({ lignes: [], nombre: 0 }), true);
+  assert.equal(formeAttendue({ lignes: [{ a: 1 }], nombre: 1 }), true);
+  assert.equal(formeAttendue(null), false);
+  assert.equal(formeAttendue([]), false);
+  assert.equal(formeAttendue({ lignes: null, nombre: 0 }), false, 'forme inattendue : jamais « Aucune ligne »');
+  assert.equal(formeAttendue({ lignes: [1, 2] }), false);
+  assert.equal(formeAttendue('texte'), false);
+});
+
+test('mettreEnForme : une cellule de texte très longue est coupée (HTML d’un mail, note)', () => {
+  assert.equal(CELLULE_MAX, 2000);
+  const r = mettreEnForme({ lignes: [{ a: 'x'.repeat(5000), b: 'court', c: 12, d: { k: 'y'.repeat(5000) } }], nombre: 1 });
+  assert.equal(r.lignes[0].a.length, CELLULE_MAX + 1);
+  assert.ok(r.lignes[0].a.endsWith('…'));
+  assert.equal(r.lignes[0].b, 'court');
+  assert.equal(r.lignes[0].c, 12);
+  assert.equal(typeof r.lignes[0].d, 'string', 'un objet trop lourd est rendu en texte coupé');
+  assert.ok(r.lignes[0].d.length <= CELLULE_MAX + 1);
 });

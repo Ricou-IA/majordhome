@@ -277,6 +277,10 @@ verify_jwt = true
 [functions.ia-notice]
 verify_jwt = true
 
+# assistant-base : assistant IA, bêta « explorer la base » (question → requête écrite par le modèle, exécutée en lecture seule au jeton de l'utilisateur). JWT user + org_admin actif + modules ia_service et exploration_base. 2026-12-04.
+[functions.assistant-base]
+verify_jwt = true
+
 # Outil Documents (RAG) : ingestion en tâche de fond (cron, MDH_CRON_SECRET) et recherche (jeton de l'utilisateur).
 [functions.documents-ingestion]
 verify_jwt = false
