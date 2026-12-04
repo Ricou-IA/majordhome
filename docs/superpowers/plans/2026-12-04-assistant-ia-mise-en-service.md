@@ -106,4 +106,16 @@
 
 ## Journal des gestes
 
-_Rien n'est fait. Chaque geste accompli est noté ici avec sa vérification._
+- **Geste 1 — essai annulé en production, sur le oui d'Eric, 2026-12-04, 11 h 24 UTC** : transaction unique prouvée sur
+  la table témoin ; `ESSAI_OK assistant, étanchéité (a)-(j)` en 1,5 s, du premier coup (migration `20261204_2` puis
+  `scripts/assistant/essai-etancheite.sql`). Mesuré sur les vraies règles d'accès : module fermé ⇒ l'administrateur de
+  Mayer est refusé ; l'administrateur de Cimaj est refusé sur Mayer et sur sa propre entreprise ; module ouvert dans la
+  transaction, l'administrateur de Mayer lit, et les six vues témoins, les organisations et les profils ne rendent que
+  Mayer ; attente, changement d'identité, schéma interne et double instruction refusés ; écriture par une vue arrêtée
+  (25006) ; rien pour `anon`. **Le compte administrateur de Mayer est donc admis par la garde.**
+  Annulation constatée deux fois : par le script (3 objets absents) et par une lecture indépendante (ni table, ni vue,
+  ni fonction de l'assistant ; module `exploration_base` de Mayer absent des réglages ; aucune ligne d'essai au
+  journal des modules ; aucune migration inscrite ; aucune table témoin).
+  Non mesuré par cet essai : le délai de 5 s (recette), les 140 autres vues (sondage de six).
+
+_Gestes 2 à 7 : pas faits._
