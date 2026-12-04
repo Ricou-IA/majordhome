@@ -198,4 +198,15 @@
   `RESERVE_CREDITS` (20 : suffit pour une question à froid et sa correction), sync, redéploiement
   d'`assistant-base`, push.
 
+- **Geste 5, fin — estimation, redéploiement et push, sur le oui d'Eric, 2026-12-04** : `USAGES.question_base.estimation`
+  = 14 crédits (test d'abord), copies Deno synchronisées, `npx vite build`, `npm run lint` et `npm run audit:quality`
+  au vert. `assistant-base` redéployée : **version 2**, `verify_jwt` vrai, active ; sans jeton → 401, clé publique
+  seule → 401 en 0,65 s (la fonction démarre), corps sans organisation → 400. `ia-banc-relais` absente de la liste des
+  fonctions. Push `e0bb99d4..995664cd` ; déploiement Vercel `dpl_63woW4WcsdJzjZuekdJXHpJTQ69E` prêt pour ce commit ;
+  `/` et `/assistant` répondent 200, le morceau de la page Assistant est servi.
+  Les autres edges qui embarquent `credits.js` (`ia-notice`, `assistant-pieces`, `assistant-pieces-cron`,
+  `documents-ingestion`) ne sont pas redéployées : seule l'estimation de `question_base` y diffère, et elles ne la
+  lisent pas ; elles la prendront à leur prochain déploiement.
+  Non éprouvé : un appel par un administrateur connecté, le prix affiché sous le champ (recette, après le geste 6).
+
 _Gestes 6 et 7 : pas faits._
