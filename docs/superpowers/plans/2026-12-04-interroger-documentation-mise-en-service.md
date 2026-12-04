@@ -41,14 +41,18 @@ des entreprises (cadrage § 7).
    ```
 
 2. **Migration `20261205_1`** : essai annulé en production, puis application.
-   - Le fichier de contrôles de l'essai (`scripts/documents/essai-20261205-questions.sql`) **reste à écrire** à partir
-     de `scripts/migration-rehearsal/assert-documents-questions.sql` : sans `BEGIN` / `ROLLBACK`, avec de vrais membres
-     de Mayer et de Cimaj à la place des utilisateurs fabriqués (les déclencheurs de production refusent ce que le
-     harnais accepte), terminé par `RAISE EXCEPTION 'ESSAI_OK questions'`. Il doit prouver : aucune écriture ni lecture
-     pour `anon`, aucune écriture pour `authenticated` ; un membre de Cimaj ne lit aucune question de Mayer ; un
-     technicien lit les siennes et celles d'un client, pas les questions libres d'un autre ; `documents_question_ranger`
-     refuse un client ou un modèle d'une autre organisation ; `documents_question_etat_client` et
-     `rag_documents_appareils` ne rendent rien pour une autre organisation.
+   - Fichier de contrôles : `scripts/documents/essai-20261205-questions.sql` (écrit le 2026-12-04). Il joue avec de
+     vrais membres de Mayer et de Cimaj et la RLS réelle de `core` : (1) droits réels (`anon`, `authenticated`,
+     `baikal_reader`, les quatre fonctions) ; (2) personnes et données prises en production ; (3) rangement refusé pour
+     un non-membre, un membre de Cimaj chez Mayer, un client, un modèle ou un usage IA de l'autre entreprise ; (4) un
+     administrateur de Cimaj ne lit aucune question de Mayer et inversement, l'auteur lit les siennes, un collègue
+     technicien lit celle sur un client (plus sans `clients.view`), pas une question libre, sans utilisateur rien,
+     `anon` refusé, écriture par la vue refusée ; (5) Cimaj ne signale pas chez Mayer ; (6) état d'un vrai client :
+     seulement ses appareils et des lignes de Mayer, rien pour l'autre entreprise ; (7) un document que seule Mayer
+     rattache ne donne rien à Cimaj, un document partagé donne à Cimaj ses propres appareils, rien pour le client de
+     l'autre. Le membre suspendu n'est prouvé que sur le harnais (aucun en production). Éprouvé sur le harnais le
+     2026-12-04 avec `scripts/migration-rehearsal/fixture-essai-20261205.sql` (`ESSAI_OK questions (1)-(7)`), et un
+     mutant qui retire le filtre d'organisation de `rag_documents_appareils` est arrêté en (7).
    - Essai :
 
      ```
@@ -138,4 +142,4 @@ des entreprises (cadrage § 7).
 
 ## Journal
 
-- 2026-12-04 — code écrit et relu, commits locaux, rien d'appliqué ni de déployé.
+- 2026-12-04 — code écrit et relu, commits locaux, rien d'appliqué ni de déployé. Fichier d'essai du geste 2 écrit et éprouvé sur le harnais (`ESSAI_OK`, mutant arrêté).
