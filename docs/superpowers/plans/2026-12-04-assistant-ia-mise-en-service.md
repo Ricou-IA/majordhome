@@ -144,4 +144,11 @@
   `module_ferme` — recette, après le geste 6) ; l'action `modules` de `baikal-admin` avec la vraie clé (geste 6) ;
   le modèle n'a jamais été appelé (geste 5).
 
+- **Constaté le 2026-12-04 après le geste 3 : les deux premiers commits sont déjà sur `origin/main`**, emportés par
+  le push d'une autre session (`83ec84b0`, planning) : `56fa5a16` (module `exploration_base` déclaré, fermé par
+  défaut ; usage `question_base` ; route `/assistant` avec une page vide derrière le module) et `ccc82932` (règles
+  pures et leurs tests). Rien de visible : le module est fermé partout et l'entrée de menu n'est pas dans ces
+  commits. Les dix commits suivants (migration, carte, edge, page, banc, corrections, journal) restent locaux : le
+  geste 4 les pousse.
+
 _Gestes 4 à 7 : pas faits._
