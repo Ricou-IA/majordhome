@@ -6,7 +6,7 @@
  * Un imprévu = un motif pris dans une liste fermée (mêmes clés que la contrainte de
  * `majordhome.appointment_imprevus`, migration 20261204_1) + un commentaire libre,
  * obligatoire pour « Autre ». Annuler et « Décaler le RDV… » (zone Imprévus de la
- * fenêtre) le demandent ; « Modifier le RDV » (correction de saisie) ne le demande pas.
+ * fenêtre) le demandent (« Modifier le RDV », correction sans motif, retiré le 2026-12-04).
  *
  * Le texte d'annulation reste écrit dans `appointments.cancellation_reason`
  * (« Météo — pluie forte ») : bandeau, historique, infobulle et les annulations

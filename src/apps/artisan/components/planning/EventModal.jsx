@@ -122,9 +122,9 @@ export function EventModal({
   // Créneaux posés via l'assistant INTÉGRÉ (création VT/entretien/SAV/install)
   const [assistantSlots, setAssistantSlots] = useState([]);
   // Re-planification (édition) : ré-ouvre l'assistant créneaux pour déplacer le RDV
-  // (date/heure/personne). 'correction' = « Modifier le RDV » (saisie à corriger, type
-  // modifiable, sans motif) ; 'imprevu' = « Décaler le RDV… » (motif obligatoire, noté au journal).
-  const [rescheduleMode, setRescheduleMode] = useState(false); // false | 'correction' | 'imprevu'
+  // (date/heure/personne). 'imprevu' = « Décaler le RDV… » (motif obligatoire, noté au journal).
+  // « Modifier le RDV » (correction sans motif) retiré le 2026-12-04 (Eric : « même usage »).
+  const [rescheduleMode, setRescheduleMode] = useState(false); // false | 'imprevu'
   // Programmer une suite (édition) : ré-ouvre l'assistant pour AJOUTER un ou
   // plusieurs RDV sur la même carte (chantier pas fini le jour prévu, 2ᵉ visite
   // d'entretien). Le RDV courant n'est pas touché.
@@ -213,7 +213,7 @@ export function EventModal({
   const isClosing = formData.appointment_type === 'rdv_closing';
   // Tous les types en CRÉATION utilisent l'assistant (grille jour × colonnes par personne),
   // y compris « Autre » (colonnes = tous les membres). En édition, l'assistant revient
-  // via « Modifier le RDV » (rescheduleMode) ou « Programmer une suite » (continuationMode) ;
+  // via « Décaler le RDV… » (rescheduleMode) ou « Programmer une suite » (continuationMode) ;
   // sinon la planification est en lecture seule.
   const usesAssistant = !isEdit || !!rescheduleMode || continuationMode;
   // Vue édition « au repos » (ni re-planification ni suite) : sections annexes + actions danger.
@@ -364,7 +364,7 @@ export function EventModal({
   const typeLocked = Boolean(attachContext?.lockedType);
   // Déverrouillage inline du type en édition, réservé à l'org_admin (god-mode) :
   // corriger un RDV mal catégorisé sans repasser par la re-planification. Le picker
-  // classique reste verrouillé pour les autres rôles (chemin « Modifier le RDV »).
+  // classique reste verrouillé pour les autres rôles.
   const canRetypeInline = isEdit && isOrgAdmin && !isCancelled && !typeLocked;
   const availableTypes = useMemo(() => {
     if (attachContext?.lockedType) {
@@ -398,7 +398,7 @@ export function EventModal({
       availableTypes={availableTypes}
       typeLocked={typeLocked}
       hideSubject={usesAssistant}
-      allowTypeChange={rescheduleMode === 'correction' || (canRetypeInline && !continuationMode)}
+      allowTypeChange={canRetypeInline && !continuationMode}
       retypeHint={canRetypeInline && !rescheduleMode && !continuationMode
         ? 'Admin : corriger le type recrée la carte liée (entretien, visite…) et conserve la date.'
         : null}
@@ -616,17 +616,13 @@ export function EventModal({
           {!confirmAction && (
             <div className="space-y-6">
               {/* Événement (édition au repos, Eric 2026-12-04) : date et heure, confirmation au
-                  client et imprévu dans un seul bloc. « Modifier le RDV » = corriger une saisie
-                  (assistant, sans motif) ; « Un imprévu ? » = décaler ou annuler avec motif.
+                  client et imprévu dans un seul bloc. « Un imprévu ? » = décaler ou annuler avec
+                  motif (« Modifier le RDV », même usage, retiré le 2026-12-04).
                   Le déplacement reste possible par glisser-déposer au calendrier. */}
               {!usesAssistant && (
                 <SectionEvenement
                   formData={formData}
                   isCancelled={isCancelled}
-                  onCorriger={() => {
-                    setAssistantSlots([]);
-                    setRescheduleMode('correction');
-                  }}
                   // « Suite » sans carte liée (RDV « Autre » / « Congés » libre) = simple nouveau RDV : pas proposé.
                   onSuite={
                     (appointment?.lead_id || appointment?.intervention_id || !isFreeType)

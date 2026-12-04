@@ -1,8 +1,7 @@
 /**
  * SectionEvenement.jsx — bloc « Événement » de la fenêtre d'un RDV (édition au repos).
  * Eric 2026-12-04 : date et heure, confirmation au client et imprévu dans un seul bloc.
- *   - en tête : quand (date, horaire, durée), « Modifier le RDV » (corriger une saisie, sans
- *     motif) et « Programmer une suite » ;
+ *   - en tête : quand (date, horaire, durée) et « Programmer une suite » ;
  *   - au milieu : la confirmation au client (ConfirmationClientSection, passée par l'appelant) ;
  *   - en pied : « Un imprévu ? » — décaler ou annuler, avec motif (useImprevusRdv).
  * Présentation seule : les gestes viennent d'EventModal.
@@ -17,18 +16,17 @@ import { formatDuree } from '@/lib/dureeFr';
  * @param {object} props
  * @param {{ scheduled_date?: string, scheduled_start?: string, scheduled_end?: string, duration_minutes?: number|string }} props.formData
  * @param {boolean} [props.isCancelled]  RDV annulé : date seule, aucun geste
- * @param {(() => void)|null} [props.onCorriger]  « Modifier le RDV »
  * @param {(() => void)|null} [props.onSuite]     « Programmer une suite » (null = non proposé)
  * @param {(() => void)|null} [props.onDecaler]   imprévu : décaler avec motif
  * @param {(() => void)|null} [props.onAnnuler]   imprévu : annuler avec motif
  * @param {import('react').ReactNode} [props.confirmation]  ligne de confirmation au client
  */
 export function SectionEvenement({
-  formData, isCancelled = false, onCorriger = null, onSuite = null, onDecaler = null, onAnnuler = null, confirmation = null,
+  formData, isCancelled = false, onSuite = null, onDecaler = null, onAnnuler = null, confirmation = null,
 }) {
   const horaire = [formData.scheduled_start, formData.scheduled_end].filter(Boolean).join(' – ');
   const duree = formData.duration_minutes ? formatDuree(Number(formData.duration_minutes)) : '';
-  const avecGestes = !isCancelled && (onCorriger || onSuite);
+  const avecGestes = !isCancelled && onSuite;
   const avecImprevu = !isCancelled && (onDecaler || onAnnuler);
 
   return (
@@ -51,18 +49,6 @@ export function SectionEvenement({
           </div>
           {avecGestes && (
             <div className="flex flex-wrap items-center gap-2">
-              {onCorriger && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={onCorriger}
-                  title="Corriger la date, l’heure ou la personne (erreur de saisie). Pour un imprévu, « Décaler le RDV… »."
-                >
-                  <CalendarClock aria-hidden="true" />
-                  Modifier le RDV
-                </Button>
-              )}
               {onSuite && (
                 <Button
                   type="button"
