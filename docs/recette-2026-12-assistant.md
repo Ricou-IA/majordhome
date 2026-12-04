@@ -30,13 +30,19 @@
 
 ## Tests
 
-- [ ] **C601. L'entrée « Assistant » et la page.**
+- [x] 2026-12-04 **C601. L'entrée « Assistant » et la page.**
   Où : menu latéral, groupe Outils → « Assistant ».
   Attendu : titre « Assistant », mention « Bêta · carte de la base du 04/12 » (ou la date de la dernière carte), un
   champ « Posez une question sur vos données », le bouton « Demander » pâle tant que rien n'est saisi, la phrase
   « Ne nommez pas un client : pour une fiche précise, utilisez la recherche (Ctrl K). », puis les onglets Historique
   et Signalements (vides : « Aucune question posée », « Aucun signalement »).
   Vérification : aucune ligne nouvelle en base (ouvrir la page ne coûte rien).
+  _Retour d'Eric (capture d'écran) : titre « Assistant », « Bêta · carte de la base du 04/12 », champ, bouton « Demander »
+  pâle, « ≈ 14 crédits », la phrase sur la recherche (Ctrl K), onglets Historique et Signalements, « Aucune question
+  posée ». L'onglet Signalements n'a pas été ouvert._
+  _Vérifié : 0 ligne dans `assistant_questions`, `assistant_signalements` et `ia_usages` (`question_base`) ; deux
+  appels de l'edge à 12 h 23 UTC, tous deux 200 (historique et signalements) : premier appel abouti par un
+  administrateur connecté._
 
 - [ ] **C602. Première question d'Eric : les devis non reçus.**
   Saisir : « Quels sont les clients qui n'ont pas reçu leur devis ? », puis Entrée.
