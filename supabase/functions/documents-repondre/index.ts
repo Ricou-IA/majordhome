@@ -263,8 +263,10 @@ Deno.serve(async (req) => {
     }));
 
     // 4. Fiche du client : lectures au jeton, en parallèle, colonnes de COLONNES_CONTEXTE seulement. Une lecture
-    //    refusée ou en erreur rend null pour sa partie (elle n'apparaît pas), jamais une erreur globale.
+    //    en erreur rend null pour sa partie (elle n'apparaît pas) et est COMPTÉE : un refus de la RLS rend des lignes
+    //    vides, une erreur est donc une panne. Fiche vide par panne ⇒ « fiche indisponible », jamais « rien à lire ».
     let fiche = { texte: "", vide: true, tronque: false };
+    let partiesEnErreur = 0;
     if (client) {
       const cl = client;
       const colonnes = (liste: readonly string[]) => liste.join(", ");
@@ -272,11 +274,13 @@ Deno.serve(async (req) => {
         try {
           const { data, error } = await lecture;
           if (error) {
+            partiesEnErreur += 1;
             console.error(`[documents-repondre] fiche : ${nom} illisible (code ${error.code ?? "inconnu"})`);
             return null;
           }
           return data ?? null;
         } catch {
+          partiesEnErreur += 1;
           console.error(`[documents-repondre] fiche : ${nom} illisible (erreur)`);
           return null;
         }
@@ -329,7 +333,9 @@ Deno.serve(async (req) => {
     }
 
     // 5. Rien à donner à lire au modèle : aucun appel, aucun crédit, une phrase.
-    const decision = decisionAppel({ passages, clientId: p.clientId, contexteVide: fiche.vide });
+    const ficheIncomplete = partiesEnErreur > 0;
+    const decision = decisionAppel({ passages, clientId: p.clientId, contexteVide: fiche.vide, ficheIncomplete });
+    if (decision === "fiche_indisponible") return refus("fiche_indisponible");
     if (decision !== "appeler") {
       const rendu = reponseSansModele(decision);
       const questionId = await ranger(p, rendu, true, { modele: null, cout_usd: 0, credits: 0, duree_ms: r.dureeMs }, null);
@@ -342,7 +348,7 @@ Deno.serve(async (req) => {
       return refus("ia_indisponible");
     }
     const modele = USAGES.question_documents.modele as string; // modèle DEMANDÉ : tarifé et journalisé
-    const { system, blocs } = construireConsigneQuestion({ question: p.question, passages, contexte: fiche.texte });
+    const { system, blocs } = construireConsigneQuestion({ question: p.question, passages, contexte: fiche.texte, ficheIncomplete });
     const caracteres = system.length + blocs.reduce((n: number, b: { text: string }) => n + b.text.length, 0);
     let reservation;
     try {

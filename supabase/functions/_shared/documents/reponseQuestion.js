@@ -25,6 +25,7 @@ export const CODES_QUESTION = Object.freeze({
   question_trop_longue: `La question dépasse ${QUESTION_MAX} caractères.`,
   identifiant_invalide: 'Un identifiant de la demande n’est pas valide.',
   client_introuvable: 'Ce client est introuvable.',
+  fiche_indisponible: 'La fiche du client n’a pas pu être lue. Réessayez.',
   credits_epuises: 'Les crédits IA du mois sont épuisés.',
   ia_indisponible: 'Le service de réponse est indisponible pour le moment. Réessayez.',
   reponse_illisible: 'La réponse reçue n’est pas exploitable. Reposez la question.',
@@ -62,13 +63,15 @@ export function validerDemande(corps) {
 
 /**
  * Faut-il appeler le modèle ? Sans passage, on ne l'appelle que pour un client dont la fiche a quelque chose à lire.
- * @param {{ passages: Passage[]|null|undefined, clientId: string|null|undefined, contexteVide: boolean }} p
- * @returns {'appeler'|'rien_documentation'|'rien_a_lire'}
+ * Une fiche vide parce qu'une de ses lectures a échoué n'est pas « rien à lire » : c'est une panne.
+ * @param {{ passages: Passage[]|null|undefined, clientId: string|null|undefined, contexteVide: boolean, ficheIncomplete?: boolean }} p
+ * @returns {'appeler'|'rien_documentation'|'rien_a_lire'|'fiche_indisponible'}
  */
-export function decisionAppel({ passages, clientId, contexteVide }) {
+export function decisionAppel({ passages, clientId, contexteVide, ficheIncomplete = false }) {
   if (Array.isArray(passages) && passages.length > 0) return 'appeler';
   if (!clientId) return 'rien_documentation';
-  return contexteVide ? 'rien_a_lire' : 'appeler';
+  if (!contexteVide) return 'appeler';
+  return ficheIncomplete ? 'fiche_indisponible' : 'rien_a_lire';
 }
 
 /** Outil strict : tous les champs requis, aucun type union (l'API refuse au-delà de 16 champs « valeur ou null »). */
@@ -115,16 +118,18 @@ function blocDuPassage(p) {
 
 /**
  * Consigne et blocs envoyés au modèle : les passages ENTIERS, numérotés, puis la fiche du client, puis la question.
- * @param {{ question: string, passages: Passage[], contexte: string }} p
+ * `ficheIncomplete` : une lecture de la fiche a échoué ; c'est dit au modèle, pour qu'il ne prenne pas un manque pour un fait.
+ * @param {{ question: string, passages: Passage[], contexte: string, ficheIncomplete?: boolean }} p
  * @returns {{ system: string, blocs: Array<{ type: 'text', text: string }> }}
  */
-export function construireConsigneQuestion({ question, passages, contexte }) {
+export function construireConsigneQuestion({ question, passages, contexte, ficheIncomplete = false }) {
   /** @type {Array<{ type: 'text', text: string }>} */
   const blocs = [];
   const liste = Array.isArray(passages) ? passages : [];
   if (liste.length) blocs.push({ type: 'text', text: liste.map(blocDuPassage).join('\n\n') });
   const fiche = String(contexte ?? '').trim();
-  if (fiche) blocs.push({ type: 'text', text: `Fiche du client\n${fiche}` });
+  const titreFiche = ficheIncomplete ? 'Fiche du client (incomplète : une partie n’a pas pu être lue)' : 'Fiche du client';
+  if (fiche || ficheIncomplete) blocs.push({ type: 'text', text: fiche ? `${titreFiche}\n${fiche}` : titreFiche });
   blocs.push({ type: 'text', text: `Question : ${question}` });
   return { system: CONSIGNE, blocs };
 }

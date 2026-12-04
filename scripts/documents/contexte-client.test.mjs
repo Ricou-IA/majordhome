@@ -82,8 +82,10 @@ test('une section sans donnée n\'a pas de titre', () => {
   assert.doesNotMatch(texte, /Interventions|Devis/);
 });
 
-test('devis Pennylane : en-tête seulement', () => {
-  const { texte } = construireContexteClient({ devisPennylane: [{ quote_number: 'D-2026-1', label: 'Insert', status: 'accepted', quote_date: '2026-05-02', amount_ht: 4200, customer_name: 'DURAND Paul', pdf_url: 'https://x' }] });
+test('devis Pennylane : en-tête seulement, avec son OBJET (pas son libellé, qui n\'est que le numéro)', () => {
+  const { texte } = construireContexteClient({ devisPennylane: [{ quote_number: 'D-2026-1', label: 'LIBELLE-X', pdf_invoice_subject: 'Insert', status: 'accepted', quote_date: '2026-05-02', amount_ht: 4200, customer_name: 'DURAND Paul', pdf_url: 'https://x' }] });
   assert.match(texte, /D-2026-1/); assert.match(texte, /Insert/); assert.match(texte, /4200/);
-  assert.doesNotMatch(texte, /DURAND|https/);
+  assert.doesNotMatch(texte, /DURAND|https|LIBELLE-X/);
+  assert.ok(COLONNES_CONTEXTE.devisPennylane.includes('pdf_invoice_subject'));
+  assert.ok(!COLONNES_CONTEXTE.devisPennylane.includes('label'));
 });

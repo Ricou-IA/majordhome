@@ -16,7 +16,7 @@ export const COLONNES_CONTEXTE = geler({
   modeles: ['id', 'brand', 'name', 'reference'],
   contrat: ['status', 'frequency', 'maintenance_month', 'next_maintenance_date'],
   interventions: ['intervention_type', 'scheduled_date', 'report_date', 'status', 'workflow_status', 'sav_description', 'work_performed', 'created_at'],
-  devisPennylane: ['quote_number', 'label', 'status', 'quote_date', 'amount_ht', 'amount_ttc'],
+  devisPennylane: ['quote_number', 'pdf_invoice_subject', 'status', 'quote_date', 'amount_ht', 'amount_ttc'],
   devisNatifs: ['id', 'quote_number', 'status', 'subject', 'total_ht', 'total_ttc', 'created_at'],
   lignesDevis: ['quote_id', 'sort_order', 'line_type', 'designation', 'reference', 'quantity', 'unit', 'unit_price_ht', 'total_ht'],
 });
@@ -123,7 +123,7 @@ export function construireContexteClient(parties) {
   if (pennylane.length) {
     const lignes = ['Devis Pennylane'];
     for (const d of borner(pennylane, DEVIS_MAX)) {
-      const morceaux = [champ(d.quote_number), champ(d.label), champ(d.status), jour(d.quote_date)].filter(Boolean);
+      const morceaux = [champ(d.quote_number), champ(d.pdf_invoice_subject), champ(d.status), jour(d.quote_date)].filter(Boolean);
       if (propre(d.amount_ht)) morceaux.push(`${propre(d.amount_ht)} € HT`);
       else if (propre(d.amount_ttc)) morceaux.push(`${propre(d.amount_ttc)} € TTC`);
       lignes.push(`- ${morceaux.join(' · ')}`);

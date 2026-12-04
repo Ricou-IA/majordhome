@@ -73,6 +73,16 @@ test('recherche en panne : « indisponible », jamais « rien trouvé » ; rien 
   assert.ok(s.indexOf('if (decision !== "appeler")') < s.indexOf('reserverCredits('));
 });
 
+test('fiche illisible : comptée, dite au modèle, jamais rangée comme « rien à lire »', () => {
+  const s = lire('supabase/functions/documents-repondre/index.ts');
+  assert.match(s, /partiesEnErreur\s*\+=\s*1/);
+  assert.match(s, /decisionAppel\(\{[^}]*ficheIncomplete/);
+  assert.match(s, /construireConsigneQuestion\(\{[^}]*ficheIncomplete/);
+  const i = s.indexOf('"fiche_indisponible"');
+  assert.ok(i > 0, 'refus fiche_indisponible');
+  assert.ok(i < s.indexOf('reponseSansModele(decision'), 'le refus passe avant la réponse sans modèle rangée');
+});
+
 test('codes rendus par l\'edge : tous connus de CODES_QUESTION', async () => {
   const { CODES_QUESTION } = await import('../../src/lib/documents/reponseQuestion.js');
   const codes = [...src().matchAll(/refus\(\s*"([a-z_]+)"/g)].map((m) => m[1]);

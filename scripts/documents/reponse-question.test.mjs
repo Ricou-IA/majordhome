@@ -41,6 +41,22 @@ test('decisionAppel', () => {
   assert.equal(decisionAppel({ passages: [], clientId: 'c', contexteVide: true }), 'rien_a_lire');
 });
 
+test('decisionAppel : une fiche illisible n\'est jamais « rien à lire »', () => {
+  assert.equal(decisionAppel({ passages: [], clientId: 'c', contexteVide: true, ficheIncomplete: true }), 'fiche_indisponible');
+  // quelque chose à lire malgré tout : on appelle (la consigne dit que la fiche est incomplète)
+  assert.equal(decisionAppel({ passages: [], clientId: 'c', contexteVide: false, ficheIncomplete: true }), 'appeler');
+  assert.equal(decisionAppel({ passages: P(1), clientId: 'c', contexteVide: true, ficheIncomplete: true }), 'appeler');
+  assert.ok(CODES_QUESTION.fiche_indisponible);
+});
+
+test('consigne : une fiche incomplète est dite au modèle', () => {
+  const t = (o) => construireConsigneQuestion({ question: 'Q ?', passages: P(1), ...o }).blocs.map((b) => b.text).join('\n');
+  assert.match(t({ contexte: 'Contrat\n- actif', ficheIncomplete: true }), /Fiche du client \(incomplète/);
+  assert.match(t({ contexte: '', ficheIncomplete: true }), /Fiche du client \(incomplète/);
+  assert.doesNotMatch(t({ contexte: 'Contrat\n- actif' }), /incomplète/);
+  assert.doesNotMatch(t({ contexte: '' }), /Fiche du client/);
+});
+
 test('decisionAppel : passages absents ou mal formés = aucun passage', () => {
   assert.equal(decisionAppel({ passages: null, clientId: null, contexteVide: true }), 'rien_documentation');
   assert.equal(decisionAppel({ passages: undefined, clientId: 'c', contexteVide: true }), 'rien_a_lire');
