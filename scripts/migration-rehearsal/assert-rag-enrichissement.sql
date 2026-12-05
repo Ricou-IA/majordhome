@@ -81,6 +81,14 @@ BEGIN
   PERFORM public.rag_identification_ecrire(p_doc, j, NULL, p_cibles, '[]'::jsonb);
 END $f$;
 
+-- rag_passage_cibles_ecrire → nombre de lignes écrites (-1 sur erreur).
+CREATE FUNCTION pg_temp.ecrire_cibles(p_doc uuid, p_jeton uuid, p_gen int, p_lignes jsonb) RETURNS int LANGUAGE plpgsql AS $f$
+BEGIN
+  RETURN public.rag_passage_cibles_ecrire(p_doc, p_jeton, p_gen, p_lignes);
+EXCEPTION WHEN OTHERS THEN
+  RETURN -1;
+END $f$;
+
 -- Prenable ?
 CREATE FUNCTION pg_temp.prenable(p_doc uuid) RETURNS boolean LANGUAGE sql AS $f$
   SELECT majordhome.rag_enrichissement_prenable(d) FROM majordhome.rag_documents d WHERE d.id = p_doc
@@ -475,11 +483,12 @@ BEGIN
     RAISE EXCEPTION '(5) rendre(false) : a_faire, essais 1, jeton et bail retirés';
   END IF;
   IF pg_temp.prenable(v_d) IS NOT TRUE THEN RAISE EXCEPTION '(5) rendre(false) : prenable de suite'; END IF;
-  -- la prise suivante est une reprise : les passages qui ont déjà une question sont sautés (pas de relecture payée)
+  -- la prise suivante est une reprise (essais 2) : rien n'a été écrit dans ce tour (la première prise a effacé les
+  -- accroches d'avant), tous les passages restent à faire ; la reprise sélective est vérifiée en (10)
   v_j := pg_temp.prendre(v_d);
   IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 2 THEN RAISE EXCEPTION '(5) reprise après budget : essais 2'; END IF;
   v_txt := pg_temp.passages(v_d, v_j);
-  IF v_txt <> 'P3' THEN RAISE EXCEPTION '(5) reprise après budget : P3 seul attendu, %', v_txt; END IF;
+  IF v_txt <> 'P1,P2,P3' THEN RAISE EXCEPTION '(5) reprise après budget, rien écrit dans ce tour : P1,P2,P3 attendus, %', v_txt; END IF;
   PERFORM public.rag_enrichissement_rendre(v_d, v_j, false);
   IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 1 THEN RAISE EXCEPTION '(5) rendre(false) depuis 2 : essais 1'; END IF;
   v_j := pg_temp.prendre(v_d);
@@ -595,6 +604,11 @@ DO $$
 DECLARE
   t text; v_n int;
 BEGIN
+  -- accroches posées ici (les prises de (5) effacent celles d'avant : première prise d'un tour)
+  DELETE FROM majordhome.rag_passage_questions WHERE passage_id = pg_temp.fx('P1');
+  DELETE FROM majordhome.rag_passage_concepts WHERE passage_id = pg_temp.fx('P1');
+  INSERT INTO majordhome.rag_passage_questions (passage_id, generation, ordre, texte) VALUES (pg_temp.fx('P1'), 1, 1, 'Question lue ?');
+  INSERT INTO majordhome.rag_passage_concepts (passage_id, generation, concept) VALUES (pg_temp.fx('P1'), 1, 'tm_allumage');
   v_n := pg_temp.lire(pg_temp.fx('admin'), 'rag_passage_questions', pg_temp.fx('P1'));
   IF v_n < 1 THEN RAISE EXCEPTION '(7) un membre lit les questions d''un passage commun : %', v_n; END IF;
   v_n := pg_temp.lire(pg_temp.fx('admin'), 'rag_passage_concepts', pg_temp.fx('P1'));
@@ -680,6 +694,59 @@ BEGIN
   END IF;
   PERFORM set_config('enable_seqscan', 'on', true);
   RAISE NOTICE 'assert-rag-enrichissement : (9) OK';
+END $$;
+
+-- ── (10) première prise d'un tour : les accroches d'avant sont effacées, la reprise ne saute que ce tour ───────
+DO $$
+DECLARE
+  v_d uuid := pg_temp.fx('D'); v_p1 uuid := pg_temp.fx('P1'); v_p2 uuid := pg_temp.fx('P2'); v_p3 uuid := pg_temp.fx('P3');
+  v_j uuid := gen_random_uuid(); v_txt text; v_cibles int;
+BEGIN
+  -- document enrichi : accroches sur ses trois passages, une question sur un passage de génération inactive, une cible
+  PERFORM pg_temp.armer(v_d, v_j, 2);
+  v_txt := pg_temp.lot(v_d, v_j, 1, jsonb_build_array(
+             pg_temp.ligne(v_p1, ARRAY['tm_allumage'], ARRAY['Bougie B12'], ARRAY['Question un ?', 'Question deux ?']),
+             pg_temp.ligne(v_p2, ARRAY['tm_alarmes'], ARRAY['REF 99'], ARRAY['Question trois ?']),
+             pg_temp.ligne(v_p3, ARRAY['tm_alarmes'], ARRAY['REF 98'], ARRAY['Question quatre ?'])));
+  IF v_txt <> 'ok:10' THEN RAISE EXCEPTION '(10) mise en place : %', v_txt; END IF;
+  INSERT INTO majordhome.rag_passage_questions (passage_id, generation, ordre, texte) VALUES (pg_temp.fx('PG2'), 2, 1, 'Ancienne question ?');
+  INSERT INTO majordhome.rag_passage_concepts (passage_id, generation, concept) VALUES (pg_temp.fx('PG2'), 2, 'tm_alarmes');
+  IF pg_temp.ecrire_cibles(v_d, v_j, 1, jsonb_build_array(jsonb_build_object('passage_id', v_p2, 'nature', 'marque', 'cible', 'tm',
+       'statut', 'posee', 'origine', 'lecture', 'confiance', 'haute'))) <> 1 THEN
+    RAISE EXCEPTION '(10) mise en place : cible de passage';
+  END IF;
+  v_cibles := (SELECT count(*) FROM majordhome.rag_passage_cibles c JOIN majordhome.rag_passages p ON p.id = c.passage_id WHERE p.document_id = v_d);
+
+  -- remise cible_posee (une carte posée en plus), puis prise : essais 1, accroches effacées, tous les passages rendus
+  PERFORM pg_temp.identifier(v_d, jsonb_build_array(
+    jsonb_build_object('nature', 'marque', 'cible', 'tm', 'origine', 'lecture', 'statut', 'posee', 'confiance', 'haute'),
+    jsonb_build_object('nature', 'electronique', 'cible', 'tm_micro', 'origine', 'lecture', 'statut', 'posee', 'confiance', 'haute')));
+  IF (SELECT enrichissement FROM majordhome.rag_documents WHERE id = v_d) <> 'a_faire' THEN RAISE EXCEPTION '(10) remise attendue'; END IF;
+  v_j := pg_temp.prendre(v_d);
+  IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 1 THEN RAISE EXCEPTION '(10) première prise : essais 1'; END IF;
+  IF EXISTS (SELECT 1 FROM majordhome.rag_passage_questions q JOIN majordhome.rag_passages p ON p.id = q.passage_id WHERE p.document_id = v_d)
+     OR EXISTS (SELECT 1 FROM majordhome.rag_passage_concepts c JOIN majordhome.rag_passages p ON p.id = c.passage_id WHERE p.document_id = v_d)
+     OR EXISTS (SELECT 1 FROM majordhome.rag_passage_references r JOIN majordhome.rag_passages p ON p.id = r.passage_id WHERE p.document_id = v_d) THEN
+    RAISE EXCEPTION '(10) première prise : concepts, références et questions de tous les passages (toutes générations) effacés';
+  END IF;
+  IF (SELECT count(*) FROM majordhome.rag_passage_cibles c JOIN majordhome.rag_passages p ON p.id = c.passage_id WHERE p.document_id = v_d) <> v_cibles THEN
+    RAISE EXCEPTION '(10) première prise : les cibles de passage ne sont pas touchées';
+  END IF;
+  v_txt := pg_temp.passages(v_d, v_j);
+  IF v_txt <> 'P1,P2,P3' THEN RAISE EXCEPTION '(10) première prise : tous les passages, %', v_txt; END IF;
+
+  -- un lot (P1) puis budget épuisé ; la reprise ne relit que les passages pas encore réécrits dans ce tour
+  v_txt := pg_temp.lot(v_d, v_j, 1, jsonb_build_array(pg_temp.ligne(v_p1, ARRAY['tm_allumage'], ARRAY[]::text[], ARRAY['Question neuve ?'])));
+  IF v_txt <> 'ok:2' THEN RAISE EXCEPTION '(10) lot du tour : %', v_txt; END IF;
+  PERFORM public.rag_enrichissement_rendre(v_d, v_j, false);
+  v_j := pg_temp.prendre(v_d);
+  IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 2 THEN RAISE EXCEPTION '(10) reprise : essais 2'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_passage_questions q WHERE q.passage_id = v_p1 AND q.texte = 'Question neuve ?') THEN
+    RAISE EXCEPTION '(10) reprise : les accroches du tour sont gardées';
+  END IF;
+  v_txt := pg_temp.passages(v_d, v_j);
+  IF v_txt <> 'P2,P3' THEN RAISE EXCEPTION '(10) reprise : P2,P3 attendus, %', v_txt; END IF;
+  RAISE NOTICE 'assert-rag-enrichissement : (10) OK';
 END $$;
 
 ROLLBACK;

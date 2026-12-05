@@ -19,6 +19,14 @@
 --       rag_enrichissement_prendre(limite)                 bail de 3 minutes, jeton, un essai de plus ; rend la
 --                                                          génération active (que l'écrivain revérifie à chaque lot)
 --                                                          et les essais (l'edge termine en échec à 3 ou plus) ;
+--                                                          à la première prise d'un tour (essais = 1 : document
+--                                                          neuf, remis ou relancé), efface concepts, références et
+--                                                          questions de tous ses passages (toutes générations ; pas
+--                                                          les cibles de passage, que chaque lot remplace) : en
+--                                                          reprise, « a déjà une question » = « enrichi dans CE tour ».
+--                                                          Un document en cours de nouvel enrichissement perd donc
+--                                                          ses questions types jusqu'à ce que ses lots repassent
+--                                                          (accepté) ;
 --                                                          un document en cours au bail expiré à 3 essais ou plus
 --                                                          n'est pas pris : il passe en échec (traitement interrompu,
 --                                                          comme rag_document_prendre), repris dans 24 h ;
@@ -221,11 +229,22 @@ BEGIN
     WHERE d.id = c.id
     RETURNING d.id AS doc_id, d.enrichissement_jeton AS doc_jeton, d.generation_active AS doc_generation,
               d.empreinte AS doc_empreinte, d.marque AS doc_marque, d.enrichissement_essais AS doc_essais
+  ), premiers AS (
+    -- première prise d'un tour (essais = 1 : document neuf, remis ou relancé) : les accroches d'avant sont effacées sur
+    -- tous ses passages, toutes générations, pour qu'en reprise « a déjà une question » veuille dire « enrichi dans CE
+    -- tour ». Les cibles de passage restent : chaque lot les remplace en citant tous ses passages.
+    SELECT rp.id FROM majordhome.rag_passages rp JOIN pris p ON p.doc_id = rp.document_id WHERE p.doc_essais = 1
+  ), sans_concepts AS (
+    DELETE FROM majordhome.rag_passage_concepts c USING premiers x WHERE c.passage_id = x.id
+  ), sans_references AS (
+    DELETE FROM majordhome.rag_passage_references r USING premiers x WHERE r.passage_id = x.id
+  ), sans_questions AS (
+    DELETE FROM majordhome.rag_passage_questions q USING premiers x WHERE q.passage_id = x.id
   )
   SELECT p.doc_id, p.doc_jeton, p.doc_generation, p.doc_empreinte, p.doc_marque, p.doc_essais FROM pris p;
 END;
 $$;
-COMMENT ON FUNCTION public.rag_enrichissement_prendre(int) IS 'Étiquetage tranche 3 : met d''abord en échec (repris dans 24 h) les documents en cours au bail expiré à 3 essais ou plus (traitement interrompu), puis prend des documents à enrichir (rag_enrichissement_prenable), priorité puis ancienneté ; bail de 3 min, jeton, essais + 1. Rend id, jeton, génération active (revérifiée par l''écrivain à chaque lot), empreinte, marque et essais (après la prise : l''edge met en échec à 3 ou plus). service_role seul.';
+COMMENT ON FUNCTION public.rag_enrichissement_prendre(int) IS 'Étiquetage tranche 3 : met d''abord en échec (repris dans 24 h) les documents en cours au bail expiré à 3 essais ou plus (traitement interrompu), puis prend des documents à enrichir (rag_enrichissement_prenable), priorité puis ancienneté ; bail de 3 min, jeton, essais + 1 ; à la première prise d''un tour (essais = 1), efface concepts, références et questions de tous ses passages (pas les cibles de passage). Rend id, jeton, génération active (revérifiée par l''écrivain à chaque lot), empreinte, marque et essais (après la prise : l''edge met en échec à 3 ou plus). service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_enrichissement_prendre(int) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_enrichissement_prendre(int) TO service_role;
 
