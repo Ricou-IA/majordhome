@@ -99,3 +99,4 @@ fabdis-payload.json
 # Banc d evaluation IA (rapports generes)
 scripts/ia/out/
 scripts/assistant/out/
+scripts/documents/out/
