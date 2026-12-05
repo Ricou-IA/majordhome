@@ -454,3 +454,12 @@ n'existe que dans la NOUVELLE `documents-ingestion` : tant qu'elle n'est pas dé
 6. Téléchargement du Drive par l'éditeur, essai de dépôt (`--essai`), dépôt d'un échantillon de 20 documents,
    mesure du coût réel de lecture et d'identification, puis le lot.
 7. Écran de validation dans le dépôt de Baikal (hors de ce dépôt).
+
+## Reporté (relecture finale, 2026-12-05)
+
+Laissé hors de la tranche 1, à reprendre avant ou pendant le plan du lot Drive :
+- **Avant l'essai en production (étape 1)** : écrire les versions sans `BEGIN` / `ROLLBACK` de `assert-reference-commune.sql`, `assert-rag-identification.sql` et `assert-ref-candidats.sql` (`essai-en-prod.mjs` refuse sinon : échec bruyant).
+- **Liste pour `snapshot.mjs`** : à la première photo après application, retirer d'abord les fonctions typées `majordhome.rag_documents` et les fonctions `LANGUAGE sql` qui citent des tables non photographiées (`ref_cible_existe`, `ref_proposition_couverte`, `rag_identification_etat_prenable`, `rag_identification_prenable`), comme pour les autres fonctions du RAG.
+- **Troncature à 200 cibles** (`documents-ingestion/identification.js`) : la compter dans le bilan du passage plutôt que de la taire.
+- **`ref_proposition_couverte` sans marque** : une proposition de modèle ou de famille sans marque est couverte par l'alias d'une marque quelconque — la restreindre (ne rien fermer d'office sans marque).
+- **Famille + modèle de la même marque cités ensemble → ambigu**, et **`retirer_partage` sur un document de source `editeur`** (lève `retrait_incomplet`) : plan suivant (promotion, couche entreprise).
