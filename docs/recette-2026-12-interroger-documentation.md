@@ -92,7 +92,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   Vérification : dernière question : `rien_trouve` vrai. Si aucun passage n'est sorti : `modele` nul, crédits 0, aucune
   ligne `question_documents` nouvelle. Si le modèle a été appelé pour refuser : noter les crédits débités.
 
-- [ ] **C706. Bibliothèque : question libre, puis « Demander sur ce modèle ».**
+- [ ] **C706. Bibliothèque : question libre, puis « Demander sur ce modèle ».** _Partiel, 2026-12-05_ : 1) question libre « Comment régler la vis sans fin du Lodi 10 ? » : la recherche sans borne n'a sorti que d'autres modèles (CDC, Kaori, Pharos, EOS 700, Ludia, Adrano 7) ; le modèle le dit, ne répond rien d'inventé (`rien_trouve`, 1 crédit, 0,0019 $). Faiblesse connue de la question sans borne. 2) même question bornée par « Demander sur ce modèle » (« Sur : INVICTA LODI 10 NOIR » et sa croix affichés) : réponse utile, paramètres Pr 04 à Pr 09 du menu technique M9-1 (1,3 / 1,3 / 1,0 / 3,3 / 1,0 s), sources « datasheet » (menus NUOVA NOLA-LODI 10) p. 1 et « Micronova N100 Depannage » p. 26 et 46, LODI 10 NOIR nommé en premier. Vérifié : `sur_modele` vrai, 3 sources, 1 crédit, 0,0012 $, 3,3 s ; valeurs conformes au texte du passage p. 1. Reste : la croix retire la borne. Voir A704.
   Où : Bibliothèque.
   Saisir : 1) question libre « Comment régler la vis sans fin du Lodi 10 ? » ; 2) déplier INVICTA, ligne du Lodi 10 →
   « Demander sur ce modèle », puis « Comment nettoyer la vitre ? ».
@@ -192,6 +192,9 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
   similarité laisse passer des passages sans rapport), donc une question hors sujet part au modèle, qui refuse ;
   le refus est réglé au coût réel arrondi au crédit supérieur (0,0002 à 0,0010 $ → 1 crédit). À trancher par Eric :
   ne pas débiter une réponse « rien dans la documentation » (la plateforme paie), ou le laisser tel quel.
+- **A704. Libellé d'une source trop long (C706).** Un document partagé par plusieurs modèles affiche tous les
+  appareils qu'il sert (« Invicta LODI 10 NOIR, Invicta ADRANO 7 ETANCHE GRIS, … ») : la ligne déborde. Piste :
+  le modèle borné (ou celui du client) puis « + N autres ».
 
 ## Résumé
 
