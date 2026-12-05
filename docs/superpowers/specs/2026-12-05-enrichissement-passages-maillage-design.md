@@ -318,12 +318,18 @@ suivantes.
    RPC de candidats par document (session de l'étiquetage), étape « enrichir », maillage, bancs.
 5. Rattrapage des 41 documents prêts, puis traitement du stock (19,51 $ de préparation, décision d'Eric à part).
 
-**Frontière avec la session de l'étiquetage (convenue à sa relecture, 2026-12-05)** : elle porte
-`rag_passage_cibles` (avec `generation`), la RPC `ref_candidats_document(p_document_id)`, l'extension de
-`ref_reference_charger` aux alarmes et aux concepts, la nature `alarme` dans ses contrôles et dans les
-propositions, la remise à `a_faire` de l'enrichissement (dans `rag_identification_ecrire` ET
-`reference_validation_agir`, quand une cible posée change) et l'option `pluralite` d'`accorder`. Elle écrit aussi
-la tranche 2 (recherche par cibles) ; le plan de cette tranche se fera contre le sien.
+**Frontière avec la session de l'étiquetage (convenue le 2026-12-05)** : elle porte **tout ce qui commence par
+`ref_`** et ce qui touche à l'accord : les tables `ref_alarmes`, `ref_concepts`, `ref_metier_heritages` (leurs
+CHECK, leur RLS, leurs droits), le chargeur `ref_reference_charger` étendu (refus de cycle à l'écriture des
+héritages), la nature `alarme` dans ses contrôles et dans les propositions, `ref_candidats_document`,
+`rag_passage_cibles` (avec `generation`), la remise à `a_faire` de l'enrichissement (dans
+`rag_identification_ecrire` ET `reference_validation_agir`, quand une cible posée change) et l'option `pluralite`
+d'`accorder`. Elle écrit aussi la tranche 2 (recherche par cibles).
+
+**Cette tranche porte** : les tables par passage (`rag_passage_concepts`, `rag_passage_references`,
+`rag_passage_questions`, `rag_question_vecteurs`), l'état et l'étape « enrichir » de `documents-ingestion`, la
+règle pure `enrichissement.js`, le maillage (`accrochesQuestion.js`, `rag_passages_mailles`, branche des questions
+types dans `rag_rechercher`) et les bancs. Son plan se fait contre celui de la tranche 2.
 
 ## 9. Laissé au constructeur
 
