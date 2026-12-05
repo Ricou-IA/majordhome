@@ -138,7 +138,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   ('question_documents', 'recherche_documents') ORDER BY created_at DESC LIMIT 10;` — aucune ligne `reservee` restée
   pendante plus de 15 minutes.
 
-- [x] **C712. Module fermé : la barre disparaît.** 2026-12-05 : Eric, avec un compte administrateur de Cimaj : « je ne vois rien effectivement ». En base, `questions_documents` n'est ouvert que pour Mayer (journal des modules, lignes 19 et 20).
+- [x] **C712. Module fermé : la barre disparaît.** 2026-12-05 : Eric, avec un compte administrateur de Cimaj : « je ne vois rien effectivement ». En base, `questions_documents` n'est ouvert que pour Mayer (journal des modules, lignes 19 et 20). Capture d'Eric, compte Cimaj, Paramètres → Utilisation de l'IA : « 300 sur 300 · palier simple », 0 crédit, 0 appel, « Aucune utilisation ce mois-ci » — rien de la consommation de Mayer n'y paraît. Eric a demandé s'il fallait ouvrir l'IA chez Cimaj pour voir la séparation : non conseillé (le POC relâche « rien d'un client ne sort » pour Mayer seule ; l'étanchéité est prouvée par l'essai en base du 2026-12-04 avec de vrais membres de Cimaj).
   Où : compte d'un administrateur de Cimaj (module fermé) → une fiche client, la Bibliothèque si elle est ouverte.
   Attendu : aucune carte « Demander à la documentation », aucun bouton « Demander sur ce modèle » ni « Questions
   posées ».
