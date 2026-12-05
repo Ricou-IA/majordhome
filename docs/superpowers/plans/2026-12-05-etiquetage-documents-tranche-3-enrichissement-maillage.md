@@ -27,6 +27,8 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
 - `public.ref_candidats_document(p_document_id uuid) RETURNS jsonb`, service_role. Forme attendue : `{ metier: text|null, cibles_document: [{nature, cible, serie_min, serie_max}], candidats: [{nature, cle, libelle, alias[], electronique?, code_cle?}], liens_cartes: [{modele, electronique, serie_min, serie_max}], concepts: [{cle, famille_concept, libelle, mots[]}] }`. Les concepts sont ceux du métier, héritage compris.
 - `rag_passage_cibles` (`passage_id`, `generation`, `nature`, `cible`, `statut`, `origine`, `confiance`, `raison`). Son écrivain : `public.rag_passage_cibles_ecrire(p_document_id uuid, p_jeton uuid, p_generation int, p_lignes jsonb)`, service_role. Il REMPLACE les cibles des passages cités, sous le jeton d'enrichissement (`rag_documents.enrichissement_jeton`, tâche 2).
 - La remise à `a_faire` de l'enrichissement quand une cible posée du document change (`rag_identification_ecrire`, `reference_validation_agir`).
+- **Les colonnes d'état de l'étape sur `rag_documents`** (migration `20261209_3` de la session de l'étiquetage, convenu le 2026-12-05) : `enrichissement` (a_faire · en_cours · faite · echec ; **NULL = jamais tenté**, traité comme `a_faire`), `enrichissement_version int`, `enrichissement_jeton uuid`, `enrichissement_bail_jusqua timestamptz`, `enrichissement_essais int`, `enrichissement_reprendre_apres timestamptz`.
+- Précisions de sa relecture : `cleCode` met en majuscules, retire espaces, points et tirets et les zéros de tête de la partie chiffrée (« a 05 », « A.5 » → `A5` ; « AL 04 » → `AL4`), et rend `''` pour tout ce qui n'est pas lettres puis chiffres ; jeu de tests partagé JS ↔ SQL fourni par elle. `cibles_document` ne contient que les cibles **posées**. `rag_passage_cibles_ecrire` refuse sans rien écrire : jeton différent d'`enrichissement_jeton`, document pas `en_cours`, bail expiré, `p_generation` ≠ `generation_active`, passage d'un autre document ou d'une autre génération.
 - Tranche 2 : `majordhome.rag_cibles_appareil(p_ref, p_serie)`, `majordhome.ref_modele_de_texte`, `majordhome.serie_numerique`, et `rag_rechercher` recréée par `20261209_2`.
 
 ## Global Constraints
@@ -114,10 +116,7 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
 **Interfaces:**
 - Consumes : préalables (en tête de plan), `majordhome.rag_peut_lire`, `rag_passages.generation`, `rag_documents.generation_active`.
 - Produces :
-  - colonnes de `rag_documents` :
-    - `enrichissement text NOT NULL DEFAULT 'a_faire'`, CHECK ∈ a_faire · en_cours · faite · echec ;
-    - `enrichissement_jeton uuid`, `enrichissement_bail timestamptz`, `enrichissement_essais int NOT NULL DEFAULT 0`, `enrichissement_generation int`, `enrichissement_reprendre_apres timestamptz` ;
-    - index partiel sur `couche = 'commune' AND enrichissement IN ('a_faire','en_cours')` ;
+  - **aucune colonne d'état** (elles naissent en `20261209_3`, préalables) ; un index partiel sur `couche = 'commune' AND (enrichissement IS NULL OR enrichissement IN ('a_faire','en_cours'))` s'il n'existe pas ;
   - tables, chacune avec `generation int NOT NULL`, la RLS `rag_peut_lire` par jointure sur le passage, et SELECT pour authenticated et service_role seulement :
     - `rag_passage_concepts(passage_id, generation, concept)` ;
     - `rag_passage_references(passage_id, generation, texte, texte_cle)` ;
@@ -125,11 +124,11 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
   - `majordhome.rag_enrichissement_prenable(d majordhome.rag_documents) → boolean`, seule définition. Elle est vraie si :
     - la couche est commune et le statut est `pret` ;
     - `identification = 'faite'` ;
-    - `enrichissement = 'a_faire'`, ou `en_cours` avec un bail expiré, ou `echec` avec `reprendre_apres` passé et moins de 3 essais ;
+    - `enrichissement` NULL ou `a_faire`, ou `en_cours` avec `enrichissement_bail_jusqua` passé, ou `echec` avec `enrichissement_reprendre_apres` passé et moins de 3 essais ;
     - la référence n'est pas vide ;
   - `majordhome.rag_enrichissement_a_reveiller() → boolean` ; la commande du cron `documents-ingestion` est reprise à l'identique, plus `OR majordhome.rag_enrichissement_a_reveiller()` ;
-  - `public.rag_enrichissement_prendre(p_limite int) → TABLE(id uuid, jeton uuid, generation int, empreinte text, marque text)` : bail de 3 minutes, essais + 1, génération figée à `generation_active` ;
-  - `public.rag_enrichissement_passages(p_document_id uuid, p_jeton uuid) → TABLE(id uuid, ordre int, contenu text)` : passages de la génération prise, sans ceux qui ont déjà au moins une question (reprise d'un document coupé) ;
+  - `public.rag_enrichissement_prendre(p_limite int) → TABLE(id uuid, jeton uuid, generation int, empreinte text, marque text)` : passe le document `en_cours`, bail de 3 minutes, essais + 1, rend `generation_active` (que l'écrivain revérifie à chaque lot) ;
+  - `public.rag_enrichissement_passages(p_document_id uuid, p_jeton uuid) → TABLE(id uuid, ordre int, contenu text)` : passages de la génération active, sans ceux qui ont déjà au moins une question (reprise d'un document coupé) ;
   - `public.rag_enrichissement_ecrire_lot(p_document_id uuid, p_jeton uuid, p_generation int, p_lignes jsonb) → int`. Elle REMPLACE concepts, références et questions des passages cités. Elle refuse :
     - un jeton faux ou un bail expiré : `jeton_invalide` ;
     - une génération qui n'est plus active : `generation_perimee` ;
@@ -137,10 +136,10 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
     - un concept hors de `ref_concepts` : `concept_inconnu`.
 
     Bornes : 5 passages, 4 questions et 30 références par passage ;
-  - `public.rag_enrichissement_terminer(p_document_id uuid, p_jeton uuid, p_issue text, p_raison text) → void`, avec `p_issue` ∈ faite · echec. Un échec pose `reprendre_apres = now() + 24 h` ;
+  - `public.rag_enrichissement_terminer(p_document_id uuid, p_jeton uuid, p_issue text, p_raison text, p_version int) → void`, avec `p_issue` ∈ faite · echec ; pose `enrichissement_version = p_version` ; un échec pose `enrichissement_reprendre_apres = now() + 24 h` ;
   - `public.rag_enrichissement_rendre(p_document_id uuid, p_jeton uuid) → void` : rend l'essai (panne passagère), le bail court jusqu'à son terme ;
   - `public.rag_enrichissement_relancer(p_limite int, p_marque text DEFAULT NULL) → int` : remet à `a_faire` les documents `faite` ou `echec` (de cette marque, si elle est donnée), essais à 0 ;
-  - déclencheur : un changement de `generation_active` remet `enrichissement` à `a_faire` et ses essais à 0 ;
+  - déclencheur : un changement de `generation_active` remet `enrichissement` à `a_faire`, son jeton à NULL et ses essais à 0 (un lot en vol est alors refusé par l'écrivain) ;
   - `public.rag_accroches_appareils(p_org_id uuid, p_client_id uuid, p_equipment_model_id uuid) → jsonb` (SECURITY DEFINER, authenticated). Gardes de `rag_cibles_question` (tranche 2). Rend `{ alarmes: [{cle, electronique, code_cle, alias[]}], concepts: [{cle, mots[]}], composants: [{cle, alias[]}] }` :
     - alarmes actives des cartes que `rag_cibles_appareil` rend pour les appareils (réunion pour un client) ;
     - concepts des métiers de ces appareils, héritage compris ;
