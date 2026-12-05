@@ -1,7 +1,8 @@
 -- 20261209_3_prealables_enrichissement.sql
 -- Étiquetage des documents, tranche 3 (préalables) : ce que l'enrichissement des passages exige avant d'être écrit.
 --   Section 1 : état de l'étape d'enrichissement sur rag_documents, cibles PAR PASSAGE (rag_passage_cibles) et leur
---               écrivain, remise de l'enrichissement à « a_faire » quand ses données d'entrée changent.
+--               écrivain, remise de l'enrichissement à « a_faire » quand ses données d'entrée changent, écrivain
+--               interne des propositions (ref_propositions_noter, partagé avec l'identification).
 --   Section 2 : alarmes (sous leur carte), concepts, héritages de métiers dans la référence commune, nature « alarme »
 --               dans les CHECK, validation et chargeur de l'éditeur étendus (en-tête détaillé à la section)
 --   Section 3 : (tâche 4) candidats d'un document
@@ -25,22 +26,61 @@
 --     seuls passages cités. Refus nommés (rien n'est écrit) : jeton_invalide, bail_expire, generation_changee,
 --     passage_etranger, cible_inconnue (+ ligne_invalide, parametres_invalides, document_introuvable).
 --
--- Toutes les RPC : SECURITY DEFINER, service_role seul (REVOKE FROM PUBLIC, anon, authenticated).
+-- Toutes les RPC : SECURITY DEFINER, service_role seul (REVOKE FROM PUBLIC, anon, authenticated) ; les fonctions internes
+-- (majordhome.*) n'ont aucun GRANT ou le seul service_role selon leur appelant.
 -- Répétition : scripts/migration-rehearsal/assert-prealables-enrichissement.sql (chaîne dans son en-tête).
 --
--- RETOUR ARRIÈRE (section 1) :
+-- RETOUR ARRIÈRE (tout le fichier, sections 3 → 2 → 1, UNE SEULE transaction : entre deux étapes l'identification en
+-- service et la validation de l'éditeur planteraient). Les lignes « --   » ci-dessous sont le SQL à jouer tel quel ;
+-- « @rejouer <fonction> » = rejouer le bloc de cette fonction dans supabase/migrations/20261207_2_rag_identification.sql
+-- (du « CREATE OR REPLACE FUNCTION » au « GRANT EXECUTE … TO service_role; » inclus : définition d'avant, COMMENT et droits).
+-- Éprouvé sur le harnais : scripts/migration-rehearsal/retour-arriere-20261209_3.mjs lit ces lignes (jamais une copie) et
+-- écrit le SQL complet ; assert-prealables-retour-arriere.sql le vérifie (à jouer EN DERNIER : il défait la migration).
+--   BEGIN;
+--   -- Section 3
+--   DROP FUNCTION IF EXISTS public.ref_candidats_document(uuid);
+--   -- Section 2 : fonctions d'avant (ref_proposition_couverte à trois arguments d'abord : la liste et le chargeur l'appellent)
+--   @rejouer majordhome.ref_cible_existe                 -- 20261207_2 § 3
+--   @rejouer majordhome.ref_proposition_couverte         -- 20261207_2 § 5
+--   @rejouer public.reference_validation_lister          -- 20261207_2 § 9.1
+--   @rejouer public.reference_validation_agir            -- 20261207_2 § 9.2
+--   @rejouer public.ref_reference_charger                -- 20261207_2 § 11
+--   DROP FUNCTION IF EXISTS majordhome.ref_proposition_couverte(text, text, text, text);
+--   -- Section 2 : les lignes de nature « alarme » partent AVANT les CHECK et l'unicité d'avant
+--   DELETE FROM majordhome.ref_alias WHERE nature = 'alarme';
+--   DELETE FROM majordhome.ref_propositions WHERE nature = 'alarme';
+--   DELETE FROM majordhome.rag_document_cibles WHERE nature = 'alarme';
+--   DELETE FROM majordhome.rag_passage_cibles WHERE nature = 'alarme';
+--   ALTER TABLE majordhome.ref_alias DROP CONSTRAINT ref_alias_nature_check,
+--     ADD CONSTRAINT ref_alias_nature_check CHECK (nature IN ('marque', 'modele', 'electronique', 'composant'));
+--   ALTER TABLE majordhome.rag_document_cibles DROP CONSTRAINT rag_document_cibles_nature_check,
+--     ADD CONSTRAINT rag_document_cibles_nature_check CHECK (nature IN ('marque', 'modele', 'famille', 'electronique', 'composant'));
+--   ALTER TABLE majordhome.rag_passage_cibles DROP CONSTRAINT rag_passage_cibles_nature_check,
+--     ADD CONSTRAINT rag_passage_cibles_nature_check CHECK (nature IN ('marque', 'modele', 'famille', 'electronique', 'composant'));
+--   ALTER TABLE majordhome.ref_propositions DROP CONSTRAINT ref_propositions_nature_check,
+--     ADD CONSTRAINT ref_propositions_nature_check CHECK (nature IN ('marque', 'modele', 'famille', 'electronique', 'composant'));
+--   ALTER TABLE majordhome.ref_propositions DROP CONSTRAINT ref_propositions_alarme_carte,
+--     DROP CONSTRAINT ref_propositions_unique, DROP COLUMN electronique,
+--     ADD CONSTRAINT ref_propositions_unique UNIQUE NULLS NOT DISTINCT (nature, texte_cle, marque);
+--   DROP TRIGGER IF EXISTS ref_alias_alarme_cible ON majordhome.ref_alias;
+--   DROP FUNCTION IF EXISTS majordhome.ref_alias_verifier_alarme();
+--   DROP TABLE IF EXISTS majordhome.ref_metier_heritages, majordhome.ref_concepts, majordhome.ref_alarmes;
+--   DROP FUNCTION IF EXISTS majordhome.ref_alarmes_poser_cle();
+--   DROP FUNCTION IF EXISTS majordhome.ref_cle_code(text);
+--   -- Section 1 : rag_identification_ecrire d'avant AVANT de supprimer le noter, la remise et l'empreinte qu'elle appelle
+--   @rejouer public.rag_identification_ecrire            -- 20261207_2 § 8.2
 --   DROP TRIGGER IF EXISTS rag_documents_enrichissement_generation ON majordhome.rag_documents;
 --   DROP FUNCTION IF EXISTS majordhome.rag_documents_enrichissement_generation();
 --   DROP FUNCTION IF EXISTS public.rag_passage_cibles_ecrire(uuid, uuid, int, jsonb);
 --   DROP TABLE IF EXISTS majordhome.rag_passage_cibles;
---   puis rétablir public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb) en rejouant sa définition de
---   20261207_2_rag_identification.sql (§ 8.2, telle quelle), AVANT de supprimer la remise et l'empreinte :
+--   DROP FUNCTION IF EXISTS majordhome.ref_propositions_noter(uuid, jsonb);
 --   DROP FUNCTION IF EXISTS majordhome.rag_enrichissement_remettre(uuid, text);
 --   DROP FUNCTION IF EXISTS majordhome.rag_cibles_posees_empreinte(uuid);
 --   ALTER TABLE majordhome.rag_documents DROP CONSTRAINT IF EXISTS rag_documents_enrichissement_check,
 --     DROP COLUMN IF EXISTS enrichissement, DROP COLUMN IF EXISTS enrichissement_version, DROP COLUMN IF EXISTS enrichissement_jeton,
 --     DROP COLUMN IF EXISTS enrichissement_bail_jusqua, DROP COLUMN IF EXISTS enrichissement_essais,
 --     DROP COLUMN IF EXISTS enrichissement_reprendre_apres;
+--   COMMIT;
 
 -- ===============================================================================================================
 -- SECTION 1 : état de l'enrichissement, cibles par passage, remise à « a_faire »
@@ -236,7 +276,59 @@ REVOKE EXECUTE ON FUNCTION public.rag_passage_cibles_ecrire(uuid, uuid, int, jso
 GRANT EXECUTE ON FUNCTION public.rag_passage_cibles_ecrire(uuid, uuid, int, jsonb) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 1.5 rag_identification_ecrire recréée : corps de 20261207_2 § 8.2 À L'IDENTIQUE, plus la remise de l'enrichissement
+-- 1.5 Écrivain des propositions d'ajout à la référence (interne). Extrait de rag_identification_ecrire, dont il reprend
+--     le bloc à l'identique : appelé par elle (identification) et par l'écrivain de l'enrichissement des passages
+--     (20261210_1, sous son propre jeton). `noms` = [{ nature, texte, marque?, electronique? }] (200 au plus).
+--     Une proposition d'alarme porte sa carte (`electronique`, qui doit exister) ; sans carte, ou avec une carte inconnue,
+--     elle est ignorée (jamais un lot annulé) et comptée dans `alarmes_sans_carte`. Une carte donnée à une autre nature est
+--     ignorée. Rend { propositions, alarmes_sans_carte } : `propositions` = lignes insérées ou comptées (ON CONFLICT).
+--     p_document_id n'écrit rien (une proposition ne porte jamais d'id de document) : il est réservé à l'appelant.
+--     Aucun GRANT : appelée par des fonctions SECURITY DEFINER seulement ; ni anon, ni authenticated, ni service_role.
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION majordhome.ref_propositions_noter(p_document_id uuid, p_noms jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+DECLARE
+  v_noms jsonb := COALESCE(p_noms, '[]'::jsonb);
+  v_n_prop int;
+  v_alarmes_sans_carte int;
+BEGIN
+  IF (jsonb_typeof(v_noms) = 'array' AND jsonb_array_length(v_noms) <= 200) IS NOT TRUE THEN
+    RAISE EXCEPTION 'parametres_invalides' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT count(DISTINCT (majordhome.ref_cle_nom(x->>'texte'), NULLIF(lower(btrim(COALESCE(x->>'marque', ''))), ''), NULLIF(btrim(COALESCE(x->>'electronique', '')), '')))
+    INTO v_alarmes_sans_carte
+  FROM jsonb_array_elements(v_noms) x
+  WHERE jsonb_typeof(x) = 'object' AND x->>'nature' = 'alarme' AND majordhome.ref_cle_nom(x->>'texte') <> ''
+    AND (EXISTS (SELECT 1 FROM majordhome.ref_electroniques e WHERE e.cle = NULLIF(btrim(COALESCE(x->>'electronique', '')), ''))) IS NOT TRUE;
+
+  INSERT INTO majordhome.ref_propositions AS p (nature, texte, texte_cle, marque, electronique)
+  SELECT DISTINCT ON (y.nature, y.texte_cle, y.marque, y.electronique) y.nature, y.texte, y.texte_cle, y.marque, y.electronique
+  FROM (SELECT x->>'nature' AS nature, left(btrim(x->>'texte'), 200) AS texte,
+               majordhome.ref_cle_nom(x->>'texte') AS texte_cle,
+               NULLIF(lower(btrim(COALESCE(x->>'marque', ''))), '') AS marque,
+               CASE WHEN x->>'nature' = 'alarme' THEN NULLIF(btrim(COALESCE(x->>'electronique', '')), '') END AS electronique
+        FROM jsonb_array_elements(v_noms) x
+        WHERE jsonb_typeof(x) = 'object') y
+  WHERE y.texte_cle <> ''
+    AND (y.nature <> 'alarme' OR EXISTS (SELECT 1 FROM majordhome.ref_electroniques e WHERE e.cle = y.electronique))
+  ORDER BY y.nature, y.texte_cle, y.marque, y.electronique
+  ON CONFLICT ON CONSTRAINT ref_propositions_unique
+  DO UPDATE SET nb_documents = p.nb_documents + 1, updated_at = now();
+  GET DIAGNOSTICS v_n_prop = ROW_COUNT;
+
+  RETURN jsonb_build_object('propositions', v_n_prop, 'alarmes_sans_carte', v_alarmes_sans_carte);
+END;
+$$;
+COMMENT ON FUNCTION majordhome.ref_propositions_noter(uuid, jsonb) IS 'Étiquetage : écrit les noms inconnus lus dans un document en propositions d''ajout à la référence (ref_propositions), une proposition d''alarme portant sa carte (sans carte ou carte inconnue : ignorée et comptée dans alarmes_sans_carte). Rend { propositions, alarmes_sans_carte }. Interne : appelée par rag_identification_ecrire et par l''écrivain de l''enrichissement ; aucun GRANT.';
+REVOKE ALL ON FUNCTION majordhome.ref_propositions_noter(uuid, jsonb) FROM PUBLIC, anon, authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 1.6 rag_identification_ecrire recréée : corps de 20261207_2 § 8.2 À L'IDENTIQUE, plus la remise de l'enrichissement
 --     quand l'ensemble des cibles posées a changé (avant / après l'écriture).
 -- ---------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.rag_identification_ecrire(p_document_id uuid, p_jeton uuid, p_type text,
@@ -256,6 +348,7 @@ DECLARE
   v_type text;
   v_posees_avant text;
   v_alarmes_sans_carte int;
+  v_prop jsonb;
 BEGIN
   IF (jsonb_typeof(v_cibles) = 'array' AND jsonb_typeof(v_noms) = 'array'
       AND jsonb_array_length(v_cibles) <= 200 AND jsonb_array_length(v_noms) <= 200
@@ -298,29 +391,11 @@ BEGIN
   ON CONFLICT ON CONSTRAINT rag_document_cibles_unique DO NOTHING;
   GET DIAGNOSTICS v_n_cibles = ROW_COUNT;
 
-  -- (ajout 20261209_3) une proposition d'alarme porte sa carte (`electronique`, qui doit exister) ; sans carte, ou avec une
-  -- carte inconnue, elle est ignorée (jamais un lot annulé) et comptée dans `alarmes_sans_carte`. Une carte donnée à une
-  -- autre nature est ignorée.
-  SELECT count(DISTINCT (majordhome.ref_cle_nom(x->>'texte'), NULLIF(lower(btrim(COALESCE(x->>'marque', ''))), ''), NULLIF(btrim(COALESCE(x->>'electronique', '')), '')))
-    INTO v_alarmes_sans_carte
-  FROM jsonb_array_elements(v_noms) x
-  WHERE jsonb_typeof(x) = 'object' AND x->>'nature' = 'alarme' AND majordhome.ref_cle_nom(x->>'texte') <> ''
-    AND (EXISTS (SELECT 1 FROM majordhome.ref_electroniques e WHERE e.cle = NULLIF(btrim(COALESCE(x->>'electronique', '')), ''))) IS NOT TRUE;
-
-  INSERT INTO majordhome.ref_propositions AS p (nature, texte, texte_cle, marque, electronique)
-  SELECT DISTINCT ON (y.nature, y.texte_cle, y.marque, y.electronique) y.nature, y.texte, y.texte_cle, y.marque, y.electronique
-  FROM (SELECT x->>'nature' AS nature, left(btrim(x->>'texte'), 200) AS texte,
-               majordhome.ref_cle_nom(x->>'texte') AS texte_cle,
-               NULLIF(lower(btrim(COALESCE(x->>'marque', ''))), '') AS marque,
-               CASE WHEN x->>'nature' = 'alarme' THEN NULLIF(btrim(COALESCE(x->>'electronique', '')), '') END AS electronique
-        FROM jsonb_array_elements(v_noms) x
-        WHERE jsonb_typeof(x) = 'object') y
-  WHERE y.texte_cle <> ''
-    AND (y.nature <> 'alarme' OR EXISTS (SELECT 1 FROM majordhome.ref_electroniques e WHERE e.cle = y.electronique))
-  ORDER BY y.nature, y.texte_cle, y.marque, y.electronique
-  ON CONFLICT ON CONSTRAINT ref_propositions_unique
-  DO UPDATE SET nb_documents = p.nb_documents + 1, updated_at = now();
-  GET DIAGNOSTICS v_n_prop = ROW_COUNT;
+  -- (ajout 20261209_3) les noms inconnus deviennent des propositions : écrivain unique majordhome.ref_propositions_noter
+  -- (même corps qu'avant, extrait pour que l'enrichissement des passages écrive ses propositions par la même règle)
+  v_prop := majordhome.ref_propositions_noter(p_document_id, v_noms);
+  v_n_prop := (v_prop->>'propositions')::int;
+  v_alarmes_sans_carte := (v_prop->>'alarmes_sans_carte')::int;
 
   UPDATE majordhome.rag_documents d
   SET document_type = CASE WHEN d.document_type = 'a_identifier' AND p_type IS NOT NULL THEN p_type ELSE d.document_type END,
@@ -354,18 +429,7 @@ GRANT EXECUTE ON FUNCTION public.rag_identification_ecrire(uuid, uuid, text, jso
 --     quatre arguments ; la forme à trois arguments la délègue), reference_validation_lister / _agir, ref_reference_charger.
 --   • Une cible POSÉE qui change par une validation de l'éditeur remet l'enrichissement du document à « a_faire ».
 --
--- RETOUR ARRIÈRE (section 2), dans cet ordre :
---   rétablir ref_reference_charger, reference_validation_agir, reference_validation_lister, ref_proposition_couverte (trois
---   arguments) et ref_cible_existe en rejouant leurs définitions de 20261207_2_rag_identification.sql (§ 3, 5, 9, 11), puis
---   DROP FUNCTION IF EXISTS majordhome.ref_proposition_couverte(text, text, text, text);
---   ALTER TABLE majordhome.ref_propositions DROP CONSTRAINT IF EXISTS ref_propositions_alarme_carte,
---     DROP CONSTRAINT IF EXISTS ref_propositions_unique, DROP COLUMN IF EXISTS electronique,
---     ADD CONSTRAINT ref_propositions_unique UNIQUE NULLS NOT DISTINCT (nature, texte_cle, marque);
---   (supprimer d'abord toute ligne de nature « alarme » des quatre tables, puis recréer leurs CHECK sans « alarme » :
---   ref_alias_nature_check, rag_document_cibles_nature_check, rag_passage_cibles_nature_check, ref_propositions_nature_check)
---   DROP TRIGGER IF EXISTS ref_alias_alarme_cible ON majordhome.ref_alias; DROP FUNCTION IF EXISTS majordhome.ref_alias_verifier_alarme();
---   DROP TABLE IF EXISTS majordhome.ref_metier_heritages, majordhome.ref_concepts, majordhome.ref_alarmes;
---   DROP FUNCTION IF EXISTS majordhome.ref_alarmes_poser_cle(); DROP FUNCTION IF EXISTS majordhome.ref_cle_code(text);
+-- RETOUR ARRIÈRE : voir la note unique en tête de fichier (sections 3 → 2 → 1, une seule transaction).
 -- ===============================================================================================================
 
 -- ---------------------------------------------------------------------------------------------------------------
@@ -770,8 +834,8 @@ BEGIN
       VALUES (v_cle, btrim(v_corr->>'marque'), v_libelle, btrim(v_corr->>'metier'), v_p.nature = 'famille',
               NULLIF(btrim(COALESCE(v_corr->>'famille', '')), ''));
     ELSIF v_p.nature = 'alarme' THEN
-      -- (ajout 20261209_3) l'alarme naît sous la carte de la PROPOSITION (une correction qui en donne une autre est refusée) ; son code doit se lire
-      -- une carte donnée par la correction doit être celle de la proposition (jamais ignorée en silence)
+      -- (ajout 20261209_3) l'alarme naît sous la carte de la PROPOSITION et son code doit se lire ; une carte donnée par la
+      -- correction doit être celle de la proposition (jamais ignorée en silence)
       IF (v_p.electronique IS NOT NULL AND majordhome.ref_cle_code(v_corr->>'code') <> ''
           AND COALESCE(NULLIF(btrim(COALESCE(v_corr->>'electronique', '')), ''), v_p.electronique) = v_p.electronique) IS NOT TRUE THEN
         RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';

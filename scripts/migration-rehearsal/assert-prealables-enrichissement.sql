@@ -2,7 +2,8 @@
 -- Section 1 (tâche 2) : état de l'étape d'enrichissement sur rag_documents, cibles par passage (rag_passage_cibles) et
 -- son écrivain, remise à « a_faire » (par un changement de cibles posées, par une nouvelle génération).
 -- Section 2 (tâche 3) : ref_cle_code, alarmes sous leur carte, concepts, héritages de métiers, nature « alarme »,
--- propositions d'alarme, validation et chargeur étendus (groupes (7) à (16)). La section 3 ajoutera les siens.
+-- propositions d'alarme, validation et chargeur étendus (groupes (7) à (16)). Section 3 : candidats d'un document (17)-(24).
+-- (25) : majordhome.ref_propositions_noter (écrivain interne des propositions, section 1.5).
 -- Chaîne : 20261130_2, 20261130_3, 20261130_4, 20261130_5, 20261130_6, 20261201_1, 20261201_3, 20261202_1, 20261203_1,
 -- 20261203_2, 20261203_3, 20261205_1, 20261205_2, 20261207_1, 20261207_2, 20261207_3, 20261209_1, 20261209_3.
 -- Les écarts lèvent une exception → run.mjs sort en ECHEC. Fixtures annulées (ROLLBACK).
@@ -1190,5 +1191,62 @@ BEGIN
   IF NOT has_function_privilege('service_role', f, 'EXECUTE') THEN RAISE EXCEPTION '(22) % fermée à service_role', f; END IF;
 
   RAISE NOTICE 'assert-prealables-enrichissement : OK (17)-(24) (section 3)';
+END $$;
+
+-- ── (25) écrivain interne des propositions : majordhome.ref_propositions_noter ────────────────────────────────────
+DO $$
+DECLARE
+  v_noms jsonb;
+  r jsonb; r2 jsonb; v_d uuid; v_j uuid := gen_random_uuid(); f text; v_txt text;
+BEGIN
+  -- insertion directe : le bloc (21) a laissé un cycle d'héritage que le chargeur refuserait
+  INSERT INTO majordhome.ref_marques (cle, libelle) VALUES ('assertno', 'AssertNo');
+  INSERT INTO majordhome.ref_electroniques (cle, libelle, fabricant) VALUES ('assertno_carte', 'Carte NO', 'No');
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type, generation_active, statut)
+    VALUES ('commune', 'x:assertno-1', 'n/1.pdf', 'Notice NO', 'notice', 1, 'pret') RETURNING id INTO v_d;
+  v_noms := jsonb_build_array(
+    jsonb_build_object('nature', 'alarme', 'texte', 'Bip noter un', 'electronique', 'assertno_carte'),
+    jsonb_build_object('nature', 'alarme', 'texte', 'Bip noter deux'),
+    jsonb_build_object('nature', 'alarme', 'texte', 'Bip noter trois', 'electronique', 'assertno_inconnue'),
+    jsonb_build_object('nature', 'modele', 'texte', 'Modele noter', 'marque', 'assertno', 'electronique', 'assertno_carte'));
+
+  -- appel direct (rôle propriétaire) : une alarme avec carte et une sans carte
+  r := majordhome.ref_propositions_noter(v_d, v_noms);
+  IF (r->>'propositions')::int <> 2 OR (r->>'alarmes_sans_carte')::int <> 2 THEN
+    RAISE EXCEPTION '(25) appel direct : 2 propositions et 2 alarmes sans carte attendues : %', r;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.ref_propositions WHERE nature = 'alarme' AND texte_cle = 'bip noter un' AND electronique = 'assertno_carte')
+     OR EXISTS (SELECT 1 FROM majordhome.ref_propositions WHERE texte_cle IN ('bip noter deux', 'bip noter trois'))
+     OR NOT EXISTS (SELECT 1 FROM majordhome.ref_propositions WHERE nature = 'modele' AND texte_cle = 'modele noter' AND electronique IS NULL) THEN
+    RAISE EXCEPTION '(25) appel direct : la proposition d''alarme garde sa carte, les alarmes sans carte ou à carte inconnue sont ignorées, une carte donnée à un modèle aussi';
+  END IF;
+
+  -- mêmes noms par l'identification : mêmes compteurs (comportement inchangé), compteur de la proposition +1
+  UPDATE majordhome.rag_documents SET identification = 'en_cours', identification_jeton = v_j, identification_bail = now() + interval '3 minutes' WHERE id = v_d;
+  r2 := public.rag_identification_ecrire(v_d, v_j, NULL, '[]'::jsonb, v_noms);
+  IF (r2->>'propositions')::int <> (r->>'propositions')::int OR (r2->>'alarmes_sans_carte')::int <> (r->>'alarmes_sans_carte')::int THEN
+    RAISE EXCEPTION '(25) l''identification rend les mêmes compteurs que le noter : % contre %', r2, r;
+  END IF;
+  IF (SELECT nb_documents FROM majordhome.ref_propositions WHERE texte_cle = 'bip noter un') <> 2 THEN
+    RAISE EXCEPTION '(25) une proposition rencontrée deux fois : nb_documents = 2';
+  END IF;
+
+  -- liste vide, NULL : rien écrit, compteurs à zéro ; hors forme : refus nommé, rien écrit
+  r := majordhome.ref_propositions_noter(v_d, NULL);
+  IF (r->>'propositions')::int <> 0 OR (r->>'alarmes_sans_carte')::int <> 0 THEN RAISE EXCEPTION '(25) NULL : rien : %', r; END IF;
+  BEGIN
+    PERFORM majordhome.ref_propositions_noter(v_d, '{"nature":"alarme"}'::jsonb);
+    RAISE EXCEPTION '(25) un objet à la place d''une liste doit être refusé';
+  EXCEPTION WHEN sqlstate '22023' THEN v_txt := 'ok';
+  END;
+
+  -- droits : aucun GRANT (appelée par des fonctions SECURITY DEFINER seulement)
+  f := 'majordhome.ref_propositions_noter(uuid, jsonb)';
+  IF has_function_privilege('anon', f, 'EXECUTE') OR has_function_privilege('authenticated', f, 'EXECUTE')
+     OR has_function_privilege('service_role', f, 'EXECUTE') OR has_function_privilege('public', f, 'EXECUTE') THEN
+    RAISE EXCEPTION '(25) % ne doit être exécutable ni par PUBLIC, anon, authenticated ni service_role', f;
+  END IF;
+
+  RAISE NOTICE 'assert-prealables-enrichissement : OK (25) (écrivain interne des propositions)';
 END $$;
 ROLLBACK;

@@ -216,7 +216,7 @@ Règles de l'étape :
 - une réponse illisible ou une panne du modèle → `rendre`, et l'essai reste compté ; au troisième essai, `terminer('echec', raison)` ;
 - une panne du service de vecteurs : le lot est écrit sans vecteurs de questions, et le bilan le compte (`questions_sans_vecteur`) ;
 - chaque appel est journalisé (`ia_usages`, usage `enrichissement_passages`, 0 crédit), au nom de l'organisation qui a apporté le document, sinon `MDH_EDITEUR_ORG_ID` (`orgDeJournal`, comme l'identification) ;
-- `noms_inconnus` → propositions par l'écrivain de propositions existant de l'identification ;
+- `noms_inconnus` → propositions : elles passent par `majordhome.ref_propositions_noter(document, noms)` (interne, `20261209_3`), appelée par l'écrivain de l'enrichissement de `20261210_1` sous son jeton ;
 - le bilan part dans `p_detail.enrichissement` de `rag_ingestion_noter`.
 
 - [ ] **Step 1 : tests de l'étape** (fausses dépendances) :
