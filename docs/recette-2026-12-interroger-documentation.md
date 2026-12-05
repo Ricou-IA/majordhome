@@ -101,7 +101,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   croix retire la borne. Une ligne « Toute la marque » ou un modèle sans fiche n'a pas le bouton.
   Vérification : deux questions rangées, la seconde avec `sur_modele` vrai.
 
-- [ ] **C707. « Ce n'est pas juste », puis « Questions posées ».**
+- [x] **C707. « Ce n'est pas juste », puis « Questions posées ».** 2026-12-05 : captures d'Eric. Question libre « Comment régler la vis sans fin du Lodi 10 ? » (10 h 12) signalée avec « essai de recette, à ignorer » ; dans « Questions posées » (« Les trente dernières, les réponses signalées en premier ») elle est en tête avec la pastille « Signalée » ; dépliée : « Signalement : essai de recette, à ignorer », puis la réponse, sans bouton de signalement. Vérifié : `signalee_at` 09:13:08 UTC, `signalement` = le commentaire, 1 crédit (0,0019 $). Retour du focus à la fermeture : non vérifié à l'écran.
   Où : sous une réponse (fiche client ou Bibliothèque), puis Bibliothèque → « Questions posées ».
   Saisir : « Ce n'est pas juste » → un commentaire (« la page citée parle d'un autre modèle ») → « Signaler ».
   Attendu : « Signalé » à la place du bouton. Dans « Questions posées » (administrateur seulement) : les trente
