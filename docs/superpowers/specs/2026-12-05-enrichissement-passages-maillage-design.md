@@ -146,6 +146,14 @@ listes pour un même sens). Les groupes de pièces deviendront des alias de
 composants quand la référence les portera. *(Choix du rédacteur, écart à l'étiquetage § 5.3, qui prévoyait la
 migration.)*
 
+**Héritage entre métiers** (Eric, 2026-12-05 : « oui, héritage ») : une liste de concepts peut hériter de celle d'un
+autre métier. Table `ref_metier_heritages(metier, herite_de)` (niveau application, même régime que les `ref_*`) ;
+les concepts d'un métier sont les siens plus ceux de la chaîne dont il hérite (sans cycle, refusé à l'écriture).
+Un concept garde le métier qui le définit : une question sur un thermo-poêle reconnaît « allumage » du poêle à
+granulés. Premier brouillon, **à valider avec Eric** : `thermo_poele` hérite de `poele_granules` et ajoute
+« hydraulique » (circulateur, pression du circuit, vase d'expansion, échangeur, soupape). Les autres métiers
+(poêle à bois, chaudière bois) se décideront avec leur liste.
+
 Métier d'un passage, dans l'ordre : celui de la cible `modele` ou `famille` posée du document ; sinon, pour un
 document qui ne cible qu'une électronique (guide des alarmes), le métier des modèles liés à cette carte s'ils en
 ont un seul ; sinon celui de la marque si `ref_marques.metiers` n'en a qu'un. Sans métier connu, le passage ne
@@ -332,3 +340,5 @@ rattrapage, normalisation exacte de `code_cle` (testée sur les codes amorcés).
 - Opérations et symptômes sont des concepts de la liste commune, pas une liste propre au module (correction de la
   proposition initiale, acceptée par Eric : « ok »).
 - Cette conception est la tranche 3 de l'étiquetage, livrée après la tranche 2.
+- Une liste de concepts peut hériter de celle d'un autre métier (« oui, héritage ») : thermo-poêle = poêle à
+  granulés + hydraulique.
