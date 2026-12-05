@@ -195,6 +195,26 @@ BEGIN
     RAISE EXCEPTION '(2) tableau vide : % ', v_txt;
   END IF;
 
+  -- un passage cité SANS cible est vidé ; les autres passages ne bougent pas ; la ligne compte 0
+  PERFORM pg_temp.ecrire(v_d, v_j, 1, jsonb_build_array(pg_temp.ligne(v_p1, 'marque', 'assertpc'), pg_temp.ligne(v_p2, 'modele', 'assertpc_alpha')));
+  v_txt := pg_temp.ecrire(v_d, v_j, 1, jsonb_build_array(jsonb_build_object('passage_id', v_p1)));
+  IF v_txt <> 'ok:0' THEN RAISE EXCEPTION '(2) passage cité sans cible : % (0 ligne écrite attendue)', v_txt; END IF;
+  IF EXISTS (SELECT 1 FROM majordhome.rag_passage_cibles c WHERE c.passage_id = v_p1) THEN
+    RAISE EXCEPTION '(2) les lignes d''un passage cité sans cible doivent disparaître';
+  END IF;
+  IF (SELECT count(*) FROM majordhome.rag_passage_cibles c WHERE c.passage_id = v_p2) <> 1 THEN
+    RAISE EXCEPTION '(2) les lignes d''un passage non cité ne doivent pas bouger';
+  END IF;
+  -- mélange : une ligne vide et une ligne pleine → seule la pleine compte
+  v_txt := pg_temp.ecrire(v_d, v_j, 1, jsonb_build_array(jsonb_build_object('passage_id', v_p2, 'nature', NULL, 'cible', NULL),
+                                                       pg_temp.ligne(v_p1, 'marque', 'assertpc')));
+  IF v_txt <> 'ok:1' OR EXISTS (SELECT 1 FROM majordhome.rag_passage_cibles c WHERE c.passage_id = v_p2) THEN
+    RAISE EXCEPTION '(2) ligne vide (nulls) + ligne pleine : %', v_txt;
+  END IF;
+  PERFORM pg_temp.ecrire(v_d, v_j, 1, jsonb_build_array(pg_temp.ligne(v_p1, 'marque', 'assertpc'), pg_temp.ligne(v_p2, 'modele', 'assertpc_alpha')));
+  PERFORM pg_temp.ecrire(v_d, v_j, 1, jsonb_build_array(pg_temp.ligne(v_p1, 'modele', 'assertpc_beta'), pg_temp.ligne(v_p2, 'electronique', 'assertpc_carte', 'a_valider')));
+  PERFORM pg_temp.ecrire(v_d, v_j, 1, jsonb_build_array(pg_temp.ligne(v_p1, 'modele', 'assertpc_beta')));
+
   -- ── (3) les cinq refus : rien n'est écrit ───────────────────────────────────────────────────────────────────
   CREATE TEMP TABLE photo_avant ON COMMIT DROP AS SELECT c.* FROM majordhome.rag_passage_cibles c;
   -- jeton ≠ jeton du document
@@ -239,6 +259,12 @@ BEGIN
   v_txt := pg_temp.ecrire(v_d, v_j, 1, jsonb_build_array(jsonb_build_object('passage_id', v_p1, 'nature', 'marque', 'cible', 'assertpc',
                                                                            'statut', 'rejetee_peut_etre', 'origine', 'lecture')));
   IF v_txt <> 'ligne_invalide' THEN RAISE EXCEPTION '(3) statut hors liste : %', v_txt; END IF;
+  v_txt := pg_temp.ecrire(v_d, v_j, 1, jsonb_build_array(jsonb_build_object('passage_id', v_p1, 'nature', 'marque')));
+  IF v_txt <> 'ligne_invalide' THEN RAISE EXCEPTION '(3) nature sans cible : %', v_txt; END IF;
+  v_txt := pg_temp.ecrire(v_d, v_j, 1, jsonb_build_array(jsonb_build_object('passage_id', v_p1, 'cible', 'assertpc')));
+  IF v_txt <> 'ligne_invalide' THEN RAISE EXCEPTION '(3) cible sans nature : %', v_txt; END IF;
+  v_txt := pg_temp.ecrire(v_d, v_j, 1, jsonb_build_array(jsonb_build_object('passage_id', v_p_autre_doc)));
+  IF v_txt <> 'passage_etranger' THEN RAISE EXCEPTION '(3) passage étranger sans cible : %', v_txt; END IF;
   v_txt := pg_temp.ecrire(gen_random_uuid(), v_j, 1, '[]'::jsonb);
   IF v_txt <> 'document_introuvable' THEN RAISE EXCEPTION '(3) document inconnu : %', v_txt; END IF;
   -- rien d'écrit par aucun de ces refus

@@ -16,6 +16,10 @@
 --   • Remise à « a_faire » (majordhome.rag_enrichissement_remettre) : quand l'ensemble des cibles POSÉES d'un document
 --     change (rag_identification_ecrire), et quand sa génération active change (déclencheur). Un enrichissement en cours
 --     perd son jeton : son écriture sera refusée (jeton_invalide) et le document repris.
+--   • Passage « traité, zéro cible » : une ligne { "passage_id": … } sans nature ni cible (absentes ou nulles TOUTES LES
+--     DEUX ; une seule des deux = ligne_invalide) passe la garde passage_etranger, n'insère rien et inclut le passage dans
+--     le remplacement : ses anciennes cibles disparaissent. Le consommateur cite donc TOUS les passages d'un lot, avec ou
+--     sans cible, sinon une cible périmée resterait sur un passage que l'enrichissement ne pose plus.
 --   • rag_passage_cibles_ecrire : sous verrou du document, jeton + bail + génération vérifiés ; remplace les lignes des
 --     seuls passages cités. Refus nommés (rien n'est écrit) : jeton_invalide, bail_expire, generation_changee,
 --     passage_etranger, cible_inconnue (+ ligne_invalide, parametres_invalides, document_introuvable).
@@ -190,19 +194,22 @@ BEGIN
   END IF;
 
   FOR v_x IN SELECT e FROM jsonb_array_elements(v_lignes) e LOOP
+    -- Ligne « passage traité, zéro cible » : nature ET cible absentes ou nulles toutes les deux. Une seule des deux = invalide.
     IF (jsonb_typeof(v_x) = 'object'
         AND v_x->>'passage_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-        AND btrim(COALESCE(v_x->>'cible', '')) <> ''
-        AND v_x->>'statut' IN ('posee', 'a_valider', 'rejetee')
-        AND v_x->>'origine' IN ('indice', 'lecture', 'humain')
-        AND (v_x->>'confiance' IS NULL OR v_x->>'confiance' IN ('haute', 'basse'))) IS NOT TRUE THEN
+        AND ((v_x->>'nature' IS NULL AND v_x->>'cible' IS NULL)
+             OR (btrim(COALESCE(v_x->>'cible', '')) <> ''
+                 AND v_x->>'nature' IS NOT NULL
+                 AND v_x->>'statut' IN ('posee', 'a_valider', 'rejetee')
+                 AND v_x->>'origine' IN ('indice', 'lecture', 'humain')
+                 AND (v_x->>'confiance' IS NULL OR v_x->>'confiance' IN ('haute', 'basse'))))) IS NOT TRUE THEN
       RAISE EXCEPTION 'ligne_invalide' USING ERRCODE = '22023';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM majordhome.rag_passages p
                    WHERE p.id = (v_x->>'passage_id')::uuid AND p.document_id = p_document_id AND p.generation = p_generation) THEN
       RAISE EXCEPTION 'passage_etranger' USING ERRCODE = '22023';
     END IF;
-    IF (majordhome.ref_cible_existe(v_x->>'nature', v_x->>'cible')) IS NOT TRUE THEN
+    IF v_x->>'nature' IS NOT NULL AND (majordhome.ref_cible_existe(v_x->>'nature', v_x->>'cible')) IS NOT TRUE THEN
       RAISE EXCEPTION 'cible_inconnue' USING ERRCODE = '22023';
     END IF;
   END LOOP;
@@ -216,13 +223,14 @@ BEGIN
   SELECT (x->>'passage_id')::uuid, p_generation, x->>'nature', btrim(x->>'cible'), x->>'statut', x->>'origine',
          x->>'confiance', NULLIF(left(btrim(COALESCE(x->>'raison', '')), 500), '')
   FROM jsonb_array_elements(v_lignes) WITH ORDINALITY AS t(x, ord)
+  WHERE x->>'nature' IS NOT NULL
   ORDER BY ord
   ON CONFLICT ON CONSTRAINT rag_passage_cibles_pkey DO NOTHING;
   GET DIAGNOSTICS v_n = ROW_COUNT;
   RETURN v_n;
 END;
 $$;
-COMMENT ON FUNCTION public.rag_passage_cibles_ecrire(uuid, uuid, int, jsonb) IS 'Étiquetage tranche 3 : écrit les cibles de passages d''un document sous bail d''enrichissement. Refus nommés sans rien écrire : jeton_invalide (jeton ≠ enrichissement_jeton ou pas en_cours), bail_expire, generation_changee, passage_etranger (passage d''un autre document ou d''une autre génération), cible_inconnue (absente de la référence commune). Remplace les lignes des seuls passages cités. Rend le nombre de lignes écrites. service_role seul.';
+COMMENT ON FUNCTION public.rag_passage_cibles_ecrire(uuid, uuid, int, jsonb) IS 'Étiquetage tranche 3 : écrit les cibles de passages d''un document sous bail d''enrichissement. Refus nommés sans rien écrire : jeton_invalide (jeton ≠ enrichissement_jeton ou pas en_cours), bail_expire, generation_changee, passage_etranger (passage d''un autre document ou d''une autre génération), cible_inconnue (absente de la référence commune). Remplace les lignes des seuls passages cités ; une ligne { passage_id } sans nature ni cible vide le passage. Rend le nombre de lignes écrites. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_passage_cibles_ecrire(uuid, uuid, int, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_passage_cibles_ecrire(uuid, uuid, int, jsonb) TO service_role;
 

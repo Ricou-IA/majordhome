@@ -130,7 +130,7 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
     - la référence n'est pas vide ;
   - `majordhome.rag_enrichissement_a_reveiller() → boolean` ; la commande du cron `documents-ingestion` est reprise à l'identique, plus `OR majordhome.rag_enrichissement_a_reveiller()` ;
   - `public.rag_enrichissement_prendre(p_limite int) → TABLE(id uuid, jeton uuid, generation int, empreinte text, marque text)` : passe le document `en_cours`, bail de 3 minutes, essais + 1, rend `generation_active` (que l'écrivain revérifie à chaque lot) ;
-  - `public.rag_enrichissement_passages(p_document_id uuid, p_jeton uuid) → TABLE(id uuid, ordre int, contenu text)` : passages de la génération active, sans ceux qui ont déjà au moins une question (reprise d'un document coupé) ;
+  - `public.rag_enrichissement_passages(p_document_id uuid, p_jeton uuid) → TABLE(id uuid, ordre int, contenu text)` : à la première prise (`enrichissement_essais = 1` après la prise : document neuf, remis ou relancé), TOUS les passages de la génération active ; en reprise (`essais > 1`), sans ceux qui ont déjà au moins une question (reprise d'un document coupé) ; le consommateur cite chaque passage du lot dans `rag_passage_cibles_ecrire`, avec ou sans cible (ligne `{ passage_id }` seule = « traité, zéro cible », qui vide ses cibles périmées) ;
   - `public.rag_enrichissement_ecrire_lot(p_document_id uuid, p_jeton uuid, p_generation int, p_lignes jsonb) → int`. Elle REMPLACE concepts, références et questions des passages cités. Elle refuse :
     - un jeton faux, ou un document pas `en_cours` : `jeton_invalide` ; un bail expiré : `bail_expire` ;
     - une génération qui n'est plus active : `generation_changee` ;
@@ -149,7 +149,7 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
 
 - [ ] **Step 1 : écrire les assertions** (fixture de la tranche 2 étendue : carte `tm_micro`, alarmes `tm_micro_a5`, `tm_micro_a1`, concepts `tm_allumage` et `tm_alarmes` du métier `poele_granules`, héritage `thermo_poele_granules` → `poele_granules`, document commun identifié avec 3 passages de génération 1) :
   1. `prenable` vrai pour le document ; faux s'il n'est pas identifié ; faux en couche entreprise ;
-  2. `prendre` puis `ecrire_lot` avec le bon jeton → lignes écrites ; écrire deux fois remplace sans dupliquer ;
+  2. `prendre` puis `ecrire_lot` avec le bon jeton → lignes écrites ; écrire deux fois remplace sans dupliquer ; `rag_enrichissement_passages` à la première prise rend tous les passages de la génération active ; en reprise (`essais > 1`) il écarte ceux qui ont déjà une question ; remise `cible_posee` (écriture d'identification qui ajoute une cible posée) puis prise → `essais = 1` et TOUS les passages rendus, questions existantes comprises ;
   3. mauvais jeton → `jeton_invalide` ; bail expiré → `bail_expire` ; génération 1 alors que l'active est 2 → `generation_changee` ; passage d'un autre document → `passage_etranger` ; concept inconnu → `concept_inconnu` (mêmes noms d'exception que `rag_passage_cibles_ecrire` des préalables) ;
   4. passer `generation_active` à 2 (déclencheur des préalables) remet `enrichissement` à `a_faire`, et un `ecrire_lot` avec l'ancien jeton est refusé ;
   5. `terminer('echec')` → non prenable avant 24 h ; `relancer` → prenable ;
