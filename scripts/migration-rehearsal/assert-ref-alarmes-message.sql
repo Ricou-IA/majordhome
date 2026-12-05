@@ -2,7 +2,8 @@
 -- l'afficheur n'a pas de code, décision d'Eric du 2026-12-05).
 --   (1) majordhome.ref_cle_alarme : même jeu que scripts/documents/data/alarmes-messages.json (copie voulue, à tenir
 --       identique), NULL → '', STABLE, fermée à anon et PUBLIC ;
---   (2) code_cle posé par la base : un message est accepté (« MSG:… »), un texte sans lettre ni chiffre refusé, unicité
+--   (2) code_cle posé par la base : un message est accepté (« MSG:… »), un texte sans lettre ni chiffre ou un code mal
+--       tapé (« A5/ », « E1O1 », « 5.A5 », « A ») refusé, unicité
 --       (carte, clé) sur les messages, recalcul à la modification du code ;
 --   (3) ref_proposition_couverte : une proposition « no pellet » est couverte par l'alarme NO PELLET de SA carte ;
 --   (4) reference_validation_agir : ajouter une proposition d'alarme dont le code est un message ; code illisible refusé ;
@@ -32,10 +33,12 @@ BEGIN
   -- ── (1) ref_cle_alarme : jeu partagé avec cleAlarme ───────────────────────────────────────────────────────────
   FOR v_rec IN SELECT * FROM (VALUES
       ('A05', 'A5'), ('a 05', 'A5'), ('AL 04', 'AL4'), ('E-108', 'E108'),
-      ('NO PELLET', 'MSG:no pellet'), ('no pellet', 'MSG:no pellet'), (E'ALLUM. RATÉ', 'MSG:allum rate'),
+      ('NO PELLET', 'MSG:no pellet'), ('no pellet', 'MSG:no pellet'), (E'NO\u00A0PELLET', 'MSG:no pellet'),
+      (E'NO\u202FPELLET', 'MSG:no pellet'), (E'ALLUM. RAT\u00C9', 'MSG:allum rate'),
       ('FLAMME IRR.', 'MSG:flamme irr'), ('TFUM. ELEV.', 'MSG:tfum elev'), ('S. FUMEES', 'MSG:s fumees'), ('KCC', 'MSG:kcc'),
-      ('STATUS XX', 'MSG:status xx'), ('CORRUPTED MEMORY', 'MSG:corrupted memory'), (E'Déblocage', 'MSG:deblocage'),
-      ('TEMP+', 'MSG:temp plus'), ('5.A5', 'MSG:5 a5'), ('AB12C', 'MSG:ab12c'), ('A', 'MSG:a'), ('05', 'MSG:05'),
+      ('STATUS XX', 'MSG:status xx'), ('CORRUPTED MEMORY', 'MSG:corrupted memory'), (E'D\u00E9blocage', 'MSG:deblocage'),
+      (E'\u0152', 'MSG:oe'), ('TEMP+', 'MSG:temp plus'),
+      ('A5/', ''), ('E1O1', ''), ('A 5,', ''), ('5.A5', ''), ('AB12C', ''), ('A', ''), ('A B', ''), ('05', ''),
       ('', ''), ('...', ''), (' - ', '')
     ) AS t(texte, cle) LOOP
     IF majordhome.ref_cle_alarme(v_rec.texte) IS DISTINCT FROM v_rec.cle THEN
@@ -74,6 +77,12 @@ BEGIN
   v_txt := pg_temp.essai($q$INSERT INTO majordhome.ref_alarmes (cle, electronique, code, libelle)
                             VALUES ('assertmsg_vide', 'assertmsg_carte_a', '...', 'x')$q$);
   IF v_txt NOT LIKE '23514:%' THEN RAISE EXCEPTION '(2) un texte sans lettre ni chiffre doit être refusé (23514) : %', v_txt; END IF;
+  -- un code mal tapé n'est jamais un message fantôme
+  FOR v_rec IN SELECT * FROM (VALUES ('A5/'), ('E1O1'), ('5.A5'), ('A')) AS t(code) LOOP
+    v_txt := pg_temp.essai(format($q$INSERT INTO majordhome.ref_alarmes (cle, electronique, code, libelle)
+                                     VALUES ('assertmsg_fantome', 'assertmsg_carte_a', %L, 'x')$q$, v_rec.code));
+    IF v_txt NOT LIKE '23514:%' THEN RAISE EXCEPTION '(2) code mal tapé « % » : refus 23514 attendu : %', v_rec.code, v_txt; END IF;
+  END LOOP;
   -- le même message (écrit autrement) sous la même carte : refusé ; sous une autre carte : accepté
   v_txt := pg_temp.essai($q$INSERT INTO majordhome.ref_alarmes (cle, electronique, code, libelle)
                             VALUES ('assertmsg_no_pellet_bis', 'assertmsg_carte_a', 'no pellet', 'doublon')$q$);

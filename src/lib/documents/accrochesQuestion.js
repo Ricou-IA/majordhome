@@ -18,10 +18,12 @@
 //      • jamais un code lu dans un numéro de section : un mot qui garde un point après retrait de la ponctuation de
 //        bord (« 5.A5 », « 3.A4 ») n'est pas lu. Les mots se coupent sur les espaces et sur « : » (« Alarme:A5 »).
 //    - MESSAGE d'afficheur sans code (alarme de clé « MSG:… », `cleAlarme`, décision d'Eric du 2026-12-05 : « NO
-//      PELLET », « ALLUM. RATÉ ») : reconnu seulement s'il est écrit en MAJUSCULES dans la question comme à
-//      l'afficheur, OU si un mot d'alarme (alarme, erreur, code, défaut, affiche, écran, message, clignote, voyant,
-//      panne) est à trois mots au plus. « THERMOSTAT », « PRESSOSTAT », « DEBLOCAGE » sont aussi des mots courants ou
-//      des pièces : « le thermostat est cassé » ne rend rien, « l'écran affiche THERMOSTAT » rend l'alarme.
+//      PELLET », « ALLUM. RATÉ ») : reconnu si un mot d'alarme (alarme, erreur, affiche, écran, message, clignote,
+//      voyant, indique, marqué — PAS panne, défaut ni code) est à trois mots au plus, OU, pour un message de DEUX mots
+//      ou plus, s'il est écrit en MAJUSCULES comme à l'afficheur dans une question qui a des minuscules. Un message d'un
+//      mot (KCC, THERMOSTAT, PRESSOSTAT, DEBLOCAGE : aussi des pièces ou des mots courants) exige le mot d'alarme :
+//      « comment étalonner le KCC ? », « le thermostat est en panne » ne rendent rien ; « l'écran affiche THERMOSTAT »
+//      rend l'alarme.
 //    - concept : l'un de ses `mots` figure dans la question, mots dans l'ordre et à la suite, comparés par leur racine
 //      sans accent (minuscules, « s » ou « x » final retiré) ; un mot de moins de trois lettres n'accroche rien. La
 //      racine est celle de motsCles.js, RECOPIÉE (une ligne) : motsCles.js ne l'exporte pas, et il doit rester
@@ -48,11 +50,12 @@ export const MAILLAGE = Object.freeze({ parAlarme: 6, total: 12 });
 const MOTS_FORMAT = Object.freeze(['format', 'papier', 'feuille', 'taille', 'classe', 'case', 'section', 'page',
   'paragraphe', 'chapitre', 'figure', 'tableau', 'energ', 'imprim']);
 /**
- * Mots d'alarme (forme sans accent) : à trois mots au plus d'un message d'afficheur écrit en minuscules, ils font lire ce
- * message comme une alarme (« l'écran affiche thermostat », « erreur no pellet »). Sans eux, le message doit être écrit
- * en MAJUSCULES comme à l'afficheur : « THERMOSTAT », « PRESSOSTAT », « DEBLOCAGE » sont aussi des mots courants.
+ * Mots d'alarme d'un MESSAGE (forme sans accent) : à trois mots au plus d'un message d'afficheur, ils le font lire comme
+ * une alarme (« l'écran affiche thermostat », « erreur no pellet », « il est marqué no pellet »). Ni « panne », ni
+ * « défaut », ni « code » (« le thermostat est en panne », « code de déblocage de la vis ») : la règle des codes, elle,
+ * est inchangée (« panne A4 »).
  */
-const MOT_ALARME = /^(?:alarmes?|erreurs?|codes?|defauts?|affich[a-z]*|ecrans?|messages?|clignot[a-z]*|voyants?|pannes?)$/;
+const MOT_ALARME = /^(?:alarmes?|erreurs?|affich[a-z]*|ecrans?|messages?|clignot[a-z]*|voyants?|indiqu[a-z]*|marqu[a-z]*)$/;
 /** Mots courants qui ne sont jamais les lettres d'un code écrit en deux mots (« il y a 5 bips »). */
 const MOTS_COURANTS = Object.freeze(['a', 'y', 'de', 'le', 'la', 'un', 'en', 'et', 'ou', 'au', 'du']);
 const DISTANCE_CONTEXTE = 3;
@@ -123,14 +126,16 @@ function procheDUnFormat(mots, code) {
 }
 
 /**
- * Le message d'une alarme sans code (`cleNom` du message, « no pellet ») est-il écrit dans la question comme à
- * l'afficheur (tous ses mots en MAJUSCULES, au moins une lettre), ou près d'un mot d'alarme (DISTANCE_CONTEXTE mots au
- * plus) ? Le message se compare mot à mot par `cleNom`, à la suite et dans l'ordre.
+ * Le message d'une alarme sans code (`cleNom` du message, « no pellet ») est-il écrit dans la question près d'un mot
+ * d'alarme (DISTANCE_CONTEXTE mots au plus), ou comme à l'afficheur (tous ses mots en MAJUSCULES) ? Les majuscules ne
+ * valent que pour un message de deux mots ou plus, et dans une question qui a des minuscules (« LE POELE EST EN PANNE,
+ * THERMOSTAT A CHANGER ? » ne rend rien). Le message se compare mot à mot par `cleNom`, à la suite et dans l'ordre.
  * @param {Array<{ ecrit: string, norme: string }>} mots
  * @param {string} message
+ * @param {boolean} questionAMinuscules
  * @returns {boolean}
  */
-function messageEcrit(mots, message) {
+function messageEcrit(mots, message, questionAMinuscules) {
   const attendus = message.split(' ').filter(Boolean);
   if (!attendus.length) return false;
   /** @type {Array<{ t: string, i: number }>} */
@@ -142,7 +147,7 @@ function messageEcrit(mots, message) {
     const fin = jetons[k + attendus.length - 1].i;
     const ecrits = mots.slice(debut, fin + 1).map((m) => m.ecrit);
     const enMajuscules = ecrits.every((e) => !/\p{Ll}/u.test(e)) && ecrits.some((e) => /\p{Lu}/u.test(e));
-    if (enMajuscules) return true;
+    if (enMajuscules && attendus.length >= 2 && questionAMinuscules) return true;
     for (let i = Math.max(0, debut - DISTANCE_CONTEXTE); i <= Math.min(mots.length - 1, fin + DISTANCE_CONTEXTE); i += 1) {
       if ((i < debut || i > fin) && MOT_ALARME.test(mots[i].norme)) return true;
     }
@@ -202,7 +207,7 @@ export function accrochesDeLaQuestion(question, a) {
     const parAlias = alias.some((x) => cleAliasCode(x) === '' && contientNom(phrase, x));
     // alarme sans code (clé « MSG:… ») : son message, en majuscules ou près d'un mot d'alarme
     const message = messageDeCleAlarme(al.code_cle);
-    const parMessage = message !== '' && messageEcrit(mots, message);
+    const parMessage = message !== '' && messageEcrit(mots, message, /\p{Ll}/u.test(question));
     if (parCode || parAlias || parMessage) ajouter(sortie.alarmes, al.cle);
   }
 

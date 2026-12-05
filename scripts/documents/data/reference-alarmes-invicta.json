@@ -173,8 +173,8 @@
       "electronique": "invicta_granules",
       "code": "KCC",
       "libelle": "Le KCC a détecté une dépression insuffisante dans la chambre de combustion",
-      "alias": ["Alarme KCC", "TIRAGE INSUFFISANTE"],
-      "source": "Guide des alarmes (Invicta V.12.22), p. 2 (« Alarme KCC ou TIRAGE INSUFFISANTE ») ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 34 (« Signale une dysfonction du système KCC »)"
+      "alias": ["Alarme KCC", "TIRAGE INSUFFISANTE", "TIRAGE INSUFFISANT"],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2 (« Alarme KCC ou TIRAGE INSUFFISANTE » ; alias « TIRAGE INSUFFISANT » ajouté, forme correcte) ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 34 (« Signale une dysfonction du système KCC »)"
     },
     {
       "cle": "invicta_granules_speed_up",

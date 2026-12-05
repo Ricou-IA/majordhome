@@ -6,8 +6,10 @@
 -- Règle unique de la clé d'une alarme, des deux côtés :
 --   majordhome.ref_cle_alarme(code) ≡ cleAlarme(code) (src/lib/documents/identification.js)
 --     = ref_cle_code(code) s'il n'est pas vide (« A05 » → « A5 »),
---       sinon 'MSG:' || ref_cle_nom(code) (« ALLUM. RATÉ » → « MSG:allum rate »),
---       sinon '' (refusé par le CHECK code_cle <> '').
+--       sinon 'MSG:' || ref_cle_nom(code) (« ALLUM. RATÉ » → « MSG:allum rate ») SEULEMENT si ref_cle_nom n'est fait
+--       que de mots en lettres (^[a-z]+( [a-z]+)*$) dont au moins un de deux lettres ou plus ([a-z]{2}),
+--       sinon '' (refusé par le CHECK code_cle <> '') : un code mal tapé (« A5/ », « E1O1 », « 5.A5 », « A ») ne devient
+--       jamais un message fantôme.
 --   Le « : » rend toute collision avec un code impossible (un code n'est fait que de lettres et de chiffres).
 --   Jeu partagé : scripts/documents/data/alarmes-messages.json, recopié dans
 --   scripts/migration-rehearsal/assert-ref-alarmes-message.sql.
@@ -55,10 +57,11 @@ STABLE
 SET search_path = majordhome, public
 AS $$
   SELECT CASE WHEN majordhome.ref_cle_code(p_texte) <> '' THEN majordhome.ref_cle_code(p_texte)
-              WHEN majordhome.ref_cle_nom(p_texte) <> '' THEN 'MSG:' || majordhome.ref_cle_nom(p_texte)
+              WHEN majordhome.ref_cle_nom(p_texte) ~ '^[a-z]+( [a-z]+)*$' AND majordhome.ref_cle_nom(p_texte) ~ '[a-z]{2}'
+                THEN 'MSG:' || majordhome.ref_cle_nom(p_texte)
               ELSE '' END;
 $$;
-COMMENT ON FUNCTION majordhome.ref_cle_alarme(text) IS 'Clé d''une alarme : ref_cle_code(code) s''il n''est pas vide (code « A05 » → « A5 »), sinon ''MSG:'' || ref_cle_nom(code) (message d''afficheur sans code, « ALLUM. RATÉ » → « MSG:allum rate »), sinon chaîne vide. Le « : » interdit toute collision avec un code. Jumeau SQL de cleAlarme (src/lib/documents/identification.js ; jeu partagé scripts/documents/data/alarmes-messages.json). STABLE comme ref_cle_nom (unaccent).';
+COMMENT ON FUNCTION majordhome.ref_cle_alarme(text) IS 'Clé d''une alarme : ref_cle_code(code) s''il n''est pas vide (code « A05 » → « A5 »), sinon ''MSG:'' || ref_cle_nom(code) (message d''afficheur sans code, « ALLUM. RATÉ » → « MSG:allum rate ») si ref_cle_nom n''est fait que de mots en lettres dont au moins un de deux lettres, sinon chaîne vide (un code mal tapé n''est jamais un message). Le « : » interdit toute collision avec un code. Jumeau SQL de cleAlarme (src/lib/documents/identification.js ; jeu partagé scripts/documents/data/alarmes-messages.json). STABLE comme ref_cle_nom (unaccent).';
 REVOKE EXECUTE ON FUNCTION majordhome.ref_cle_alarme(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION majordhome.ref_cle_alarme(text) TO authenticated, service_role;
 

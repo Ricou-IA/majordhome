@@ -293,3 +293,29 @@ test('un message en partie en majuscules n\'est pas « comme à l\'afficheur »'
   assert.deepEqual(msg('il y a No Pellet sur le poêle'), []);
   assert.deepEqual(msg('NO pellet sur le poêle'), []);
 });
+
+test('relecture : un message d\'un seul mot exige un mot d\'alarme proche, les majuscules ne suffisent pas', () => {
+  const kcc = { ...MESSAGES, alarmes: [...MESSAGES.alarmes, { cle: 'invicta_granules_kcc', electronique: 'invicta_granules', code_cle: 'MSG:kcc', alias: [] }] };
+  assert.deepEqual(accrochesDeLaQuestion('comment étalonner le KCC ?', kcc).alarmes, []);
+  assert.deepEqual(accrochesDeLaQuestion('le poêle affiche KCC', kcc).alarmes, ['invicta_granules_kcc']);
+  assert.deepEqual(msg('il y a PRESSOSTAT sur le poêle'), []);
+  assert.deepEqual(msg('DEBLOCAGE sur mon poêle'), []);
+  assert.deepEqual(msg('l\'écran affiche THERMOSTAT'), ['invicta_granules_thermostat']);
+});
+
+test('relecture : une question sans aucune minuscule ne vaut pas « comme à l\'afficheur »', () => {
+  assert.deepEqual(msg('LE POELE EST EN PANNE, THERMOSTAT A CHANGER ?'), []);
+  assert.deepEqual(msg('NO PELLET SUR LE POELE'), []);
+  // un mot d'alarme proche suffit toujours
+  assert.deepEqual(msg('MON POELE AFFICHE NO PELLET'), ['invicta_granules_no_pellet']);
+});
+
+test('relecture : panne, défaut et code ne font pas lire un message ; indique et marqué, si', () => {
+  assert.deepEqual(msg('le thermostat est en panne'), []);
+  assert.deepEqual(msg('code de déblocage de la vis'), []);
+  assert.deepEqual(msg('défaut pressostat'), []);
+  assert.deepEqual(msg('il est marqué no pellet'), ['invicta_granules_no_pellet']);
+  assert.deepEqual(msg('le poêle indique thermostat'), ['invicta_granules_thermostat']);
+  // la règle des codes est inchangée : « panne A4 » rend toujours l'alarme A4
+  assert.deepEqual(alarmes('panne A4'), ['micronova_a4']);
+});

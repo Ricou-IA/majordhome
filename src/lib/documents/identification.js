@@ -3,7 +3,8 @@
 // Deux sources d'indices : le chemin d'un fichier du Drive (type, nom d'appareil, plage de numéros de série) et une
 // lecture par le modèle sur le début du texte. `accorder` les confronte : seul l'accord pose une étiquette ; le reste
 // attend la validation d'une personne. Ce qui part au modèle : l'extrait du document et la liste des candidats, rien d'autre.
-// Toute modification : `npm run sync:tournee-engine` puis redéployer `documents-ingestion`.
+// Toute modification : `npm run sync:tournee-engine` puis redéployer `documents-ingestion` (et les edges qui importent
+// la copie : `documents-repondre`, `documents-rechercher`, et aussi `baikal-admin`, qui lit `cleAlarme` pour `lireCharger`).
 
 /** Les six types d'un document identifié (ceux de `TYPES_DOCUMENT` du classement). */
 export const TYPES_IDENTIFIES = Object.freeze(['notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'bulletin', 'autre']);
@@ -77,10 +78,16 @@ export function cleCode(texte) {
 /** Préfixe de la clé d'une alarme reconnue par son message (afficheur sans code). Le « : » n'entre jamais dans un code. */
 export const PREFIXE_MESSAGE = 'MSG:';
 
+/** Un message d'afficheur : des mots en lettres seulement (pas de chiffre), dont au moins un de deux lettres ou plus. */
+const FORME_MESSAGE = /^[a-z]+( [a-z]+)*$/;
+const MOT_DE_DEUX_LETTRES = /[a-z]{2}/;
+
 /**
  * Clé d'une alarme de la référence, jumelle exacte de `majordhome.ref_cle_alarme` (jeu partagé
- * `scripts/documents/data/alarmes-messages.json`) : `cleCode(code)` s'il n'est pas vide (« A05 » → « A5 »), sinon
- * `'MSG:' + cleNom(code)` pour un message d'afficheur sans code (« ALLUM. RATÉ » → « MSG:allum rate »), sinon `''`.
+ * `scripts/documents/data/alarmes-messages.json`) : `cleCode(code)` s'il n'est pas vide (« A05 » → « A5 ») ; sinon
+ * `'MSG:' + cleNom(code)` pour un message d'afficheur sans code (« ALLUM. RATÉ » → « MSG:allum rate »), SEULEMENT si
+ * `cleNom` n'est fait que de mots en lettres dont au moins un de deux lettres ou plus ; sinon `''` (refus). Un code mal
+ * tapé (« A5/ », « E1O1 », « 5.A5 », « A ») ne devient donc jamais un message fantôme.
  * @param {unknown} texte
  * @returns {string}
  */
@@ -88,7 +95,7 @@ export function cleAlarme(texte) {
   const code = cleCode(texte);
   if (code) return code;
   const nom = cleNom(texte);
-  return nom ? `${PREFIXE_MESSAGE}${nom}` : '';
+  return FORME_MESSAGE.test(nom) && MOT_DE_DEUX_LETTRES.test(nom) ? `${PREFIXE_MESSAGE}${nom}` : '';
 }
 
 /**
