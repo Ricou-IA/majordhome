@@ -293,7 +293,8 @@ export function documentsAElargir(lignes, documentsMax = ELARGISSEMENT.documents
  * rendu entier par la base (`complets`), on pose TOUT ce document dans son ordre (s'il tient dans le budget), puis on
  * saute ses autres passages trouvés ; sinon le passage trouvé part seul, comme avant. Les passages trouvés partent
  * toujours, même au-delà du budget (le budget ne borne que l'ajout). Les champs propres au document (titre, type,
- * fichier) sont repris du passage trouvé.
+ * fichier) sont repris du passage trouvé ; un passage AJOUTÉ prend la provenance « elargissement » et ne reprend ni
+ * `accroche` ni `accroche_nature` (un document court ouvert par un passage maillé ne les recopie pas).
  * @template {{ passage_id: string, document_id: string, contenu: string }} L
  * @param {L[]} lignes passages trouvés, du meilleur au moins bon
  * @param {Map<string, Array<{ passage_id: string, document_id: string, page_debut: number|null, page_fin: number|null, titre_section: string|null, contenu: string }>>} complets
@@ -322,10 +323,22 @@ export function elargirPassages(lignes, complets, bornes = {}) {
         && sortie.length + neufs.length + resteATrouver <= passagesTotalMax) {
         elargis.push(l.document_id);
         for (const p of neufs) {
-          sortie.push(/** @type {L} */ ({
-            ...l, passage_id: p.passage_id, page_debut: p.page_debut ?? null, page_fin: p.page_fin ?? null,
-            titre_section: p.titre_section ?? null, contenu: p.contenu,
-          }));
+          if (p.passage_id === l.passage_id) {
+            sortie.push(/** @type {L} */ ({
+              ...l, page_debut: p.page_debut ?? null, page_fin: p.page_fin ?? null,
+              titre_section: p.titre_section ?? null, contenu: p.contenu,
+            }));
+          } else {
+            // passage ajouté par l'élargissement : il garde les champs du DOCUMENT, jamais ce qui dit pourquoi le
+            // passage d'origine est venu (provenance, accroche d'un passage maillé)
+            const ajoute = /** @type {Record<string, unknown>} */ ({
+              ...l, passage_id: p.passage_id, page_debut: p.page_debut ?? null, page_fin: p.page_fin ?? null,
+              titre_section: p.titre_section ?? null, contenu: p.contenu, provenance: 'elargissement',
+            });
+            delete ajoute.accroche;
+            delete ajoute.accroche_nature;
+            sortie.push(/** @type {L} */ (/** @type {unknown} */ (ajoute)));
+          }
           vus.add(p.passage_id);
         }
         ajoute += enPlus;

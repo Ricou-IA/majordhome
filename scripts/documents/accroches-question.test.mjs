@@ -42,20 +42,41 @@ test('alarme reconnue par un alias : « alarme 5 »', () => {
   assert.deepEqual(alarmes('alarme 5'), ['micronova_a5']);
   assert.deepEqual(alarmes('ALARME 5 !'), ['micronova_a5']);
   assert.deepEqual(alarmes('alarme 50'), []);
+  // le nombre se compare aussi sans ses zéros en tête
+  assert.deepEqual(alarmes('alarme 05 au démarrage'), ['micronova_a5']);
+  assert.deepEqual(alarmes('alarme 005'), ['micronova_a5']);
+  assert.deepEqual(alarmes('alarme 0'), []);
 });
 
-test('un code de deux signes ne vaut alarme qu\'avec un mot d\'alarme à côté : « format A4 » ne rend rien', () => {
-  assert.deepEqual(alarmes('format A4'), []);
-  assert.deepEqual(alarmes('imprimer la notice en A4'), []);
+test('code collé : accepté sauf près d\'un mot de format (« format A4 » ne rend rien)', () => {
+  assert.deepEqual(alarmes('A5 sur mon LODI'), ['micronova_a5']);
+  assert.deepEqual(alarmes('voyant A5 allumé'), ['micronova_a5']);
+  assert.deepEqual(alarmes('panne A4'), ['micronova_a4']);
   assert.deepEqual(alarmes('le poêle affiche A4'), ['micronova_a4']);
-  assert.deepEqual(alarmes('alarme A4 au démarrage'), ['micronova_a4']);
   assert.deepEqual(alarmes('A4 s\'affiche à l\'écran'), ['micronova_a4']);
-  assert.deepEqual(alarmes('erreur A 4'), ['micronova_a4']);
-  // le mot d'alarme doit être proche (trois mots au plus)
+  assert.deepEqual(alarmes('format A4'), []);
+  assert.deepEqual(alarmes('imprimer en A4'), []);
+  assert.deepEqual(alarmes('section A5'), []);
   assert.deepEqual(alarmes('il y a une erreur dans le format papier A4'), []);
+  const avecE1 = { ...ACCROCHES, alarmes: [...ACCROCHES.alarmes, { cle: 'micronova_e1', electronique: 'micronova', code_cle: 'E1', alias: [] }] };
+  assert.deepEqual(alarmes('classe E1', avecE1), []);
+  assert.deepEqual(alarmes('étiquette énergie A4'), []);
+  // le mot de format doit être proche (trois mots au plus)
+  assert.deepEqual(alarmes('format de la notice, le poêle affiche E1', avecE1), ['micronova_e1']);
   // un alias qui est lui-même un code suit la même règle
   assert.deepEqual(alarmes('feuille A1'), []);
   assert.deepEqual(alarmes('code A1'), ['micronova_a1']);
+  // mots coupés aussi sur « : »
+  assert.deepEqual(alarmes('Alarme:A5'), ['micronova_a5']);
+});
+
+test('code en deux mots : lettres en majuscules, jamais un mot courant (« il y a 5 bips » ne rend rien)', () => {
+  assert.deepEqual(alarmes('le message clignote, il y a 5 bips'), []);
+  assert.deepEqual(alarmes('il y a 5 bips'), []);
+  assert.deepEqual(alarmes('erreur A 4'), []); // « A » seul est aussi le verbe : jamais lu en deux mots
+  assert.deepEqual(alarmes('code e 101'), []); // minuscules
+  assert.deepEqual(alarmes('code E 101 au démarrage'), ['micronova_e101']);
+  assert.deepEqual(alarmes('page E 101'), []);
 });
 
 test('jamais un code lu dans un numéro de section', () => {
@@ -165,12 +186,45 @@ test('au plus 12 maillés ajoutés (ou la borne donnée) ; lignes illisibles éc
   assert.equal(fusionnerMaillage(t, [null, {}, { passage_id: 'p', document_id: 'd' }, { ...maille('q', 'd'), contenu: '' }]).length, 1);
 });
 
-test('les passages maillés sont citables comme les autres (même liste numérotée)', async () => {
-  const { verifierReponseQuestion } = await import('../../src/lib/documents/reponseQuestion.js');
-  const f = fusionnerMaillage([trouve('a', 'd1')], [maille('b', 'd2')]);
+test('un passage maillé cité devient une source de la réponse, avec son titre et son fichier', async () => {
+  const { elargirPassages, verifierReponseQuestion, reponseAGarder } = await import('../../src/lib/documents/reponseQuestion.js');
+  const m = { ...maille('b', 'd9'), titre: 'Procédure Micronova', document_type: 'procedure', bucket: 'documents-communs', storage_path: 'etag_m.pdf' };
+  // même chaîne que documents-repondre : fusion → élargissement → liste numérotée donnée au modèle
+  const lignes = elargirPassages(fusionnerMaillage([trouve('a', 'd1')], [m]), new Map()).lignes;
+  const passages = lignes.map((l, i) => ({
+    rang: i + 1, passageId: l.passage_id, documentId: l.document_id, titre: l.titre ?? 'Document', typeDocument: l.document_type,
+    pageDebut: l.page_debut, pageFin: l.page_fin, section: l.titre_section, contenu: l.contenu,
+    bucket: l.bucket, chemin: l.storage_path, appareils: [],
+  }));
   const v = verifierReponseQuestion({ reponse: 'r', rien_trouve: false, d_apres_la_fiche: false, citations: [2, 3], etapes: [] },
-    { nbPassages: f.length, avecContexte: false });
+    { nbPassages: passages.length, avecContexte: false });
   assert.deepEqual(v.citations, [2]); // le maillé (rang 2) est accepté, le rang 3 n'existe pas
+  const [source] = reponseAGarder(v, passages, { modele: 'x' }).sources;
+  assert.equal(source.documentId, 'd9');
+  assert.equal(source.titre, 'Procédure Micronova');
+  assert.equal(source.bucket, 'documents-communs');
+  assert.equal(source.chemin, 'etag_m.pdf');
+});
+
+test('élargissement d\'un document court ouvert par un maillé : ni provenance ni accroche recopiées', async () => {
+  const { elargirPassages } = await import('../../src/lib/documents/reponseQuestion.js');
+  const m = { ...maille('d9-1', 'd9'), titre: 'Guide des alarmes', storage_path: 'g.pdf', bucket: 'documents-communs' };
+  const lignes = fusionnerMaillage([trouve('a', 'd1')], [m]);
+  const complet = [0, 1, 2].map((i) => ({ passage_id: `d9-${i}`, document_id: 'd9', page_debut: i + 1, page_fin: i + 1, titre_section: null, contenu: `c${i}` }));
+  const { lignes: sortie, elargis } = elargirPassages(lignes, new Map([['d9', complet]]));
+  assert.deepEqual(elargis, ['d9']);
+  const parId = new Map(sortie.map((l) => [l.passage_id, l]));
+  // le passage maillé lui-même garde son accroche
+  assert.equal(parId.get('d9-1').provenance, 'maillage');
+  assert.equal(parId.get('d9-1').accroche, 'micronova_a5');
+  for (const id of ['d9-0', 'd9-2']) {
+    const l = parId.get(id);
+    assert.equal(l.provenance, 'elargissement');
+    assert.equal('accroche' in l, false);
+    assert.equal('accroche_nature' in l, false);
+    assert.equal(l.titre, 'Guide des alarmes'); // les champs du document, eux, sont repris
+    assert.equal(l.storage_path, 'g.pdf');
+  }
 });
 
 // ── Edge documents-repondre (lecture des sources) ─────────────────────────────────────────────────────────────

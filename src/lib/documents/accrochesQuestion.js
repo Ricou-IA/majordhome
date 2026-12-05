@@ -6,15 +6,21 @@
 //    par public.rag_accroches_appareils) la question nomme-t-elle ? Sans appel payant, sans rien deviner :
 //    - alarme : un code écrit dans la question dont la clé (`cleCode`) est le `code_cle` de l'alarme (ou d'un alias
 //      qui s'écrit comme un code : 1 à 3 lettres puis des chiffres), ou un autre alias écrit dans la question
-//      (`cleNom`, « alarme 5 ») ;
-//    - RÈGLE DE CONTEXTE : un code écrit en deux signes (« A4 », « E1 ») est aussi un format de papier, une case, une
-//      adresse ; il ne vaut alarme que si un mot d'alarme est à trois mots au plus de lui (alarme, erreur, code,
-//      défaut, affiche, écran, message, clignote). Un code de trois signes ou plus (« A05 », « E101 ») suffit seul.
-//    - jamais un code lu dans un numéro de section : un mot qui garde un point après retrait de la ponctuation de bord
-//      (« 5.A5 », « 3.A4 ») n'est pas lu ;
+//      (`cleNom`, « alarme 5 » ; le nombre se compare aussi sans ses zéros en tête : « alarme 05 ») ;
+//    - RÈGLE DES CODES (relecture du 2026-12-05) : seuls comptent les codes des alarmes de l'appareil de la demande.
+//      • code collé en un mot (« A5 », « A05 », « a-05 », « E1 ») : accepté, SAUF si un mot de format est à trois mots
+//        au plus de lui (format, papier, feuille, taille, classe, case, section, page, paragraphe, chapitre, figure,
+//        tableau, énergie / énergétique, imprimer) : « format A4 », « classe E1 », « section A5 » ne rendent rien,
+//        « A5 sur mon LODI », « voyant A5 allumé », « panne A4 » rendent l'alarme ;
+//      • code en deux mots (« E 101 ») : accepté seulement si les lettres sont écrites en MAJUSCULES et ne sont pas
+//        un mot courant (a, y, de, le, la, un, en, et, ou, au, du) — « il y a 5 bips » ne donne pas « A5 » ; même
+//        exception des mots de format ;
+//      • jamais un code lu dans un numéro de section : un mot qui garde un point après retrait de la ponctuation de
+//        bord (« 5.A5 », « 3.A4 ») n'est pas lu. Les mots se coupent sur les espaces et sur « : » (« Alarme:A5 »).
 //    - concept : l'un de ses `mots` figure dans la question, mots dans l'ordre et à la suite, comparés par leur racine
-//      sans accent (minuscules, « s » ou « x » final retiré, comme motsCles.js) ; un mot de moins de trois lettres
-//      n'accroche rien ;
+//      sans accent (minuscules, « s » ou « x » final retiré) ; un mot de moins de trois lettres n'accroche rien. La
+//      racine est celle de motsCles.js, RECOPIÉE (une ligne) : motsCles.js ne l'exporte pas, et il doit rester
+//      inchangé dans cette tranche (contrainte du plan) ; les deux définitions sont à garder égales ;
 //    - composant : l'un de ses alias figure dans la question (`cleNom`).
 // 2. `fusionnerMaillage` : les passages trouvés d'abord, tels quels ; puis les passages maillés absents des trouvés,
 //    provenance « maillage », 12 au plus. La nature de l'accroche est celle que rend la base (`accroche_nature`),
@@ -33,8 +39,11 @@ import { cleCode, cleNom } from './identification.js';
 /** Bornes du maillage, passées telles quelles à public.rag_passages_mailles (p_par_alarme, p_total). */
 export const MAILLAGE = Object.freeze({ parAlarme: 6, total: 12 });
 
-/** Mots d'alarme (début du mot, sans accent) qui rendent lisible un code de deux signes à trois mots au plus. */
-const CONTEXTE_ALARME = Object.freeze(['alarm', 'erreur', 'code', 'defaut', 'affich', 'ecran', 'message', 'clignot']);
+/** Mots de format (début du mot, sans accent) : à trois mots au plus d'un code, il n'est pas lu comme une alarme. */
+const MOTS_FORMAT = Object.freeze(['format', 'papier', 'feuille', 'taille', 'classe', 'case', 'section', 'page',
+  'paragraphe', 'chapitre', 'figure', 'tableau', 'energ', 'imprim']);
+/** Mots courants qui ne sont jamais les lettres d'un code écrit en deux mots (« il y a 5 bips »). */
+const MOTS_COURANTS = Object.freeze(['a', 'y', 'de', 'le', 'la', 'un', 'en', 'et', 'ou', 'au', 'du']);
 const DISTANCE_CONTEXTE = 3;
 const LONGUEUR_MOT_MIN = 3;
 
@@ -51,7 +60,7 @@ const racine = (mot) => mot.replace(/(?:s|x)$/, '');
 function motsEcrits(texte) {
   return String(texte ?? '')
     .replace(/[’']/g, ' ')
-    .split(/\s+/)
+    .split(/[\s:]+/)
     .map((m) => m.replace(/^[.,;:!?()[\]{}"«»…/\\]+|[.,;:!?()[\]{}"«»…/\\]+$/g, ''))
     .filter(Boolean)
     .map((ecrit) => ({ ecrit, norme: sansAccent(ecrit) }));
@@ -67,44 +76,44 @@ function racines(texte) {
 }
 
 /**
- * Codes écrits dans la question : un mot (« A05 », « a-05 ») ou deux (« E 101 » : 1 à 3 lettres puis des chiffres).
- * Rend la clé du code, le nombre de signes écrits (séparateurs exclus) et la position du premier mot.
+ * Codes écrits dans la question : un mot (« A05 », « a-05 ») ou deux (« E 101 » : 1 à 3 lettres MAJUSCULES qui ne
+ * sont pas un mot courant, puis des chiffres). Rend la clé du code et la position de ses mots.
  * @param {Array<{ ecrit: string, norme: string }>} mots
- * @returns {Array<{ cle: string, signes: number, position: number, fin: number }>}
+ * @returns {Array<{ cle: string, position: number, fin: number }>}
  */
 function codesEcrits(mots) {
   const codes = [];
   mots.forEach((m, i) => {
     if (m.ecrit.includes('.')) return; // numéro de section (« 5.A5 »), jamais un code
     const cle = cleCode(m.ecrit);
-    if (cle) codes.push({ cle, signes: m.ecrit.replace(/[-]/g, '').length, position: i, fin: i });
+    if (cle) codes.push({ cle, position: i, fin: i });
     const suivant = mots[i + 1];
-    if (suivant && /^[A-Za-z]{1,3}$/.test(m.ecrit) && /^[0-9]{1,4}$/.test(suivant.ecrit)) {
+    if (suivant && /^[A-Z]{1,3}$/.test(m.ecrit) && !MOTS_COURANTS.includes(m.norme) && /^[0-9]{1,4}$/.test(suivant.ecrit)) {
       const cle2 = cleCode(`${m.ecrit} ${suivant.ecrit}`);
-      if (cle2) codes.push({ cle: cle2, signes: m.ecrit.length + suivant.ecrit.length, position: i, fin: i + 1 });
+      if (cle2) codes.push({ cle: cle2, position: i, fin: i + 1 });
     }
   });
   return codes;
 }
 
 /**
- * Un mot d'alarme est-il à DISTANCE_CONTEXTE mots au plus du code ?
+ * Un mot de format est-il à DISTANCE_CONTEXTE mots au plus du code ? (« format A4 », « classe E1 »)
  * @param {Array<{ norme: string }>} mots
  * @param {{ position: number, fin: number }} code
  */
-function contexteAlarme(mots, code) {
+function procheDUnFormat(mots, code) {
   const debut = Math.max(0, code.position - DISTANCE_CONTEXTE);
   const fin = Math.min(mots.length - 1, code.fin + DISTANCE_CONTEXTE);
   for (let i = debut; i <= fin; i += 1) {
     if (i >= code.position && i <= code.fin) continue;
-    if (CONTEXTE_ALARME.some((c) => mots[i].norme.startsWith(c))) return true;
+    if (MOTS_FORMAT.some((f) => mots[i].norme.startsWith(f))) return true;
   }
   return false;
 }
 
 /**
  * Clé d'un alias qui s'écrit comme un code (1 à 3 lettres puis des chiffres : « A1 », « E 101 »), sinon '' : un tel
- * alias ne se lit que comme un code, règle de contexte comprise ; « Alarme 5 » se lit comme un nom.
+ * alias ne se lit que comme un code, règle des codes comprise ; « Alarme 5 » se lit comme un nom.
  * @param {string} alias
  * @returns {string}
  */
@@ -116,10 +125,13 @@ const cleAliasCode = (alias) => {
 const textes = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 /** @param {unknown} v @returns {Array<Record<string, unknown>>} les objets d'un tableau, rien sinon */
 const objets = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
-/** @param {string} phrase clé `cleNom` de la question, @param {string} alias */
+/** @param {string} cle texte passé par `cleNom` @returns {string} les nombres sans leurs zéros en tête (« 05 » → « 5 ») */
+const sansZeros = (cle) => cle.replace(/(^| )0+(?=[0-9])/g, '$1');
+/** @param {string} phrase clé `cleNom` de la question, @param {string} alias — aussi comparés sans zéros en tête */
 const contientNom = (phrase, alias) => {
   const a = cleNom(alias);
-  return a !== '' && ` ${phrase} `.includes(` ${a} `);
+  if (a === '') return false;
+  return ` ${phrase} `.includes(` ${a} `) || ` ${sansZeros(phrase)} `.includes(` ${sansZeros(a)} `);
 };
 
 /**
@@ -146,8 +158,8 @@ export function accrochesDeLaQuestion(question, a) {
     if (typeof al.cle !== 'string' || !al.cle) continue;
     const alias = textes(al.alias);
     const clesCode = new Set([typeof al.code_cle === 'string' ? al.code_cle : '', ...alias.map(cleAliasCode)].filter(Boolean));
-    const parCode = codes.some((c) => clesCode.has(c.cle) && (c.signes >= 3 || contexteAlarme(mots, c)));
-    // un alias qui est un code ne se lit que comme un code (règle de contexte comprise)
+    const parCode = codes.some((c) => clesCode.has(c.cle) && !procheDUnFormat(mots, c));
+    // un alias qui est un code ne se lit que comme un code (règle des codes comprise)
     const parAlias = alias.some((x) => cleAliasCode(x) === '' && contientNom(phrase, x));
     if (parCode || parAlias) ajouter(sortie.alarmes, al.cle);
   }
