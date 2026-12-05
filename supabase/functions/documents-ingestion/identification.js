@@ -18,8 +18,23 @@
 
 import { accorder, blocsIdentification, extraitPourIdentification, indicesDuChemin, lireReponseIdentification, trouverCibles } from "../_shared/documents/identification.js";
 
-/** Réglages de la passe : documents par passage, budget de démarrage, modèle et longueur de la réponse. */
+/**
+ * Réglages de la passe : documents par passage, budget de démarrage, modèle et longueur de la réponse.
+ * `budget_ms` se compte depuis le DÉBUT DE L'EDGE (comme BUDGET_CLASSEMENT_MS) : un appel au modèle peut durer 120 s
+ * (DELAI_IA_MS) et l'edge est coupée à 150 s ; commencé au-delà de 20 s, il risquerait d'être coupé, payé sans être
+ * écrit, et le passage perdrait sa ligne de journal.
+ */
 export const IDENTIFICATION = Object.freeze({ par_passage: 10, budget_ms: 20_000, modele: "claude-haiku-5-5", max_tokens: 2000 });
+
+/**
+ * Temps encore disponible pour COMMENCER une identification, compté depuis le début de l'edge.
+ * @param {number} debutEdge horodatage (ms) du début de l'edge
+ * @param {number} maintenant horodatage (ms) actuel
+ * @returns {number} millisecondes, jamais négatif
+ */
+export function budgetIdentification(debutEdge, maintenant) {
+  return Math.max(0, IDENTIFICATION.budget_ms - (maintenant - debutEdge));
+}
 
 /**
  * @typedef {{ id: string, empreinte: string, couche?: string, apporte_par_org: string|null, titre: string,
@@ -71,7 +86,9 @@ function marqueDevinee(ind, alias, candidats, rattachements) {
 
 /**
  * Identifie les documents communs à identifier, un par un, dix au plus par passage. Aucun document n'est pris (la
- * prise compte un essai) une fois `budgetMs` écoulé depuis l'appel. Une erreur sur un document ne bloque pas le suivant.
+ * prise compte un essai) ni aucun appel au modèle commencé une fois `budgetMs` écoulé depuis l'appel (l'appelant passe
+ * `budgetIdentification(debutEdge, Date.now())`). Un document pris dont l'appel n'a plus le temps de partir voit son
+ * essai rendu. Une erreur sur un document ne bloque pas le suivant.
  * @param {Dependances} deps
  * @param {{ budgetMs?: number }} [options]
  * @returns {Promise<{ faits: number, a_valider: number, echecs: number, sans_organisation: number, cibles_ecartees: number }>}
@@ -122,6 +139,11 @@ export async function identifierDocuments(deps, { budgetMs = IDENTIFICATION.budg
       let lecture = { type: null, cibles: [], noms_inconnus: [] };
       const extrait = extraitPourIdentification(pages);
       if (extrait) {
+        if (maintenant() - debut >= budgetMs) {
+          // Plus le temps de lancer un appel : l'essai est rendu, le document attend la fin de son bail.
+          try { await deps.rendre(doc.id, doc.jeton); } catch { /* l'essai reste compté */ }
+          break;
+        }
         const reponse = await deps.appeler(blocsIdentification(extrait, candidats));
         try { await deps.journaliser(org, reponse); } catch { /* le journal n'échoue jamais l'identification */ }
         if (reponse?.ok !== true || !reponse.entree || typeof reponse.entree !== "object") { bilan.echecs += 1; continue; }

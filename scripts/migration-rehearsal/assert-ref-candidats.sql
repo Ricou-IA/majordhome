@@ -2,21 +2,36 @@
 -- ref_candidats : droits, forme, famille et variante rendues toutes deux en nature « modele » (famille marquée),
 -- aucun modèle sans marque reconnue (NULL, inconnue, ambiguë), marque reconnue par clé, libellé ou alias.
 -- rag_identification_rendre : droits, essai rendu au porteur du jeton seulement, bail gardé (pas de reprise).
+-- Réveil du cron pour l'identification : jamais avec une référence vide ; référence chargée + document identifiable =
+-- réveil ; document pris sous bail = plus de réveil. Commande du cron : clauses de 20261203_2 gardées, réveil ajouté.
 -- Chaîne : 20261130_2, 20261130_3, 20261201_1, 20261201_3, 20261202_1, fixture-equipment-documents-prod.sql,
 -- 20261203_1, 20261203_2, 20261203_3, 20261205_1, 20261207_1, 20261207_2, 20261207_3. Fixtures annulées (ROLLBACK).
 BEGIN;
 DO $$
 DECLARE
-  r jsonb; f text; v_d uuid; v_jeton uuid; v_rec record;
+  r jsonb; f text; v_d uuid; v_jeton uuid; v_rec record; v_n int; v_txt text;
 BEGIN
   -- ── (1) droits ──────────────────────────────────────────────────────────────────────────────────────────────
-  FOREACH f IN ARRAY ARRAY['public.ref_candidats(text)', 'public.rag_identification_rendre(uuid, uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['public.ref_candidats(text)', 'public.rag_identification_rendre(uuid, uuid)',
+                           'majordhome.rag_identification_prenable(majordhome.rag_documents)',
+                           'majordhome.rag_identification_a_reveiller()'] LOOP
     IF has_function_privilege('anon', f, 'EXECUTE') OR has_function_privilege('authenticated', f, 'EXECUTE')
        OR has_function_privilege('public', f, 'EXECUTE') THEN
       RAISE EXCEPTION '(1) % ouverte à public, anon ou authenticated', f;
     END IF;
     IF NOT has_function_privilege('service_role', f, 'EXECUTE') THEN RAISE EXCEPTION '(1) % fermée à service_role', f; END IF;
   END LOOP;
+
+  -- ── (0) référence vide : un document identifiable ne réveille pas le cron ──────────────────────────────────
+  IF EXISTS (SELECT 1 FROM majordhome.ref_marques) THEN RAISE EXCEPTION '(0) fixture : la référence doit être vide au départ'; END IF;
+  r := public.rag_editeur_deposer('sha256:assertcand-rendre', 'Notice', 'editeur/assertcand-rendre.pdf', 'a_identifier', NULL, NULL);
+  v_d := (r->>'document_id')::uuid;
+  IF majordhome.rag_identification_a_reveiller() THEN RAISE EXCEPTION '(0) sans texte prêt : pas de réveil'; END IF;
+  INSERT INTO majordhome.document_textes (empreinte, portee, org_id, statut, pages) VALUES ('sha256:assertcand-rendre', 'commun', NULL, 'pret', '[]');
+  IF (SELECT majordhome.rag_identification_prenable(d) FROM majordhome.rag_documents d WHERE d.id = v_d) IS NOT TRUE THEN
+    RAISE EXCEPTION '(0) le document au texte prêt doit être identifiable';
+  END IF;
+  IF majordhome.rag_identification_a_reveiller() THEN RAISE EXCEPTION '(0) référence vide : aucun réveil pour l''identification'; END IF;
 
   -- fixtures : deux marques, une famille et sa variante, un modèle d'une autre marque, une électronique, un composant
   PERFORM public.ref_reference_charger(jsonb_build_object(
@@ -37,6 +52,9 @@ BEGIN
       jsonb_build_object('nature','marque','cible','assertcand','texte','Ambigu Brand'),
       jsonb_build_object('nature','marque','cible','assertautre','texte','Ambigu Brand'),
       jsonb_build_object('nature','electronique','cible','assertcand_e1','texte','E1 Carte'))));
+
+  -- référence chargée + document identifiable : réveil
+  IF (majordhome.rag_identification_a_reveiller()) IS NOT TRUE THEN RAISE EXCEPTION '(0) référence chargée et document identifiable : réveil attendu'; END IF;
 
   -- ── (2) forme et contenu pour une marque ────────────────────────────────────────────────────────────────────
   r := public.ref_candidats('assertcand');
@@ -93,11 +111,9 @@ BEGIN
   END LOOP;
 
   -- ── (5) rendre l'essai d'un document pris ───────────────────────────────────────────────────────────────────
-  r := public.rag_editeur_deposer('sha256:assertcand-rendre', 'Notice', 'editeur/assertcand-rendre.pdf', 'a_identifier', NULL, NULL);
-  v_d := (r->>'document_id')::uuid;
-  INSERT INTO majordhome.document_textes (empreinte, portee, org_id, statut, pages) VALUES ('sha256:assertcand-rendre', 'commun', NULL, 'pret', '[]');
   FOR v_rec IN SELECT * FROM public.rag_identification_prendre(20) p WHERE p.id = v_d LOOP v_jeton := v_rec.jeton; END LOOP;
   IF v_jeton IS NULL THEN RAISE EXCEPTION '(5) fixture : document non pris'; END IF;
+  IF majordhome.rag_identification_a_reveiller() THEN RAISE EXCEPTION '(5) document pris sous bail : plus de réveil'; END IF;
   IF (SELECT identification_essais FROM majordhome.rag_documents WHERE id = v_d) <> 1 THEN RAISE EXCEPTION '(5) un essai attendu après la prise'; END IF;
   IF public.rag_identification_rendre(v_d, gen_random_uuid()) THEN RAISE EXCEPTION '(5) un autre jeton ne rend rien'; END IF;
   IF public.rag_identification_rendre(v_d, NULL) THEN RAISE EXCEPTION '(5) un jeton nul ne rend rien'; END IF;
@@ -116,6 +132,19 @@ BEGIN
   UPDATE majordhome.rag_documents SET identification_bail = now() - interval '1 second', identification_essais = 2 WHERE id = v_d;
   IF public.rag_identification_rendre(v_d, v_jeton) THEN RAISE EXCEPTION '(5) bail expiré : rien à rendre'; END IF;
 
-  RAISE NOTICE 'assert-ref-candidats : OK (1)-(5)';
+  -- bail expiré : de nouveau identifiable, réveil
+  IF (majordhome.rag_identification_a_reveiller()) IS NOT TRUE THEN RAISE EXCEPTION '(5) bail expiré : réveil attendu'; END IF;
+
+  -- ── (6) commande du cron : clauses d'avant gardées, réveil d'identification ajouté ─────────────────────────
+  IF to_regclass('cron.job') IS NOT NULL THEN
+    SELECT count(*), max(command) INTO v_n, v_txt FROM cron.job WHERE jobname = 'documents-ingestion' AND schedule = '* * * * *' AND active;
+    IF v_n <> 1 OR position('majordhome.rag_identification_a_reveiller()' IN v_txt) = 0
+       OR position('ed.document_type = ''a_classer''' IN v_txt) = 0 OR position('rag_copies_a_purger' IN v_txt) = 0
+       OR position('d.priorite >= 1' IN v_txt) = 0 OR position('"action":"traiter"' IN v_txt) = 0 THEN
+      RAISE EXCEPTION '(6) commande du cron (% tâche) : %', v_n, v_txt;
+    END IF;
+  END IF;
+
+  RAISE NOTICE 'assert-ref-candidats : OK (0)-(6)';
 END $$;
 ROLLBACK;

@@ -7,9 +7,18 @@
 --   • public.rag_identification_rendre(p_document_id, p_jeton) : rend l'essai d'un document pris mais non lu (aucune
 --     organisation de journal) ; le bail court jusqu'à son terme, le document n'est donc pas repris dans le même
 --     passage et ne finit jamais en échec pour cette raison.
+--   • majordhome.rag_identification_prenable(d) : seule définition de « document identifiable » (couche commune, à
+--     faire ou bail expiré, texte commun prêt), lue par rag_identification_prendre (recréée) ET par le cron.
+--   • majordhome.rag_identification_a_reveiller() : le cron réveille l'edge pour de l'identification seulement quand la
+--     référence commune n'est pas vide ET qu'un document est identifiable (sans référence, chaque document serait
+--     « identifié » sans cible et il faudrait tout relancer).
+--   • Cron documents-ingestion : commande de 20261203_2 reprise À L'IDENTIQUE, plus `OR rag_identification_a_reveiller()`.
 -- Spec : docs/superpowers/specs/2026-12-05-etiquetage-documents-reference-commune-design.md § 5.4.
 --
 -- RETOUR ARRIÈRE :
+--   Rejouer le § 7 de 20261203_2 (cron) et le § 8.1 de 20261207_2 (rag_identification_prendre), puis :
+--   DROP FUNCTION IF EXISTS majordhome.rag_identification_a_reveiller();
+--   DROP FUNCTION IF EXISTS majordhome.rag_identification_prenable(majordhome.rag_documents);
 --   DROP FUNCTION IF EXISTS public.rag_identification_rendre(uuid, uuid);
 --   DROP FUNCTION IF EXISTS public.ref_candidats(text);
 --
@@ -123,3 +132,117 @@ $$;
 COMMENT ON FUNCTION public.rag_identification_rendre(uuid, uuid) IS 'Étiquetage : rend l''essai d''un document pris sous bail et non lu (aucune organisation de journal) ; le bail court jusqu''à son terme. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_identification_rendre(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_identification_rendre(uuid, uuid) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 3. « Document identifiable » : une seule définition (prise ET réveil du cron)
+-- ---------------------------------------------------------------------------------------------------------------
+-- SQL simple, sans SET ni SECURITY DEFINER : le planificateur l'incorpore dans la requête appelante (l'index partiel
+-- rag_documents_identification_idx reste utilisable). Noms entièrement qualifiés.
+CREATE OR REPLACE FUNCTION majordhome.rag_identification_prenable(d majordhome.rag_documents)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT d.couche = 'commune'
+     AND (d.identification = 'a_faire'
+          OR (d.identification = 'en_cours' AND COALESCE(d.identification_bail, '-infinity'::timestamptz) <= now()))
+     AND EXISTS (SELECT 1 FROM majordhome.document_textes t
+                 WHERE t.empreinte = d.empreinte AND t.portee = 'commun' AND t.org_id IS NULL AND t.statut = 'pret');
+$$;
+COMMENT ON FUNCTION majordhome.rag_identification_prenable(majordhome.rag_documents) IS 'Étiquetage : le document est-il identifiable (couche commune, à faire ou bail expiré, texte commun prêt) ? Seule définition, lue par rag_identification_prendre et rag_identification_a_reveiller.';
+REVOKE EXECUTE ON FUNCTION majordhome.rag_identification_prenable(majordhome.rag_documents) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION majordhome.rag_identification_prenable(majordhome.rag_documents) TO service_role;
+
+CREATE OR REPLACE FUNCTION majordhome.rag_identification_a_reveiller()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT EXISTS (SELECT 1 FROM majordhome.ref_marques)
+     AND EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE majordhome.rag_identification_prenable(d));
+$$;
+COMMENT ON FUNCTION majordhome.rag_identification_a_reveiller() IS 'Étiquetage : vrai quand la référence commune n''est pas vide et qu''un document est identifiable. Lue par la commande du cron documents-ingestion.';
+REVOKE EXECUTE ON FUNCTION majordhome.rag_identification_a_reveiller() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION majordhome.rag_identification_a_reveiller() TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 4. rag_identification_prendre : corps de 20261207_2 repris, seul le critère « identifiable » passe par la fonction
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.rag_identification_prendre(p_limite int DEFAULT 5)
+RETURNS TABLE (id uuid, empreinte text, couche text, apporte_par_org uuid, titre text, document_type text, marque text,
+               indice jsonb, origine text, jeton uuid, rattachements jsonb)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+BEGIN
+  UPDATE majordhome.rag_documents d
+  SET identification = 'echec', identification_jeton = NULL, identification_bail = NULL, updated_at = now()
+  WHERE d.couche = 'commune' AND d.identification = 'en_cours'
+    AND COALESCE(d.identification_bail, '-infinity'::timestamptz) <= now() AND d.identification_essais >= 3;
+
+  RETURN QUERY
+  WITH choisis AS (
+    SELECT d.id
+    FROM majordhome.rag_documents d
+    WHERE majordhome.rag_identification_prenable(d)
+    ORDER BY d.priorite DESC, d.created_at
+    LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 5), 20))
+    FOR UPDATE SKIP LOCKED
+  ), pris AS (
+    UPDATE majordhome.rag_documents d
+    SET identification = 'en_cours',
+        identification_jeton = gen_random_uuid(),
+        identification_bail = now() + interval '3 minutes',
+        identification_essais = d.identification_essais + 1,
+        updated_at = now()
+    FROM choisis c
+    WHERE d.id = c.id
+    RETURNING d.*
+  )
+  SELECT p.id, p.empreinte, p.couche, p.apporte_par_org, p.titre, p.document_type, p.marque, p.indice, p.origine,
+         p.identification_jeton,
+         COALESCE((SELECT jsonb_agg(DISTINCT em.ref_modele ORDER BY em.ref_modele)
+                   FROM majordhome.rag_sources s
+                   JOIN majordhome.equipment_documents ed ON ed.id = s.source_id
+                   JOIN majordhome.equipment_models em ON em.id = ed.equipment_model_id
+                   WHERE s.rag_document_id = p.id AND s.source_type = 'equipment_document' AND em.ref_modele IS NOT NULL),
+                  '[]'::jsonb)
+  FROM pris p;
+END;
+$$;
+COMMENT ON FUNCTION public.rag_identification_prendre(int) IS 'Étiquetage : prend des documents communs identifiables (rag_identification_prenable), bail de 3 min et jeton ; échec au 3ᵉ essai sans issue. Rend aussi les modèles de la référence rattachés par les sources (sans organisation). service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.rag_identification_prendre(int) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.rag_identification_prendre(int) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 5. Cron : commande de 20261203_2 § 7 reprise à l'identique, plus le réveil pour l'identification
+--    Vérifier : SELECT jobname, schedule, command FROM cron.job WHERE jobname = 'documents-ingestion';
+-- ---------------------------------------------------------------------------------------------------------------
+DO $$ BEGIN
+  PERFORM cron.unschedule('documents-ingestion');
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+SELECT cron.schedule('documents-ingestion', '* * * * *', $$
+    SELECT net.http_post(
+      url := 'https://ejqqqwudmizqisdkxohw.supabase.co/functions/v1/documents-ingestion',
+      headers := jsonb_build_object('Content-Type', 'application/json',
+        'Authorization', 'Bearer ' || (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'mdh_cron_secret' LIMIT 1)),
+      body := '{"action":"traiter"}'::jsonb, timeout_milliseconds := 140000)
+    WHERE EXISTS (SELECT 1 FROM majordhome.rag_documents d
+                  WHERE d.couche = 'commune' AND d.priorite >= 1
+                    AND (d.reprendre_apres IS NULL OR d.reprendre_apres <= now())
+                    AND (d.statut = 'en_attente'
+                         OR (d.statut = 'en_cours' AND COALESCE(d.bail_jusqu_a, '-infinity'::timestamptz) <= now())
+                         OR (d.statut = 'echec' AND d.essais < 3 AND COALESCE(d.termine_at, '-infinity'::timestamptz) < now() - interval '24 hours')))
+       OR EXISTS (SELECT 1 FROM majordhome.rag_copies_a_purger)
+       OR EXISTS (SELECT 1 FROM majordhome.equipment_documents ed WHERE ed.document_type = 'a_classer')
+       OR EXISTS (SELECT 1 FROM majordhome.equipment_documents ed
+                  WHERE ed.created_at > now() - interval '2 days'
+                    AND (lower(ed.storage_path) LIKE '%.pdf' OR ed.mime_type = 'application/pdf')
+                    AND ed.scope IS DISTINCT FROM 'appareil'
+                    AND ed.document_type <> 'a_classer'
+                    AND NOT EXISTS (SELECT 1 FROM majordhome.rag_sources s WHERE s.source_type = 'equipment_document' AND s.source_id = ed.id))
+       OR majordhome.rag_identification_a_reveiller();
+$$);

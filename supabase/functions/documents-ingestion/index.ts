@@ -35,7 +35,7 @@ import { ErreurVecteurs, vectoriser } from "../_shared/documents/vecteurs.ts";
 import { CLASSEMENT, OUTIL_CLASSEMENT, SYSTEME_CLASSEMENT, blocsClassement } from "../_shared/documents/classement.js";
 import { OUTIL_IDENTIFICATION, SYSTEME_IDENTIFICATION } from "../_shared/documents/identification.js";
 import { classerDocuments } from "./classement.js";
-import { IDENTIFICATION, identifierDocuments } from "./identification.js";
+import { IDENTIFICATION, budgetIdentification, identifierDocuments } from "./identification.js";
 
 /** Aucune étape sans modèle n'est commencée au-delà (l'edge est coupée à 150 s). */
 const BUDGET_MS = 90_000;
@@ -50,11 +50,6 @@ const BUDGET_LECTURE_MS = 15_000;
  * et l'edge est coupée à 150 s (20 + 120 = 140 s). Un classement dure d'ordinaire une à trois secondes.
  */
 const BUDGET_CLASSEMENT_MS = 20_000;
-/**
- * Aucune identification n'est commencée plus de 20 s après le début de sa passe (qui suit la boucle des documents),
- * ni une fois BUDGET_MS épuisé. Une identification dure d'ordinaire une à trois secondes.
- */
-const BUDGET_IDENTIFICATION_MS = IDENTIFICATION.budget_ms;
 /** Compartiment des fichiers déposés par les entreprises (documents d'appareil). */
 const BUCKET_DEPOTS = "product-documents";
 /** Documents vus par passage, au plus (mémoire : chaque PDF est chargé en entier). */
@@ -464,9 +459,10 @@ async function actionTraiter(admin: SupabaseClient) {
     }
   }
 
-  // Identification des documents communs au texte prêt : après les documents, 20 s au plus, jamais au-delà de
-  // BUDGET_MS. Une panne de la passe entière est notée et n'efface rien de ce qui précède.
-  const identification = await identifierLesDocuments(admin, Math.max(0, Math.min(BUDGET_IDENTIFICATION_MS, tempsRestant())));
+  // Identification des documents communs au texte prêt, après les documents. Aucun appel n'est commencé plus de 20 s
+  // après le DÉBUT de l'edge (même raison que BUDGET_CLASSEMENT_MS : 20 + 120 = 140 s < 150 s) : un passage chargé
+  // n'identifie rien, le cron revient quand l'ingestion est faite. Une panne de la passe est notée, n'efface rien.
+  const identification = await identifierLesDocuments(admin, budgetIdentification(debut, Date.now()));
 
   const traites = detail.filter((d) => d.issue === "pret").length;
   const { error: errJournal } = await admin.rpc("rag_ingestion_noter", {

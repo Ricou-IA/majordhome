@@ -1,7 +1,7 @@
 // scripts/documents/identification-etape.test.mjs — passe « identifier » de l'edge documents-ingestion, dépendances factices
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { identifierDocuments } from '../../supabase/functions/documents-ingestion/identification.js';
+import { budgetIdentification, identifierDocuments } from '../../supabase/functions/documents-ingestion/identification.js';
 
 const ORG = '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';
 
@@ -151,6 +151,24 @@ test('le temps s’épuise en cours de passage : les suivants attendent', async 
   const r = await identifierDocuments(d, { budgetMs: 20_000 });
   assert.equal(r.faits, 1);
   assert.equal(d.appels.prendre.length, 1);
+});
+
+test('budget compté depuis le début de l’edge : 20 s, jamais négatif', () => {
+  assert.equal(budgetIdentification(1_000, 1_000), 20_000);
+  assert.equal(budgetIdentification(1_000, 6_000), 15_000);
+  assert.equal(budgetIdentification(1_000, 21_000), 0);
+  assert.equal(budgetIdentification(1_000, 90_000), 0); // après une longue boucle d'ingestion : rien
+});
+
+test('le temps s’épuise entre la prise et l’appel : pas d’appel, essai rendu, rien écrit', async () => {
+  let t = 0;
+  const d = deps({ docs: [DOC_EDITEUR, DOC_RELEVE], maintenant: () => t, lireTexte: async () => { t = 20_000; return [{ page: 1, texte: 'Blade' }]; } });
+  const r = await identifierDocuments(d, { budgetMs: 20_000 });
+  assert.equal(d.appels.appeler.length, 0);
+  assert.equal(d.appels.ecrire.length, 0);
+  assert.deepEqual(d.appels.rendre[0], [DOC_EDITEUR.id, DOC_EDITEUR.jeton]);
+  assert.equal(d.appels.prendre.length, 1, 'le suivant n’est pas pris');
+  assert.deepEqual([r.faits, r.echecs], [0, 0]);
 });
 
 test('type posé seulement pour un document « à identifier »', async () => {
