@@ -38,25 +38,14 @@
     "métier : edilkamin_flexa (Flexa) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_forte_up2 (Forte Up2) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_funny (Funny) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_gora — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg) : métier chaudiere_bois à décider",
-    "métier : edilkamin_gora_22 — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg) : métier chaudiere_bois à décider",
-    "métier : edilkamin_gora_26 — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg) : métier chaudiere_bois à décider",
-    "métier : edilkamin_gora_29 — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg) : métier chaudiere_bois à décider",
-    "métier : edilkamin_gora_slim — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg) : métier chaudiere_bois à décider",
-    "métier : edilkamin_gora2_slim_up — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA2_SLIM_UP.jpg) : métier chaudiere_bois à décider",
-    "métier : edilkamin_idrofast (Idrofast) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_iris (Iris) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_iris_plus (Iris Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_iris_legna (Iris Legna) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_kelly (Kelly) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_laguna2_p18 — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/LAGUNA2 P18.jpg) : métier chaudiere_bois à décider",
-    "métier : edilkamin_laguna2_p29 — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/LAGUNA2 P29_ambientata.jpg) : métier chaudiere_bois à décider",
     "métier : edilkamin_lilia_plus (Lilia Plus) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_logo (Logo) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_maxima (Maxima) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_meg (Meg) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_meg_piu (Meg Più) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_mito_idro (Mito Idro) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_nancy (Nancy) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_nova_3 (Nova 3) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_orlando (Orlando) — aucun indice, poele_granules par défaut",
@@ -88,7 +77,6 @@
     "métier : edilkamin_toronto (Toronto) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_vip (VIP) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_vogue (Vogue) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_laguna et Laguna P12 / P18 / P24 / P35 — « CHAUDIERE LAGUNA P » au manuel technicien (SAV/MANUEL TECHNICIEN/13-…) : chaudière à granulés, métier chaudiere_bois à décider (la marque ne porte que poele_granules et poele_bois).",
     "lien : cherie_9_evo ↔ the_mind — « CHERIE EVO-THE MIND » lu comme Cherie 9 Evo ET 11 Evo (les deux modèles « Evo » du Drive) ; les variantes AT / ATC ne sont pas liées.",
     "lien : cherie_11_evo ↔ the_mind — idem Cherie 9 Evo.",
     "lien : pellkamin_8_evo ↔ the_mind — « INSERT 8-10 PELLKAMIN EVO THE MIND » lu comme Pellkamin 8 Evo et Pellkamin 10 Evo Plus (seuls 8 / 10 « Evo » du Drive).",
@@ -113,8 +101,6 @@
     "non retenus : « CHERIE H 2 » (vue éclatée, lu comme 2ᵉ fichier de Cherie H), « VIDA H » (fichier « KIRA H - VIDA H - BLADE H », graphie de Vyda H ?), modèles vus seulement en photo HD (Ionya, Prisma H, Laguna H Evo, Sense, Rise, Libra, Cover, Tratto, Lumea, Dida, Disk, Dotty, Ginny, Layma, Lory, Micron, Piro, Simpli, Ten, Alina, Ardente, Firepocket) : pas de document, pas de modèle.",
     "alias en mot courant (risque de faux rattachement d'un document par son nom de fichier) : logo, point, space, rose, elle, esprit, seven, story, vip, code, flat, side, slide, screen, body, chic, basic, blues, funny, prestige, roller, vogue, fantasy, lx, mind.",
     "alias d'électronique courts et globaux (toutes marques confondues) : « LX » (linx_lx), « MIND » (the_mind, source : manuel technicien « 7-LOGIQUE ET FONCTIONNEMENT MIND »), « PHX » (phoenix) — un nom de fichier qui contient ces lettres comme mot entier sera rattaché à la carte.",
-    "métier : produits hydro / thermo-cheminées classés en poêle faute de métier dédié — Acquatondo, H2Oceano, Widro (thermo-cheminées bois), Idropellbox (thermo-cheminée granulés), et les thermo-poêles « H » (Blade H, Kira H, Vyda H, Cherie H, Milla H, Myrna H, Tera H) : métier à décider (poêle ou chaudière).",
-    "métier : Iris Legna (« legna » = bois en italien) est rangé poele_granules par défaut faute de photo classée : probablement poele_bois.",
     "lien : « CHERIE EVO-THE MIND » n'est posé que sur Cherie 9 Evo et Cherie 11 Evo : Cherie H 10 Evo et Cherie H 14 Evo (aussi « Evo ») en sont exclus faute d'indice.",
     "clés : la génération est collée au nom (evia2, vyda2, blade2, kira2, nara2, windo2…), comme l'écrivent les fiches Ecodesign ; la graphie séparée (« EVIA 2 », « VYDA 2 ») reste un alias. Les clés sont définitives au premier chargement.",
     "alias retiré : edilkamin_bench : « BENCH » (aucun fichier ne le rattache à cette cible)",
@@ -132,7 +118,9 @@
       "libelle": "Edilkamin",
       "metiers": [
         "poele_granules",
-        "poele_bois"
+        "poele_bois",
+        "thermo_poele",
+        "chaudiere_bois"
       ]
     }
   ],
@@ -141,36 +129,36 @@
       "cle": "edilkamin_acquatondo",
       "marque": "edilkamin",
       "libelle": "Acquatondo",
-      "metier": "poele_bois",
+      "metier": "thermo_poele",
       "est_famille": true,
       "sources": [
         "PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/ACQUATONDO_lato_vetrato29.jpg",
         "PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/ACQUATONDO_plus22_29.jpg",
         "PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/ACQUATONDO_prismatico22_29.jpg"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/ACQUATONDO_lato_vetrato29.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_acquatondo_22",
       "marque": "edilkamin",
       "libelle": "Acquatondo 22",
-      "metier": "poele_bois",
+      "metier": "thermo_poele",
       "famille": "edilkamin_acquatondo",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 22_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/ACQUATONDO_lato_vetrato29.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_acquatondo_29",
       "marque": "edilkamin",
       "libelle": "Acquatondo 29",
-      "metier": "poele_bois",
+      "metier": "thermo_poele",
       "famille": "edilkamin_acquatondo",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 29_ ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/TERMOCAMINI a LEGNA - WOOD THERMO FIREPLACES/ACQUATONDO 29_1LV_ambientato.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_ania",
@@ -408,48 +396,48 @@
       "cle": "edilkamin_blade_h",
       "marque": "edilkamin",
       "libelle": "Blade H",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_blade",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ BLADE H.pdf",
         "NOTICES/KIRA H - VIDA H - BLADE H types installations (2).ppsx"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/BLADE_H 15 _ceramica bianco opaco.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_blade_h_15",
       "marque": "edilkamin",
       "libelle": "Blade H 15",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_blade",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/BLADE H 15_ ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/BLADE_H 15 _ceramica bianco opaco.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_blade_h_18",
       "marque": "edilkamin",
       "libelle": "Blade H 18",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_blade",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/BLADE H 18 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/BLADE H 18_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_blade_h_22",
       "marque": "edilkamin",
       "libelle": "Blade H 22",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_blade",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/BLADE H 22 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/BLADE H 22_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_blade_up",
@@ -478,23 +466,23 @@
       "cle": "edilkamin_blade2_h_18_up",
       "marque": "edilkamin",
       "libelle": "Blade2 H 18 Up",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_blade",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/BLADE2 H 18 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_blade2_h_22_up",
       "marque": "edilkamin",
       "libelle": "Blade2 H 22 Up",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_blade",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/BLADE2 H 22 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_blokk",
@@ -689,48 +677,48 @@
       "cle": "edilkamin_cherie_up_h",
       "marque": "edilkamin",
       "libelle": "Cherie Up H",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_cherie",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ CHERIE UP H.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/CHERIE UP H_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_cherie_h",
       "marque": "edilkamin",
       "libelle": "Cherie H",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_cherie",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  CHERIE H 2.pdf",
         "VUES ECLATEES/VUE ECLATEE _  CHERIE H.pdf",
         "FORMATIONS EDILKAMIN/FORMATION 2025/THE MIND/13 A19 CHERIE H EVO.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/CHERIE_H 10_14 EVO_acciaio bianco opaco.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_cherie_h_10_evo",
       "marque": "edilkamin",
       "libelle": "Cherie H 10 Evo",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_cherie",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/CHERIE H 10 EVO -ECODESIGN.PDF"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_cherie_h_14_evo",
       "marque": "edilkamin",
       "libelle": "Cherie H 14 Evo",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_cherie",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/CHERIE H 14 EVO_ECODESIGN.PDF"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_cherie_9_evo",
@@ -1309,148 +1297,148 @@
       "cle": "edilkamin_gora",
       "marque": "edilkamin",
       "libelle": "Gora",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "est_famille": true,
       "sources": [
         "CIRCULAIRES/GORA - Copie.pdf",
         "CIRCULAIRES/GORA.docx",
         "CIRCULAIRES/GORA.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_gora_22",
       "marque": "edilkamin",
       "libelle": "Gora 22",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_gora",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/GORA 22_ ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_gora_26",
       "marque": "edilkamin",
       "libelle": "Gora 26",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_gora",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ GORA 26.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/GORA 26_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_gora_29",
       "marque": "edilkamin",
       "libelle": "Gora 29",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_gora",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  GORA 29.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/GORA 29 - ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_gora_slim",
       "marque": "edilkamin",
       "libelle": "Gora Slim",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_gora",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/GORA SLIM_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_gora2_slim_up",
       "marque": "edilkamin",
       "libelle": "Gora2 Slim Up",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_gora",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/GORA2 SLIM UP - ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA2_SLIM_UP.jpg"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_h2oceano",
       "marque": "edilkamin",
       "libelle": "H2Oceano",
-      "metier": "poele_bois",
+      "metier": "thermo_poele",
       "est_famille": true,
       "sources": [
         "PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/H2OCEANO.jpg",
         "PHOTOS HD/TERMOCAMINI a LEGNA - WOOD THERMO FIREPLACES/H2OCEANO.jpg"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/H2OCEANO.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_h2oceano_15",
       "marque": "edilkamin",
       "libelle": "H2Oceano 15",
-      "metier": "poele_bois",
+      "metier": "thermo_poele",
       "famille": "edilkamin_h2oceano",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 15_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/H2OCEANO.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_h2oceano_23",
       "marque": "edilkamin",
       "libelle": "H2Oceano 23",
-      "metier": "poele_bois",
+      "metier": "thermo_poele",
       "famille": "edilkamin_h2oceano",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 23_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/H2OCEANO.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_h2oceano_28",
       "marque": "edilkamin",
       "libelle": "H2Oceano 28",
-      "metier": "poele_bois",
+      "metier": "thermo_poele",
       "famille": "edilkamin_h2oceano",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 28_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/H2OCEANO.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_idrofast",
       "marque": "edilkamin",
       "libelle": "Idrofast",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ IDROFAST.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_idropellbox",
       "marque": "edilkamin",
       "libelle": "Idropellbox",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "est_famille": true,
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/IDROPELLBOX_ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A PELLETS/IDROPELLBOX.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_idropellbox_30",
       "marque": "edilkamin",
       "libelle": "Idropellbox 30",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_idropellbox",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/IDROPELLBOX 30_ ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A PELLETS/Idropellbox_ 30_ambientato.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_inpellet",
@@ -1489,12 +1477,12 @@
       "cle": "edilkamin_iris_legna",
       "marque": "edilkamin",
       "libelle": "Iris Legna",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "famille": "edilkamin_iris",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ IRIS LEGNA.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "« legna » = bois (relecture 2026-12-05)"
     },
     {
       "cle": "edilkamin_kelly",
@@ -1547,13 +1535,13 @@
       "cle": "edilkamin_kira_h",
       "marque": "edilkamin",
       "libelle": "Kira H",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_kira",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _KIRA H.pdf",
         "NOTICES/KIRA H - VIDA H - BLADE H types installations (2).ppsx"
       ],
-      "metier_source": "photo : PHOTOS HD/TERMOSTUFA a PELLET - PELLET BURNING THERMO STOVES/Edilkamin/KIRA H 19 EVO_KIRA H 23 EVO_ceramica bianca panna.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_kira_evo",
@@ -1571,25 +1559,25 @@
       "cle": "edilkamin_kira_h_18",
       "marque": "edilkamin",
       "libelle": "Kira H 18",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_kira",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/KIRA H 18 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/KIRA H 18_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/KIRA 13++ EVO_ceramica bianco panna.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_kira_h_22",
       "marque": "edilkamin",
       "libelle": "Kira H 22",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_kira",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/KIRA H 22 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/KIRA H 22_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/KIRA 13++ EVO_ceramica bianco panna.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_kira2_evo",
@@ -1606,23 +1594,23 @@
       "cle": "edilkamin_kira2_h_18_up",
       "marque": "edilkamin",
       "libelle": "Kira2 H 18 Up",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_kira",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/KIRA2 H 18 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/KIRA 13++ EVO_ceramica bianco panna.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_kira2_h_22_up",
       "marque": "edilkamin",
       "libelle": "Kira2 H 22 Up",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_kira",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/KIRA2 H 22 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/KIRA 13++ EVO_ceramica bianco panna.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_klass",
@@ -1731,94 +1719,94 @@
       "cle": "edilkamin_laguna",
       "marque": "edilkamin",
       "libelle": "Laguna",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "est_famille": true,
       "sources": [
         "SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf",
         "SAV/MANUEL TECHNICIEN/9-ALARMES HOTTOH et LAGUNA P_1.pdf",
         "DOCUMENTATIONS TECHNIQUES/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
       ],
-      "metier_source": "carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_laguna_p12",
       "marque": "edilkamin",
       "libelle": "Laguna P12",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_laguna",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _LAGUNA P12.pdf"
       ],
-      "metier_source": "famille — carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_laguna_p18",
       "marque": "edilkamin",
       "libelle": "Laguna P18",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_laguna",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  LAGUNA P18.pdf",
         "VUES ECLATEES/VUE ECLATEE _LAGUNA P18.pdf"
       ],
-      "metier_source": "famille — carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_laguna_p24",
       "marque": "edilkamin",
       "libelle": "Laguna P24",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_laguna",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ LAGUNA P24.pdf",
         "VUES ECLATEES/VUE ECLATEE _LAGUNA P24.pdf"
       ],
-      "metier_source": "famille — carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_laguna_p35",
       "marque": "edilkamin",
       "libelle": "Laguna P35",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_laguna",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  LAGUNA P35.pdf",
         "VUES ECLATEES/VUE ECLATEE _ LAGUNA P35.pdf"
       ],
-      "metier_source": "famille — carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_laguna2_p18",
       "marque": "edilkamin",
       "libelle": "Laguna2 P18",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_laguna",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/LAGUNA2 P18_ ECODESIGN .pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/LAGUNA2 P18.jpg"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_laguna2_p24",
       "marque": "edilkamin",
       "libelle": "Laguna2 P24",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_laguna",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/LAGUNA2 P24_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_laguna2_p29",
       "marque": "edilkamin",
       "libelle": "Laguna2 P29",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_laguna",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/LAGUNA2 P29_ ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/LAGUNA2 P29_ambientata.jpg"
+      "metier_source": "Eric 2026-12-05 : chaudière (Drive : CHAUDIERES, manuel « CHAUDIERE LAGUNA P »)"
     },
     {
       "cle": "edilkamin_lena",
@@ -1966,36 +1954,36 @@
       "cle": "edilkamin_milla_h_12",
       "marque": "edilkamin",
       "libelle": "Milla H 12",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_milla",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/MILLA H 12 _ ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/MILLA_H_12 Up_bianco_panna.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_milla_h_15",
       "marque": "edilkamin",
       "libelle": "Milla H 15",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_milla",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ MILLA H15.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/MILLA H 15_ ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/MILLA_H 15 Up_bianco_panna.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_mito_idro",
       "marque": "edilkamin",
       "libelle": "Mito Idro",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  MITO IDRO.pdf",
         "VUES ECLATEES/VUE ECLATEE _ MITO IDRO.pdf",
         "VUES ECLATEES/VUE ECLATEE _ mito hydro.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_mya",
@@ -2073,12 +2061,12 @@
       "cle": "edilkamin_myrna_h_15",
       "marque": "edilkamin",
       "libelle": "Myrna H 15",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_myrna",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/MYRNA H 15_ ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/MYRNA H 15_ceramica cipria.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_nancy",
@@ -2847,23 +2835,23 @@
       "cle": "edilkamin_tera_h_25_evo",
       "marque": "edilkamin",
       "libelle": "Tera H 25 Evo",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_tera",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/TERA H 25 EVO_ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/TERA H 25 Evo_H 30 Evo ceramica bianco_panna.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_tera_h_30_evo",
       "marque": "edilkamin",
       "libelle": "Tera H 30 Evo",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_tera",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/TERA H 30 EVO_ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/TERMOSTUFA a PELLET - PELLET BURNING THERMO STOVES/Edilkamin/TERA H 25 EVO_TERA H 30 EVO_ceramica bianco panna.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_termika_12",
@@ -3018,25 +3006,25 @@
       "cle": "edilkamin_vyda_h_18",
       "marque": "edilkamin",
       "libelle": "Vyda H 18",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_vyda",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/VYDA H 18 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/VYDA H 18_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_vyda_h_22",
       "marque": "edilkamin",
       "libelle": "Vyda H 22",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_vyda",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/VYDA H 22 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/VYDA H 22_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_vyda2_at",
@@ -3075,67 +3063,67 @@
       "cle": "edilkamin_vyda2_h_up",
       "marque": "edilkamin",
       "libelle": "Vyda2 H Up",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_vyda",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ VYDA2 H UP.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_vyda2_h_18_up",
       "marque": "edilkamin",
       "libelle": "Vyda2 H 18 Up",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_vyda",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/VYDA2 H 18 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_vyda2_h_22_up",
       "marque": "edilkamin",
       "libelle": "Vyda2 H 22 Up",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_vyda",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/VYDA2 H 22 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_widro",
       "marque": "edilkamin",
       "libelle": "Widro",
-      "metier": "poele_bois",
+      "metier": "thermo_poele",
       "est_famille": true,
       "sources": [
         "CIRCULAIRES/Edilkamin Circulaire 13-21 - Nouveau Kit Contrepoids pour Windo 70-90-100-120, Blokk 70-90 et Widro.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/WIDRO_85.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_widro_85",
       "marque": "edilkamin",
       "libelle": "Widro 85",
-      "metier": "poele_bois",
+      "metier": "thermo_poele",
       "famille": "edilkamin_widro",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/WIDRO 85_ ECODESIGN.pdf"
       ],
-      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/WIDRO_85.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_widro_85_cs",
       "marque": "edilkamin",
       "libelle": "Widro 85 CS",
-      "metier": "poele_bois",
+      "metier": "thermo_poele",
       "famille": "edilkamin_widro",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/WIDRO 85 CS_ ECODESIGN.pdf"
       ],
-      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/WIDRO_85.jpg"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
     },
     {
       "cle": "edilkamin_windo",
