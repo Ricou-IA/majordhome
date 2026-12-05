@@ -126,14 +126,18 @@ BEGIN
   -- Mind, partagée avec Bild AT (Review Focus 2). D3b : marque + carte Micro (le plus précis est la carte).
   INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut)
   VALUES (pg_temp.fx('D4'), 'electronique', 'tm_micro', 'humain', 'posee');
-  FOR d IN SELECT * FROM (VALUES ('D4b', 'modele', 'tm_lodi', 'electronique', 'tm_mind'),
-                                 ('D3b', 'marque', 'tm', 'electronique', 'tm_micro')) AS t(nom, n1, c1, n2, c2)
+  -- D4c / D4d : notice de Lodi dont le modèle est à valider, avec la marque posée (D4c) ou la carte Mind posée (D4d) :
+  -- leur niveau reste le modèle (cibles non rejetées), jamais la marque ni la carte (correctif 1 de la relecture).
+  FOR d IN SELECT * FROM (VALUES ('D4b', 'modele', 'tm_lodi', 'posee', 'electronique', 'tm_mind'),
+                                 ('D3b', 'marque', 'tm', 'posee', 'electronique', 'tm_micro'),
+                                 ('D4c', 'modele', 'tm_lodi', 'a_valider', 'marque', 'tm'),
+                                 ('D4d', 'modele', 'tm_lodi', 'a_valider', 'electronique', 'tm_mind')) AS t(nom, n1, c1, s1, n2, c2)
   LOOP
     INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type)
     VALUES ('commune', 'assert-cibles:' || d.nom, 'assert-cibles/' || d.nom || '.pdf', 'Assert cibles ' || d.nom, 'notice')
     RETURNING id INTO v_d;
     INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut)
-    VALUES (v_d, d.n1, d.c1, 'humain', 'posee'), (v_d, d.n2, d.c2, 'humain', 'posee');
+    VALUES (v_d, d.n1, d.c1, 'humain', d.s1), (v_d, d.n2, d.c2, 'humain', 'posee');
     INSERT INTO cibles_fx VALUES (d.nom, v_d);
   END LOOP;
 
@@ -235,7 +239,13 @@ BEGIN
   v := pg_temp.noms(majordhome.rag_documents_par_cibles(v_mayer, v_client, NULL, ARRAY['posee']));
   IF v <> '' THEN RAISE EXCEPTION '(5) marque seule, sans modèle : % au lieu de rien', v; END IF;
 
-  -- (6) avec les cibles à valider, D6 (carte PHX) apparaît pour Bild AT sans série
+  -- Lodi avec les cibles à valider : ses notices au modèle à valider (D4c, D4d) répondent
+  PERFORM pg_temp.appareil(v_eq, 'TM', 'Lodi', NULL);
+  v := pg_temp.noms(majordhome.rag_documents_par_cibles(v_mayer, v_client, NULL, ARRAY['posee', 'a_valider']));
+  IF v IS DISTINCT FROM 'D3,D3b,D4,D4b,D4c,D4d' THEN RAISE EXCEPTION '(5) Lodi avec à valider : % au lieu de D3,D3b,D4,D4b,D4c,D4d', v; END IF;
+
+  -- (6) avec les cibles à valider, D6 (carte PHX) apparaît pour Bild AT sans série ; jamais D4c ni D4d (leur niveau est
+  --     le modèle Lodi, même à valider)
   PERFORM pg_temp.appareil(v_eq, 'TM', 'Bild AT', NULL);
   v := pg_temp.noms(majordhome.rag_documents_par_cibles(v_mayer, v_client, NULL, ARRAY['posee', 'a_valider']));
   IF v IS DISTINCT FROM 'D1,D2,D3,D5,D6,D7' THEN RAISE EXCEPTION '(6) avec à valider : % au lieu de D1,D2,D3,D5,D6,D7', v; END IF;

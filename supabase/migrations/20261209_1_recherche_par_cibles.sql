@@ -137,10 +137,13 @@ GRANT EXECUTE ON FUNCTION majordhome.rag_cibles_appareil(text, bigint) TO servic
 -- 4. Documents communs d'un appareil par ses cibles (interne)
 -- ---------------------------------------------------------------------------------------------------------------
 -- Appareils lus : la fiche p_equipment_model_id de p_org_id (série inconnue) et les appareils du client p_client_id
--- de p_org_id (fiche de p_org_id si rattachée, sinon texte ; série lue par serie_numerique). Pour chaque appareil, un
--- document de la couche commune répond quand une de ses cibles du niveau le plus précis qu'il porte (modèle/famille,
--- puis carte/composant, puis marque), parmi celles de statut p_statuts (jamais « rejetee »), est dans l'ensemble de
--- l'appareil, et que sa plage de série (s'il en a une) contient la série de l'appareil ou que celle-ci est inconnue.
+-- de p_org_id (fiche de p_org_id si rattachée, sinon texte ; série lue par serie_numerique).
+-- Niveau le plus précis d'un document (modèle/famille, puis carte/composant, puis marque) : calculé sur TOUTES ses
+-- cibles non rejetées, quel que soit p_statuts. Une notice dont le modèle Lodi est « à valider » et la marque « posée »
+-- est une notice de Lodi, jamais un document de marque seule (sinon elle répondrait pour tout appareil de la marque).
+-- p_statuts (posee, a_valider ; jamais rejetee) dit seulement quelles cibles de CE niveau peuvent répondre : pour chaque
+-- appareil, le document répond quand l'une d'elles est dans l'ensemble de l'appareil, et que sa plage de série (s'il en
+-- a une) contient la série de l'appareil ou que celle-ci est inconnue.
 -- Rend un tableau sans doublon, vide (jamais NULL) quand rien ne répond.
 CREATE OR REPLACE FUNCTION majordhome.rag_documents_par_cibles(p_org_id uuid, p_client_id uuid, p_equipment_model_id uuid, p_statuts text[])
 RETURNS uuid[]
@@ -174,13 +177,15 @@ AS $$
     JOIN majordhome.rag_documents d ON d.id = c.document_id AND d.couche = 'commune'
     WHERE c.statut IN (SELECT s FROM statuts)
   ), cibles_doc AS (
+    -- toutes les cibles non rejetées des candidats : elles fixent le niveau ; `repond` dit si la cible peut répondre
     SELECT c.document_id, c.nature, c.cible, c.serie_min, c.serie_max,
            CASE WHEN c.nature IN ('modele', 'famille') THEN 1
                 WHEN c.nature IN ('electronique', 'composant') THEN 2
-                ELSE 3 END AS niveau
+                ELSE 3 END AS niveau,
+           c.statut IN (SELECT s FROM statuts) AS repond
     FROM candidats k
     JOIN majordhome.rag_document_cibles c ON c.document_id = k.document_id
-    WHERE c.statut IN (SELECT s FROM statuts)
+    WHERE c.statut <> 'rejetee'
   ), niveau_doc AS (
     SELECT cd.document_id, min(cd.niveau) AS niveau FROM cibles_doc cd GROUP BY cd.document_id
   )
@@ -188,10 +193,11 @@ AS $$
   FROM cibles_doc cd
   JOIN niveau_doc nd ON nd.document_id = cd.document_id AND nd.niveau = cd.niveau
   JOIN ensemble e ON e.nature = cd.nature AND e.cible = cd.cible
-  WHERE e.serie IS NULL
-     OR ((cd.serie_min IS NULL OR e.serie >= cd.serie_min) AND (cd.serie_max IS NULL OR e.serie <= cd.serie_max));
+  WHERE cd.repond
+    AND (e.serie IS NULL
+     OR ((cd.serie_min IS NULL OR e.serie >= cd.serie_min) AND (cd.serie_max IS NULL OR e.serie <= cd.serie_max)));
 $$;
-COMMENT ON FUNCTION majordhome.rag_documents_par_cibles(uuid, uuid, uuid, text[]) IS 'Étiquetage : documents de la couche commune dont le niveau le plus précis porté (modèle/famille, puis carte/composant, puis marque) répond à la fiche modèle ou aux appareils du client, lus dans p_org_id seulement. Cibles de statut p_statuts (posee, a_valider ; jamais rejetee). Interne : lue par rag_rechercher.';
+COMMENT ON FUNCTION majordhome.rag_documents_par_cibles(uuid, uuid, uuid, text[]) IS 'Étiquetage : documents de la couche commune dont le niveau le plus précis porté (modèle/famille, puis carte/composant, puis marque) répond à la fiche modèle ou aux appareils du client, lus dans p_org_id seulement. Le niveau se calcule sur toutes les cibles non rejetées ; seules les cibles de statut p_statuts (posee, a_valider ; jamais rejetee) peuvent répondre. Interne : lue par rag_rechercher.';
 REVOKE EXECUTE ON FUNCTION majordhome.rag_documents_par_cibles(uuid, uuid, uuid, text[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION majordhome.rag_documents_par_cibles(uuid, uuid, uuid, text[]) TO service_role;
 
