@@ -96,7 +96,7 @@ test('lireReponseEnrichissement : ordre, cibles, concepts, questions', () => {
         ],
         concepts: ['allumage', 'inconnu'],
         references: ['A05', 'A05'],
-        questions: ['Q1 ?', '<b>x</b>', 'y'.repeat(300), 'Q1 ?', 'Q2 ?', 'Q3 ?', 'Q4 ?'],
+        questions: ['Q1 ?', '<b>Pourquoi ?</b>', 'y'.repeat(300), 'Q1 ?', 'Q2 ?', 'Q3 ?', 'Q4 ?'],
         justification: 'ok',
       },
     ],
@@ -111,7 +111,7 @@ test('lireReponseEnrichissement : ordre, cibles, concepts, questions', () => {
   assert.deepEqual(p.references, ['A05']);
   assert.equal(p.questions.length, 4);
   assert.equal(p.questions[0], 'Q1 ?');
-  assert.equal(p.questions[1], 'x');
+  assert.equal(p.questions[1], 'Pourquoi ?');
   assert.equal(p.questions[2].length, 120);
 });
 
@@ -199,4 +199,10 @@ test('accordPassage : électronique posée hors candidats ne valide pas une alar
   const a = r.find((x) => x.cible === 'the_mind_e1');
   assert.equal(a.statut, 'a_valider');
   assert.equal(a.raison, 'carte_ambigue');
+});
+
+test('lireReponseEnrichissement : question de moins de 3 caractères écartée (la base refuserait tout le lot)', () => {
+  const ref = { candidats: [], concepts: [] };
+  const r = lireReponseEnrichissement({ passages: [{ ordre: 1, cibles: [], concepts: [], references: [], questions: ['A5', 'Ok', '<b>?</b>', 'Que veut dire AL5 ?'], justification: '' }] }, { ref, ordres: [1] });
+  assert.deepEqual(r.parPassage.get(1).questions, ['Que veut dire AL5 ?']);
 });

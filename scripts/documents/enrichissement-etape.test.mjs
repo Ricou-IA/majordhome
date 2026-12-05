@@ -185,11 +185,11 @@ test('panne du service de vecteurs : lot écrit, questions comptées sans vecteu
   assert.deepEqual(d.appels.terminer.map((a) => a[2]), ['faite']);
 });
 
-test('vectorisation lancée à 139 s : délai de 6 s au plus ; à 143 s : aucun appel', async () => {
+test('vectorisation lancée à 134 s : délai de 6 s au plus ; à 138 s : aucun appel', async () => {
   const horloge = { t: 90_000 };
   const d = deps({
     horloge, passages: SEPT.slice(0, 2),
-    appeler: async (blocs) => { horloge.t = 139_000; return reponsePour(blocs); },
+    appeler: async (blocs) => { horloge.t = 134_000; return reponsePour(blocs); },
   });
   await enrichirDocuments(d, { debutEdge: 0 });
   assert.equal(d.appels.vectoriser.length, 1);
@@ -199,7 +199,7 @@ test('vectorisation lancée à 139 s : délai de 6 s au plus ; à 143 s : aucun 
   const h2 = { t: 90_000 };
   const d2 = deps({
     horloge: h2, passages: SEPT.slice(0, 2),
-    appeler: async (blocs) => { h2.t = 143_000; return reponsePour(blocs); },
+    appeler: async (blocs) => { h2.t = 138_000; return reponsePour(blocs); },
   });
   const b2 = await enrichirDocuments(d2, { debutEdge: 0 });
   assert.equal(d2.appels.ecrireLot.length, 1);

@@ -359,9 +359,9 @@ Préalable : tranches 1 et 2 en production, préalables de la session de l'étiq
 1. **Eric relit et valide** `reference-concepts-poele.json` (concept par concept) et `reference-alarmes-invicta.json`, puis les charge par Baikal (`reference-charger`).
 2. **Essai annulé de `20261210_1` puis `_2`** :
    `node scripts/documents/essai-en-prod.mjs --absent majordhome.rag_passage_questions supabase/migrations/20261210_1_rag_enrichissement.sql supabase/migrations/20261210_2_rag_questions_maillage.sql scripts/documents/assert-rag-maillage.sql`.
-3. **Appliquer `20261210_1` puis `_2`**, les inscrire au registre, et ajouter leurs fonctions à `FUNCTIONS` de `snapshot.mjs`.
+3. **Poser le secret `MDH_EDITEUR_ORG_ID` s'il manque** (sans lui l'étape ne prend rien, mais le cron réveille l'edge chaque minute), puis **appliquer `20261210_1` puis `_2`**, les inscrire au registre, et ajouter leurs fonctions à `FUNCTIONS` de `snapshot.mjs`.
 4. **Déployer** `documents-ingestion` puis `documents-repondre` (`npm run sync:tournee-engine` d'abord).
-5. **Enrichir les 41 documents prêts** : `enrichir_relancer` sur la marque `invicta`, en surveillant `rag_ingestion_runs` et le coût dans `ia_usages` (≈ 0,40 $ attendu).
+5. **Le premier enrichissement part seul dès le déploiement** (état NULL = prenable : tous les documents communs prêts et identifiés, Edilkamin compris ; `enrichir_relancer` ne sert qu'aux documents déjà faits ou en échec). Surveiller `rag_ingestion_runs` et le coût dans `ia_usages` (≈ 0,40 $ attendu).
 6. **Échantillon de 50 passages** relu avec Eric : aucune cible ni alarme posée fausse.
 7. **Bancs** : `banc-recherche.mjs` (avec et sans `--sans-filtre`) au moins aussi bon que le 2026-11-30, « bougie d'allumage » trouvée ; `banc-maillage.mjs` avec les attendus posés par Eric, rappel avant / après.
 8. **Recette dans le navigateur** (skill `recette-navigateur`) : « Demander à la documentation » sur la fiche d'un client avec un LODI, question « A05 ».

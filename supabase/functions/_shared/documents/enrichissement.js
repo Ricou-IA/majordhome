@@ -207,6 +207,9 @@ export function blocsEnrichissement(ref, lot) {
   ];
 }
 
+/** Borne basse d'une question type : la même que rag_enrichissement_ecrire_lot (20261210_1), qui refuse tout le lot en dessous. */
+const QUESTION_CARACTERES_MIN = 3;
+
 /** @param {unknown} q @returns {string} question sans balises, espaces réduits, coupée à la longueur maximale */
 function nettoyerQuestion(q) {
   if (typeof q !== 'string') return '';
@@ -215,7 +218,7 @@ function nettoyerQuestion(q) {
 
 /**
  * Lit l'entrée de l'outil. Retire : un ordre absent du lot, une clé de cible hors des candidats (du texte → `noms_inconnus`),
- * un concept hors de `ref.concepts`. Questions nettoyées, coupées, au plus 4, doublons de `cleNom` retirés.
+ * un concept hors de `ref.concepts`. Questions nettoyées, coupées, écartées sous 3 caractères, au plus 4, doublons de `cleNom` retirés.
  * Les cibles rendues ont la forme `{ nature, cible, confiance }` (celle de `accorder`).
  * @param {unknown} entree
  * @param {{ ref: any, ordres: number[] }} contexte
@@ -257,7 +260,7 @@ export function lireReponseEnrichissement(entree, contexte) {
     for (const q of Array.isArray(p.questions) ? p.questions : []) {
       const v = nettoyerQuestion(q);
       const k = cleNom(v);
-      if (!v || !k || cles.has(k)) continue;
+      if (!v || v.length < QUESTION_CARACTERES_MIN || !k || cles.has(k)) continue;
       cles.add(k);
       if (questions.length < ENRICHISSEMENT.questions_max) questions.push(v);
     }

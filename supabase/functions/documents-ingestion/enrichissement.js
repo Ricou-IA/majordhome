@@ -18,7 +18,7 @@
 //     document est lâché sans rien appeler, la base le reprendra ;
 //   - écriture refusée pour une donnée (passage_etranger, concept_inconnu, cible_inconnue, ligne_invalide…) :
 //     terminer('echec', 'ecriture_refusee_<code>') tout de suite — rejouer le même lot redonnerait le même refus ;
-//   - panne du service de vecteurs, ou plus le temps de vectoriser (délai = min(60 s, 145 s − temps écoulé depuis le
+//   - panne du service de vecteurs, ou plus le temps de vectoriser (délai = min(60 s, 140 s − temps écoulé depuis le
 //     début de l'edge), rien sous 3 s) : le lot reste écrit, ses questions sont comptées sans vecteur ;
 //   - passage absent de la réponse (le modèle en a rendu d'autres du lot) : seuls les passages rendus sont écrits (et
 //     marqués) ; le document n'est pas fini : rendre(false) à la fin, la reprise relira les manquants. Aucun passage
@@ -46,7 +46,7 @@ const NOMS_PAR_LOT_MAX = 200;
 /** Aucun document n'est pris à moins de cette marge de la fin du budget de départ (la prise compte un essai). */
 const MARGE_PRISE_MS = 5_000;
 /** Aucun appel de vecteurs ne doit finir après cet instant (depuis le début de l'edge ; l'edge est coupée à 150 s). */
-const FIN_VECTEURS_MS = 145_000;
+const FIN_VECTEURS_MS = 140_000;
 /** Délai maximal d'un appel de vecteurs, et délai en dessous duquel on ne le lance pas. */
 const DELAI_VECTEURS_MAX_MS = 60_000;
 const DELAI_VECTEURS_MIN_MS = 3_000;
