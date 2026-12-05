@@ -59,7 +59,7 @@ test('verifierLot : modèle sans marque connue, clé non préfixée, famille abs
 test('le fichier Edilkamin est un lot valide', () => {
   const lot = lotDepuisFichier(FICHIER);
   assert.deepEqual(verifierLot(lot), []);
-  assert.deepEqual(FICHIER.marques.find((m) => m.cle === 'edilkamin').metiers, ['poele_granules', 'poele_bois', 'thermo_poele', 'chaudiere_bois']);
+  assert.deepEqual(FICHIER.marques.find((m) => m.cle === 'edilkamin').metiers, ['poele_granules', 'poele_bois', 'thermo_poele_granules', 'thermo_poele_bois', 'chaudiere_bois']);
   assert.deepEqual(FICHIER.electroniques.map((e) => e.cle).sort(), ['hottoh', 'linx_lx', 'micronova', 'phoenix', 'the_mind']);
   assert.deepEqual(FICHIER.composants.map((c) => c.cle).sort(),
     ['radiocommande_asola', 'radiocommande_display', 'radiocommande_phoenix', 'radiocommande_the_mind']);

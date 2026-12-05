@@ -46,9 +46,9 @@
     "alias retiré : edilkamin_side : « SIDE » (aucun fichier ne le rattache à cette cible)",
     "alias retiré : edilkamin_tera : « TERA » (aucun fichier ne le rattache à cette cible)",
     "alias retiré : edilkamin_windo : « WINDO » (aucun fichier ne le rattache à cette cible)",
-    "métier : edilkamin_atlanta (Atlanta) — thermo_poele, confiance moyenne : Manuel Extra Series : termostufa à pellets avec chaudière de 80 L (33 kW) ; certains revendeurs la vendent comme chaudière.",
+    "métier : edilkamin_atlanta (Atlanta) — thermo_poele_granules, confiance moyenne : Manuel Extra Series : termostufa à pellets avec chaudière de 80 L (33 kW) ; certains revendeurs la vendent comme chaudière.",
     "métier : edilkamin_bering (Bering) — chaudiere_bois, confiance moyenne : Gamme chaudières à granulés Bering ; fiche détaillée trouvée pour Bering Plus.",
-    "métier : edilkamin_bijoux (Bijoux) — thermo_poele, confiance moyenne : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau (poêles bouilleurs), manuel commun.",
+    "métier : edilkamin_bijoux (Bijoux) — thermo_poele_granules, confiance moyenne : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau (poêles bouilleurs), manuel commun.",
     "métier : edilkamin_chic (Chic) — poele_bois, confiance moyenne : Evolution Chic listé avec Elite et Vanity (gamme Evolution Line à bois) ; non vérifié individuellement.",
     "métier : edilkamin_classica2 (Classica2) — poele_granules, confiance moyenne : Brochure Italiana Camini (groupe Edilkamin) : Classica2 8,2 kW dans la gamme poêles à pellets ; non vérifié sur un site Edilkamin.",
     "métier : edilkamin_fantasy (Fantasy) — poele_granules, confiance moyenne : Manuel commun Fantasy/Fata/Sirena/Story : poêles à granulés de bois.",
@@ -57,7 +57,7 @@
     "métier : edilkamin_funny (Funny) — poele_granules, confiance moyenne : Manuel Funny/Cherie/Moon/Space (gamme Simpaty, poêles à granulés).",
     "métier : edilkamin_lilia_plus (Lilia Plus) — poele_bois, confiance moyenne : Lilia/L est un poêle à bois au catalogue ; Plus non vérifié individuellement.",
     "métier : edilkamin_orlando (Orlando) — chaudiere_bois, confiance moyenne : Manuel Calgary/Orlando : chaudière à pellets de bois avec raccordements hydrauliques.",
-    "métier : edilkamin_ottawa (Ottawa) — thermo_poele, confiance moyenne : Manuel Extra Series : termostufa à pellets 24 kW avec chaudière de 80 L ; revendeurs parlent de chaudière.",
+    "métier : edilkamin_ottawa (Ottawa) — thermo_poele_granules, confiance moyenne : Manuel Extra Series : termostufa à pellets 24 kW avec chaudière de 80 L ; revendeurs parlent de chaudière.",
     "métier : edilkamin_point (Point) — poele_granules, confiance moyenne : Brochure Italiana Camini (groupe Edilkamin) : Point/Point Plus 8 kW poêle à pellets ; non vérifié sur site Edilkamin.",
     "métier : edilkamin_polaris_plus (Polaris Plus) — poele_granules, confiance moyenne : Version Plus de la famille Evolution Polaris (poêle à pellets) ; non vérifiée seule.",
     "métier : edilkamin_prima2 (Prima2) — poele_granules, confiance moyenne : Brochure Italiana Camini (groupe Edilkamin) : Prima2 8,2 kW poêle à pellets.",
@@ -70,11 +70,11 @@
     "métier : edilkamin_space (Space) — poele_granules, confiance moyenne : Manuel Funny/Cherie/Moon/Space (gamme Simpaty, granulés).",
     "métier : edilkamin_status_up2 (Status Up2) — poele_bois, confiance moyenne : Status Plus listé foyer à bois au catalogue ; Up2 suppose la même famille.",
     "métier : edilkamin_story (Story) — poele_granules, confiance moyenne : Manuel commun Fantasy/Fata/Sirena/Story : poêles à granulés de bois.",
-    "métier : edilkamin_strass (Strass) — thermo_poele, confiance moyenne : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau ; Strass en pierre ollaire.",
+    "métier : edilkamin_strass (Strass) — thermo_poele_granules, confiance moyenne : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau ; Strass en pierre ollaire.",
     "métier : edilkamin_tania_plus (Tania Plus) — poele_granules, confiance moyenne : Version Plus de l'Evolution Tania (pellets) ; non vérifiée seule.",
     "métier : edilkamin_termika_12 (Termika 12) — chaudiere_bois, confiance moyenne : Panorama Italiana Camini (groupe Edilkamin) : gamme Termika 12/15/18/24/28 = caldaie a pellet.",
     "métier : edilkamin_titano_up2 (Titano Up2) — poele_bois, confiance moyenne : Titano Plus listé foyer à bois au catalogue ; Up2 suppose la même famille.",
-    "métier : edilkamin_toronto (Toronto) — thermo_poele, confiance moyenne : Manuel Extra Series (24 kW) : termostufa à pellets avec chaudière de 80 L."
+    "métier : edilkamin_toronto (Toronto) — thermo_poele_granules, confiance moyenne : Manuel Extra Series (24 kW) : termostufa à pellets avec chaudière de 80 L."
   ],
   "marques": [
     {
@@ -83,7 +83,8 @@
       "metiers": [
         "poele_granules",
         "poele_bois",
-        "thermo_poele",
+        "thermo_poele_granules",
+        "thermo_poele_bois",
         "chaudiere_bois"
       ]
     }
@@ -93,36 +94,36 @@
       "cle": "edilkamin_acquatondo",
       "marque": "edilkamin",
       "libelle": "Acquatondo",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_bois",
       "est_famille": true,
       "sources": [
         "PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/ACQUATONDO_lato_vetrato29.jpg",
         "PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/ACQUATONDO_plus22_29.jpg",
         "PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/ACQUATONDO_prismatico22_29.jpg"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_acquatondo_22",
       "marque": "edilkamin",
       "libelle": "Acquatondo 22",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_bois",
       "famille": "edilkamin_acquatondo",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 22_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_acquatondo_29",
       "marque": "edilkamin",
       "libelle": "Acquatondo 29",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_bois",
       "famille": "edilkamin_acquatondo",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 29_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_ania",
@@ -196,11 +197,11 @@
       "cle": "edilkamin_atlanta",
       "marque": "edilkamin",
       "libelle": "Atlanta",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  ATLANTA.pdf"
       ],
-      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Extra Series : termostufa à pellets avec chaudière de 80 L (33 kW) ; certains revendeurs la vendent comme chaudière. — https://www.manualslib.com/manual/1873636/Edilkamin-Extra-Series.html"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Extra Series : termostufa à pellets avec chaudière de 80 L (33 kW) ; certains revendeurs la vendent comme chaudière. — https://www.manualslib.com/manual/1873636/Edilkamin-Extra-Series.html — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_basic",
@@ -287,13 +288,13 @@
       "cle": "edilkamin_bijoux",
       "marque": "edilkamin",
       "libelle": "Bijoux",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  BIJOUX.pdf",
         "VUES ECLATEES/VUE ECLATEE _ BIJOUX.pdf",
         "VUES ECLATEES/VUE ECLATEE _BIJOUX.pdf"
       ],
-      "metier_source": "recherche web 2026-12-05 (moyenne) : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau (poêles bouilleurs), manuel commun. — https://www.manualslib.com/brand/edilkamin/stove.html"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau (poêles bouilleurs), manuel commun. — https://www.manualslib.com/brand/edilkamin/stove.html — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_bild",
@@ -360,48 +361,48 @@
       "cle": "edilkamin_blade_h",
       "marque": "edilkamin",
       "libelle": "Blade H",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_blade",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ BLADE H.pdf",
         "NOTICES/KIRA H - VIDA H - BLADE H types installations (2).ppsx"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_blade_h_15",
       "marque": "edilkamin",
       "libelle": "Blade H 15",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_blade",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/BLADE H 15_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_blade_h_18",
       "marque": "edilkamin",
       "libelle": "Blade H 18",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_blade",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/BLADE H 18 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/BLADE H 18_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_blade_h_22",
       "marque": "edilkamin",
       "libelle": "Blade H 22",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_blade",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/BLADE H 22 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/BLADE H 22_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_blade_up",
@@ -430,23 +431,23 @@
       "cle": "edilkamin_blade2_h_18_up",
       "marque": "edilkamin",
       "libelle": "Blade2 H 18 Up",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_blade",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/BLADE2 H 18 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_blade2_h_22_up",
       "marque": "edilkamin",
       "libelle": "Blade2 H 22 Up",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_blade",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/BLADE2 H 22 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_blokk",
@@ -641,48 +642,48 @@
       "cle": "edilkamin_cherie_up_h",
       "marque": "edilkamin",
       "libelle": "Cherie Up H",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_cherie",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ CHERIE UP H.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/CHERIE UP H_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_cherie_h",
       "marque": "edilkamin",
       "libelle": "Cherie H",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_cherie",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  CHERIE H 2.pdf",
         "VUES ECLATEES/VUE ECLATEE _  CHERIE H.pdf",
         "FORMATIONS EDILKAMIN/FORMATION 2025/THE MIND/13 A19 CHERIE H EVO.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_cherie_h_10_evo",
       "marque": "edilkamin",
       "libelle": "Cherie H 10 Evo",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_cherie",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/CHERIE H 10 EVO -ECODESIGN.PDF"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_cherie_h_14_evo",
       "marque": "edilkamin",
       "libelle": "Cherie H 14 Evo",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_cherie",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/CHERIE H 14 EVO_ECODESIGN.PDF"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_cherie_9_evo",
@@ -994,11 +995,11 @@
       "cle": "edilkamin_esprit",
       "marque": "edilkamin",
       "libelle": "Esprit",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ ESPRIT.pdf"
       ],
-      "metier_source": "recherche web 2026-12-05 (haute) : Top Line Esprit : termostufa a pellet (poêle à granulés hydro). — https://www.manualslib.fr/manual/338470/Edilkamin-Top-Line-Basic.html?page=37"
+      "metier_source": "recherche web 2026-12-05 (haute) : Top Line Esprit : termostufa a pellet (poêle à granulés hydro). — https://www.manualslib.fr/manual/338470/Edilkamin-Top-Line-Basic.html?page=37 — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_evia",
@@ -1331,78 +1332,78 @@
       "cle": "edilkamin_h2oceano",
       "marque": "edilkamin",
       "libelle": "H2Oceano",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_bois",
       "est_famille": true,
       "sources": [
         "PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/H2OCEANO.jpg",
         "PHOTOS HD/TERMOCAMINI a LEGNA - WOOD THERMO FIREPLACES/H2OCEANO.jpg"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_h2oceano_15",
       "marque": "edilkamin",
       "libelle": "H2Oceano 15",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_bois",
       "famille": "edilkamin_h2oceano",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 15_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_h2oceano_23",
       "marque": "edilkamin",
       "libelle": "H2Oceano 23",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_bois",
       "famille": "edilkamin_h2oceano",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 23_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_h2oceano_28",
       "marque": "edilkamin",
       "libelle": "H2Oceano 28",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_bois",
       "famille": "edilkamin_h2oceano",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 28_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_idrofast",
       "marque": "edilkamin",
       "libelle": "Idrofast",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ IDROFAST.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_idropellbox",
       "marque": "edilkamin",
       "libelle": "Idropellbox",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "est_famille": true,
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/IDROPELLBOX_ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_idropellbox_30",
       "marque": "edilkamin",
       "libelle": "Idropellbox 30",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_idropellbox",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/IDROPELLBOX 30_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_inpellet",
@@ -1499,13 +1500,13 @@
       "cle": "edilkamin_kira_h",
       "marque": "edilkamin",
       "libelle": "Kira H",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_kira",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _KIRA H.pdf",
         "NOTICES/KIRA H - VIDA H - BLADE H types installations (2).ppsx"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_kira_evo",
@@ -1523,25 +1524,25 @@
       "cle": "edilkamin_kira_h_18",
       "marque": "edilkamin",
       "libelle": "Kira H 18",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_kira",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/KIRA H 18 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/KIRA H 18_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_kira_h_22",
       "marque": "edilkamin",
       "libelle": "Kira H 22",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_kira",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/KIRA H 22 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/KIRA H 22_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_kira2_evo",
@@ -1558,23 +1559,23 @@
       "cle": "edilkamin_kira2_h_18_up",
       "marque": "edilkamin",
       "libelle": "Kira2 H 18 Up",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_kira",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/KIRA2 H 18 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_kira2_h_22_up",
       "marque": "edilkamin",
       "libelle": "Kira2 H 22 Up",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_kira",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/KIRA2 H 22 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_klass",
@@ -1884,23 +1885,23 @@
       "cle": "edilkamin_meg",
       "marque": "edilkamin",
       "libelle": "Meg",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "est_famille": true,
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ MEG.pdf"
       ],
-      "metier_source": "recherche web 2026-12-05 (haute) : Meg : thermopoêle à pellets au catalogue Edilkamin. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
+      "metier_source": "recherche web 2026-12-05 (haute) : Meg : thermopoêle à pellets au catalogue Edilkamin. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_meg_piu",
       "marque": "edilkamin",
       "libelle": "Meg Più",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_meg",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/MEG PIU__ ECODESIGN.pdf"
       ],
-      "metier_source": "recherche web 2026-12-05 (haute) : Meg Più : thermopoêle à pellets au catalogue Edilkamin. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
+      "metier_source": "recherche web 2026-12-05 (haute) : Meg Più : thermopoêle à pellets au catalogue Edilkamin. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_milla",
@@ -1918,36 +1919,36 @@
       "cle": "edilkamin_milla_h_12",
       "marque": "edilkamin",
       "libelle": "Milla H 12",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_milla",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/MILLA H 12 _ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_milla_h_15",
       "marque": "edilkamin",
       "libelle": "Milla H 15",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_milla",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ MILLA H15.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/MILLA H 15_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_mito_idro",
       "marque": "edilkamin",
       "libelle": "Mito Idro",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  MITO IDRO.pdf",
         "VUES ECLATEES/VUE ECLATEE _ MITO IDRO.pdf",
         "VUES ECLATEES/VUE ECLATEE _ mito hydro.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_mya",
@@ -2025,12 +2026,12 @@
       "cle": "edilkamin_myrna_h_15",
       "marque": "edilkamin",
       "libelle": "Myrna H 15",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_myrna",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/MYRNA H 15_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_nancy",
@@ -2147,12 +2148,12 @@
       "cle": "edilkamin_ottawa",
       "marque": "edilkamin",
       "libelle": "Ottawa",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _OTTAWA.pdf",
         "NOTICES/NOTICE OTTAWA.pdf"
       ],
-      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Extra Series : termostufa à pellets 24 kW avec chaudière de 80 L ; revendeurs parlent de chaudière. — https://www.manualslib.com/manual/1873636/Edilkamin-Extra-Series.html"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Extra Series : termostufa à pellets 24 kW avec chaudière de 80 L ; revendeurs parlent de chaudière. — https://www.manualslib.com/manual/1873636/Edilkamin-Extra-Series.html — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_pellbox_scf",
@@ -2349,11 +2350,11 @@
       "cle": "edilkamin_prestige",
       "marque": "edilkamin",
       "libelle": "Prestige",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ PRESTIGE.pdf"
       ],
-      "metier_source": "recherche web 2026-12-05 (haute) : Top Line Prestige : termostufa a pellet (poêle à granulés hydro). — https://www.manualslib.fr/manual/338470/Edilkamin-Top-Line-Basic.html?page=37"
+      "metier_source": "recherche web 2026-12-05 (haute) : Top Line Prestige : termostufa a pellet (poêle à granulés hydro). — https://www.manualslib.fr/manual/338470/Edilkamin-Top-Line-Basic.html?page=37 — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_prima2",
@@ -2654,11 +2655,11 @@
       "cle": "edilkamin_strass",
       "marque": "edilkamin",
       "libelle": "Strass",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  STRASS.pdf"
       ],
-      "metier_source": "recherche web 2026-12-05 (moyenne) : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau ; Strass en pierre ollaire. — https://www.manualslib.com/brand/edilkamin/stove.html"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau ; Strass en pierre ollaire. — https://www.manualslib.com/brand/edilkamin/stove.html — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_tally",
@@ -2799,23 +2800,23 @@
       "cle": "edilkamin_tera_h_25_evo",
       "marque": "edilkamin",
       "libelle": "Tera H 25 Evo",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_tera",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/TERA H 25 EVO_ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_tera_h_30_evo",
       "marque": "edilkamin",
       "libelle": "Tera H 30 Evo",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_tera",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/TERA H 30 EVO_ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_termika_12",
@@ -2853,11 +2854,11 @@
       "cle": "edilkamin_toronto",
       "marque": "edilkamin",
       "libelle": "Toronto",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ TORONTO.pdf"
       ],
-      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Extra Series (24 kW) : termostufa à pellets avec chaudière de 80 L. — https://www.manualslib.com/manual/1873636/Edilkamin-Extra-Series.html"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Extra Series (24 kW) : termostufa à pellets avec chaudière de 80 L. — https://www.manualslib.com/manual/1873636/Edilkamin-Extra-Series.html — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_vip",
@@ -2970,25 +2971,25 @@
       "cle": "edilkamin_vyda_h_18",
       "marque": "edilkamin",
       "libelle": "Vyda H 18",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_vyda",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/VYDA H 18 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/VYDA H 18_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_vyda_h_22",
       "marque": "edilkamin",
       "libelle": "Vyda H 22",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_vyda",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/VYDA H 22 EKleaner_ ECODESIGN.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/VYDA H 22_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_vyda2_at",
@@ -3027,67 +3028,67 @@
       "cle": "edilkamin_vyda2_h_up",
       "marque": "edilkamin",
       "libelle": "Vyda2 H Up",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_vyda",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ VYDA2 H UP.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_vyda2_h_18_up",
       "marque": "edilkamin",
       "libelle": "Vyda2 H 18 Up",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_vyda",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/VYDA2 H 18 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_vyda2_h_22_up",
       "marque": "edilkamin",
       "libelle": "Vyda2 H 22 Up",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_granules",
       "famille": "edilkamin_vyda",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/VYDA2 H 22 UP _ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_widro",
       "marque": "edilkamin",
       "libelle": "Widro",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_bois",
       "est_famille": true,
       "sources": [
         "CIRCULAIRES/Edilkamin Circulaire 13-21 - Nouveau Kit Contrepoids pour Windo 70-90-100-120, Blokk 70-90 et Widro.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_widro_85",
       "marque": "edilkamin",
       "libelle": "Widro 85",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_bois",
       "famille": "edilkamin_widro",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/WIDRO 85_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_widro_85_cs",
       "marque": "edilkamin",
       "libelle": "Widro 85 CS",
-      "metier": "thermo_poele",
+      "metier": "thermo_poele_bois",
       "famille": "edilkamin_widro",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/WIDRO 85 CS_ ECODESIGN.pdf"
       ],
-      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent)"
+      "metier_source": "Eric 2026-12-05 : produit hydro = thermo-poêle (entretien plus long, produit différent) — séparé granulés / bois (Eric 2026-12-05 : « Oui, séparer »)"
     },
     {
       "cle": "edilkamin_windo",
