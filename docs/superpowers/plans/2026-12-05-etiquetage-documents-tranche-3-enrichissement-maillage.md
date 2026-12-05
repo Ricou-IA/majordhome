@@ -132,9 +132,9 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
   - `public.rag_enrichissement_prendre(p_limite int) → TABLE(id uuid, jeton uuid, generation int, empreinte text, marque text)` : passe le document `en_cours`, bail de 3 minutes, essais + 1, rend `generation_active` (que l'écrivain revérifie à chaque lot) ;
   - `public.rag_enrichissement_passages(p_document_id uuid, p_jeton uuid) → TABLE(id uuid, ordre int, contenu text)` : passages de la génération active, sans ceux qui ont déjà au moins une question (reprise d'un document coupé) ;
   - `public.rag_enrichissement_ecrire_lot(p_document_id uuid, p_jeton uuid, p_generation int, p_lignes jsonb) → int`. Elle REMPLACE concepts, références et questions des passages cités. Elle refuse :
-    - un jeton faux ou un bail expiré : `jeton_invalide` ;
-    - une génération qui n'est plus active : `generation_perimee` ;
-    - un passage d'un autre document ou d'une autre génération : `passage_inconnu` ;
+    - un jeton faux, ou un document pas `en_cours` : `jeton_invalide` ; un bail expiré : `bail_expire` ;
+    - une génération qui n'est plus active : `generation_changee` ;
+    - un passage d'un autre document ou d'une autre génération : `passage_etranger` ;
     - un concept hors de `ref_concepts` : `concept_inconnu`.
 
     Bornes : 5 passages, 4 questions et 30 références par passage ;
@@ -150,7 +150,7 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
 - [ ] **Step 1 : écrire les assertions** (fixture de la tranche 2 étendue : carte `tm_micro`, alarmes `tm_micro_a5`, `tm_micro_a1`, concepts `tm_allumage` et `tm_alarmes` du métier `poele_granules`, héritage `thermo_poele_granules` → `poele_granules`, document commun identifié avec 3 passages de génération 1) :
   1. `prenable` vrai pour le document ; faux s'il n'est pas identifié ; faux en couche entreprise ;
   2. `prendre` puis `ecrire_lot` avec le bon jeton → lignes écrites ; écrire deux fois remplace sans dupliquer ;
-  3. mauvais jeton → `jeton_invalide` ; génération 1 alors que l'active est 2 → `generation_perimee` ; passage d'un autre document → `passage_inconnu` ; concept inconnu → `concept_inconnu` ;
+  3. mauvais jeton → `jeton_invalide` ; bail expiré → `bail_expire` ; génération 1 alors que l'active est 2 → `generation_changee` ; passage d'un autre document → `passage_etranger` ; concept inconnu → `concept_inconnu` (mêmes noms d'exception que `rag_passage_cibles_ecrire` des préalables) ;
   4. passer `generation_active` à 2 (déclencheur des préalables) remet `enrichissement` à `a_faire`, et un `ecrire_lot` avec l'ancien jeton est refusé ;
   5. `terminer('echec')` → non prenable avant 24 h ; `relancer` → prenable ;
   6. `rag_accroches_appareils` au jeton d'un membre (client avec un appareil « Lodi » et un appareil d'un modèle hérité `thermo_poele_granules`) : rend `tm_micro_a5` et les concepts du poêle à granulés pour les deux. Membre d'une autre organisation → `42501` ;
