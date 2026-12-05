@@ -35,7 +35,7 @@ import { ReponseDocumentation } from './ReponseDocumentation';
 export function QuestionDocuments({ clientId = null, equipmentModel = null, onRetirerModele = null, className }) {
   const { settings } = useOrgSettings();
   const { can } = useCanAccess();
-  const moduleOuvert = moduleActif(settings, 'ia_service') && moduleActif(settings, 'questions_documents');
+  const moduleOuvert = moduleActif(settings, 'ia_service');
   const droit = can('documents', 'view');
 
   const idChamp = useId();

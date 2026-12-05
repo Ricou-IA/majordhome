@@ -54,7 +54,7 @@ test('ni la question ni la réponse dans les journaux ; pas de contrôle du nom 
 
 test('module, droits et recherche partagée', () => {
   const s = src();
-  assert.match(s, /"questions_documents"/); assert.match(s, /"ia_service"/);
+  assert.doesNotMatch(s, /"questions_documents"/); assert.match(s, /"ia_service"/);
   assert.match(s, /p_resource: "documents", p_action: "view"/); assert.match(s, /p_resource: "clients", p_action: "view"/);
   assert.match(s, /rechercherPassages\(/); assert.doesNotMatch(s, /rpc\("rag_rechercher"/);
 });

@@ -17,26 +17,24 @@ const NOTICE_IMPOSSIBLE = new Set(['sans_modele', 'sans_document', 'document_ill
 export const NOMENCLATURE_MAX = 20;
 
 /**
- * Quel bouton afficher sur l'appareil : la nouvelle fenêtre si `ia_service` est ouvert, sinon l'ancienne recherche
- * web si `assistant` l'est, sinon rien. Jamais sans le droit `assistant_pieces:use`.
+ * Quel bouton afficher sur l'appareil : la fenêtre « Trouver la pièce ou la panne » si le module IA (`ia_service`)
+ * est ouvert, sinon rien. Jamais sans le droit `assistant_pieces:use`.
  * @param {object|null|undefined} settings réglages de l'organisation
  * @param {boolean} droit `can('assistant_pieces', 'use')`
  * @returns {'notice'|'web'|null}
  */
 export function boutonRecherche(settings, droit) {
   if (droit !== true || !settings) return null;
-  if (moduleActif(settings, 'ia_service')) return 'notice';
-  if (moduleActif(settings, 'assistant')) return 'web';
-  return null;
+  return moduleActif(settings, 'ia_service') ? 'notice' : null;
 }
 
 /**
- * La recherche web (étage 3) est portée par l'edge `assistant-pieces`, qui exige le module `assistant`.
+ * La recherche web (étage 3) est portée par l'edge `assistant-pieces`, qui exige le module IA (`ia_service`).
  * @param {object|null|undefined} settings
  * @returns {boolean}
  */
 export function rechercheWebOuverte(settings) {
-  return !!settings && moduleActif(settings, 'assistant');
+  return !!settings && moduleActif(settings, 'ia_service');
 }
 
 /**

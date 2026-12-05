@@ -6,12 +6,12 @@ import { ECHANGES_MAX, QUESTION_MAX } from './question.js';
 import { CODES_ASSISTANT, messageAssistant } from './codes.js';
 
 /**
- * La page s'ouvre à l'administrateur d'une entreprise dont le module `exploration_base` est ouvert.
+ * La page s'ouvre à l'administrateur d'une entreprise dont le module IA (`ia_service`) est ouvert.
  * @param {{ isOrgAdmin?: boolean, settings?: Record<string, unknown>|null }} qui
  * @returns {boolean}
  */
 export function peutOuvrirAssistant({ isOrgAdmin, settings } = {}) {
-  return isOrgAdmin === true && moduleActif(settings || {}, 'exploration_base') === true;
+  return isOrgAdmin === true && moduleActif(settings || {}, 'ia_service') === true;
 }
 
 /** @param {Record<string, unknown>|null|undefined} settings @returns {boolean} les fonctions IA ne sont pas en service */

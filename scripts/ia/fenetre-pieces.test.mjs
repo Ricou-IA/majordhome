@@ -7,20 +7,19 @@ import {
   estSurLaCarte, gestePiece, libelleAttente, relectureAutomatique, documentCite, webPayable, etapeFermeture, etatNomenclature, MESSAGE_NOMENCLATURE_INDISPONIBLE, libelleCitation, lireReponse, NOMENCLATURE_MAX,
 } from '../../src/lib/ia/fenetrePieces.js';
 
-const iaOn = { modules: { ia_service: true, assistant: true } };
+const iaOn = { modules: { ia_service: true } };
 
-test('boutonRecherche : ia_service prime, sinon assistant, sinon rien ; jamais sans le droit', () => {
+test('boutonRecherche : la fenêtre avec le module IA, sinon rien ; jamais sans le droit', () => {
   assert.equal(boutonRecherche(iaOn, true), 'notice');
-  assert.equal(boutonRecherche({ modules: { ia_service: true } }, true), 'notice');
-  assert.equal(boutonRecherche({ modules: { assistant: true } }, true), 'web');
+  assert.equal(boutonRecherche({ modules: { assistant: true } }, true), null);
   assert.equal(boutonRecherche({ modules: {} }, true), null);
   assert.equal(boutonRecherche(iaOn, false), null);
   assert.equal(boutonRecherche(null, true), null);
 });
 
-test('rechercheWebOuverte : module assistant', () => {
+test('rechercheWebOuverte : module IA', () => {
   assert.equal(rechercheWebOuverte(iaOn), true);
-  assert.equal(rechercheWebOuverte({ modules: { ia_service: true } }), false);
+  assert.equal(rechercheWebOuverte({ modules: { assistant: true } }), false);
   assert.equal(rechercheWebOuverte(null), false);
 });
 
@@ -42,7 +41,7 @@ test('etagesVisibles : le web seulement après la notice, ou quand elle est impo
   assert.deepEqual(etagesVisibles({ etatNotice: 'preparation_en_cours', aRepondu: false }), { notice: true, web: false });
   assert.deepEqual(etagesVisibles({ etatNotice: 'credits_epuises', aRepondu: false }), { notice: true, web: false });
   assert.deepEqual(etagesVisibles({ etatNotice: 'chargement', aRepondu: false }), { notice: true, web: false });
-  // module `assistant` fermé : la recherche web serait refusée par son edge
+  // recherche web fermée : elle serait refusée par son edge
   assert.deepEqual(etagesVisibles({ etatNotice: 'sans_modele', aRepondu: false, webOuvert: false }), { notice: false, web: false });
 });
 

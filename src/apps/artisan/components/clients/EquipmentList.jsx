@@ -40,7 +40,6 @@ import {
 import { EquipmentDocumentsSection } from './EquipmentDocumentsSection';
 import { EquipmentPartsSection } from '../equipements/EquipmentPartsSection';
 import PiecesSelectionActions from '../equipements/PiecesSelectionActions';
-import TrouverPieceButton from '../assistant/TrouverPieceButton';
 import TrouverPieceOuPanne from '../assistant/TrouverPieceOuPanne';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useCanAccess } from '@hooks/usePermissions';
@@ -415,13 +414,13 @@ const EquipmentCard = ({
           className="mt-3"
         />
 
-        {/* Recherche d'une pièce : « Trouver la pièce ou la panne » (module `ia_service`), sinon l'assistant web (`assistant`) */}
+        {/* Recherche d'une pièce : « Trouver la pièce ou la panne » (module IA `ia_service`) */}
         {boutonRecherche(settings, can('assistant_pieces', 'use')) === 'notice' ? (
           <TrouverPieceOuPanne
             equipment={equipment} className="mt-3" peutChoisirModele={canUploadDocument}
             onRangerSurDemande={onPartsToSav ? (choix) => onPartsToSav(equipment, choix) : null}
           />
-        ) : <TrouverPieceButton equipment={equipment} className="mt-3" />}
+        ) : null}
 
         {/* Bouton détails */}
         <button

@@ -44,7 +44,7 @@ import { peutOuvrirAssistant } from '@/lib/assistant/ecran';
 // CONFIGURATION NAVIGATION
 // =============================================================================
 
-// Assistant (bêta « explorer la base ») : administrateur ET module `exploration_base` ouvert, hors registre de droits.
+// Assistant (bêta « explorer la base ») : administrateur ET module IA (`ia_service`) ouvert, hors registre de droits.
 const assistantVisible = (_organization, { settings, isOrgAdmin }) => peutOuvrirAssistant({ isOrgAdmin, settings });
 
 // `groupe` = clé de GROUPES_MENU (src/lib/menuGroupes.js). Au-delà de 8 entrées visibles le
@@ -76,7 +76,7 @@ const navigation = [
   { name: 'Climatisation', href: '/clim',      icon: Snowflake,     resource: 'devis', module: 'climatisation', groupe: 'etudes' },
   // Tâches récurrentes : libellé = vocabulaire de l'org (« Maintenance », « Traçabilité »…).
   { name: 'Maintenance', href: '/maintenance', icon: ClipboardCheck, resource: 'maintenance', module: 'maintenance', groupe: 'terrain' },
-  { name: 'Assistant', href: '/assistant', icon: Sparkles, visible: assistantVisible, module: 'exploration_base', groupe: 'outils' },
+  { name: 'Assistant', href: '/assistant', icon: Sparkles, visible: assistantVisible, module: 'ia_service', groupe: 'outils' },
   // Module PROVISOIRE : visible des membres Mayer tant que CHANTIER_GAILLAC_ACTIF (hors registre de droits)
   { name: 'Chantier Gaillac', href: '/chantier-gaillac', icon: ClipboardList, visible: chantierGaillacVisible, groupe: 'terrain' },
 ];

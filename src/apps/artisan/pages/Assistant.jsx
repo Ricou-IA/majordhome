@@ -5,7 +5,7 @@
  * lecture seule avec ses droits. La page assemble : questions et réponses par `useAssistantBase`, règles dans
  * `src/lib/assistant/` (ecran, liens, resultat, codes). Aucune règle ici.
  *
- * Garde d'écran : administrateur ET module `exploration_base` ouvert, sinon retour à l'accueil. La garde qui compte
+ * Garde d'écran : administrateur ET module IA (`ia_service`) ouvert, sinon retour à l'accueil. La garde qui compte
  * est en base (`assistant_base_lire`) et dans l'edge.
  * ============================================================================
  */

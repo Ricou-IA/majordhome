@@ -3,7 +3,7 @@
 // ============================================================================
 // Spec : docs/superpowers/specs/2026-12-04-recyclage-arpet-ged-design.md § 6.
 // Plan : docs/superpowers/plans/2026-12-04-interroger-documentation-tranche-1.md (tâche 6).
-// verify_jwt = true + requireOrgMembership + modules `ia_service` ET `questions_documents` + user_can(documents, view).
+// verify_jwt = true + requireOrgMembership + module IA `ia_service` + user_can(documents, view).
 //
 // Corps : { org_id, action, … }. Réponse HTTP 200 { data, error } où `error` est un code de CODES_QUESTION
 // (src/lib/documents/reponseQuestion.js) ; 500 seulement pour l'inattendu.
@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
       .select("settings").eq("id", orgId).maybeSingle();
     if (errOrg) throw errOrg;
     const settings = ((org?.settings as Record<string, unknown> | null) ?? {});
-    if (moduleActif(settings, "ia_service") !== true || moduleActif(settings, "questions_documents") !== true) {
+    if (moduleActif(settings, "ia_service") !== true) {
       return refus("module_ferme");
     }
 

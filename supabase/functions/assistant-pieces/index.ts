@@ -72,11 +72,11 @@ Deno.serve(async (req) => {
   const refus = (code: string) => jsonResponse({ data: null, error: code }, 200, req);
 
   try {
-    // Module de l'offre, ouvert par organisation (Baikal) : fermé par défaut.
+    // Module IA de l'offre (`ia_service`), ouvert par organisation (Baikal) : fermé par défaut.
     const { data: org, error: errOrg } = await admin.schema("core").from("organizations")
       .select("settings").eq("id", orgId).maybeSingle();
     if (errOrg) throw errOrg;
-    if (!moduleActif((org?.settings as Record<string, unknown> | null) ?? {}, "assistant")) return refus("module_ferme");
+    if (!moduleActif((org?.settings as Record<string, unknown> | null) ?? {}, "ia_service")) return refus("module_ferme");
 
     // Droit au jeton de l'utilisateur (grille des droits de l'org) ; garde positive.
     const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

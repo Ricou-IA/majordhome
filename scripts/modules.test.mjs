@@ -98,7 +98,7 @@ test('modulesVisibles : la tuile Fournisseurs & catalogue suit le droit articles
 
 test('modulesEffectifs : état de chaque module du catalogue, défauts appliqués', () => {
   assert.deepEqual(modulesEffectifs({ modules: { maintenance: true, crm: false } }), {
-    crm: false, entretiens: true, communication: false, telephonie: false, solaire: true, thermique: true, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, assistant: false, ia: false, ia_service: false, exploration_base: false, questions_documents: false,
+    crm: false, entretiens: true, communication: false, telephonie: false, solaire: true, thermique: true, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, ia: false, ia_service: false,
   });
 });
 
@@ -200,13 +200,14 @@ test('Fonctions IA : tuile « Utilisation de l’IA » dans le groupe ia_service
   assert.ok(!modulesVisibles({ modules: { ia_service: true } }, { isOrgAdmin: false }).flatMap((m) => m.tiles).some((t) => t.key === 'ia'), 'réservée à l’admin');
 });
 
-test('exploration_base : fermé par défaut, sa route est celle de l’assistant', () => {
-  assert.equal(moduleActif({}, 'exploration_base'), false);
-  assert.equal(moduleActif({ modules: { exploration_base: true } }, 'exploration_base'), true);
-  assert.equal(moduleDeRoute('assistant'), 'exploration_base');
-});
-
-test('questions_documents : fermé par défaut, ouvert sur drapeau', () => {
-  assert.equal(moduleActif({}, 'questions_documents'), false);
-  assert.equal(moduleActif({ modules: { questions_documents: true } }, 'questions_documents'), true);
+// Toute l'IA en un module (Eric 2026-12-05) : `ia_service` ouvre la notice, la documentation, l'Assistant et la
+// recherche web ; les anciennes clés ne sont plus au catalogue et n'ouvrent plus rien.
+test('IA en un seul module : les anciennes clés n’existent plus, l’Assistant suit ia_service', () => {
+  for (const k of ['assistant', 'exploration_base', 'questions_documents']) {
+    assert.ok(!CATALOGUE.some((m) => m.key === k), `${k} encore au catalogue`);
+    assert.equal(moduleActif({ modules: { [k]: true } }, k), false);
+    assert.equal(validerModules({ [k]: true }).erreur, 'unknown_module');
+  }
+  assert.equal(moduleDeRoute('assistant'), 'ia_service');
+  assert.equal(CATALOGUE.find((m) => m.key === 'ia_service').label, 'Intelligence artificielle');
 });

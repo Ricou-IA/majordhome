@@ -253,7 +253,7 @@ export const artisanRoutes = [
     ),
   },
   {
-    // Assistant, bêta « explorer la base » : module exploration_base, administrateur seul (garde dans la page)
+    // Assistant, bêta « explorer la base » : module IA (ia_service), administrateur seul (garde dans la page)
     path: 'assistant',
     element: (
       <SuspenseWrapper>

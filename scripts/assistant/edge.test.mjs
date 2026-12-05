@@ -34,7 +34,7 @@ test('gardes communes : administrateur, adhésion active relue, modules relus, a
   const iAction = pos(service, 'switch (action)');
   assert.ok(iMembre < iActive && iActive < iModules && iModules < iAction, 'ordre : rôle → adhésion active → modules → action');
   assert.match(service, /"ia_service"/);
-  assert.match(service, /"exploration_base"/);
+  assert.doesNotMatch(service, /"exploration_base"/);
 });
 
 test('demander : question validée, clé présente, crédits réservés AVANT l’appel au modèle', () => {

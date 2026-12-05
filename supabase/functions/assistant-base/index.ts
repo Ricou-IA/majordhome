@@ -2,8 +2,8 @@
 // assistant-base — assistant IA, bêta « explorer la base »
 // ============================================================================
 // Cadrage : docs/superpowers/specs/2026-12-04-assistant-ia-design.md §§ 5.3 à 5.8.
-// verify_jwt = true + requireOrgMembership (org_admin) + adhésion ACTIVE relue + modules `ia_service` ET
-// `exploration_base` (ouverts par Baikal seulement).
+// verify_jwt = true + requireOrgMembership (org_admin) + adhésion ACTIVE relue + module IA `ia_service`
+// (ouvert par Baikal seulement ; toute l'IA en un module depuis le 2026-12-05).
 //
 // Corps : { org_id, action, … }. Actions fermées :
 //   demander     { question, precedents?: string[] }  → une question, traduite en requête par le modèle puis exécutée
@@ -351,7 +351,7 @@ Deno.serve(async (req) => {
     const { data: org, error: errOrg } = await admin.schema("core").from("organizations").select("settings").eq("id", orgId).maybeSingle();
     if (errOrg) throw errOrg;
     const settings = ((org?.settings as Record<string, unknown> | null) ?? {});
-    if (moduleActif(settings, "ia_service") !== true || moduleActif(settings, "exploration_base") !== true) return refus("module_ferme");
+    if (moduleActif(settings, "ia_service") !== true) return refus("module_ferme");
 
     // La lecture de la base se fait au jeton de l'utilisateur : la base dérive ses droits d'auth.uid().
     const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

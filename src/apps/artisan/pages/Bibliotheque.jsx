@@ -40,7 +40,7 @@ const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 export default function Bibliotheque() {
   const { organization, loading: authLoading, isOrgAdmin } = useAuth();
   const { settings } = useOrgSettings();
-  const questionsOuvertes = moduleActif(settings, 'ia_service') && moduleActif(settings, 'questions_documents');
+  const questionsOuvertes = moduleActif(settings, 'ia_service');
   // Modèle sur lequel la question est bornée (« Demander sur ce modèle ») ; nul = question libre.
   const [modeleQuestion, setModeleQuestion] = useState(null);
   const [questionsPosees, setQuestionsPosees] = useState(false);

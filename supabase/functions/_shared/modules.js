@@ -159,16 +159,12 @@ export const CATALOGUE = [
   { key: 'maintenance', label: 'Tâches récurrentes', description: "Tâches récurrentes par unité, borne d'atelier, traçabilité, e-mail du soir.", parDefaut: false, accueil: '/maintenance' },
   // Lien MonsieurDPE (fiche client) : rien à régler, donc pas de groupe de Paramètres (`sansReglage`).
   { key: 'dpe', label: 'MonsieurDPE', description: 'DPE du client retrouvé depuis sa fiche et analyse complète du logement.', parDefaut: false, accueil: null, sansReglage: true },
-  // Assistant pièces (fiche appareil) : rien à régler côté Paramètres, donc pas de groupe (`sansReglage`).
-  { key: 'assistant', label: 'Assistant pièces', description: "Recherche d'une pièce détachée sur le web depuis la fiche d'un appareil.", parDefaut: false, accueil: null, sansReglage: true },
-  // Socle IA : `ia` = palier de l'abonnement (plus de crédits, rien à régler : `sansReglage`) ; `ia_service` =
-  // interrupteur de mise en service des fonctions IA, il porte la tuile « Utilisation de l'IA ».
+  // Socle IA : `ia` = palier de l'abonnement (plus de crédits, rien à régler : `sansReglage`) ; `ia_service` = TOUTE
+  // l'IA en un module (Eric 2026-12-05) : notice, documentation, Assistant (exploration de la base), recherche web,
+  // et la tuile « Utilisation de l'IA ». Les anciennes clés `assistant`, `exploration_base`, `questions_documents`
+  // ne sont plus au catalogue : elles n'ouvrent plus rien, même si elles restent dans les réglages d'une entreprise.
   { key: 'ia', label: 'Version IA', description: "Palier de l'abonnement : beaucoup plus de crédits IA chaque mois.", parDefaut: false, accueil: null, sansReglage: true },
-  { key: 'ia_service', label: 'Fonctions IA, mise en service', description: 'Rend visibles les nouvelles fonctions IA pendant leur mise en service.', parDefaut: false, accueil: null },
-  // Assistant, bêta « explorer la base » : page réservée à l'administrateur, rien à régler (`sansReglage`).
-  // L'edge et la lecture en base exigent en plus `ia_service`.
-  { key: 'exploration_base', label: 'Assistant, exploration de la base (bêta)', description: 'Questions en français sur les données de l’entreprise. Réservé à l’administrateur.', parDefaut: false, accueil: null, sansReglage: true },
-  { key: 'questions_documents', label: 'Questions à la documentation (POC)', description: 'Question en français sur les notices et fiches techniques, depuis la fiche client et la Bibliothèque.', parDefaut: false, accueil: null, sansReglage: true },
+  { key: 'ia_service', label: 'Intelligence artificielle', description: 'Questions aux notices et à la documentation, Assistant sur les données de l’entreprise, recherche de pièces sur le web.', parDefaut: false, accueil: null },
 ];
 
 const PAR_CLE = new Map(CATALOGUE.map((m) => [m.key, m]));
@@ -256,8 +252,7 @@ const ROUTES_PAR_MODULE = {
   geogrid: ['geogrid'],
   meta_ads: ['meta-ads'],
   maintenance: ['maintenance', 'settings/maintenance'],
-  ia_service: ['settings/ia'],
-  exploration_base: ['assistant'],
+  ia_service: ['settings/ia', 'assistant'],
 };
 const MODULE_PAR_ROUTE = new Map(
   Object.entries(ROUTES_PAR_MODULE).flatMap(([module, chemins]) => chemins.map((c) => [c, module])),

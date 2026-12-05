@@ -8,13 +8,14 @@ import {
   COMMENTAIRE_MAX, creerVerrou, texteErreurBase,
 } from '../../src/lib/assistant/ecran.js';
 
-const OUVERT = { modules: { exploration_base: true, ia_service: true } };
+const OUVERT = { modules: { ia_service: true } };
 
 test('peutOuvrirAssistant : administrateur ET module ouvert', () => {
   assert.equal(peutOuvrirAssistant({ isOrgAdmin: true, settings: OUVERT }), true);
   assert.equal(peutOuvrirAssistant({ isOrgAdmin: false, settings: OUVERT }), false);
   assert.equal(peutOuvrirAssistant({ isOrgAdmin: true, settings: {} }), false);
-  assert.equal(peutOuvrirAssistant({ isOrgAdmin: true, settings: { modules: { exploration_base: 'true' } } }), false);
+  assert.equal(peutOuvrirAssistant({ isOrgAdmin: true, settings: { modules: { ia_service: 'true' } } }), false);
+  assert.equal(peutOuvrirAssistant({ isOrgAdmin: true, settings: { modules: { exploration_base: true } } }), false);
   assert.equal(peutOuvrirAssistant({ isOrgAdmin: true, settings: null }), false);
   assert.equal(peutOuvrirAssistant({}), false);
 });

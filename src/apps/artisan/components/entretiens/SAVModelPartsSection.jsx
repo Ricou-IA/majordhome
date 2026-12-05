@@ -30,7 +30,6 @@ import { useSavPieces } from '@hooks/useSavPieces';
 import { useEquipmentModelParts, useEquipmentModelPartsMany } from '@hooks/useEquipmentModels';
 import { EquipmentPartsSection } from '../equipements/EquipmentPartsSection';
 import CreateDevisModal from '../devis/CreateDevisModal';
-import TrouverPieceButton from '../assistant/TrouverPieceButton';
 import TrouverPieceOuPanne from '../assistant/TrouverPieceOuPanne';
 import PiecesIdentifieesListe from './PiecesIdentifieesListe';
 
@@ -95,14 +94,14 @@ export function SAVModelPartsSection({ item, equipements = [], referentiel, canE
   };
 
   if (!liste.length) return null;
-  // `ia_service` ouvert : « Trouver la pièce ou la panne » ; sinon l'ancien « Trouver une pièce » (module `assistant`).
+  // Module IA (`ia_service`) ouvert : « Trouver la pièce ou la panne ».
   const recherche = boutonRecherche(settings, can('assistant_pieces', 'use'));
   const boutonAssistant = equipement && (recherche === 'notice' ? (
     <TrouverPieceOuPanne
       key={`assistant-${equipement.id}`} equipment={equipement} interventionId={item.id} peutIdentifier={peutIdentifier}
       peutChoisirModele={canEdit} onModelChanged={(id) => setModeles((prev) => ({ ...prev, [equipement.id]: id }))}
     />
-  ) : <TrouverPieceButton key={`assistant-${equipement.id}`} equipment={equipement} interventionId={item.id} />);
+  ) : null);
   const selecteur = liste.length > 1 && (
     <ListeChoix
       value={choisi || ''}
