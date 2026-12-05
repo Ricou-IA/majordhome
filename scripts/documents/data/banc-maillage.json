@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "source": "Banc du maillage de « Demander à la documentation » (plan 2026-12-05-etiquetage-documents-tranche-3-enrichissement-maillage.md, tâche 7). Questions dont la réponse est dans plusieurs documents d'Invicta déjà prêts. Le banc rejoue la recherche puis le maillage, et mesure le rappel documentaire avec et sans maillage, et ce que le maillage ajoute à la consigne.",
+  "valide_par_eric": false,
+  "lecture": {
+    "appareil": "marque et modèle tels que saisis sur les appareils des clients ; résolus à l'exécution en un client de l'organisation (le premier par identifiant), jamais stocké. Les écritures des modèles sont à confirmer au premier passage : un modèle introuvable sort en erreur, nommée.",
+    "documents_attendus": "morceaux de titre des documents qui doivent sortir (sans casse) ; vide = question non notée, seul le coût est mesuré",
+    "valide_par_eric": "faux tant qu'Eric n'a pas relu les attendus"
+  },
+  "questions": [
+    {
+      "id": "lodi-alarme-5-technicien",
+      "question": "alarme 5 sur un LODI",
+      "appareil": { "marque": "INVICTA", "modele": "LODI 10" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Écriture d'un technicien : l'alias « ALARME 5 » de micronova_al5 doit accrocher l'alarme ; attendus probables : notice NUOVA NOLA-LODI 7-10 et Micronova N100 Depannage."
+    },
+    {
+      "id": "lodi-alarme-al5-afficheur",
+      "question": "AL5 sur un LODI",
+      "appareil": { "marque": "INVICTA", "modele": "LODI 10" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Écriture de l'afficheur Micronova : code AL5 = code_cle de micronova_al5."
+    },
+    {
+      "id": "lodi-alarme-a05",
+      "question": "A05 sur un LODI",
+      "appareil": { "marque": "INVICTA", "modele": "LODI 10" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Mesure de ce que la règle ne reconnaît PAS : cleCode(« A05 ») = A5, pas AL5 ; aucune alarme n'est accrochée, le maillage ne doit rien ajouter."
+    },
+    {
+      "id": "lodi-allumage-rate",
+      "question": "le LODI affiche allumage raté, que faire ?",
+      "appareil": { "marque": "INVICTA", "modele": "LODI 10" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Alias « ALLUMAGE RATÉ » de micronova_al5 et concept d'allumage."
+    },
+    {
+      "id": "lodi-manquant-depression",
+      "question": "MANQUANT DEPRESS sur le LODI, quelle pièce contrôler ?",
+      "appareil": { "marque": "INVICTA", "modele": "LODI 10" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Alias « MANQUANT DEPRESS » de micronova_al8 ; la notice LODI page 41 et le guide Micronova."
+    },
+    {
+      "id": "cdc-lp9-codes-erreur",
+      "question": "codes erreur du CDC LP9",
+      "appareil": { "marque": "INVICTA", "modele": "CDC LP9" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Cas de recette du 2026-12-04 (guide des alarmes en 11 passages). Marque et modèle saisis à confirmer : le CDC LP9 est cité sans sa marque dans le plan de mise en service."
+    },
+    {
+      "id": "fume-au-demarrage",
+      "question": "le poêle fume au démarrage, que vérifier ?",
+      "appareil": { "marque": "INVICTA", "modele": "LODI 10" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Symptôme sans code : seuls les concepts peuvent mailler (documents des passages trouvés)."
+    },
+    {
+      "id": "datura-bougie",
+      "question": "bougie d'allumage de la DATURA",
+      "appareil": { "marque": "INVICTA", "modele": "DATURA A6" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Notice DATURA page 52 (nomenclature) et passages d'allumage."
+    },
+    {
+      "id": "datura-securite-thermique",
+      "question": "alarme sécurité thermique sur la DATURA, comment réarmer ?",
+      "appareil": { "marque": "INVICTA", "modele": "DATURA A6" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Alias « SECURITE THERMIQUE » de micronova_al7, si la DATURA porte une carte Micronova dans la référence."
+    },
+    {
+      "id": "idol-manque-granules",
+      "question": "FINIT PELLET sur l'IDOL 7",
+      "appareil": { "marque": "INVICTA", "modele": "IDOL 7" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Alias « FINIT PELLET » de micronova_al6, si l'IDOL porte une carte Micronova dans la référence."
+    },
+    {
+      "id": "lodi-nettoyage-brasier",
+      "question": "nettoyage du creuset du LODI toutes les semaines",
+      "appareil": { "marque": "INVICTA", "modele": "LODI 10" },
+      "documents_attendus": [],
+      "valide_par_eric": false,
+      "note": "Concept d'entretien : notice LODI page 43 (entretiens courants de type A)."
+    }
+  ]
+}
