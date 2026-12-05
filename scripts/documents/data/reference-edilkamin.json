@@ -1,0 +1,5433 @@
+{
+  "_lisezmoi": [
+    "Référence commune Edilkamin, tirée de l'inventaire du Drive Edilkamin (docs/references-documentaires/drive-edilkamin-inventaire.csv) et des noms saisis au parc de Mayer (alias de source « parc Mayer 2026-12-05 »). À RELIRE par Eric avant tout chargement (node scripts/documents/amorcer-reference.mjs --marque edilkamin --envoyer).",
+    "Une famille (est_famille) porte le nom nu (« Vyda », « Blade ») quand plusieurs variantes sont documentées : le nom nu est ambigu, il ne désigne pas la première génération. Chaque variante documentée est un modèle (famille = la famille).",
+    "sources (modèles), metier_source (modèles) et source (alias) servent à la relecture : ils ne partent pas au chargeur. La source d'un lien (liens_electroniques, liens_composants) est enregistrée en base.",
+    "Métier : photo HD classée bois / granulés par le Drive, carte électronique ou radiocommande, ou nom en « pell » ; sinon poele_granules par défaut, listé dans _a_verifier."
+  ],
+  "_a_verifier": [
+    "métier : edilkamin_aris (Aris) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_aris_plus (Aris Plus) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_aris_up (Aris Up) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_aris_up_plus (Aris Up Plus) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_aris_up2 (Aris Up2) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_atlanta (Atlanta) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_basic (Basic) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_basic_plus (Basic Plus) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_bering (Bering) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_bering_plus (Bering Plus) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_bijoux (Bijoux) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_blues (Blues) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_chic (Chic) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_elite (Elite) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_vanity (Vanity) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_classica2 (Classica2) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_cristal (Cristal) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_cristal_76 (Cristal 76) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_cristal_90 (Cristal 90) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_dallas (Dallas) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_danubio (Danubio) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_deluxe_diamond (Deluxe Diamond) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_elle (Elle) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_esprit (Esprit) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_fantasy (Fantasy) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_fata (Fata) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_flat (Flat) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_flat_100 (Flat 100) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_flat_120 (Flat 120) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_flexa (Flexa) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_forte_up2 (Forte Up2) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_funny (Funny) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_gora — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg) : métier chaudiere_bois à décider",
+    "métier : edilkamin_gora_22 — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg) : métier chaudiere_bois à décider",
+    "métier : edilkamin_gora_26 — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg) : métier chaudiere_bois à décider",
+    "métier : edilkamin_gora_29 — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg) : métier chaudiere_bois à décider",
+    "métier : edilkamin_gora_slim — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg) : métier chaudiere_bois à décider",
+    "métier : edilkamin_gora2_slim_up — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA2_SLIM_UP.jpg) : métier chaudiere_bois à décider",
+    "métier : edilkamin_idrofast (Idrofast) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_iris (Iris) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_iris_plus (Iris Plus) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_iris_legna (Iris Legna) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_kelly (Kelly) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_laguna2_p18 — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/LAGUNA2 P18.jpg) : métier chaudiere_bois à décider",
+    "métier : edilkamin_laguna2_p29 — classé chaudière à granulés au Drive (PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/LAGUNA2 P29_ambientata.jpg) : métier chaudiere_bois à décider",
+    "métier : edilkamin_lilia_plus (Lilia Plus) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_logo (Logo) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_maxima (Maxima) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_meg (Meg) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_meg_piu (Meg Più) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_mito_idro (Mito Idro) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_nancy (Nancy) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_nova_3 (Nova 3) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_orlando (Orlando) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_ottawa (Ottawa) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_point (Point) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_polaris (Polaris) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_polaris_plus (Polaris Plus) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_prestige (Prestige) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_prima2 (Prima2) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_roller (Roller) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_rolly_e (Rolly E) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_rose (Rose) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_sally_plus (Sally Plus) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_seven (Seven) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_side (Side) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_side_2 (Side 2) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_side_3 (Side 3) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_sirena (Sirena) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_soleil (Soleil) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_soleil_plus (Soleil Plus) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_space (Space) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_status_up2 (Status Up2) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_story (Story) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_strass (Strass) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_tania (Tania) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_tania_plus (Tania Plus) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_termika_12 (Termika 12) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_titano_up2 (Titano Up2) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_toronto (Toronto) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_vip (VIP) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_vogue (Vogue) — aucun indice, poele_granules par défaut",
+    "métier : edilkamin_laguna et Laguna P12 / P18 / P24 / P35 — « CHAUDIERE LAGUNA P » au manuel technicien (SAV/MANUEL TECHNICIEN/13-…) : chaudière à granulés, métier chaudiere_bois à décider (la marque ne porte que poele_granules et poele_bois).",
+    "lien : cherie_9_evo ↔ the_mind — « CHERIE EVO-THE MIND » lu comme Cherie 9 Evo ET 11 Evo (les deux modèles « Evo » du Drive) ; les variantes AT / ATC ne sont pas liées.",
+    "lien : cherie_11_evo ↔ the_mind — idem Cherie 9 Evo.",
+    "lien : pellkamin_8_evo ↔ the_mind — « INSERT 8-10 PELLKAMIN EVO THE MIND » lu comme Pellkamin 8 Evo et Pellkamin 10 Evo Plus (seuls 8 / 10 « Evo » du Drive).",
+    "lien : pellkamin_10_evo_plus ↔ the_mind — idem Pellkamin 8 Evo.",
+    "lien : bild ↔ the_mind — la notice dit « BILD » sans variante : lien posé sur la FAMILLE Bild (toutes ses variantes ne l'ont pas forcément).",
+    "lien : bild ↔ phoenix — idem, famille Bild.",
+    "lien : blade ↔ phoenix — la notice dit « BLADE » sans variante : lien posé sur la FAMILLE Blade.",
+    "lien : blade ↔ the_mind — idem, famille Blade.",
+    "lien : lille ↔ phoenix — la notice dit « LILLE » : lien sur la FAMILLE Lille.",
+    "lien : nara ↔ phoenix — la notice dit « NARA » : lien sur la FAMILLE Nara.",
+    "lien : celia ↔ the_mind — la notice dit « CELIA » : lien sur la FAMILLE Celia.",
+    "lien : lena ↔ the_mind — la notice dit « LENA » : lien sur la FAMILLE Lena.",
+    "lien : myrna ↔ the_mind — la notice dit « MYRNA » : lien sur la FAMILLE Myrna.",
+    "lien : yana ↔ the_mind — la notice dit « YANA » : lien sur la FAMILLE Yana.",
+    "lien : slide ↔ phoenix — la notice dit « SLIDE » : lien sur la FAMILLE Slide.",
+    "lien : kikka ↔ hottoh — dossier SAV « KIKKA HOTTOH » : lien sur la FAMILLE Kikka (Kikka et Kikka Plus, fichiers KSTD / KPLU).",
+    "lien : laguna ↔ micronova — manuel technicien « CHAUDIERE LAGUNA P Micronova » : lien sur la FAMILLE Laguna (Laguna P ; Laguna2 non dit).",
+    "famille : le nom nu (« Blade », « Vyda », « Evia », « Bild »…) va à la FAMILLE, y compris les documents de la première génération (vue éclatée « BLADE », « EVIA », notice « BILD ») : pas de modèle « première génération » séparé.",
+    "famille : « Bild AT » (parc Mayer) n'a pas de variante qui le dise mot pour mot : il se résout sur la famille Bild (variantes Bild ATC, Bild ATC Up, Bild 9 Plus AT).",
+    "modèle : « VYDA2 », « EVIA2 », « NARA2 » sont des alias des modèles Vyda 2 / Evia 2 / Nara2 alors qu'ils peuvent désigner toute la 2ᵉ génération (Vyda2 Evo, Vyda2 H Up…) : une seule famille par nom, pas de sous-famille.",
+    "modèle : Inpellet (seulement dans « radiocommande Tiny Inpellet Mya »), Nova 3 (« manuale Nova 3 »), Elite et Vanity (notice commune « sk multi CHIC ELITE VANITY ») : modèles tirés d'un seul fichier.",
+    "non retenus : « CHERIE H 2 » (vue éclatée, lu comme 2ᵉ fichier de Cherie H), « VIDA H » (fichier « KIRA H - VIDA H - BLADE H », graphie de Vyda H ?), modèles vus seulement en photo HD (Ionya, Prisma H, Laguna H Evo, Sense, Rise, Libra, Cover, Tratto, Lumea, Dida, Disk, Dotty, Ginny, Layma, Lory, Micron, Piro, Simpli, Ten, Alina, Ardente, Firepocket) : pas de document, pas de modèle.",
+    "alias en mot courant (risque de faux rattachement d'un document par son nom de fichier) : logo, point, space, rose, elle, esprit, seven, story, vip, code, flat, side, slide, screen, body, chic, basic, blues, funny, prestige, roller, vogue, fantasy, lx, mind."
+  ],
+  "marques": [
+    {
+      "cle": "edilkamin",
+      "libelle": "Edilkamin",
+      "metiers": [
+        "poele_granules",
+        "poele_bois"
+      ]
+    }
+  ],
+  "modeles": [
+    {
+      "cle": "edilkamin_acquatondo",
+      "marque": "edilkamin",
+      "libelle": "Acquatondo",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 22_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/ACQUATONDO_lato_vetrato29.jpg"
+    },
+    {
+      "cle": "edilkamin_acquatondo_22",
+      "marque": "edilkamin",
+      "libelle": "Acquatondo 22",
+      "metier": "poele_bois",
+      "famille": "edilkamin_acquatondo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 22_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/ACQUATONDO_lato_vetrato29.jpg"
+    },
+    {
+      "cle": "edilkamin_acquatondo_29",
+      "marque": "edilkamin",
+      "libelle": "Acquatondo 29",
+      "metier": "poele_bois",
+      "famille": "edilkamin_acquatondo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 29_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/TERMOCAMINI a LEGNA - WOOD THERMO FIREPLACES/ACQUATONDO 29_1LV_ambientato.jpg"
+    },
+    {
+      "cle": "edilkamin_ania",
+      "marque": "edilkamin",
+      "libelle": "Ania",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  ANIA.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Nea Lou Dame Ania.pdf"
+    },
+    {
+      "cle": "edilkamin_aris",
+      "marque": "edilkamin",
+      "libelle": "Aris",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  ARIS PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_aris_plus",
+      "marque": "edilkamin",
+      "libelle": "Aris Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_aris",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  ARIS PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_aris_up",
+      "marque": "edilkamin",
+      "libelle": "Aris Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_aris",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  ARIS UP PLUS (2).pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_aris_up_plus",
+      "marque": "edilkamin",
+      "libelle": "Aris Up Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_aris",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  ARIS UP PLUS (2).pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_aris_up2",
+      "marque": "edilkamin",
+      "libelle": "Aris Up2",
+      "metier": "poele_granules",
+      "famille": "edilkamin_aris",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/ARIS UP2_ ECODESIGN.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_atlanta",
+      "marque": "edilkamin",
+      "libelle": "Atlanta",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  ATLANTA.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_basic",
+      "marque": "edilkamin",
+      "libelle": "Basic",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  BASIC PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_basic_plus",
+      "marque": "edilkamin",
+      "libelle": "Basic Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_basic",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  BASIC PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_bench",
+      "marque": "edilkamin",
+      "libelle": "Bench",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BENCH 54_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/BENCH 54 focolare bianco_modulo D.jpg"
+    },
+    {
+      "cle": "edilkamin_bench_54",
+      "marque": "edilkamin",
+      "libelle": "Bench 54",
+      "metier": "poele_bois",
+      "famille": "edilkamin_bench",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BENCH 54_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/BENCH 54 focolare bianco_modulo D.jpg"
+    },
+    {
+      "cle": "edilkamin_bench_65",
+      "marque": "edilkamin",
+      "libelle": "Bench 65",
+      "metier": "poele_bois",
+      "famille": "edilkamin_bench",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BENCH 65_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/BENCH 65 focolare bianco_modulo E.jpg"
+    },
+    {
+      "cle": "edilkamin_bering",
+      "marque": "edilkamin",
+      "libelle": "Bering",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  BERING.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_bering_plus",
+      "marque": "edilkamin",
+      "libelle": "Bering Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_bering",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ BERING PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_bijoux",
+      "marque": "edilkamin",
+      "libelle": "Bijoux",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  BIJOUX.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_bild",
+      "marque": "edilkamin",
+      "libelle": "Bild",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  BILD ATC UP- BILD 9 PLUS AT.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BILD/NOTICE BILD MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_bild_atc",
+      "marque": "edilkamin",
+      "libelle": "Bild ATC",
+      "metier": "poele_granules",
+      "famille": "edilkamin_bild",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  BILD ATC UP- BILD 9 PLUS AT.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/BILD AIR TIGHT C_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BILD/NOTICE BILD MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_bild_atc_up",
+      "marque": "edilkamin",
+      "libelle": "Bild ATC Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_bild",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  BILD ATC UP- BILD 9 PLUS AT.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BILD/NOTICE BILD MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_bild_9_plus_at",
+      "marque": "edilkamin",
+      "libelle": "Bild 9 Plus AT",
+      "metier": "poele_granules",
+      "famille": "edilkamin_bild",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  BILD ATC UP- BILD 9 PLUS AT.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BILD/NOTICE BILD MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_blade",
+      "marque": "edilkamin",
+      "libelle": "Blade",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  BLADE SUP4330950.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+    },
+    {
+      "cle": "edilkamin_blade_h",
+      "marque": "edilkamin",
+      "libelle": "Blade H",
+      "metier": "poele_granules",
+      "famille": "edilkamin_blade",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ BLADE H.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/BLADE_H 15 _ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_blade_h_15",
+      "marque": "edilkamin",
+      "libelle": "Blade H 15",
+      "metier": "poele_granules",
+      "famille": "edilkamin_blade",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BLADE H 15_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/BLADE_H 15 _ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_blade_h_18",
+      "marque": "edilkamin",
+      "libelle": "Blade H 18",
+      "metier": "poele_granules",
+      "famille": "edilkamin_blade",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BLADE H 18 EKleaner_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+    },
+    {
+      "cle": "edilkamin_blade_h_22",
+      "marque": "edilkamin",
+      "libelle": "Blade H 22",
+      "metier": "poele_granules",
+      "famille": "edilkamin_blade",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BLADE H 22 EKleaner_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+    },
+    {
+      "cle": "edilkamin_blade_up",
+      "marque": "edilkamin",
+      "libelle": "Blade Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_blade",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BLADE UP_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+    },
+    {
+      "cle": "edilkamin_blade2_12_up",
+      "marque": "edilkamin",
+      "libelle": "Blade2 12 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_blade",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BLADE2 12 UP_ ECODESIGN.pdf",
+        "NOTICES/NOTICE_ BLADE2 12UP.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/BLADE2 12 Up_acciaio_bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_blade2_h_18_up",
+      "marque": "edilkamin",
+      "libelle": "Blade2 H 18 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_blade",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BLADE2 H 18 UP _ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+    },
+    {
+      "cle": "edilkamin_blade2_h_22_up",
+      "marque": "edilkamin",
+      "libelle": "Blade2 H 22 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_blade",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BLADE2 H 22 UP _ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+    },
+    {
+      "cle": "edilkamin_blokk",
+      "marque": "edilkamin",
+      "libelle": "Blokk",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "NOTICES/Cornici 942192 windo 70-90-100-120 et blokk 70 - 90.pdf",
+        "NOTICES/BLOCK 70-90.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/BLOKK_70_N.jpg"
+    },
+    {
+      "cle": "edilkamin_blokk_70",
+      "marque": "edilkamin",
+      "libelle": "Blokk 70",
+      "metier": "poele_bois",
+      "famille": "edilkamin_blokk",
+      "sources": [
+        "NOTICES/Cornici 942192 windo 70-90-100-120 et blokk 70 - 90.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/BLOKK_70_N.jpg"
+    },
+    {
+      "cle": "edilkamin_blokk_70_t",
+      "marque": "edilkamin",
+      "libelle": "Blokk 70 T",
+      "metier": "poele_bois",
+      "famille": "edilkamin_blokk",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BLOKK 70 T_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/BLOKK_70_N.jpg"
+    },
+    {
+      "cle": "edilkamin_blokk_90",
+      "marque": "edilkamin",
+      "libelle": "Blokk 90",
+      "metier": "poele_bois",
+      "famille": "edilkamin_blokk",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BLOKK 90 T_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/BLOKK_90_N.jpg"
+    },
+    {
+      "cle": "edilkamin_blokk_90_t",
+      "marque": "edilkamin",
+      "libelle": "Blokk 90 T",
+      "metier": "poele_bois",
+      "famille": "edilkamin_blokk",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BLOKK 90 T_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/BLOKK_70_N.jpg"
+    },
+    {
+      "cle": "edilkamin_blues",
+      "marque": "edilkamin",
+      "libelle": "Blues",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  BLUES.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_body",
+      "marque": "edilkamin",
+      "libelle": "Body",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BODY 6_ECODESIGN.PDF"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/BODY_acciaio bronzo.jpg"
+    },
+    {
+      "cle": "edilkamin_body_6",
+      "marque": "edilkamin",
+      "libelle": "Body 6",
+      "metier": "poele_bois",
+      "famille": "edilkamin_body",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/BODY 6_ECODESIGN.PDF"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/BODY_acciaio bronzo.jpg"
+    },
+    {
+      "cle": "edilkamin_celia",
+      "marque": "edilkamin",
+      "libelle": "Celia",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ CELIA ATC.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE CELIA THE MIND 2023.pdf"
+    },
+    {
+      "cle": "edilkamin_celia_at",
+      "marque": "edilkamin",
+      "libelle": "Celia AT",
+      "metier": "poele_granules",
+      "famille": "edilkamin_celia",
+      "sources": [
+        "NOTICES/CELIA AT PLUS.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/CELIA AIR TIGHT C MAGIC_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE CELIA THE MIND 2023.pdf"
+    },
+    {
+      "cle": "edilkamin_celia_at_plus",
+      "marque": "edilkamin",
+      "libelle": "Celia AT Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_celia",
+      "sources": [
+        "NOTICES/CELIA AT PLUS.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/CELIA AIR TIGHT PLUS_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE CELIA THE MIND 2023.pdf"
+    },
+    {
+      "cle": "edilkamin_celia_atc",
+      "marque": "edilkamin",
+      "libelle": "Celia ATC",
+      "metier": "poele_granules",
+      "famille": "edilkamin_celia",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ CELIA ATC.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/CELIA AIR TIGHT C MAGIC_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CELIA-ATC-MAGIC-bianca-ACCESA.jpg"
+    },
+    {
+      "cle": "edilkamin_celia_atc_plus",
+      "marque": "edilkamin",
+      "libelle": "Celia ATC Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_celia",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/CELIA AIR TIGHT C PLUS_ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE CELIA THE MIND 2023.pdf"
+    },
+    {
+      "cle": "edilkamin_celia_atc_magic",
+      "marque": "edilkamin",
+      "libelle": "Celia ATC Magic",
+      "metier": "poele_granules",
+      "famille": "edilkamin_celia",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/CELIA AIR TIGHT C MAGIC_ ECODESIGN.pdf",
+        "PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CELIA-ATC-MAGIC-bianca-ACCESA.jpg"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CELIA-ATC-MAGIC-bianca-ACCESA.jpg"
+    },
+    {
+      "cle": "edilkamin_cherie",
+      "marque": "edilkamin",
+      "libelle": "Cherie",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/CHERIE 9 EVO ATC/CE_PRINT_1_h5gp5tyiecnzbdjyllc1w145_290446.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+    },
+    {
+      "cle": "edilkamin_cherie_up",
+      "marque": "edilkamin",
+      "libelle": "Cherie Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  CHERIE UP.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/CHERIE/NOTICE CHERIE UP PHOENIX 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_cherie_up_h",
+      "marque": "edilkamin",
+      "libelle": "Cherie Up H",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ CHERIE UP H.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+    },
+    {
+      "cle": "edilkamin_cherie_h",
+      "marque": "edilkamin",
+      "libelle": "Cherie H",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  CHERIE H 2.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/CHERIE_H 10_14 EVO_acciaio bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_cherie_h_10_evo",
+      "marque": "edilkamin",
+      "libelle": "Cherie H 10 Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/CHERIE H 10 EVO -ECODESIGN.PDF"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+    },
+    {
+      "cle": "edilkamin_cherie_h_14_evo",
+      "marque": "edilkamin",
+      "libelle": "Cherie H 14 Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/CHERIE H 14 EVO_ECODESIGN.PDF"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+    },
+    {
+      "cle": "edilkamin_cherie_9_evo",
+      "marque": "edilkamin",
+      "libelle": "Cherie 9 Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "VUES ECLATEES/CHERIE 9 EVO ATC/CE_PRINT_1_h5gp5tyiecnzbdjyllc1w145_290446.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/CHERIE EVO 9_ECODESIGN.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/CHERIE/NOTICE CHERIE EVO-THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_cherie_9_evo_at",
+      "marque": "edilkamin",
+      "libelle": "Cherie 9 Evo AT",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/CHERIE 9 EVO AT_ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+    },
+    {
+      "cle": "edilkamin_cherie_9_evo_atc",
+      "marque": "edilkamin",
+      "libelle": "Cherie 9 Evo ATC",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "VUES ECLATEES/CHERIE 9 EVO ATC/CE_PRINT_1_h5gp5tyiecnzbdjyllc1w145_290446.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/CHERIE 9 EVO AIR TIGHT C_ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+    },
+    {
+      "cle": "edilkamin_cherie_11_evo",
+      "marque": "edilkamin",
+      "libelle": "Cherie 11 Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ CHERIE 11 EVO & ATC.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/CHERIE EVO 11_ECODESIGN.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/CHERIE/NOTICE CHERIE EVO-THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_cherie_11_evo_at",
+      "marque": "edilkamin",
+      "libelle": "Cherie 11 Evo AT",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/CHERIE 11 EVO AT_ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+    },
+    {
+      "cle": "edilkamin_cherie_11_evo_atc",
+      "marque": "edilkamin",
+      "libelle": "Cherie 11 Evo ATC",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cherie",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ CHERIE 11 EVO & ATC.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/CHERIE 11 EVO AIR TIGHT C_ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CHERIE 9_11 EVO ATC_acciaio bianco opaco_part.jpg"
+    },
+    {
+      "cle": "edilkamin_chic",
+      "marque": "edilkamin",
+      "libelle": "Chic",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  CHIC.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_elite",
+      "marque": "edilkamin",
+      "libelle": "Elite",
+      "metier": "poele_granules",
+      "sources": [
+        "NOTICES/sk_multi_CHIC_ELITE_VANITY_cod_626620.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_vanity",
+      "marque": "edilkamin",
+      "libelle": "Vanity",
+      "metier": "poele_granules",
+      "sources": [
+        "NOTICES/sk_multi_CHIC_ELITE_VANITY_cod_626620.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_classica2",
+      "marque": "edilkamin",
+      "libelle": "Classica2",
+      "metier": "poele_granules",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/CLASSICA2_ECODESIGN.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_code",
+      "marque": "edilkamin",
+      "libelle": "Code",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/CODE EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/CODE_EVO_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_code_evo",
+      "marque": "edilkamin",
+      "libelle": "Code Evo",
+      "metier": "poele_bois",
+      "famille": "edilkamin_code",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/CODE EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/CODE_EVO_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_code_j_evo",
+      "marque": "edilkamin",
+      "libelle": "Code J Evo",
+      "metier": "poele_bois",
+      "famille": "edilkamin_code",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/CODE J EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/CODE_J_EVO_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_cristal",
+      "marque": "edilkamin",
+      "libelle": "Cristal",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ CRISTAL 76.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_cristal_76",
+      "marque": "edilkamin",
+      "libelle": "Cristal 76",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cristal",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ CRISTAL 76.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_cristal_90",
+      "marque": "edilkamin",
+      "libelle": "Cristal 90",
+      "metier": "poele_granules",
+      "famille": "edilkamin_cristal",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ CRISTAL 90 (2).pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_dallas",
+      "marque": "edilkamin",
+      "libelle": "Dallas",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  DALLAS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_dame",
+      "marque": "edilkamin",
+      "libelle": "Dame",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  DAME"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Nea Lou Dame Ania.pdf"
+    },
+    {
+      "cle": "edilkamin_dania",
+      "marque": "edilkamin",
+      "libelle": "Dania",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "NOTICES/DANIA AT & ATC.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/DANIA_AirTightC_acciaio_grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_dania_at",
+      "marque": "edilkamin",
+      "libelle": "Dania AT",
+      "metier": "poele_granules",
+      "famille": "edilkamin_dania",
+      "sources": [
+        "NOTICES/DANIA AT & ATC.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/DANIA AIR TIGHT C PLUS_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/DANIA_AirTightC_acciaio_grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_dania_at_plus",
+      "marque": "edilkamin",
+      "libelle": "Dania AT Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_dania",
+      "sources": [
+        "NOTICES/DANIA AT PLUS & ATC PLUS.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/DANIA AIR TIGHT PLUS_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/DANIA_AirTightC_acciaio_grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_dania_atc",
+      "marque": "edilkamin",
+      "libelle": "Dania ATC",
+      "metier": "poele_granules",
+      "famille": "edilkamin_dania",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/DANIA AIR TIGHT C PLUS_ ECODESIGN.pdf",
+        "PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/DANIA_AirTightC_acciaio_grigio.jpg"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/DANIA_AirTightC_acciaio_grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_dania_atc_plus",
+      "marque": "edilkamin",
+      "libelle": "Dania ATC Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_dania",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/DANIA AIR TIGHT C PLUS_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/DANIA_AirTightC_acciaio_grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_danubio",
+      "marque": "edilkamin",
+      "libelle": "Danubio",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _DANUBIO.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_deluxe_diamond",
+      "marque": "edilkamin",
+      "libelle": "Deluxe Diamond",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE_ DELUXE DIAMOND.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_demy",
+      "marque": "edilkamin",
+      "libelle": "Demy",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  DEMY.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande DEMY.pdf"
+    },
+    {
+      "cle": "edilkamin_elle",
+      "marque": "edilkamin",
+      "libelle": "Elle",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ ELLE.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_esprit",
+      "marque": "edilkamin",
+      "libelle": "Esprit",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ ESPRIT.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_evia",
+      "marque": "edilkamin",
+      "libelle": "Evia",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/EVIA/VUE ECLATEE _EVIA DETAIL 1.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/EVIA 8_acciaio bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_evia_2",
+      "marque": "edilkamin",
+      "libelle": "Evia 2",
+      "metier": "poele_granules",
+      "famille": "edilkamin_evia",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ EVIA 2.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/EVIA2 UP_ ECODESIGN.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/EVIA/NOTICE EVIA 2 PHOENIX 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_evia2_up",
+      "marque": "edilkamin",
+      "libelle": "Evia2 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_evia",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/EVIA2 UP_ ECODESIGN.pdf",
+        "SAV/NOTICES SIMPLIFIEES ENTRETIEN/EVIA/NOTICE EVIA 2 UP THE MIND 2023.pptx"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/EVIA/NOTICE EVIA 2 UP THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_fantasy",
+      "marque": "edilkamin",
+      "libelle": "Fantasy",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  FANTASY.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_fata",
+      "marque": "edilkamin",
+      "libelle": "Fata",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ FATA.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_firebox",
+      "marque": "edilkamin",
+      "libelle": "Firebox",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FIREBOX DECO_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A BOIS/FIREBOX EVO 54 focolare bianco.jpg"
+    },
+    {
+      "cle": "edilkamin_firebox_deco",
+      "marque": "edilkamin",
+      "libelle": "Firebox Deco",
+      "metier": "poele_bois",
+      "famille": "edilkamin_firebox",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FIREBOX DECO_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A BOIS/FIREBOX_DECO_54.jpg"
+    },
+    {
+      "cle": "edilkamin_firebox_evo_54",
+      "marque": "edilkamin",
+      "libelle": "Firebox Evo 54",
+      "metier": "poele_bois",
+      "famille": "edilkamin_firebox",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FIREBOX EVO 54_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A BOIS/FIREBOX EVO 54 focolare bianco.jpg"
+    },
+    {
+      "cle": "edilkamin_firebox_evo_60",
+      "marque": "edilkamin",
+      "libelle": "Firebox Evo 60",
+      "metier": "poele_bois",
+      "famille": "edilkamin_firebox",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FIREBOX EVO 60_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A BOIS/FIREBOX EVO 54 focolare bianco.jpg"
+    },
+    {
+      "cle": "edilkamin_firebox_evo_65",
+      "marque": "edilkamin",
+      "libelle": "Firebox Evo 65",
+      "metier": "poele_bois",
+      "famille": "edilkamin_firebox",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FIREBOX EVO 65_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A BOIS/FIREBOX EVO 65 focolare bianco.jpg"
+    },
+    {
+      "cle": "edilkamin_firebox_luce_plus_49",
+      "marque": "edilkamin",
+      "libelle": "Firebox Luce Plus 49",
+      "metier": "poele_bois",
+      "famille": "edilkamin_firebox",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FIREBOX LUCE PLUS 49_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A BOIS/FIREBOX EVO 54 focolare bianco.jpg"
+    },
+    {
+      "cle": "edilkamin_firebox_luce_plus_54",
+      "marque": "edilkamin",
+      "libelle": "Firebox Luce Plus 54",
+      "metier": "poele_bois",
+      "famille": "edilkamin_firebox",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FIREBOX LUCE PLUS 54_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A BOIS/Firebox Luce Plus 54_ambientata.jpg"
+    },
+    {
+      "cle": "edilkamin_firebox_luce_plus_62",
+      "marque": "edilkamin",
+      "libelle": "Firebox Luce Plus 62",
+      "metier": "poele_bois",
+      "famille": "edilkamin_firebox",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FIREBOX LUCE PLUS 62_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A BOIS/FIREBOX_LUCE PLUS_ 62.jpg"
+    },
+    {
+      "cle": "edilkamin_firebox_riga_49",
+      "marque": "edilkamin",
+      "libelle": "Firebox Riga 49",
+      "metier": "poele_bois",
+      "famille": "edilkamin_firebox",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FIREBOX RIGA 49 LATO VETRATO_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A BOIS/FIREBOX_RIGA_49.jpg"
+    },
+    {
+      "cle": "edilkamin_firebox_riga_54",
+      "marque": "edilkamin",
+      "libelle": "Firebox Riga 54",
+      "metier": "poele_bois",
+      "famille": "edilkamin_firebox",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FIREBOX RIGA 54_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A BOIS/FIREBOX_RIGA_54.jpg"
+    },
+    {
+      "cle": "edilkamin_flamma",
+      "marque": "edilkamin",
+      "libelle": "Flamma",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ FLAMMA.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A BOIS/FLAMMA 14_acciaio_bianco_perla.jpg"
+    },
+    {
+      "cle": "edilkamin_flamma_14",
+      "marque": "edilkamin",
+      "libelle": "Flamma 14",
+      "metier": "poele_bois",
+      "famille": "edilkamin_flamma",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FLAMMA 14_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A BOIS/FLAMMA 14_acciaio_bianco_perla.jpg"
+    },
+    {
+      "cle": "edilkamin_flat",
+      "marque": "edilkamin",
+      "libelle": "Flat",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  FLAT 100.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_flat_100",
+      "marque": "edilkamin",
+      "libelle": "Flat 100",
+      "metier": "poele_granules",
+      "famille": "edilkamin_flat",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  FLAT 100.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_flat_120",
+      "marque": "edilkamin",
+      "libelle": "Flat 120",
+      "metier": "poele_granules",
+      "famille": "edilkamin_flat",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ FLAT 120.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_flexa",
+      "marque": "edilkamin",
+      "libelle": "Flexa",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  FLEXA.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_forte_up2",
+      "marque": "edilkamin",
+      "libelle": "Forte Up2",
+      "metier": "poele_granules",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/FORTE UP2_ ECODESIGN.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_funny",
+      "marque": "edilkamin",
+      "libelle": "Funny",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  FUNNY.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_gora",
+      "marque": "edilkamin",
+      "libelle": "Gora",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  GORA 29.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg"
+    },
+    {
+      "cle": "edilkamin_gora_22",
+      "marque": "edilkamin",
+      "libelle": "Gora 22",
+      "metier": "poele_granules",
+      "famille": "edilkamin_gora",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/GORA 22_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg"
+    },
+    {
+      "cle": "edilkamin_gora_26",
+      "marque": "edilkamin",
+      "libelle": "Gora 26",
+      "metier": "poele_granules",
+      "famille": "edilkamin_gora",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ GORA 26.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg"
+    },
+    {
+      "cle": "edilkamin_gora_29",
+      "marque": "edilkamin",
+      "libelle": "Gora 29",
+      "metier": "poele_granules",
+      "famille": "edilkamin_gora",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  GORA 29.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg"
+    },
+    {
+      "cle": "edilkamin_gora_slim",
+      "marque": "edilkamin",
+      "libelle": "Gora Slim",
+      "metier": "poele_granules",
+      "famille": "edilkamin_gora",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/GORA SLIM_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA_22.jpg"
+    },
+    {
+      "cle": "edilkamin_gora2_slim_up",
+      "marque": "edilkamin",
+      "libelle": "Gora2 Slim Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_gora",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/GORA2 SLIM UP - ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/GORA2_SLIM_UP.jpg"
+    },
+    {
+      "cle": "edilkamin_h2oceano",
+      "marque": "edilkamin",
+      "libelle": "H2Oceano",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 15_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/H2OCEANO.jpg"
+    },
+    {
+      "cle": "edilkamin_h2oceano_15",
+      "marque": "edilkamin",
+      "libelle": "H2Oceano 15",
+      "metier": "poele_bois",
+      "famille": "edilkamin_h2oceano",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 15_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/H2OCEANO.jpg"
+    },
+    {
+      "cle": "edilkamin_h2oceano_23",
+      "marque": "edilkamin",
+      "libelle": "H2Oceano 23",
+      "metier": "poele_bois",
+      "famille": "edilkamin_h2oceano",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 23_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/H2OCEANO.jpg"
+    },
+    {
+      "cle": "edilkamin_h2oceano_28",
+      "marque": "edilkamin",
+      "libelle": "H2Oceano 28",
+      "metier": "poele_bois",
+      "famille": "edilkamin_h2oceano",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 28_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/H2OCEANO.jpg"
+    },
+    {
+      "cle": "edilkamin_idrofast",
+      "marque": "edilkamin",
+      "libelle": "Idrofast",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ IDROFAST.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_idropellbox",
+      "marque": "edilkamin",
+      "libelle": "Idropellbox",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/IDROPELLBOX 30_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A PELLETS/IDROPELLBOX.jpg"
+    },
+    {
+      "cle": "edilkamin_idropellbox_30",
+      "marque": "edilkamin",
+      "libelle": "Idropellbox 30",
+      "metier": "poele_granules",
+      "famille": "edilkamin_idropellbox",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/IDROPELLBOX 30_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A PELLETS/Idropellbox_ 30_ambientato.jpg"
+    },
+    {
+      "cle": "edilkamin_inpellet",
+      "marque": "edilkamin",
+      "libelle": "Inpellet",
+      "metier": "poele_granules",
+      "sources": [
+        "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Tiny Inpellet Mya.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Tiny Inpellet Mya.pdf"
+    },
+    {
+      "cle": "edilkamin_iris",
+      "marque": "edilkamin",
+      "libelle": "Iris",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  IRIS PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_iris_plus",
+      "marque": "edilkamin",
+      "libelle": "Iris Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_iris",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  IRIS PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_iris_legna",
+      "marque": "edilkamin",
+      "libelle": "Iris Legna",
+      "metier": "poele_granules",
+      "famille": "edilkamin_iris",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ IRIS LEGNA.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_kelly",
+      "marque": "edilkamin",
+      "libelle": "Kelly",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  KELLY.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_kikka",
+      "marque": "edilkamin",
+      "libelle": "Kikka",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE_ KIKKA.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/KIKKA HOTTOH/CHANGEMENT CARTE KIKKA HOTTOH.docx"
+    },
+    {
+      "cle": "edilkamin_kikka_plus",
+      "marque": "edilkamin",
+      "libelle": "Kikka Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_kikka",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATTE_ KIKKA PLUS.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/KIKKA HOTTOH/CHANGEMENT CARTE KIKKA HOTTOH.docx"
+    },
+    {
+      "cle": "edilkamin_kira",
+      "marque": "edilkamin",
+      "libelle": "Kira",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ KIRA.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/KIRA 13++ EVO_ceramica bianco panna.jpg"
+    },
+    {
+      "cle": "edilkamin_kira_h",
+      "marque": "edilkamin",
+      "libelle": "Kira H",
+      "metier": "poele_granules",
+      "famille": "edilkamin_kira",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _KIRA H.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/TERMOSTUFA a PELLET - PELLET BURNING THERMO STOVES/Edilkamin/KIRA H 19 EVO_KIRA H 23 EVO_ceramica bianca panna.jpg"
+    },
+    {
+      "cle": "edilkamin_kira_evo",
+      "marque": "edilkamin",
+      "libelle": "Kira Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_kira",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KIRA EVO_ ECODESIGN.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE KIRA EVO THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_kira_h_18",
+      "marque": "edilkamin",
+      "libelle": "Kira H 18",
+      "metier": "poele_granules",
+      "famille": "edilkamin_kira",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KIRA H 18 EKleaner_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/KIRA 13++ EVO_ceramica bianco panna.jpg"
+    },
+    {
+      "cle": "edilkamin_kira_h_22",
+      "marque": "edilkamin",
+      "libelle": "Kira H 22",
+      "metier": "poele_granules",
+      "famille": "edilkamin_kira",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KIRA H 22 EKleaner_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/KIRA 13++ EVO_ceramica bianco panna.jpg"
+    },
+    {
+      "cle": "edilkamin_kira2_evo",
+      "marque": "edilkamin",
+      "libelle": "Kira2 Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_kira",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KIRA2 EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/KIRA2 EVO_ceramica_bianco panna.jpg"
+    },
+    {
+      "cle": "edilkamin_kira2_h_18_up",
+      "marque": "edilkamin",
+      "libelle": "Kira2 H 18 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_kira",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KIRA2 H 18 UP _ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/KIRA 13++ EVO_ceramica bianco panna.jpg"
+    },
+    {
+      "cle": "edilkamin_kira2_h_22_up",
+      "marque": "edilkamin",
+      "libelle": "Kira2 H 22 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_kira",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KIRA2 H 22 UP _ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/KIRA 13++ EVO_ceramica bianco panna.jpg"
+    },
+    {
+      "cle": "edilkamin_klass",
+      "marque": "edilkamin",
+      "libelle": "Klass",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KLASS 6-KLASS GL 6_ECODESIGN.PDF"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/KLASS GL_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_klass_6",
+      "marque": "edilkamin",
+      "libelle": "Klass 6",
+      "metier": "poele_bois",
+      "famille": "edilkamin_klass",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KLASS 6-KLASS GL 6_ECODESIGN.PDF"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/KLASS GL_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_klass_gl",
+      "marque": "edilkamin",
+      "libelle": "Klass GL",
+      "metier": "poele_bois",
+      "famille": "edilkamin_klass",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KLASS 6-KLASS GL 6_ECODESIGN.PDF"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/KLASS GL_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_klass_gl_6",
+      "marque": "edilkamin",
+      "libelle": "Klass GL 6",
+      "metier": "poele_bois",
+      "famille": "edilkamin_klass",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KLASS 6-KLASS GL 6_ECODESIGN.PDF"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/KLASS GL_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_klik",
+      "marque": "edilkamin",
+      "libelle": "Klik",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ KLIK.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/KLIK_acciaio_bianco_opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_krio",
+      "marque": "edilkamin",
+      "libelle": "Krio",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KRIO 6-KRIO GL 6_ECODESIGN.PDF"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/KRIO GL_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_krio_6",
+      "marque": "edilkamin",
+      "libelle": "Krio 6",
+      "metier": "poele_bois",
+      "famille": "edilkamin_krio",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KRIO 6-KRIO GL 6_ECODESIGN.PDF"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/KRIO GL_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_krio_gl",
+      "marque": "edilkamin",
+      "libelle": "Krio GL",
+      "metier": "poele_bois",
+      "famille": "edilkamin_krio",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KRIO 6-KRIO GL 6_ECODESIGN.PDF"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/KRIO GL_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_krio_gl_6",
+      "marque": "edilkamin",
+      "libelle": "Krio GL 6",
+      "metier": "poele_bois",
+      "famille": "edilkamin_krio",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/KRIO 6-KRIO GL 6_ECODESIGN.PDF"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/KRIO GL_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_laguna",
+      "marque": "edilkamin",
+      "libelle": "Laguna",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  LAGUNA P18.pdf",
+        "SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+    },
+    {
+      "cle": "edilkamin_laguna_p12",
+      "marque": "edilkamin",
+      "libelle": "Laguna P12",
+      "metier": "poele_granules",
+      "famille": "edilkamin_laguna",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _LAGUNA P12.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+    },
+    {
+      "cle": "edilkamin_laguna_p18",
+      "marque": "edilkamin",
+      "libelle": "Laguna P18",
+      "metier": "poele_granules",
+      "famille": "edilkamin_laguna",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  LAGUNA P18.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+    },
+    {
+      "cle": "edilkamin_laguna_p24",
+      "marque": "edilkamin",
+      "libelle": "Laguna P24",
+      "metier": "poele_granules",
+      "famille": "edilkamin_laguna",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ LAGUNA P24.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+    },
+    {
+      "cle": "edilkamin_laguna_p35",
+      "marque": "edilkamin",
+      "libelle": "Laguna P35",
+      "metier": "poele_granules",
+      "famille": "edilkamin_laguna",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  LAGUNA P35.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+    },
+    {
+      "cle": "edilkamin_laguna2_p18",
+      "marque": "edilkamin",
+      "libelle": "Laguna2 P18",
+      "metier": "poele_granules",
+      "famille": "edilkamin_laguna",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/LAGUNA2 P18_ ECODESIGN .pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/LAGUNA2 P18.jpg"
+    },
+    {
+      "cle": "edilkamin_laguna2_p24",
+      "marque": "edilkamin",
+      "libelle": "Laguna2 P24",
+      "metier": "poele_granules",
+      "famille": "edilkamin_laguna",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/LAGUNA2 P24_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+    },
+    {
+      "cle": "edilkamin_laguna2_p29",
+      "marque": "edilkamin",
+      "libelle": "Laguna2 P29",
+      "metier": "poele_granules",
+      "famille": "edilkamin_laguna",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/LAGUNA2 P29_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/CHAUDIERES/LAGUNA2 P29_ambientata.jpg"
+    },
+    {
+      "cle": "edilkamin_lena",
+      "marque": "edilkamin",
+      "libelle": "Lena",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _LENA DETAIL CERAMIQUE.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE LENA THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_lena_plus",
+      "marque": "edilkamin",
+      "libelle": "Lena Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_lena",
+      "sources": [
+        "NOTICES/LENA PLUS-YANA PLUS.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/LENA_LENA_PLUS_acciaio_nero.jpg"
+    },
+    {
+      "cle": "edilkamin_lilia_plus",
+      "marque": "edilkamin",
+      "libelle": "Lilia Plus",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ LILIA PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_lille",
+      "marque": "edilkamin",
+      "libelle": "Lille",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ LILLE.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/LILLE/NOTICE LILLE PHOENIX 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_lille_8",
+      "marque": "edilkamin",
+      "libelle": "Lille 8",
+      "metier": "poele_granules",
+      "famille": "edilkamin_lille",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/LILLE 8_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/LILLE 8 Up.jpg"
+    },
+    {
+      "cle": "edilkamin_lille_8_up",
+      "marque": "edilkamin",
+      "libelle": "Lille 8 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_lille",
+      "sources": [
+        "SAV/NOTICES SIMPLIFIEES ENTRETIEN/LILLE/NOTICE LILLE 8 UP THE MIND.pptx"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/LILLE/NOTICE LILLE 8 UP THE MIND.pptx"
+    },
+    {
+      "cle": "edilkamin_logo",
+      "marque": "edilkamin",
+      "libelle": "Logo",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ LOGO.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_lou",
+      "marque": "edilkamin",
+      "libelle": "Lou",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  LOU.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Nea Lou Dame Ania.pdf"
+    },
+    {
+      "cle": "edilkamin_maxima",
+      "marque": "edilkamin",
+      "libelle": "Maxima",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  MAXIMA.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_meg",
+      "marque": "edilkamin",
+      "libelle": "Meg",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ MEG.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_meg_piu",
+      "marque": "edilkamin",
+      "libelle": "Meg Più",
+      "metier": "poele_granules",
+      "famille": "edilkamin_meg",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/MEG PIU__ ECODESIGN.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_milla",
+      "marque": "edilkamin",
+      "libelle": "Milla",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ MILLA H15.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/MILLA_H 15 Up_bianco_panna.jpg"
+    },
+    {
+      "cle": "edilkamin_milla_h_12",
+      "marque": "edilkamin",
+      "libelle": "Milla H 12",
+      "metier": "poele_granules",
+      "famille": "edilkamin_milla",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/MILLA H 12 _ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/MILLA_H_12 Up_bianco_panna.jpg"
+    },
+    {
+      "cle": "edilkamin_milla_h_15",
+      "marque": "edilkamin",
+      "libelle": "Milla H 15",
+      "metier": "poele_granules",
+      "famille": "edilkamin_milla",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/MILLA H 15_ ECODESIGN.pdf",
+        "VUES ECLATEES/VUE ECLATEE _ MILLA H15.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/MILLA_H 15 Up_bianco_panna.jpg"
+    },
+    {
+      "cle": "edilkamin_mito_idro",
+      "marque": "edilkamin",
+      "libelle": "Mito Idro",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  MITO IDRO.pdf",
+        "VUES ECLATEES/VUE ECLATEE _ mito hydro.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_mya",
+      "marque": "edilkamin",
+      "libelle": "Mya",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  mya.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Tiny Inpellet Mya.pdf"
+    },
+    {
+      "cle": "edilkamin_mya_atc",
+      "marque": "edilkamin",
+      "libelle": "Mya ATC",
+      "metier": "poele_granules",
+      "famille": "edilkamin_mya",
+      "sources": [
+        "NOTICES/MYA ATC.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Tiny Inpellet Mya.pdf"
+    },
+    {
+      "cle": "edilkamin_myrna",
+      "marque": "edilkamin",
+      "libelle": "Myrna",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ MYRNA Q.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE MYRNA-THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_myrna_plus",
+      "marque": "edilkamin",
+      "libelle": "Myrna Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_myrna",
+      "sources": [
+        "NOTICES/MYRNA PLUS & MYRNA Q PLUS.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/MYRNA_MYRNA_PLUS_ceramica_bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_myrna_q",
+      "marque": "edilkamin",
+      "libelle": "Myrna Q",
+      "metier": "poele_granules",
+      "famille": "edilkamin_myrna",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ MYRNA Q.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/MYRNA_Q_MYRNA_Q_PLUS_ceramica_bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_myrna_q_plus",
+      "marque": "edilkamin",
+      "libelle": "Myrna Q Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_myrna",
+      "sources": [
+        "NOTICES/MYRNA PLUS & MYRNA Q PLUS.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/MYRNA_Q_MYRNA_Q_PLUS_ceramica_bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_myrna_h_15",
+      "marque": "edilkamin",
+      "libelle": "Myrna H 15",
+      "metier": "poele_granules",
+      "famille": "edilkamin_myrna",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/MYRNA H 15_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/MYRNA H 15_ceramica cipria.jpg"
+    },
+    {
+      "cle": "edilkamin_nancy",
+      "marque": "edilkamin",
+      "libelle": "Nancy",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ NANCY.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_nara",
+      "marque": "edilkamin",
+      "libelle": "Nara",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  NARA PLUS.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NARA/NOTICE NARA PHOENIX 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_nara_plus",
+      "marque": "edilkamin",
+      "libelle": "Nara Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_nara",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  NARA PLUS.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NARA/NOTICE NARA PHOENIX 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_nara2",
+      "marque": "edilkamin",
+      "libelle": "Nara2",
+      "metier": "poele_granules",
+      "famille": "edilkamin_nara",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  NARA2.pdf",
+        "SAV/NOTICES SIMPLIFIEES ENTRETIEN/NARA/NOTICE NARA 2 THE MIND 2023.pptx"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NARA/NOTICE NARA 2 THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_nara2_plus",
+      "marque": "edilkamin",
+      "libelle": "Nara2 Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_nara",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/NARA2 PLUS UP_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/NARA2_PLUS_UP_ceramica_bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_nara2_up",
+      "marque": "edilkamin",
+      "libelle": "Nara2 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_nara",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/NARA2 UP_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/NARA2_Up_ceramica nero lucido.jpg"
+    },
+    {
+      "cle": "edilkamin_nara2_plus_up",
+      "marque": "edilkamin",
+      "libelle": "Nara2 Plus Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_nara",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/NARA2 PLUS UP_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/NARA2_PLUS_UP_ceramica_bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_nea",
+      "marque": "edilkamin",
+      "libelle": "Nea",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ NEA.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Nea Lou Dame Ania.pdf"
+    },
+    {
+      "cle": "edilkamin_nova_3",
+      "marque": "edilkamin",
+      "libelle": "Nova 3",
+      "metier": "poele_granules",
+      "sources": [
+        "NOTICES/F0920507.1 = 3 FRA manuale Nova 3.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_orlando",
+      "marque": "edilkamin",
+      "libelle": "Orlando",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ ORLANDO.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_ottawa",
+      "marque": "edilkamin",
+      "libelle": "Ottawa",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _OTTAWA.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_pellbox_scf",
+      "marque": "edilkamin",
+      "libelle": "Pellbox SCF",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  PELLBOX SCF.pdf"
+      ],
+      "metier_source": "nom (« pell »)"
+    },
+    {
+      "cle": "edilkamin_pelletblock",
+      "marque": "edilkamin",
+      "libelle": "Pelletblock",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  PELLETBLOCK.pdf"
+      ],
+      "metier_source": "nom (« pell »)"
+    },
+    {
+      "cle": "edilkamin_pellkamin",
+      "marque": "edilkamin",
+      "libelle": "Pellkamin",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/PELLKAMIN 12 EVO.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A PELLETS/PELLKAMIN_12 EVO_ CON BOTOLA_ambientata.jpg"
+    },
+    {
+      "cle": "edilkamin_pellkamin_8",
+      "marque": "edilkamin",
+      "libelle": "Pellkamin 8",
+      "metier": "poele_granules",
+      "famille": "edilkamin_pellkamin",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ PELLKAMIN 8 EVO.pdf",
+        "NOTICES/TIROIR PELLKAMIN8-FR.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/INSERTI a PELLET - PELLET INSERTS/PELLKAMIN 8 EVO2-PELLKAMIN 10+ EVO2_Botola.jpg"
+    },
+    {
+      "cle": "edilkamin_pellkamin_8_evo",
+      "marque": "edilkamin",
+      "libelle": "Pellkamin 8 Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_pellkamin",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ PELLKAMIN 8 EVO.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/PELLKAMIN EVO 8_ECODESIGN.PDF"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/PELLKAMIN/NOTICE INSERT 8-10 PELLKAMIN EVO THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_pellkamin_10",
+      "marque": "edilkamin",
+      "libelle": "Pellkamin 10",
+      "metier": "poele_granules",
+      "famille": "edilkamin_pellkamin",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  PELLKAMIN 10.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/INSERTI a PELLET - PELLET INSERTS/PELLKAMIN 8 EVO2-PELLKAMIN 10+ EVO2_Botola.jpg"
+    },
+    {
+      "cle": "edilkamin_pellkamin_10_evo_plus",
+      "marque": "edilkamin",
+      "libelle": "Pellkamin 10 Evo Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_pellkamin",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _PELLKAMIN 10 EVO PLUS BIS.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/PELLKAMIN EVO 10 PLUS_ECODESIGN.pdf",
+        "NOTICES/PELL 10 EVO PLUS.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/PELLKAMIN/NOTICE INSERT 8-10 PELLKAMIN EVO THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_pellkamin_12",
+      "marque": "edilkamin",
+      "libelle": "Pellkamin 12",
+      "metier": "poele_granules",
+      "famille": "edilkamin_pellkamin",
+      "sources": [
+        "VUES ECLATEES/PELLKAMIN 12 EVO.pdf",
+        "SAV/NOTICES SIMPLIFIEES ENTRETIEN/PELLKAMIN/NOTICE INSERT 12 PELLKAMIN PHOENIX 2023.pptx",
+        "SAV/PLK 12/carte  Pellkamin 12.xlsx"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/PELLKAMIN/NOTICE INSERT 12 PELLKAMIN PHOENIX 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_pellkamin_12_evo",
+      "marque": "edilkamin",
+      "libelle": "Pellkamin 12 Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_pellkamin",
+      "sources": [
+        "VUES ECLATEES/PELLKAMIN 12 EVO.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A PELLETS/PELLKAMIN_12 EVO_ CON BOTOLA_ambientata.jpg"
+    },
+    {
+      "cle": "edilkamin_pellkamin2_12",
+      "marque": "edilkamin",
+      "libelle": "Pellkamin2 12",
+      "metier": "poele_granules",
+      "famille": "edilkamin_pellkamin",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/PELLKAMIN2 12_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/INSERTS A PELLETS/PELLKAMIN2 12_ambientato.jpg"
+    },
+    {
+      "cle": "edilkamin_point",
+      "marque": "edilkamin",
+      "libelle": "Point",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  POINT.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_polaris",
+      "marque": "edilkamin",
+      "libelle": "Polaris",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  POLARIS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_polaris_plus",
+      "marque": "edilkamin",
+      "libelle": "Polaris Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_polaris",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ POLARIS PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_polo",
+      "marque": "edilkamin",
+      "libelle": "Polo",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/POLO EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/POLO_EVO_acciaio nero.jpg"
+    },
+    {
+      "cle": "edilkamin_polo_evo",
+      "marque": "edilkamin",
+      "libelle": "Polo Evo",
+      "metier": "poele_bois",
+      "famille": "edilkamin_polo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/POLO EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/POLO_EVO_acciaio nero.jpg"
+    },
+    {
+      "cle": "edilkamin_polo_open_evo",
+      "marque": "edilkamin",
+      "libelle": "Polo Open Evo",
+      "metier": "poele_bois",
+      "famille": "edilkamin_polo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/POLO OPEN EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/POLO_OPEN_EVO_pietra ollare.jpg"
+    },
+    {
+      "cle": "edilkamin_prestige",
+      "marque": "edilkamin",
+      "libelle": "Prestige",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ PRESTIGE.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_prima2",
+      "marque": "edilkamin",
+      "libelle": "Prima2",
+      "metier": "poele_granules",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/PRIMA2 _ECODESIGN.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_rada",
+      "marque": "edilkamin",
+      "libelle": "Rada",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ RADA.pdf",
+        "ECODESIGN/ECODESIGN Edilkamin/RADA AIR TIGHT C_ ECODESIGN.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE RADA PHOENIX 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_roller",
+      "marque": "edilkamin",
+      "libelle": "Roller",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  ROLLER.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_rolly_e",
+      "marque": "edilkamin",
+      "libelle": "Rolly E",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ ROLLY E.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_rose",
+      "marque": "edilkamin",
+      "libelle": "Rose",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ROSE.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_sally_plus",
+      "marque": "edilkamin",
+      "libelle": "Sally Plus",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  SALLY PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_screen",
+      "marque": "edilkamin",
+      "libelle": "Screen",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  SCREEN 100.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/SCREEN_EVO 100.jpg"
+    },
+    {
+      "cle": "edilkamin_screen_80",
+      "marque": "edilkamin",
+      "libelle": "Screen 80",
+      "metier": "poele_bois",
+      "famille": "edilkamin_screen",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ SCREEN 80.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/SCREEN_EVO 100.jpg"
+    },
+    {
+      "cle": "edilkamin_screen_100",
+      "marque": "edilkamin",
+      "libelle": "Screen 100",
+      "metier": "poele_bois",
+      "famille": "edilkamin_screen",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  SCREEN 100.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/SCREEN_EVO 100.jpg"
+    },
+    {
+      "cle": "edilkamin_screen_evo_80",
+      "marque": "edilkamin",
+      "libelle": "Screen Evo 80",
+      "metier": "poele_bois",
+      "famille": "edilkamin_screen",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/SCREEN EVO 80-2_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/SCREEN_EVO 80_2.jpg"
+    },
+    {
+      "cle": "edilkamin_screen_evo_100",
+      "marque": "edilkamin",
+      "libelle": "Screen Evo 100",
+      "metier": "poele_bois",
+      "famille": "edilkamin_screen",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  SCREEN EVO 100.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/SCREEN_EVO 100.jpg"
+    },
+    {
+      "cle": "edilkamin_seven",
+      "marque": "edilkamin",
+      "libelle": "Seven",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  SEVEN.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_side",
+      "marque": "edilkamin",
+      "libelle": "Side",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  SIDE 3.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_side_2",
+      "marque": "edilkamin",
+      "libelle": "Side 2",
+      "metier": "poele_granules",
+      "famille": "edilkamin_side",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ SIDE 2.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_side_3",
+      "marque": "edilkamin",
+      "libelle": "Side 3",
+      "metier": "poele_granules",
+      "famille": "edilkamin_side",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  SIDE 3.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_sirena",
+      "marque": "edilkamin",
+      "libelle": "Sirena",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ SIRENA.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_slide",
+      "marque": "edilkamin",
+      "libelle": "Slide",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "SAV/NOTICES SIMPLIFIEES ENTRETIEN/SLIDE/NOTICE SLIDE 2 7 UP THE MIND 2023.pptx"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/SLIDE/NOTICE SLIDE PHX 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_slide2_up",
+      "marque": "edilkamin",
+      "libelle": "Slide2 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_slide",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  SLIDE2 UP.pdf"
+      ],
+      "metier_source": "famille — carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/SLIDE/NOTICE SLIDE PHX 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_slide2_5_up",
+      "marque": "edilkamin",
+      "libelle": "Slide2 5 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_slide",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ SLIDE2 5 UP.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/SLIDE2 5 Up_acciaio_nero.jpg"
+    },
+    {
+      "cle": "edilkamin_slide2_7",
+      "marque": "edilkamin",
+      "libelle": "Slide2 7",
+      "metier": "poele_granules",
+      "famille": "edilkamin_slide",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/SLIDE2 7_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/SLIDE2 7 Up_acciaio_nero.jpg"
+    },
+    {
+      "cle": "edilkamin_slide2_7_up",
+      "marque": "edilkamin",
+      "libelle": "Slide2 7 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_slide",
+      "sources": [
+        "SAV/NOTICES SIMPLIFIEES ENTRETIEN/SLIDE/NOTICE SLIDE 2 7 UP THE MIND 2023.pptx",
+        "PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/SLIDE2 7 Up_acciaio_nero.jpg"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/SLIDE/NOTICE SLIDE 2 7 UP THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_soleil",
+      "marque": "edilkamin",
+      "libelle": "Soleil",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  SOLEIL PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_soleil_plus",
+      "marque": "edilkamin",
+      "libelle": "Soleil Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_soleil",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  SOLEIL PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_space",
+      "marque": "edilkamin",
+      "libelle": "Space",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ SPACE.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_status_up2",
+      "marque": "edilkamin",
+      "libelle": "Status Up2",
+      "metier": "poele_granules",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/STATUS UP2_ ECODESIGN.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_story",
+      "marque": "edilkamin",
+      "libelle": "Story",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  STORY.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_strass",
+      "marque": "edilkamin",
+      "libelle": "Strass",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  STRASS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_tally",
+      "marque": "edilkamin",
+      "libelle": "Tally",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  TALLY 8 UP S.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/TALLY_EVO_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_tally_8",
+      "marque": "edilkamin",
+      "libelle": "Tally 8",
+      "metier": "poele_bois",
+      "famille": "edilkamin_tally",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  TALLY 8 UP S.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/TALLY_EVO_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_tally_8_s",
+      "marque": "edilkamin",
+      "libelle": "Tally 8 S",
+      "metier": "poele_bois",
+      "famille": "edilkamin_tally",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/TALLY 8 S_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/TALLY_EVO_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_tally_8_up",
+      "marque": "edilkamin",
+      "libelle": "Tally 8 Up",
+      "metier": "poele_bois",
+      "famille": "edilkamin_tally",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  TALLY 8 UP S.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/TALLY_EVO_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_tally_8_up_s",
+      "marque": "edilkamin",
+      "libelle": "Tally 8 Up S",
+      "metier": "poele_bois",
+      "famille": "edilkamin_tally",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  TALLY 8 UP S.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/TALLY_EVO_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_tally_evo",
+      "marque": "edilkamin",
+      "libelle": "Tally Evo",
+      "metier": "poele_bois",
+      "famille": "edilkamin_tally",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/TALLY EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/TALLY_EVO_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_tally_s_evo",
+      "marque": "edilkamin",
+      "libelle": "Tally S Evo",
+      "metier": "poele_bois",
+      "famille": "edilkamin_tally",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/TALLY S EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/TALLY_S_EVO_acciaio bronzo.jpg"
+    },
+    {
+      "cle": "edilkamin_tally_up_evo",
+      "marque": "edilkamin",
+      "libelle": "Tally Up Evo",
+      "metier": "poele_bois",
+      "famille": "edilkamin_tally",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/TALLY UP EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/TALLY_UP_EVO_acciaio grigio.jpg"
+    },
+    {
+      "cle": "edilkamin_tally_up_s_evo",
+      "marque": "edilkamin",
+      "libelle": "Tally Up S Evo",
+      "metier": "poele_bois",
+      "famille": "edilkamin_tally",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/TALLY UP S EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A BOIS/TALLY_UP S_EVO_acciaio_bronzo.jpg"
+    },
+    {
+      "cle": "edilkamin_tania",
+      "marque": "edilkamin",
+      "libelle": "Tania",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  TANIA.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_tania_plus",
+      "marque": "edilkamin",
+      "libelle": "Tania Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_tania",
+      "sources": [
+        "NOTICES/SOLEIL PLUS-TANIA PLUS- POLARIS PLUS.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_tera",
+      "marque": "edilkamin",
+      "libelle": "Tera",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/TERA H 25 EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/TERA H 25 Evo_H 30 Evo ceramica bianco_panna.jpg"
+    },
+    {
+      "cle": "edilkamin_tera_h_25_evo",
+      "marque": "edilkamin",
+      "libelle": "Tera H 25 Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_tera",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/TERA H 25 EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO POELES A PELLETS/TERA H 25 Evo_H 30 Evo ceramica bianco_panna.jpg"
+    },
+    {
+      "cle": "edilkamin_tera_h_30_evo",
+      "marque": "edilkamin",
+      "libelle": "Tera H 30 Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_tera",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/TERA H 30 EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/TERMOSTUFA a PELLET - PELLET BURNING THERMO STOVES/Edilkamin/TERA H 25 EVO_TERA H 30 EVO_ceramica bianco panna.jpg"
+    },
+    {
+      "cle": "edilkamin_termika_12",
+      "marque": "edilkamin",
+      "libelle": "Termika 12",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ TERMIKA 12.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_tiny",
+      "marque": "edilkamin",
+      "libelle": "Tiny",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ TINY inf à 3917474.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Tiny Inpellet Mya.pdf"
+    },
+    {
+      "cle": "edilkamin_titano_up2",
+      "marque": "edilkamin",
+      "libelle": "Titano Up2",
+      "metier": "poele_granules",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/TITANO UP2_ ECODESIGN.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_toronto",
+      "marque": "edilkamin",
+      "libelle": "Toronto",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ TORONTO.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_vip",
+      "marque": "edilkamin",
+      "libelle": "VIP",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ VIP.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_vogue",
+      "marque": "edilkamin",
+      "libelle": "Vogue",
+      "metier": "poele_granules",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ VOGUE.pdf"
+      ],
+      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+    },
+    {
+      "cle": "edilkamin_vyda",
+      "marque": "edilkamin",
+      "libelle": "Vyda",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ VYDA 14.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda_1",
+      "marque": "edilkamin",
+      "libelle": "Vyda 1",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ VYDA1.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda_14",
+      "marque": "edilkamin",
+      "libelle": "Vyda 14",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ VYDA 14.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda_2",
+      "marque": "edilkamin",
+      "libelle": "Vyda 2",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ VYDA 2.pdf",
+        "VUES ECLATEES/VUE ECLATEE _ VYDA2 H UP.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/VYDA2 EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda_at",
+      "marque": "edilkamin",
+      "libelle": "Vyda AT",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ VYDA AT (2).pdf",
+        "PHOTOS HD/ANCIENNES PHOTOS/VYDA_AIR_TIGHT_bianca.jpg"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda_atc",
+      "marque": "edilkamin",
+      "libelle": "Vyda ATC",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ VYDA ATC.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda_evo",
+      "marque": "edilkamin",
+      "libelle": "Vyda Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/VYDA EVO_ ECODESIGN.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/VYDA/NOTICE VYDA EVO THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_vyda_h_18",
+      "marque": "edilkamin",
+      "libelle": "Vyda H 18",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/VYDA H 18 EKleaner_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda_h_22",
+      "marque": "edilkamin",
+      "libelle": "Vyda H 22",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/VYDA H 22 EKleaner_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda2_at",
+      "marque": "edilkamin",
+      "libelle": "Vyda2 AT",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/VYDA2 AIR TIGHT C_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda2_atc",
+      "marque": "edilkamin",
+      "libelle": "Vyda2 ATC",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/VYDA2 AIR TIGHT C_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda2_evo",
+      "marque": "edilkamin",
+      "libelle": "Vyda2 Evo",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/VYDA2 EVO_ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/VYDA2 EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda2_h_up",
+      "marque": "edilkamin",
+      "libelle": "Vyda2 H Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ VYDA2 H UP.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda2_h_18_up",
+      "marque": "edilkamin",
+      "libelle": "Vyda2 H 18 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/VYDA2 H 18 UP _ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_vyda2_h_22_up",
+      "marque": "edilkamin",
+      "libelle": "Vyda2 H 22 Up",
+      "metier": "poele_granules",
+      "famille": "edilkamin_vyda",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/VYDA2 H 22 UP _ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/STUFE a PELLET - PELLET BURNING STOVES/VYDA 13++ EVO_ceramica bianco opaco.jpg"
+    },
+    {
+      "cle": "edilkamin_widro",
+      "marque": "edilkamin",
+      "libelle": "Widro",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WIDRO 85 CS_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/WIDRO_85.jpg"
+    },
+    {
+      "cle": "edilkamin_widro_85",
+      "marque": "edilkamin",
+      "libelle": "Widro 85",
+      "metier": "poele_bois",
+      "famille": "edilkamin_widro",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WIDRO 85 CS_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/WIDRO_85.jpg"
+    },
+    {
+      "cle": "edilkamin_widro_85_cs",
+      "marque": "edilkamin",
+      "libelle": "Widro 85 CS",
+      "metier": "poele_bois",
+      "famille": "edilkamin_widro",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WIDRO 85 CS_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/ANCIENNES PHOTOS/TERMO PRODUITS A BOIS/WIDRO_85.jpg"
+    },
+    {
+      "cle": "edilkamin_windo",
+      "marque": "edilkamin",
+      "libelle": "Windo",
+      "metier": "poele_bois",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _ WINDO 2 95L.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO_100.jpg"
+    },
+    {
+      "cle": "edilkamin_windo_70",
+      "marque": "edilkamin",
+      "libelle": "Windo 70",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "NOTICES/Cornici 942192 windo 70-90-100-120 et blokk 70 - 90.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO_70.jpg"
+    },
+    {
+      "cle": "edilkamin_windo_70_t",
+      "marque": "edilkamin",
+      "libelle": "Windo 70 T",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WINDO 70 T_ ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO_100.jpg"
+    },
+    {
+      "cle": "edilkamin_windo_90",
+      "marque": "edilkamin",
+      "libelle": "Windo 90",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WINDO 90 T _ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO_90.jpg"
+    },
+    {
+      "cle": "edilkamin_windo_90_t",
+      "marque": "edilkamin",
+      "libelle": "Windo 90 T",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WINDO 90 T _ECODESIGN.pdf"
+      ],
+      "metier_source": "famille — photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO_100.jpg"
+    },
+    {
+      "cle": "edilkamin_windo_100",
+      "marque": "edilkamin",
+      "libelle": "Windo 100",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WINDO 100_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO_100.jpg"
+    },
+    {
+      "cle": "edilkamin_windo_120",
+      "marque": "edilkamin",
+      "libelle": "Windo 120",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WINDO 120_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO_120.jpg"
+    },
+    {
+      "cle": "edilkamin_windo2_50",
+      "marque": "edilkamin",
+      "libelle": "Windo2 50",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WINDO2 50_ ECODESIGN.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO2_50.jpg"
+    },
+    {
+      "cle": "edilkamin_windo2_75",
+      "marque": "edilkamin",
+      "libelle": "Windo2 75",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WINDO2 75 L-R_ ECODESIGN.pdf",
+        "VUES ECLATEES/VUE ECLATEE _WINDO 2 75L.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO2 75.jpg"
+    },
+    {
+      "cle": "edilkamin_windo2_95",
+      "marque": "edilkamin",
+      "libelle": "Windo2 95",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "NOTICES/WINDO2 95.pdf",
+        "VUES ECLATEES/VUE ECLATEE _ WINDO2 95L.pdf",
+        "VUES ECLATEES/VUE ECLATEE _ WINDO 2 95L.pdf",
+        "VUES ECLATEES/VUE ECLATEE _ WINDO 2 95R.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO2 95.jpg"
+    },
+    {
+      "cle": "edilkamin_windo3_50",
+      "marque": "edilkamin",
+      "libelle": "Windo3 50",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WINDO3 50_ ECODESIGN.pdf",
+        "VUES ECLATEES/VUE ECLATEE _  WINDO3 P50.pdf",
+        "VUES ECLATEES/VUE ECLATEE _WINDO 3P50.pdf",
+        "NOTICES/CADRE WINDO 3 50.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO3 50_ambientata.jpg"
+    },
+    {
+      "cle": "edilkamin_windo3_85",
+      "marque": "edilkamin",
+      "libelle": "Windo3 85",
+      "metier": "poele_bois",
+      "famille": "edilkamin_windo",
+      "sources": [
+        "ECODESIGN/ECODESIGN Edilkamin/WINDO3 85_ ECODESIGN.pdf",
+        "VUES ECLATEES/VUE ECLATEE _ WINDO 3 85.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/FOCOLARI a LEGNA - WOOD FIREPLACES/WINDO3 85_ambientato.jpg"
+    },
+    {
+      "cle": "edilkamin_yana",
+      "marque": "edilkamin",
+      "libelle": "Yana",
+      "metier": "poele_granules",
+      "est_famille": true,
+      "sources": [
+        "VUES ECLATEES/VUE ECLATEE _  YANA.pdf"
+      ],
+      "metier_source": "carte ou radiocommande : SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE YANA THE MIND 2023.pptx"
+    },
+    {
+      "cle": "edilkamin_yana_plus",
+      "marque": "edilkamin",
+      "libelle": "Yana Plus",
+      "metier": "poele_granules",
+      "famille": "edilkamin_yana",
+      "sources": [
+        "NOTICES/LENA PLUS-YANA PLUS.pdf"
+      ],
+      "metier_source": "photo : PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/YANA_YANA_PLUS_ceramica_bianco opaco.jpg"
+    }
+  ],
+  "electroniques": [
+    {
+      "cle": "micronova",
+      "libelle": "Micronova",
+      "fabricant": "Micronova"
+    },
+    {
+      "cle": "linx_lx",
+      "libelle": "Linx (carte LX)",
+      "fabricant": "Linx"
+    },
+    {
+      "cle": "hottoh",
+      "libelle": "Hottoh",
+      "fabricant": "Hottoh"
+    },
+    {
+      "cle": "the_mind",
+      "libelle": "The Mind",
+      "fabricant": "Edilkamin"
+    },
+    {
+      "cle": "phoenix",
+      "libelle": "Phoenix",
+      "fabricant": "Edilkamin"
+    }
+  ],
+  "composants": [
+    {
+      "cle": "radiocommande_display",
+      "nature": "radiocommande",
+      "libelle": "Radiocommande Display"
+    },
+    {
+      "cle": "radiocommande_phoenix",
+      "nature": "radiocommande",
+      "libelle": "Radiocommande Phoenix"
+    },
+    {
+      "cle": "radiocommande_asola",
+      "nature": "radiocommande",
+      "libelle": "Radiocommande Asola"
+    },
+    {
+      "cle": "radiocommande_the_mind",
+      "nature": "radiocommande",
+      "libelle": "Radiocommande The Mind"
+    }
+  ],
+  "liens_electroniques": [
+    {
+      "modele": "edilkamin_bild",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/BILD/NOTICE BILD MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_bild",
+      "electronique": "phoenix",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/BILD/NOTICE BILD PHX 2023.pdf"
+    },
+    {
+      "modele": "edilkamin_blade",
+      "electronique": "phoenix",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE PHX 2023.pdf"
+    },
+    {
+      "modele": "edilkamin_blade",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/BLADE/NOTICE BLADE THE MIND 2023.pdf"
+    },
+    {
+      "modele": "edilkamin_cherie_9_evo",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/CHERIE/NOTICE CHERIE EVO-THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_cherie_11_evo",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/CHERIE/NOTICE CHERIE EVO-THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_cherie_up",
+      "electronique": "phoenix",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/CHERIE/NOTICE CHERIE UP PHOENIX 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_evia_2",
+      "electronique": "phoenix",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/EVIA/NOTICE EVIA 2 PHOENIX 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_evia2_up",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/EVIA/NOTICE EVIA 2 UP THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_lille_8_up",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/LILLE/NOTICE LILLE 8 UP THE MIND.pptx"
+    },
+    {
+      "modele": "edilkamin_lille",
+      "electronique": "phoenix",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/LILLE/NOTICE LILLE PHOENIX 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_nara2",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/NARA/NOTICE NARA 2 THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_nara",
+      "electronique": "phoenix",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/NARA/NOTICE NARA PHOENIX 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_celia",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE CELIA THE MIND 2023.pdf"
+    },
+    {
+      "modele": "edilkamin_kira_evo",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE KIRA EVO THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_lena",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE LENA THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_myrna",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE MYRNA-THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_rada",
+      "electronique": "phoenix",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE RADA PHOENIX 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_yana",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/NOTICE YANA THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_pellkamin_12",
+      "electronique": "phoenix",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/PELLKAMIN/NOTICE INSERT 12 PELLKAMIN PHOENIX 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_pellkamin_12",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/PELLKAMIN/NOTICE INSERT 12 PELLKAMIN THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_pellkamin_8_evo",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/PELLKAMIN/NOTICE INSERT 8-10 PELLKAMIN EVO THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_pellkamin_10_evo_plus",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/PELLKAMIN/NOTICE INSERT 8-10 PELLKAMIN EVO THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_slide2_7_up",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/SLIDE/NOTICE SLIDE 2 7 UP THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_slide",
+      "electronique": "phoenix",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/SLIDE/NOTICE SLIDE PHX 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_vyda_evo",
+      "electronique": "the_mind",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/VYDA/NOTICE VYDA EVO THE MIND 2023.pptx"
+    },
+    {
+      "modele": "edilkamin_kikka",
+      "electronique": "hottoh",
+      "source": "SAV/KIKKA HOTTOH/CHANGEMENT CARTE KIKKA HOTTOH.docx"
+    },
+    {
+      "modele": "edilkamin_laguna",
+      "electronique": "micronova",
+      "source": "SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+    }
+  ],
+  "liens_composants": [
+    {
+      "modele": "edilkamin_nea",
+      "composant": "radiocommande_display",
+      "source": "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Nea Lou Dame Ania.pdf"
+    },
+    {
+      "modele": "edilkamin_lou",
+      "composant": "radiocommande_display",
+      "source": "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Nea Lou Dame Ania.pdf"
+    },
+    {
+      "modele": "edilkamin_dame",
+      "composant": "radiocommande_display",
+      "source": "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Nea Lou Dame Ania.pdf"
+    },
+    {
+      "modele": "edilkamin_ania",
+      "composant": "radiocommande_display",
+      "source": "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Nea Lou Dame Ania.pdf"
+    },
+    {
+      "modele": "edilkamin_tiny",
+      "composant": "radiocommande_display",
+      "source": "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Tiny Inpellet Mya.pdf"
+    },
+    {
+      "modele": "edilkamin_inpellet",
+      "composant": "radiocommande_display",
+      "source": "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Tiny Inpellet Mya.pdf"
+    },
+    {
+      "modele": "edilkamin_mya",
+      "composant": "radiocommande_display",
+      "source": "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Tiny Inpellet Mya.pdf"
+    },
+    {
+      "modele": "edilkamin_demy",
+      "composant": "radiocommande_display",
+      "source": "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande DEMY.pdf"
+    }
+  ],
+  "alias": [
+    {
+      "nature": "modele",
+      "cible": "edilkamin_acquatondo",
+      "texte": "ACQUATONDO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 22_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_acquatondo_22",
+      "texte": "ACQUATONDO 22",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 22_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_acquatondo_29",
+      "texte": "ACQUATONDO 29",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 29_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_ania",
+      "texte": "ANIA",
+      "source": "VUES ECLATEES/VUE ECLATEE _  ANIA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_aris",
+      "texte": "ARIS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  ARIS PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_aris_plus",
+      "texte": "ARIS PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  ARIS PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_aris_up",
+      "texte": "ARIS UP",
+      "source": "VUES ECLATEES/VUE ECLATEE _  ARIS UP PLUS (2).pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_aris_up_plus",
+      "texte": "ARIS UP PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  ARIS UP PLUS (2).pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_aris_up2",
+      "texte": "ARIS UP2",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/ARIS UP2_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_atlanta",
+      "texte": "ATLANTA",
+      "source": "VUES ECLATEES/VUE ECLATEE _  ATLANTA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_basic",
+      "texte": "BASIC",
+      "source": "VUES ECLATEES/VUE ECLATEE _  BASIC PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_basic_plus",
+      "texte": "BASIC PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  BASIC PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bench",
+      "texte": "BENCH",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BENCH 54_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bench_54",
+      "texte": "BENCH 54",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BENCH 54_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bench_65",
+      "texte": "BENCH 65",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BENCH 65_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bering",
+      "texte": "BERING",
+      "source": "VUES ECLATEES/VUE ECLATEE _  BERING.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bering_plus",
+      "texte": "BERING PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _ BERING PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bijoux",
+      "texte": "BIJOUX",
+      "source": "VUES ECLATEES/VUE ECLATEE _  BIJOUX.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bild",
+      "texte": "BILD",
+      "source": "VUES ECLATEES/VUE ECLATEE _  BILD ATC UP- BILD 9 PLUS AT.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bild_atc",
+      "texte": "BILD ATC",
+      "source": "VUES ECLATEES/VUE ECLATEE _  BILD ATC UP- BILD 9 PLUS AT.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bild_atc",
+      "texte": "BILD AIR TIGHT C",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BILD AIR TIGHT C_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bild_atc_up",
+      "texte": "BILD ATC UP",
+      "source": "VUES ECLATEES/VUE ECLATEE _  BILD ATC UP- BILD 9 PLUS AT.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_bild_9_plus_at",
+      "texte": "BILD 9 PLUS AT",
+      "source": "VUES ECLATEES/VUE ECLATEE _  BILD ATC UP- BILD 9 PLUS AT.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade",
+      "texte": "BLADE",
+      "source": "VUES ECLATEES/VUE ECLATEE _  BLADE SUP4330950.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade_h",
+      "texte": "BLADE H",
+      "source": "VUES ECLATEES/VUE ECLATEE _ BLADE H.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade_h_15",
+      "texte": "BLADE H 15",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLADE H 15_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade_h_18",
+      "texte": "BLADE H 18",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLADE H 18 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade_h_18",
+      "texte": "BLADE H 18 EKleaner",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLADE H 18 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade_h_22",
+      "texte": "BLADE H 22",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLADE H 22 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade_h_22",
+      "texte": "BLADE H 22 EKleaner",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLADE H 22 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade_up",
+      "texte": "BLADE UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLADE UP_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade2_12_up",
+      "texte": "BLADE2 12 UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLADE2 12 UP_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade2_12_up",
+      "texte": "BLADE2 12UP",
+      "source": "NOTICES/NOTICE_ BLADE2 12UP.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade2_h_18_up",
+      "texte": "BLADE2 H 18 UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLADE2 H 18 UP _ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade2_h_18_up",
+      "texte": "Blade 2 H 18 up",
+      "source": "parc Mayer 2026-12-05"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blade2_h_22_up",
+      "texte": "BLADE2 H 22 UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLADE2 H 22 UP _ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blokk",
+      "texte": "BLOKK",
+      "source": "NOTICES/Cornici 942192 windo 70-90-100-120 et blokk 70 - 90.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blokk",
+      "texte": "BLOCK",
+      "source": "NOTICES/BLOCK 70-90.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blokk_70",
+      "texte": "BLOKK 70",
+      "source": "NOTICES/Cornici 942192 windo 70-90-100-120 et blokk 70 - 90.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blokk_70_t",
+      "texte": "BLOKK 70 T",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLOKK 70 T_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blokk_90",
+      "texte": "BLOKK 90",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLOKK 90 T_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blokk_90_t",
+      "texte": "BLOKK 90 T",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BLOKK 90 T_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_blues",
+      "texte": "BLUES",
+      "source": "VUES ECLATEES/VUE ECLATEE _  BLUES.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_body",
+      "texte": "BODY",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BODY 6_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_body_6",
+      "texte": "BODY 6",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/BODY 6_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_celia",
+      "texte": "CELIA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ CELIA ATC.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_celia_at",
+      "texte": "CELIA AT",
+      "source": "NOTICES/CELIA AT PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_celia_at",
+      "texte": "CELIA AIR TIGHT",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CELIA AIR TIGHT C MAGIC_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_celia_at_plus",
+      "texte": "CELIA AT PLUS",
+      "source": "NOTICES/CELIA AT PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_celia_at_plus",
+      "texte": "CELIA AIR TIGHT PLUS",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CELIA AIR TIGHT PLUS_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_celia_atc",
+      "texte": "CELIA ATC",
+      "source": "VUES ECLATEES/VUE ECLATEE _ CELIA ATC.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_celia_atc",
+      "texte": "CELIA AIR TIGHT C",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CELIA AIR TIGHT C MAGIC_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_celia_atc_plus",
+      "texte": "CELIA AIR TIGHT C PLUS",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CELIA AIR TIGHT C PLUS_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_celia_atc_magic",
+      "texte": "CELIA AIR TIGHT C MAGIC",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CELIA AIR TIGHT C MAGIC_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_celia_atc_magic",
+      "texte": "CELIA ATC MAGIC",
+      "source": "PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/CELIA-ATC-MAGIC-bianca-ACCESA.jpg"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie",
+      "texte": "CHERIE",
+      "source": "VUES ECLATEES/CHERIE 9 EVO ATC/CE_PRINT_1_h5gp5tyiecnzbdjyllc1w145_290446.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_up",
+      "texte": "CHERIE UP",
+      "source": "VUES ECLATEES/VUE ECLATEE _  CHERIE UP.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_up_h",
+      "texte": "CHERIE UP H",
+      "source": "VUES ECLATEES/VUE ECLATEE _ CHERIE UP H.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_h",
+      "texte": "CHERIE H",
+      "source": "VUES ECLATEES/VUE ECLATEE _  CHERIE H 2.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_h_10_evo",
+      "texte": "CHERIE H 10 EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CHERIE H 10 EVO -ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_h_14_evo",
+      "texte": "CHERIE H 14 EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CHERIE H 14 EVO_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_9_evo",
+      "texte": "CHERIE 9 EVO",
+      "source": "VUES ECLATEES/CHERIE 9 EVO ATC/CE_PRINT_1_h5gp5tyiecnzbdjyllc1w145_290446.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_9_evo",
+      "texte": "CHERIE EVO 9",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CHERIE EVO 9_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_9_evo_at",
+      "texte": "CHERIE 9 EVO AT",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CHERIE 9 EVO AT_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_9_evo_atc",
+      "texte": "CHERIE 9 EVO ATC",
+      "source": "VUES ECLATEES/CHERIE 9 EVO ATC/CE_PRINT_1_h5gp5tyiecnzbdjyllc1w145_290446.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_9_evo_atc",
+      "texte": "CHERIE 9 EVO AIR TIGHT C",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CHERIE 9 EVO AIR TIGHT C_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_11_evo",
+      "texte": "CHERIE 11 EVO",
+      "source": "VUES ECLATEES/VUE ECLATEE _ CHERIE 11 EVO & ATC.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_11_evo",
+      "texte": "CHERIE EVO 11",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CHERIE EVO 11_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_11_evo_at",
+      "texte": "CHERIE 11 EVO AT",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CHERIE 11 EVO AT_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_11_evo_atc",
+      "texte": "CHERIE 11 EVO ATC",
+      "source": "VUES ECLATEES/VUE ECLATEE _ CHERIE 11 EVO & ATC.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cherie_11_evo_atc",
+      "texte": "CHERIE 11 EVO AIR TIGHT C",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CHERIE 11 EVO AIR TIGHT C_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_chic",
+      "texte": "CHIC",
+      "source": "VUES ECLATEES/VUE ECLATEE _  CHIC.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_elite",
+      "texte": "ELITE",
+      "source": "NOTICES/sk_multi_CHIC_ELITE_VANITY_cod_626620.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vanity",
+      "texte": "VANITY",
+      "source": "NOTICES/sk_multi_CHIC_ELITE_VANITY_cod_626620.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_classica2",
+      "texte": "CLASSICA2",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CLASSICA2_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_code",
+      "texte": "CODE",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CODE EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_code_evo",
+      "texte": "CODE EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CODE EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_code_j_evo",
+      "texte": "CODE J EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/CODE J EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cristal",
+      "texte": "CRISTAL",
+      "source": "VUES ECLATEES/VUE ECLATEE _ CRISTAL 76.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cristal_76",
+      "texte": "CRISTAL 76",
+      "source": "VUES ECLATEES/VUE ECLATEE _ CRISTAL 76.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_cristal_90",
+      "texte": "CRISTAL 90",
+      "source": "VUES ECLATEES/VUE ECLATEE _ CRISTAL 90 (2).pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_dallas",
+      "texte": "DALLAS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  DALLAS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_dame",
+      "texte": "DAME",
+      "source": "VUES ECLATEES/VUE ECLATEE _  DAME"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_dania",
+      "texte": "DANIA",
+      "source": "NOTICES/DANIA AT & ATC.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_dania_at",
+      "texte": "DANIA AT",
+      "source": "NOTICES/DANIA AT & ATC.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_dania_at",
+      "texte": "DANIA AIR TIGHT",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/DANIA AIR TIGHT C PLUS_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_dania_at_plus",
+      "texte": "DANIA AT PLUS",
+      "source": "NOTICES/DANIA AT PLUS & ATC PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_dania_at_plus",
+      "texte": "DANIA AIR TIGHT PLUS",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/DANIA AIR TIGHT PLUS_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_dania_atc",
+      "texte": "DANIA AIR TIGHT C",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/DANIA AIR TIGHT C PLUS_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_dania_atc",
+      "texte": "DANIA AIRTIGHTC",
+      "source": "PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/DANIA_AirTightC_acciaio_grigio.jpg"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_dania_atc_plus",
+      "texte": "DANIA AIR TIGHT C PLUS",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/DANIA AIR TIGHT C PLUS_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_danubio",
+      "texte": "DANUBIO",
+      "source": "VUES ECLATEES/VUE ECLATEE _DANUBIO.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_deluxe_diamond",
+      "texte": "DELUXE DIAMOND",
+      "source": "VUES ECLATEES/VUE ECLATEE_ DELUXE DIAMOND.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_demy",
+      "texte": "DEMY",
+      "source": "VUES ECLATEES/VUE ECLATEE _  DEMY.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_elle",
+      "texte": "ELLE",
+      "source": "VUES ECLATEES/VUE ECLATEE _ ELLE.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_esprit",
+      "texte": "ESPRIT",
+      "source": "VUES ECLATEES/VUE ECLATEE _ ESPRIT.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_evia",
+      "texte": "EVIA",
+      "source": "VUES ECLATEES/EVIA/VUE ECLATEE _EVIA DETAIL 1.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_evia_2",
+      "texte": "EVIA 2",
+      "source": "VUES ECLATEES/VUE ECLATEE _ EVIA 2.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_evia_2",
+      "texte": "EVIA2",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/EVIA2 UP_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_evia2_up",
+      "texte": "EVIA2 UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/EVIA2 UP_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_evia2_up",
+      "texte": "EVIA 2 UP",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/EVIA/NOTICE EVIA 2 UP THE MIND 2023.pptx"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_fantasy",
+      "texte": "FANTASY",
+      "source": "VUES ECLATEES/VUE ECLATEE _  FANTASY.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_fata",
+      "texte": "FATA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ FATA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_firebox",
+      "texte": "FIREBOX",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FIREBOX DECO_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_firebox_deco",
+      "texte": "FIREBOX DECO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FIREBOX DECO_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_firebox_evo_54",
+      "texte": "FIREBOX EVO 54",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FIREBOX EVO 54_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_firebox_evo_60",
+      "texte": "FIREBOX EVO 60",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FIREBOX EVO 60_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_firebox_evo_65",
+      "texte": "FIREBOX EVO 65",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FIREBOX EVO 65_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_firebox_luce_plus_49",
+      "texte": "FIREBOX LUCE PLUS 49",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FIREBOX LUCE PLUS 49_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_firebox_luce_plus_54",
+      "texte": "FIREBOX LUCE PLUS 54",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FIREBOX LUCE PLUS 54_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_firebox_luce_plus_62",
+      "texte": "FIREBOX LUCE PLUS 62",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FIREBOX LUCE PLUS 62_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_firebox_riga_49",
+      "texte": "FIREBOX RIGA 49",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FIREBOX RIGA 49 LATO VETRATO_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_firebox_riga_54",
+      "texte": "FIREBOX RIGA 54",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FIREBOX RIGA 54_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_flamma",
+      "texte": "FLAMMA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ FLAMMA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_flamma_14",
+      "texte": "FLAMMA 14",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FLAMMA 14_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_flat",
+      "texte": "FLAT",
+      "source": "VUES ECLATEES/VUE ECLATEE _  FLAT 100.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_flat_100",
+      "texte": "FLAT 100",
+      "source": "VUES ECLATEES/VUE ECLATEE _  FLAT 100.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_flat_120",
+      "texte": "FLAT 120",
+      "source": "VUES ECLATEES/VUE ECLATEE _ FLAT 120.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_flexa",
+      "texte": "FLEXA",
+      "source": "VUES ECLATEES/VUE ECLATEE _  FLEXA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_forte_up2",
+      "texte": "FORTE UP2",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/FORTE UP2_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_funny",
+      "texte": "FUNNY",
+      "source": "VUES ECLATEES/VUE ECLATEE _  FUNNY.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_gora",
+      "texte": "GORA",
+      "source": "VUES ECLATEES/VUE ECLATEE _  GORA 29.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_gora_22",
+      "texte": "GORA 22",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/GORA 22_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_gora_26",
+      "texte": "GORA 26",
+      "source": "VUES ECLATEES/VUE ECLATEE _ GORA 26.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_gora_29",
+      "texte": "GORA 29",
+      "source": "VUES ECLATEES/VUE ECLATEE _  GORA 29.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_gora_slim",
+      "texte": "GORA SLIM",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/GORA SLIM_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_gora2_slim_up",
+      "texte": "GORA2 SLIM UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/GORA2 SLIM UP - ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_h2oceano",
+      "texte": "H2OCEANO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 15_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_h2oceano_15",
+      "texte": "H2OCEANO 15",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 15_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_h2oceano_23",
+      "texte": "H2OCEANO 23",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 23_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_h2oceano_28",
+      "texte": "H2OCEANO 28",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/H2OCEANO 28_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_idrofast",
+      "texte": "IDROFAST",
+      "source": "VUES ECLATEES/VUE ECLATEE _ IDROFAST.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_idropellbox",
+      "texte": "IDROPELLBOX",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/IDROPELLBOX 30_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_idropellbox_30",
+      "texte": "IDROPELLBOX 30",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/IDROPELLBOX 30_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_inpellet",
+      "texte": "INPELLET",
+      "source": "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/radiocommande Tiny Inpellet Mya.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_iris",
+      "texte": "IRIS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  IRIS PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_iris_plus",
+      "texte": "IRIS PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  IRIS PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_iris_legna",
+      "texte": "IRIS LEGNA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ IRIS LEGNA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kelly",
+      "texte": "KELLY",
+      "source": "VUES ECLATEES/VUE ECLATEE _  KELLY.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kikka",
+      "texte": "KIKKA",
+      "source": "VUES ECLATEES/VUE ECLATEE_ KIKKA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kikka_plus",
+      "texte": "KIKKA PLUS",
+      "source": "VUES ECLATEES/VUE ECLATTE_ KIKKA PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kira",
+      "texte": "KIRA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ KIRA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kira_h",
+      "texte": "KIRA H",
+      "source": "VUES ECLATEES/VUE ECLATEE _KIRA H.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kira_evo",
+      "texte": "KIRA EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KIRA EVO_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kira_h_18",
+      "texte": "KIRA H 18",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KIRA H 18 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kira_h_18",
+      "texte": "KIRA H 18 EKleaner",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KIRA H 18 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kira_h_22",
+      "texte": "KIRA H 22",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KIRA H 22 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kira_h_22",
+      "texte": "KIRA H 22 EKleaner",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KIRA H 22 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kira2_evo",
+      "texte": "KIRA2 EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KIRA2 EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kira2_h_18_up",
+      "texte": "KIRA2 H 18 UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KIRA2 H 18 UP _ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_kira2_h_22_up",
+      "texte": "KIRA2 H 22 UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KIRA2 H 22 UP _ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_klass",
+      "texte": "KLASS",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KLASS 6-KLASS GL 6_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_klass_6",
+      "texte": "KLASS 6",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KLASS 6-KLASS GL 6_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_klass_gl",
+      "texte": "KLASS GL",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KLASS 6-KLASS GL 6_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_klass_gl_6",
+      "texte": "KLASS GL 6",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KLASS 6-KLASS GL 6_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_klik",
+      "texte": "KLIK",
+      "source": "VUES ECLATEES/VUE ECLATEE _ KLIK.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_krio",
+      "texte": "KRIO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KRIO 6-KRIO GL 6_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_krio_6",
+      "texte": "KRIO 6",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KRIO 6-KRIO GL 6_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_krio_gl",
+      "texte": "KRIO GL",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KRIO 6-KRIO GL 6_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_krio_gl_6",
+      "texte": "KRIO GL 6",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/KRIO 6-KRIO GL 6_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_laguna",
+      "texte": "LAGUNA",
+      "source": "VUES ECLATEES/VUE ECLATEE _  LAGUNA P18.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_laguna",
+      "texte": "LAGUNA P",
+      "source": "SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_laguna_p12",
+      "texte": "LAGUNA P12",
+      "source": "VUES ECLATEES/VUE ECLATEE _LAGUNA P12.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_laguna_p18",
+      "texte": "LAGUNA P18",
+      "source": "VUES ECLATEES/VUE ECLATEE _  LAGUNA P18.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_laguna_p18",
+      "texte": "Laguna p 18",
+      "source": "parc Mayer 2026-12-05"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_laguna_p24",
+      "texte": "LAGUNA P24",
+      "source": "VUES ECLATEES/VUE ECLATEE _ LAGUNA P24.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_laguna_p35",
+      "texte": "LAGUNA P35",
+      "source": "VUES ECLATEES/VUE ECLATEE _  LAGUNA P35.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_laguna2_p18",
+      "texte": "LAGUNA2 P18",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/LAGUNA2 P18_ ECODESIGN .pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_laguna2_p24",
+      "texte": "LAGUNA2 P24",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/LAGUNA2 P24_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_laguna2_p29",
+      "texte": "LAGUNA2 P29",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/LAGUNA2 P29_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_lena",
+      "texte": "LENA",
+      "source": "VUES ECLATEES/VUE ECLATEE _LENA DETAIL CERAMIQUE.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_lena_plus",
+      "texte": "LENA PLUS",
+      "source": "NOTICES/LENA PLUS-YANA PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_lilia_plus",
+      "texte": "LILIA PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _ LILIA PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_lille",
+      "texte": "LILLE",
+      "source": "VUES ECLATEES/VUE ECLATEE _ LILLE.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_lille_8",
+      "texte": "LILLE 8",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/LILLE 8_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_lille_8_up",
+      "texte": "LILLE 8 UP",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/LILLE/NOTICE LILLE 8 UP THE MIND.pptx"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_logo",
+      "texte": "LOGO",
+      "source": "VUES ECLATEES/VUE ECLATEE _ LOGO.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_lou",
+      "texte": "LOU",
+      "source": "VUES ECLATEES/VUE ECLATEE _  LOU.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_maxima",
+      "texte": "MAXIMA",
+      "source": "VUES ECLATEES/VUE ECLATEE _  MAXIMA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_meg",
+      "texte": "MEG",
+      "source": "VUES ECLATEES/VUE ECLATEE _ MEG.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_meg_piu",
+      "texte": "MEG PIU",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/MEG PIU__ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_milla",
+      "texte": "MILLA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ MILLA H15.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_milla_h_12",
+      "texte": "MILLA H 12",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/MILLA H 12 _ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_milla_h_15",
+      "texte": "MILLA H 15",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/MILLA H 15_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_milla_h_15",
+      "texte": "MILLA H15",
+      "source": "VUES ECLATEES/VUE ECLATEE _ MILLA H15.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_mito_idro",
+      "texte": "MITO IDRO",
+      "source": "VUES ECLATEES/VUE ECLATEE _  MITO IDRO.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_mito_idro",
+      "texte": "mito hydro",
+      "source": "VUES ECLATEES/VUE ECLATEE _ mito hydro.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_mya",
+      "texte": "MYA",
+      "source": "VUES ECLATEES/VUE ECLATEE _  mya.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_mya_atc",
+      "texte": "MYA ATC",
+      "source": "NOTICES/MYA ATC.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_myrna",
+      "texte": "MYRNA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ MYRNA Q.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_myrna_plus",
+      "texte": "MYRNA PLUS",
+      "source": "NOTICES/MYRNA PLUS & MYRNA Q PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_myrna_q",
+      "texte": "MYRNA Q",
+      "source": "VUES ECLATEES/VUE ECLATEE _ MYRNA Q.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_myrna_q_plus",
+      "texte": "MYRNA Q PLUS",
+      "source": "NOTICES/MYRNA PLUS & MYRNA Q PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_myrna_h_15",
+      "texte": "MYRNA H 15",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/MYRNA H 15_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_nancy",
+      "texte": "NANCY",
+      "source": "VUES ECLATEES/VUE ECLATEE _ NANCY.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_nara",
+      "texte": "NARA",
+      "source": "VUES ECLATEES/VUE ECLATEE _  NARA PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_nara_plus",
+      "texte": "NARA PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  NARA PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_nara2",
+      "texte": "NARA2",
+      "source": "VUES ECLATEES/VUE ECLATEE _  NARA2.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_nara2",
+      "texte": "NARA 2",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/NARA/NOTICE NARA 2 THE MIND 2023.pptx"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_nara2_plus",
+      "texte": "NARA2 PLUS",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/NARA2 PLUS UP_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_nara2_up",
+      "texte": "NARA2 UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/NARA2 UP_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_nara2_plus_up",
+      "texte": "NARA2 PLUS UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/NARA2 PLUS UP_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_nea",
+      "texte": "NEA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ NEA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_nova_3",
+      "texte": "NOVA 3",
+      "source": "NOTICES/F0920507.1 = 3 FRA manuale Nova 3.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_orlando",
+      "texte": "ORLANDO",
+      "source": "VUES ECLATEES/VUE ECLATEE _ ORLANDO.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_ottawa",
+      "texte": "OTTAWA",
+      "source": "VUES ECLATEES/VUE ECLATEE _OTTAWA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellbox_scf",
+      "texte": "PELLBOX SCF",
+      "source": "VUES ECLATEES/VUE ECLATEE _  PELLBOX SCF.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pelletblock",
+      "texte": "PELLETBLOCK",
+      "source": "VUES ECLATEES/VUE ECLATEE _  PELLETBLOCK.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin",
+      "texte": "PELLKAMIN",
+      "source": "VUES ECLATEES/PELLKAMIN 12 EVO.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_8",
+      "texte": "PELLKAMIN 8",
+      "source": "VUES ECLATEES/VUE ECLATEE _ PELLKAMIN 8 EVO.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_8",
+      "texte": "PELLKAMIN8",
+      "source": "NOTICES/TIROIR PELLKAMIN8-FR.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_8_evo",
+      "texte": "PELLKAMIN 8 EVO",
+      "source": "VUES ECLATEES/VUE ECLATEE _ PELLKAMIN 8 EVO.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_8_evo",
+      "texte": "PELLKAMIN EVO 8",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/PELLKAMIN EVO 8_ECODESIGN.PDF"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_10",
+      "texte": "PELLKAMIN 10",
+      "source": "VUES ECLATEES/VUE ECLATEE _  PELLKAMIN 10.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_10_evo_plus",
+      "texte": "PELLKAMIN 10 EVO PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _PELLKAMIN 10 EVO PLUS BIS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_10_evo_plus",
+      "texte": "PELLKAMIN EVO 10 PLUS",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/PELLKAMIN EVO 10 PLUS_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_10_evo_plus",
+      "texte": "PELL 10 EVO PLUS",
+      "source": "NOTICES/PELL 10 EVO PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_12",
+      "texte": "PELLKAMIN 12",
+      "source": "VUES ECLATEES/PELLKAMIN 12 EVO.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_12",
+      "texte": "INSERT 12 PELLKAMIN",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/PELLKAMIN/NOTICE INSERT 12 PELLKAMIN PHOENIX 2023.pptx"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_12",
+      "texte": "PLK 12",
+      "source": "SAV/PLK 12/carte  Pellkamin 12.xlsx"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin_12_evo",
+      "texte": "PELLKAMIN 12 EVO",
+      "source": "VUES ECLATEES/PELLKAMIN 12 EVO.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_pellkamin2_12",
+      "texte": "PELLKAMIN2 12",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/PELLKAMIN2 12_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_point",
+      "texte": "POINT",
+      "source": "VUES ECLATEES/VUE ECLATEE _  POINT.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_polaris",
+      "texte": "POLARIS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  POLARIS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_polaris_plus",
+      "texte": "POLARIS PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _ POLARIS PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_polo",
+      "texte": "POLO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/POLO EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_polo_evo",
+      "texte": "POLO EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/POLO EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_polo_open_evo",
+      "texte": "POLO OPEN EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/POLO OPEN EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_prestige",
+      "texte": "PRESTIGE",
+      "source": "VUES ECLATEES/VUE ECLATEE _ PRESTIGE.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_prima2",
+      "texte": "PRIMA2",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/PRIMA2 _ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_rada",
+      "texte": "RADA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ RADA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_rada",
+      "texte": "RADA AIR TIGHT C",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/RADA AIR TIGHT C_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_rada",
+      "texte": "RADA AIR TIGHT",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/RADA AIR TIGHT C_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_roller",
+      "texte": "ROLLER",
+      "source": "VUES ECLATEES/VUE ECLATEE _  ROLLER.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_rolly_e",
+      "texte": "ROLLY E",
+      "source": "VUES ECLATEES/VUE ECLATEE _ ROLLY E.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_rose",
+      "texte": "ROSE",
+      "source": "VUES ECLATEES/VUE ECLATEE _ROSE.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_sally_plus",
+      "texte": "SALLY PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  SALLY PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_screen",
+      "texte": "SCREEN",
+      "source": "VUES ECLATEES/VUE ECLATEE _  SCREEN 100.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_screen_80",
+      "texte": "SCREEN 80",
+      "source": "VUES ECLATEES/VUE ECLATEE _ SCREEN 80.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_screen_100",
+      "texte": "SCREEN 100",
+      "source": "VUES ECLATEES/VUE ECLATEE _  SCREEN 100.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_screen_evo_80",
+      "texte": "SCREEN EVO 80",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/SCREEN EVO 80-2_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_screen_evo_100",
+      "texte": "SCREEN EVO 100",
+      "source": "VUES ECLATEES/VUE ECLATEE _  SCREEN EVO 100.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_seven",
+      "texte": "SEVEN",
+      "source": "VUES ECLATEES/VUE ECLATEE _  SEVEN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_side",
+      "texte": "SIDE",
+      "source": "VUES ECLATEES/VUE ECLATEE _  SIDE 3.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_side_2",
+      "texte": "SIDE 2",
+      "source": "VUES ECLATEES/VUE ECLATEE _ SIDE 2.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_side_3",
+      "texte": "SIDE 3",
+      "source": "VUES ECLATEES/VUE ECLATEE _  SIDE 3.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_sirena",
+      "texte": "SIRENA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ SIRENA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_slide",
+      "texte": "SLIDE",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/SLIDE/NOTICE SLIDE 2 7 UP THE MIND 2023.pptx"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_slide2_up",
+      "texte": "SLIDE2 UP",
+      "source": "VUES ECLATEES/VUE ECLATEE _  SLIDE2 UP.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_slide2_5_up",
+      "texte": "SLIDE2 5 UP",
+      "source": "VUES ECLATEES/VUE ECLATEE _ SLIDE2 5 UP.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_slide2_7",
+      "texte": "SLIDE2 7",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/SLIDE2 7_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_slide2_7_up",
+      "texte": "SLIDE 2 7 UP",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/SLIDE/NOTICE SLIDE 2 7 UP THE MIND 2023.pptx"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_slide2_7_up",
+      "texte": "SLIDE2 7 UP",
+      "source": "PHOTOS HD/ANCIENNES PHOTOS/APPAREILS A PELLETS/SLIDE2 7 Up_acciaio_nero.jpg"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_soleil",
+      "texte": "SOLEIL",
+      "source": "VUES ECLATEES/VUE ECLATEE _  SOLEIL PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_soleil_plus",
+      "texte": "SOLEIL PLUS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  SOLEIL PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_space",
+      "texte": "SPACE",
+      "source": "VUES ECLATEES/VUE ECLATEE _ SPACE.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_status_up2",
+      "texte": "STATUS UP2",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/STATUS UP2_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_story",
+      "texte": "STORY",
+      "source": "VUES ECLATEES/VUE ECLATEE _  STORY.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_strass",
+      "texte": "STRASS",
+      "source": "VUES ECLATEES/VUE ECLATEE _  STRASS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tally",
+      "texte": "TALLY",
+      "source": "VUES ECLATEES/VUE ECLATEE _  TALLY 8 UP S.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tally_8",
+      "texte": "TALLY 8",
+      "source": "VUES ECLATEES/VUE ECLATEE _  TALLY 8 UP S.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tally_8_s",
+      "texte": "TALLY 8 S",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/TALLY 8 S_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tally_8_up",
+      "texte": "TALLY 8 UP",
+      "source": "VUES ECLATEES/VUE ECLATEE _  TALLY 8 UP S.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tally_8_up_s",
+      "texte": "TALLY 8 UP S",
+      "source": "VUES ECLATEES/VUE ECLATEE _  TALLY 8 UP S.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tally_evo",
+      "texte": "TALLY EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/TALLY EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tally_s_evo",
+      "texte": "TALLY S EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/TALLY S EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tally_up_evo",
+      "texte": "TALLY UP EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/TALLY UP EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tally_up_s_evo",
+      "texte": "TALLY UP S EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/TALLY UP S EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tania",
+      "texte": "TANIA",
+      "source": "VUES ECLATEES/VUE ECLATEE _  TANIA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tania_plus",
+      "texte": "TANIA PLUS",
+      "source": "NOTICES/SOLEIL PLUS-TANIA PLUS- POLARIS PLUS.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tera",
+      "texte": "TERA",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/TERA H 25 EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tera_h_25_evo",
+      "texte": "TERA H 25 EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/TERA H 25 EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tera_h_30_evo",
+      "texte": "TERA H 30 EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/TERA H 30 EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_termika_12",
+      "texte": "TERMIKA 12",
+      "source": "VUES ECLATEES/VUE ECLATEE _ TERMIKA 12.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_tiny",
+      "texte": "TINY",
+      "source": "VUES ECLATEES/VUE ECLATEE _ TINY inf à 3917474.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_titano_up2",
+      "texte": "TITANO UP2",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/TITANO UP2_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_toronto",
+      "texte": "TORONTO",
+      "source": "VUES ECLATEES/VUE ECLATEE _ TORONTO.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vip",
+      "texte": "VIP",
+      "source": "VUES ECLATEES/VUE ECLATEE _ VIP.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vogue",
+      "texte": "VOGUE",
+      "source": "VUES ECLATEES/VUE ECLATEE _ VOGUE.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda",
+      "texte": "VYDA",
+      "source": "VUES ECLATEES/VUE ECLATEE _ VYDA 14.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_1",
+      "texte": "VYDA1",
+      "source": "VUES ECLATEES/VUE ECLATEE _ VYDA1.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_14",
+      "texte": "VYDA 14",
+      "source": "VUES ECLATEES/VUE ECLATEE _ VYDA 14.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_2",
+      "texte": "VYDA 2",
+      "source": "VUES ECLATEES/VUE ECLATEE _ VYDA 2.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_2",
+      "texte": "VYDA2",
+      "source": "VUES ECLATEES/VUE ECLATEE _ VYDA2 H UP.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_at",
+      "texte": "VYDA AT",
+      "source": "VUES ECLATEES/VUE ECLATEE _ VYDA AT (2).pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_at",
+      "texte": "VYDA AIR TIGHT",
+      "source": "PHOTOS HD/ANCIENNES PHOTOS/VYDA_AIR_TIGHT_bianca.jpg"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_atc",
+      "texte": "VYDA ATC",
+      "source": "VUES ECLATEES/VUE ECLATEE _ VYDA ATC.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_evo",
+      "texte": "VYDA EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/VYDA EVO_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_h_18",
+      "texte": "VYDA H 18",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/VYDA H 18 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_h_18",
+      "texte": "VYDA H 18 EKleaner",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/VYDA H 18 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_h_22",
+      "texte": "VYDA H 22",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/VYDA H 22 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda_h_22",
+      "texte": "VYDA H 22 EKleaner",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/VYDA H 22 EKleaner_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda2_at",
+      "texte": "VYDA2 AIR TIGHT",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/VYDA2 AIR TIGHT C_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda2_atc",
+      "texte": "VYDA2 AIR TIGHT C",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/VYDA2 AIR TIGHT C_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda2_evo",
+      "texte": "VYDA2 EVO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/VYDA2 EVO_ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda2_h_up",
+      "texte": "VYDA2 H UP",
+      "source": "VUES ECLATEES/VUE ECLATEE _ VYDA2 H UP.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda2_h_18_up",
+      "texte": "VYDA2 H 18 UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/VYDA2 H 18 UP _ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_vyda2_h_22_up",
+      "texte": "VYDA2 H 22 UP",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/VYDA2 H 22 UP _ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_widro",
+      "texte": "WIDRO",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WIDRO 85 CS_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_widro_85",
+      "texte": "WIDRO 85",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WIDRO 85 CS_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_widro_85_cs",
+      "texte": "WIDRO 85 CS",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WIDRO 85 CS_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo",
+      "texte": "WINDO",
+      "source": "VUES ECLATEES/VUE ECLATEE _ WINDO 2 95L.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo_70",
+      "texte": "WINDO 70",
+      "source": "NOTICES/Cornici 942192 windo 70-90-100-120 et blokk 70 - 90.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo_70_t",
+      "texte": "WINDO 70 T",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WINDO 70 T_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo_90",
+      "texte": "WINDO 90",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WINDO 90 T _ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo_90_t",
+      "texte": "WINDO 90 T",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WINDO 90 T _ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo_100",
+      "texte": "WINDO 100",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WINDO 100_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo_120",
+      "texte": "WINDO 120",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WINDO 120_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo2_50",
+      "texte": "WINDO2 50",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WINDO2 50_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo2_75",
+      "texte": "WINDO2 75",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WINDO2 75 L-R_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo2_75",
+      "texte": "WINDO 2 75L",
+      "source": "VUES ECLATEES/VUE ECLATEE _WINDO 2 75L.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo2_95",
+      "texte": "WINDO2 95",
+      "source": "NOTICES/WINDO2 95.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo2_95",
+      "texte": "WINDO2 95L",
+      "source": "VUES ECLATEES/VUE ECLATEE _ WINDO2 95L.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo2_95",
+      "texte": "WINDO 2 95L",
+      "source": "VUES ECLATEES/VUE ECLATEE _ WINDO 2 95L.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo2_95",
+      "texte": "WINDO 2 95R",
+      "source": "VUES ECLATEES/VUE ECLATEE _ WINDO 2 95R.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo3_50",
+      "texte": "WINDO3 50",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WINDO3 50_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo3_50",
+      "texte": "WINDO3 P50",
+      "source": "VUES ECLATEES/VUE ECLATEE _  WINDO3 P50.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo3_50",
+      "texte": "WINDO 3P50",
+      "source": "VUES ECLATEES/VUE ECLATEE _WINDO 3P50.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo3_50",
+      "texte": "WINDO 3 50",
+      "source": "NOTICES/CADRE WINDO 3 50.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo3_85",
+      "texte": "WINDO3 85",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/WINDO3 85_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_windo3_85",
+      "texte": "WINDO 3 85",
+      "source": "VUES ECLATEES/VUE ECLATEE _ WINDO 3 85.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_yana",
+      "texte": "YANA",
+      "source": "VUES ECLATEES/VUE ECLATEE _  YANA.pdf"
+    },
+    {
+      "nature": "modele",
+      "cible": "edilkamin_yana_plus",
+      "texte": "YANA PLUS",
+      "source": "NOTICES/LENA PLUS-YANA PLUS.pdf"
+    },
+    {
+      "nature": "marque",
+      "cible": "edilkamin",
+      "texte": "Edilkamin",
+      "source": "ECODESIGN/ECODESIGN Edilkamin/ACQUATONDO 22_ ECODESIGN.pdf"
+    },
+    {
+      "nature": "electronique",
+      "cible": "micronova",
+      "texte": "MICRONOVA",
+      "source": "SAV/MANUEL TECHNICIEN/13- CHAUDIERE LAGUNA P Micronova - CONFIGURATION LOGIQUE_1.pdf"
+    },
+    {
+      "nature": "electronique",
+      "cible": "linx_lx",
+      "texte": "LINX",
+      "source": "SAV/MANUEL TECHNICIEN/5-LOGIQUE ET FONCTIONNEMENT LINX_5.pdf"
+    },
+    {
+      "nature": "electronique",
+      "cible": "linx_lx",
+      "texte": "LX",
+      "source": "NOTICES/941308  modem KIT WI-FI Lx.pdf"
+    },
+    {
+      "nature": "electronique",
+      "cible": "linx_lx",
+      "texte": "CARTE LX",
+      "source": "SAV/CARTES LX/5 Mise à jour programmation Carte LX.pdf"
+    },
+    {
+      "nature": "electronique",
+      "cible": "hottoh",
+      "texte": "HOTTOH",
+      "source": "SAV/MANUEL TECHNICIEN/12- Hydro poele Hottoh CONFIGURATION LOGIQUE_1.pdf"
+    },
+    {
+      "nature": "electronique",
+      "cible": "hottoh",
+      "texte": "CARTES HOTTOH",
+      "source": "SAV/CARTES HOTTOH/ALARME cartes hottoh (livret).pdf"
+    },
+    {
+      "nature": "electronique",
+      "cible": "the_mind",
+      "texte": "THE MIND",
+      "source": "NOTICES/NOTICE INSERT 8-10 PELLKAMIN EVO THE MIND 2023.pdf"
+    },
+    {
+      "nature": "electronique",
+      "cible": "the_mind",
+      "texte": "MIND",
+      "source": "NOTICES/NOTICE INSERT 8-10 PELLKAMIN EVO THE MIND 2023.pdf"
+    },
+    {
+      "nature": "electronique",
+      "cible": "phoenix",
+      "texte": "PHOENIX",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/CHERIE/NOTICE CHERIE UP PHOENIX 2023.pptx"
+    },
+    {
+      "nature": "electronique",
+      "cible": "phoenix",
+      "texte": "PHX",
+      "source": "SAV/NOTICES SIMPLIFIEES ENTRETIEN/BILD/NOTICE BILD PHX 2023.pdf"
+    },
+    {
+      "nature": "composant",
+      "cible": "radiocommande_display",
+      "texte": "RADIOCOMMANDE DISPLAY",
+      "source": "SAV/RADIOCOMMANDES/RADIOCOMMANDE DISPLAY/1 PROCEDURE CHANGEMENT FREQUANCE radiocommande.pdf"
+    },
+    {
+      "nature": "composant",
+      "cible": "radiocommande_phoenix",
+      "texte": "RADIOCOMMANDE PHOENIX",
+      "source": "SAV/RADIOCOMMANDES/PHOENIX/NOTICE RADIOCOMMANDE PHOENIX.pdf"
+    },
+    {
+      "nature": "composant",
+      "cible": "radiocommande_phoenix",
+      "texte": "TELECOMMANDE PHOENIX",
+      "source": "SAV/RADIOCOMMANDES/PHOENIX/TELECOMMANDE PHOENIX.pdf"
+    },
+    {
+      "nature": "composant",
+      "cible": "radiocommande_asola",
+      "texte": "RADIOCOMMANDE ASOLA",
+      "source": "SAV/RADIOCOMMANDES/ASOLA/PROBLEMES DE SYNCHRONISATION DE RADIOCOMMANDE ASOLA 2.docx.pdf"
+    },
+    {
+      "nature": "composant",
+      "cible": "radiocommande_asola",
+      "texte": "ASOLA",
+      "source": "SAV/RADIOCOMMANDES/ASOLA/PROBLEMES DE SYNCHRONISATION DE RADIOCOMMANDE ASOLA 2.docx.pdf"
+    },
+    {
+      "nature": "composant",
+      "cible": "radiocommande_the_mind",
+      "texte": "RADIOCOMMANDE THE MIND",
+      "source": "SAV/_ELECTRONIQUE THE MIND/DOCUMENTS DIVERS/RADIOCOMMANDE/RADIOCOMMANDE THE MIND.docx"
+    },
+    {
+      "nature": "composant",
+      "cible": "radiocommande_the_mind",
+      "texte": "TELECOMMANDE THE MIND",
+      "source": "SAV/_ELECTRONIQUE THE MIND/TELECOMMANDE THE MIND CLIENT.pdf"
+    },
+    {
+      "nature": "composant",
+      "cible": "radiocommande_the_mind",
+      "texte": "MIND REMOTE",
+      "source": "SAV/_ELECTRONIQUE THE MIND/DOCUMENTS DIVERS/BOOK 2025/Mind Remote (4).pptx"
+    }
+  ]
+}
