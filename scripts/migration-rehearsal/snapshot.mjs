@@ -251,6 +251,11 @@ const FUNCTIONS = [
   'public.assistant_base_lire(uuid, text)',
   'public.assistant_question_ranger(uuid, uuid, jsonb)',
   'public.assistant_signalement_creer(uuid, uuid, uuid, text)',
+  // 20261205_1 : questions à la documentation, en prod depuis le 2026-12-04. Les deux fonctions plpgsql seulement :
+  // documents_question_etat_client et rag_documents_appareils sont en LANGUAGE sql et lisent rag_sources / rag_documents
+  // et la vue majordhome_equipment_model_documents, non photographiées — leur corps serait refusé au chargement.
+  'public.documents_question_ranger(uuid, uuid, uuid, uuid, text, jsonb, boolean, jsonb, uuid)',
+  'public.documents_question_signaler(uuid, uuid, uuid, text)',
   // 20261204_3 : fusion de deux fiches client, en prod depuis le 2026-12-04 (20:17 UTC). Le trigger de garde est posé
   // sur majordhome.clients (TRIGGER_TABLES) : sans sa fonction, le schéma ne charge plus.
   'majordhome.clients_garde_fusion()',
