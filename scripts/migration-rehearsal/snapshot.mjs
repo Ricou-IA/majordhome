@@ -276,6 +276,23 @@ const FUNCTIONS = [
   'public.pennylane_quote_lines_replace(uuid, jsonb)',
   'public.pennylane_quote_lines_mark_error(uuid, bigint, text)',
   'public.pennylane_quotes_lines_due(uuid, integer)',
+  // 20261207_1..3 : référence commune et identification des documents, en production depuis le 2026-12-05 (22:26 UTC).
+  // Fonctions plpgsql seulement (corps non résolu au chargement). Écartées, comme pour les autres fonctions du RAG :
+  // les LANGUAGE sql qui lisent des tables non photographiées (ref_cle_nom, ref_cible_existe, ref_proposition_couverte,
+  // reference_validation_lister, rag_identification_etat_prenable / _texte_pret / _prenable / _a_reveiller) — la
+  // chaîne de migrations du RAG les recrée. Jamais vérifié par une photo : à la première, contrôler equipment_models
+  // (colonne ref_modele, clé étrangère vers ref_modeles, déclencheur equipment_models_ref_modele).
+  'majordhome.ref_alias_poser_cle()',
+  'majordhome.equipment_models_poser_ref_modele()',
+  'public.ref_reference_charger(jsonb)',
+  'majordhome.reference_journal_ajout_seul()',
+  'public.rag_editeur_deposer(text, text, text, text, jsonb, text)',
+  'public.rag_identification_prendre(integer)',
+  'public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb)',
+  'public.rag_identification_relancer(integer)',
+  'public.rag_identification_rendre(uuid, uuid)',
+  'public.reference_validation_agir(text, uuid, jsonb, text)',
+  'public.ref_candidats(text)',
 ];
 
 // Triggers utilisateur à reproduire (ceux qui interagissent avec la migration).

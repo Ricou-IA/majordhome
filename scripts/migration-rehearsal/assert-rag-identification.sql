@@ -45,8 +45,8 @@ BEGIN
   IF (SELECT ref_modele FROM majordhome.equipment_models WHERE id = v_em) IS DISTINCT FROM 'assertid_blade' THEN
     RAISE EXCEPTION 'fixtures : equipment_models non rattaché à la référence';
   END IF;
-  INSERT INTO majordhome.equipment_documents (org_id, brand, document_type, label, file_name, storage_path, mime_type, equipment_model_id, source, scope)
-    VALUES (v_mayer, 'ASSERTID', 'notice', 'Notice Blade', 'n.pdf', v_mayer || '/equipment-models/site/doc-ASSERTIDREL.pdf', 'application/pdf', v_em, '{"site":"x"}', 'modele')
+  INSERT INTO majordhome.equipment_documents (org_id, brand, model, document_type, label, file_name, storage_path, mime_type, equipment_model_id, source, scope)
+    VALUES (v_mayer, 'ASSERTID', 'Blade', 'notice', 'Notice Blade', 'n.pdf', v_mayer || '/equipment-models/site/doc-ASSERTIDREL.pdf', 'application/pdf', v_em, '{"site":"x"}', 'modele')
     RETURNING id INTO v_l_rel;
   SELECT s.rag_document_id INTO v_d_rel FROM majordhome.rag_sources s WHERE s.source_type = 'equipment_document' AND s.source_id = v_l_rel;
   IF v_d_rel IS NULL THEN RAISE EXCEPTION 'fixtures : document relevé non mis en file'; END IF;
@@ -128,8 +128,8 @@ BEGIN
   EXCEPTION WHEN check_violation THEN ok := true;
   END;
   IF NOT ok THEN RAISE EXCEPTION '(2) une source de l''éditeur avec une entreprise doit être refusée'; END IF;
-  INSERT INTO majordhome.equipment_documents (org_id, brand, document_type, label, file_name, storage_path, mime_type, equipment_model_id, source, scope)
-    VALUES (v_mayer, 'ASSERTID', 'bulletin', 'Circulaire', 'c.pdf', v_mayer || '/equipment-models/site/doc-ASSERTIDBUL.pdf', 'application/pdf', v_em, '{"site":"x"}', 'modele');
+  INSERT INTO majordhome.equipment_documents (org_id, brand, model, document_type, label, file_name, storage_path, mime_type, equipment_model_id, source, scope)
+    VALUES (v_mayer, 'ASSERTID', 'Blade', 'bulletin', 'Circulaire', 'c.pdf', v_mayer || '/equipment-models/site/doc-ASSERTIDBUL.pdf', 'application/pdf', v_em, '{"site":"x"}', 'modele');
   IF NOT EXISTS (SELECT 1 FROM majordhome.equipment_documents WHERE document_type = 'bulletin' AND label = 'Circulaire') THEN
     RAISE EXCEPTION '(2) le type bulletin doit être accepté sur equipment_documents';
   END IF;
