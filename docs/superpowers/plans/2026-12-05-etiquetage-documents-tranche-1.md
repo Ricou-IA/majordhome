@@ -375,9 +375,13 @@ passe couvre ainsi les nouveaux documents et le rattrapage.
     sans `--envoyer`, écrit le lot dans `scripts/documents/out/` et s'arrête ; avec, appelle `baikal-admin`
     `reference-charger` par tranches (sur le oui d'Eric).
 - [ ] **Step 1 : Tests** : `verifierLot` sur un lot vicié (clé `Edilkamin Blade`, lien vers `edilkamin_inconnu`,
-  alias `vyda` sur deux familles) → trois erreurs ; `reference-edilkamin.json` vérifié → aucune erreur ; tout
-  modèle du parc Edilkamin de Mayer (Kelly, Blade, Celia air tight c, IRIS+, Logo, LOU, Tiny, VYDA, ANIA,
-  Bild AT) trouve une cible par `trouverCibles([cleNom(nom)], alias)` (famille acceptée pour VYDA) ;
+  alias `vyda` sur deux familles) → trois erreurs ; `reference-edilkamin.json` vérifié → aucune erreur ; chaque
+  modèle saisi au parc Edilkamin de Mayer (mesuré en production le 2026-12-05 : « Kelly », « KELLY 9kW », « Tiny »,
+  « ANIA », « ANIA  2023 », « Aris UP + », « Bild AT », « Blade », « BLADE », « Blade 2 H 18 up », « BLADE h 18 »,
+  « Celia air tight c », « Evia », « IRIS+ », « Laguna p 18 », « Laguna p12 », « Logo », « LOU », « Pellkamin 10 »,
+  « Sirena », « Rada air tight c », « VYDA », « Story ») trouve une cible par `trouverCibles([cleNom(nom)], alias)`
+  (famille acceptée pour « VYDA », « Blade », « Kelly ») ; « Idroflexa » n'a aucun document dans le Drive : il est
+  attendu sans cible ;
   `construireLotInvicta` sur trois lignes factices → trois modèles avec `releve_cle`.
 - [ ] **Step 2 : Lancer** `node --test scripts/documents/reference-lot.test.mjs` — FAIL.
 - [ ] **Step 3 : Écrire `reference-lot.js`, le fichier Edilkamin, le script.**
