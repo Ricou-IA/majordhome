@@ -138,7 +138,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   ('question_documents', 'recherche_documents') ORDER BY created_at DESC LIMIT 10;` — aucune ligne `reservee` restée
   pendante plus de 15 minutes.
 
-- [ ] **C712. Module fermé : la barre disparaît.**
+- [x] **C712. Module fermé : la barre disparaît.** 2026-12-05 : Eric, avec un compte administrateur de Cimaj : « je ne vois rien effectivement ». En base, `questions_documents` n'est ouvert que pour Mayer (journal des modules, lignes 19 et 20).
   Où : compte d'un administrateur de Cimaj (module fermé) → une fiche client, la Bibliothèque si elle est ouverte.
   Attendu : aucune carte « Demander à la documentation », aucun bouton « Demander sur ce modèle » ni « Questions
   posées ».
