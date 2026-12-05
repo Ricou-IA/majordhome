@@ -193,7 +193,10 @@ const ALIAS_MONTRES = 6;
 export function blocsEnrichissement(ref, lot) {
   const candidats = (Array.isArray(ref?.candidats) ? ref.candidats : []).map((c) => {
     const alias = (Array.isArray(c.alias) ? c.alias : []).slice(0, ALIAS_MONTRES).join(', ');
-    return `- [${c.nature}] ${c.cle} : ${c.libelle}${alias ? ` (alias : ${alias})` : ''}`;
+    const carte = c.nature === 'alarme' && c.electronique
+      ? ` (carte : ${(Array.isArray(ref?.candidats) ? ref.candidats : []).find((e) => e.nature === 'electronique' && e.cle === c.electronique)?.libelle || c.electronique}${c.code_cle ? `, code : ${c.code_cle}` : ''})`
+      : '';
+    return `- [${c.nature}] ${c.cle} : ${c.libelle}${carte}${alias ? ` (alias : ${alias})` : ''}`;
   });
   const concepts = (Array.isArray(ref?.concepts) ? ref.concepts : []).map((c) => `- ${c.cle} : ${c.libelle}`);
   const entete = `Candidats :\n${candidats.join('\n') || '(aucun)'}\n\nConcepts :\n${concepts.join('\n') || '(aucun)'}`;
@@ -273,12 +276,15 @@ export function lireReponseEnrichissement(entree, contexte) {
 export function accordPassage(p) {
   const ref = p?.ref ?? {};
   const lecture = (Array.isArray(p?.lecture) ? p.lecture : []).map((l) => ({ ...l, cible: l.cible ?? l.cle }));
-  const lignes = accorder(
+  const brutes = accorder(
     { origine: 'depot', indices: p?.indices ?? [], ambigus: p?.ambigus ?? [], lecture: { cibles: lecture } },
     { pluralite: true },
   );
   const candidats = new Map((Array.isArray(ref.candidats) ? ref.candidats : []).map((c) => [`${c.nature}|${c.cle}`, c]));
   const doc = Array.isArray(ref.cibles_document) ? ref.cibles_document : [];
+
+  // Une ligne posée hors des candidats est retirée AVANT le calcul des cartes : elle ne valide jamais une alarme.
+  const lignes = brutes.filter((l) => l.statut !== 'posee' || candidats.has(`${l.nature}|${l.cible}`));
 
   const cartes = new Set(doc.filter((c) => c.nature === 'electronique').map((c) => c.cible));
   for (const l of lignes) if (l.nature === 'electronique' && l.statut === 'posee') cartes.add(l.cible);
@@ -288,7 +294,6 @@ export function accordPassage(p) {
 
   const sortie = [];
   for (const l of lignes) {
-    if (l.statut === 'posee' && !candidats.has(`${l.nature}|${l.cible}`)) continue;
     if (l.nature === 'alarme' && l.statut === 'posee') {
       const carte = candidats.get(`alarme|${l.cible}`)?.electronique;
       if (!carte || !(cartes.has(carte) || carte === carteUnique)) { sortie.push({ ...l, statut: 'a_valider', raison: 'carte_ambigue' }); continue; }

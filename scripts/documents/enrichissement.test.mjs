@@ -79,6 +79,7 @@ test('blocsEnrichissement : candidats en cache, un bloc par passage', () => {
   assert.equal(b.length, 3);
   assert.deepEqual(b[0].cache_control, { type: 'ephemeral' });
   assert.ok(b[0].text.includes('micronova_a5'));
+  assert.ok(b[0].text.includes('micronova_a5 : Alarme A05 (carte : Micronova, code : A5)'));
   assert.ok(b[1].text.startsWith('[ordre 3]'));
   assert.equal(b[1].cache_control, undefined);
 });
@@ -165,4 +166,37 @@ test('accordPassage : ligne posée hors des candidats retirée', () => {
     ref,
   });
   assert.deepEqual(r, []);
+});
+
+test('indicesDuPassage : même code écrit deux fois → une seule ligne', () => {
+  const r = indicesDuPassage('A05 puis A5', ref);
+  assert.deepEqual(r.codes, ['A5']);
+  assert.equal(r.indices.filter((i) => i.cible === 'micronova_a5').length, 1);
+});
+
+test('accordPassage : indice de code seul (sans lecture haute) jamais posé', () => {
+  const { indices, ambigus } = indicesDuPassage('E1', refDeuxCartes);
+  const r = accordPassage({ indices, ambigus, lecture: [], ref: refDeuxCartes });
+  assert.ok(r.length > 0 && r.every((x) => x.statut !== 'posee'));
+  const basse = accordPassage({ indices, ambigus, lecture: [{ nature: 'alarme', cible: 'the_mind_e1', confiance: 'basse' }], ref: refDeuxCartes });
+  assert.ok(basse.every((x) => x.statut !== 'posee'));
+});
+
+test('accordPassage : électronique posée hors candidats ne valide pas une alarme', () => {
+  const r = accordPassage({
+    indices: [
+      { nature: 'electronique', cible: 'phoenix', exact: true, texte: 'phoenix' },
+      { nature: 'alarme', cible: 'the_mind_e1', exact: true, texte: 'E1' },
+    ],
+    ambigus: [],
+    lecture: [
+      { nature: 'electronique', cible: 'phoenix', confiance: 'haute' },
+      { nature: 'alarme', cible: 'the_mind_e1', confiance: 'haute' },
+    ],
+    ref: { ...refDeuxCartes, cibles_document: [] },
+  });
+  assert.equal(r.find((x) => x.nature === 'electronique'), undefined);
+  const a = r.find((x) => x.cible === 'the_mind_e1');
+  assert.equal(a.statut, 'a_valider');
+  assert.equal(a.raison, 'carte_ambigue');
 });
