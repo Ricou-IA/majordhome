@@ -1,0 +1,80 @@
+{
+  "_lisezmoi": [
+    "Alarmes de la référence commune, tirées à la main des guides Invicta déjà prêts en production (extraits par node scripts/documents/extraire-guides-alarmes.mjs, lecture seule, le 2026-12-05). À RELIRE par Eric avant tout chargement : rien n'est chargé par la tranche 3.",
+    "Forme : alarmes [{ cle, electronique, code, libelle, alias[], source }]. cle = <carte>_<cleCode(code) en minuscules> ; code et alias recopiés tels que le document les écrit ; libelle = phrase courte du document. source sert à la relecture et ne part pas au chargeur ; les alias partent en ref_alias, nature « alarme », cible = cle.",
+    "Carte : micronova, clé reprise de la référence Edilkamin (scripts/documents/data/reference-edilkamin.json). Le guide vise la carte mère Micronova N100 (et U047 / O047 pour l'alarme 4).",
+    "electroniques : cartes que ces alarmes citent et que la référence ne porte pas encore, à vérifier. Vide : micronova y est déjà."
+  ],
+  "valide_par_eric": false,
+  "electroniques": [],
+  "alarmes": [
+    {
+      "cle": "micronova_al1",
+      "electronique": "micronova",
+      "code": "AL1",
+      "libelle": "Alarme coupure de courant",
+      "alias": ["ALARME 1", "BLACK-OUT"],
+      "source": "Micronova N100 Depannage, p. 3 et 5"
+    },
+    {
+      "cle": "micronova_al2",
+      "electronique": "micronova",
+      "code": "AL2",
+      "libelle": "Alarme sonde de température des fumées",
+      "alias": ["ALARME 2"],
+      "source": "Micronova N100 Depannage, p. 3 et 5"
+    },
+    {
+      "cle": "micronova_al3",
+      "electronique": "micronova",
+      "code": "AL3",
+      "libelle": "Alarme température des fumées trop élevée",
+      "alias": ["ALARME 3", "CHAUD FUMEE", "HOT FUMEES"],
+      "source": "Micronova N100 Depannage, p. 3, 6 et 46"
+    },
+    {
+      "cle": "micronova_al4",
+      "electronique": "micronova",
+      "code": "AL4",
+      "libelle": "Alarme extracteur de fumées",
+      "alias": ["ALARME 4", "ALARM 4", "ASPIRAT PANNE", "ASPIRATION PANNE"],
+      "source": "Micronova N100 Depannage, p. 3, 8 et 9 ; MICRONOVA ALARME 4, p. 1"
+    },
+    {
+      "cle": "micronova_al5",
+      "electronique": "micronova",
+      "code": "AL5",
+      "libelle": "Alarme allumage raté",
+      "alias": ["ALARME 5", "MANQUE D'ALLUMAGE", "ALLUMAGE RATÉ"],
+      "source": "Micronova N100 Depannage, p. 3 et 11"
+    },
+    {
+      "cle": "micronova_al6",
+      "electronique": "micronova",
+      "code": "AL6",
+      "libelle": "Alarme manque de granulé",
+      "alias": ["ALARME 6", "FINIT PELLET"],
+      "source": "Micronova N100 Depannage, p. 3 et 12"
+    },
+    {
+      "cle": "micronova_al7",
+      "electronique": "micronova",
+      "code": "AL7",
+      "libelle": "Alarme surchauffe sécurité thermique",
+      "alias": ["ALARME 7", "SECURITE THERMIQUE"],
+      "source": "Micronova N100 Depannage, p. 3 et 13"
+    },
+    {
+      "cle": "micronova_al8",
+      "electronique": "micronova",
+      "code": "AL8",
+      "libelle": "Alarme absence de dépression",
+      "alias": ["ALARME 8", "MANQUANT DEPRESS"],
+      "source": "Micronova N100 Depannage, p. 3 et 16"
+    }
+  ],
+  "_ecartees": [
+    "Guide des alarmes (Invicta, V.12.22) et Menu Installateur Version AIR + Guide Dépannage (version 04/2015) : messages sans code (NO PELLET, ALLUM. RATÉ, FLAMME IRR., TFUM. ELEV., THERMOSTAT, PRESSOSTAT, REC DEP, MOT. FUMEES, LINK DOWN, S. FUMEES, SONDE AMB, KCC, SPEED UP, STATUS XX, DEBLOCAGE, CORRUPTED MEMORY). cleCode exige des lettres puis des chiffres : ref_alarmes ne peut pas les porter. La carte n'est pas nommée dans ces extraits (le brief parle de Hottoh pour le menu installateur).",
+    "Alias non retenus (mêmes mots qu'un composant ou un message d'une autre carte) : « SONDE FUMEE » (AL2), « THERMOSTAT » (AL7), « PRESSOSTAT » (AL8)."
+  ]
+}

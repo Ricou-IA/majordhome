@@ -1,0 +1,68 @@
+{
+  "_lisezmoi": [
+    "Brouillon des concepts du poêle à granulés (spec docs/superpowers/specs/2026-12-05-enrichissement-passages-maillage-design.md § 5.2), à valider concept par concept avec Eric. Rien n'est chargé par la tranche 3.",
+    "Forme du lot de ref_reference_charger : concepts [{ cle, metier, famille_concept, libelle, parent?, mots[] }] et metier_heritages [{ metier, herite_de }]. La clé commence par le métier (une clé de concept est commune à toute la référence).",
+    "mots : formes écrites reconnues dans une question (accrochesQuestion.js : racines sans accent, à la suite et dans l'ordre). Aucun concept ne recopie un groupe entier de SYNONYMES_METIER (motsCles.js) : « alarme » sans « erreur », « entretien » au sujet et « nettoyage » au geste, « wifi » sans « wi-fi ».",
+    "Les thermo-poêles héritent des concepts du poêle de leur combustible et n'ont en propre que l'hydraulique."
+  ],
+  "valide_par_eric": false,
+  "concepts": [
+    { "cle": "poele_granules_alarmes", "metier": "poele_granules", "famille_concept": "sujet", "libelle": "Alarmes et codes d'erreur",
+      "mots": ["alarme", "code alarme", "message d'alarme", "défaut affiché"] },
+    { "cle": "poele_granules_allumage", "metier": "poele_granules", "famille_concept": "sujet", "libelle": "Allumage",
+      "mots": ["allumage", "allumer", "démarrage", "résistance d'allumage"] },
+    { "cle": "poele_granules_combustion", "metier": "poele_granules", "famille_concept": "sujet", "libelle": "Combustion et tirage",
+      "mots": ["combustion", "tirage", "flamme", "air de combustion", "conduit de fumée"] },
+    { "cle": "poele_granules_alimentation", "metier": "poele_granules", "famille_concept": "sujet", "libelle": "Alimentation en granulés (vis, motoréducteur, réservoir)",
+      "mots": ["vis sans fin", "motoréducteur", "réservoir", "trémie", "alimentation en granulés"] },
+    { "cle": "poele_granules_entretien", "metier": "poele_granules", "famille_concept": "sujet", "libelle": "Entretien et nettoyage",
+      "mots": ["entretien", "ramonage", "cendrier", "boîte à fumée", "échangeur"] },
+    { "cle": "poele_granules_electronique", "metier": "poele_granules", "famille_concept": "sujet", "libelle": "Électronique et paramètres",
+      "mots": ["carte électronique", "carte mère", "paramètre", "menu technique", "menu installateur"] },
+    { "cle": "poele_granules_radiocommande", "metier": "poele_granules", "famille_concept": "sujet", "libelle": "Radiocommande et Wi-Fi",
+      "mots": ["radiocommande", "télécommande", "wifi", "application"] },
+    { "cle": "poele_granules_installation", "metier": "poele_granules", "famille_concept": "sujet", "libelle": "Installation et raccordement",
+      "mots": ["raccordement", "sortie des fumées", "distance de sécurité", "prise d'air", "conduit concentrique"] },
+    { "cle": "poele_granules_securites", "metier": "poele_granules", "famille_concept": "sujet", "libelle": "Sécurités (pressostat, thermostat de sécurité)",
+      "mots": ["pressostat", "thermostat de sécurité", "sécurité thermique", "réarmement", "déprimomètre"] },
+    { "cle": "poele_granules_pieces", "metier": "poele_granules", "famille_concept": "sujet", "libelle": "Pièces détachées",
+      "mots": ["pièce détachée", "pièce de rechange", "vue éclatée", "nomenclature"] },
+
+    { "cle": "poele_granules_diagnostic", "metier": "poele_granules", "famille_concept": "geste", "libelle": "Diagnostic",
+      "mots": ["diagnostic", "dépannage", "vérifier", "tester", "mesurer"] },
+    { "cle": "poele_granules_reglage", "metier": "poele_granules", "famille_concept": "geste", "libelle": "Réglage",
+      "mots": ["réglage", "régler", "étalonnage", "étalonner", "prédéfinition"] },
+    { "cle": "poele_granules_geste_entretien", "metier": "poele_granules", "famille_concept": "geste", "libelle": "Entretien",
+      "mots": ["nettoyage", "nettoyer", "entretenir", "vider le cendrier"] },
+    { "cle": "poele_granules_remplacement", "metier": "poele_granules", "famille_concept": "geste", "libelle": "Remplacement d'une pièce",
+      "mots": ["remplacer", "remplacement", "changer la pièce", "démonter", "remonter"] },
+    { "cle": "poele_granules_mise_en_service", "metier": "poele_granules", "famille_concept": "geste", "libelle": "Mise en service",
+      "mots": ["mise en service", "premier allumage", "première mise en route"] },
+    { "cle": "poele_granules_geste_installation", "metier": "poele_granules", "famille_concept": "geste", "libelle": "Installation",
+      "mots": ["installation", "installer", "poser le poêle", "pose du poêle"] },
+
+    { "cle": "poele_granules_ne_s_allume_pas", "metier": "poele_granules", "famille_concept": "symptome", "libelle": "Ne s'allume pas",
+      "mots": ["ne s'allume pas", "ne démarre pas", "pas d'allumage", "allumage raté"] },
+    { "cle": "poele_granules_s_eteint", "metier": "poele_granules", "famille_concept": "symptome", "libelle": "S'éteint en cours de fonctionnement",
+      "mots": ["s'éteint", "s'arrête tout seul", "se met en sécurité", "flamme s'éteint"] },
+    { "cle": "poele_granules_fume", "metier": "poele_granules", "famille_concept": "symptome", "libelle": "Fume ou sent la fumée",
+      "mots": ["fume", "odeur de fumée", "sent la fumée", "refoulement"] },
+    { "cle": "poele_granules_bruit", "metier": "poele_granules", "famille_concept": "symptome", "libelle": "Fait du bruit",
+      "mots": ["bruit", "bruyant", "grince", "claque", "siffle"] },
+    { "cle": "poele_granules_chauffe_mal", "metier": "poele_granules", "famille_concept": "symptome", "libelle": "Ne chauffe pas assez",
+      "mots": ["chauffe mal", "ne chauffe pas", "pas assez chaud", "chauffe peu"] },
+    { "cle": "poele_granules_bourrage", "metier": "poele_granules", "famille_concept": "symptome", "libelle": "Granulés non brûlés ou bourrage",
+      "mots": ["bourrage", "granulés non brûlés", "imbrûlés", "creuset plein"] },
+    { "cle": "poele_granules_ecran_sans_reponse", "metier": "poele_granules", "famille_concept": "symptome", "libelle": "Écran ou télécommande sans réponse",
+      "mots": ["écran éteint", "écran bloqué", "pas d'affichage", "télécommande ne répond pas", "ne répond pas aux commandes"] },
+
+    { "cle": "thermo_poele_granules_hydraulique", "metier": "thermo_poele_granules", "famille_concept": "sujet", "libelle": "Hydraulique",
+      "mots": ["hydraulique", "circulateur", "pression d'eau", "vase d'expansion", "soupape de sécurité", "circuit d'eau", "purge"] },
+    { "cle": "thermo_poele_bois_hydraulique", "metier": "thermo_poele_bois", "famille_concept": "sujet", "libelle": "Hydraulique",
+      "mots": ["hydraulique", "circulateur", "pression d'eau", "vase d'expansion", "soupape de sécurité", "circuit d'eau", "purge"] }
+  ],
+  "metier_heritages": [
+    { "metier": "thermo_poele_granules", "herite_de": "poele_granules" },
+    { "metier": "thermo_poele_bois", "herite_de": "poele_bois" }
+  ]
+}
