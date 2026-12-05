@@ -1,0 +1,27 @@
+{
+  "_lisezmoi": "Jeu partagé JS et SQL de la clé d'une alarme : cleAlarme (src/lib/documents/identification.js) et majordhome.ref_cle_alarme (migration 20261210_3) rendent la même clé sur chaque texte. Règle : cleCode(texte) s'il n'est pas vide, sinon 'MSG:' + cleNom(texte), sinon ''. Recopié dans scripts/migration-rehearsal/assert-ref-alarmes-message.sql (à tenir identique). Caractères limités au latin accentué courant : cleNom et ref_cle_nom (unaccent) ne sont comparés que sur eux.",
+  "cas": [
+    { "texte": "A05", "cle": "A5" },
+    { "texte": "a 05", "cle": "A5" },
+    { "texte": "AL 04", "cle": "AL4" },
+    { "texte": "E-108", "cle": "E108" },
+    { "texte": "NO PELLET", "cle": "MSG:no pellet" },
+    { "texte": "no pellet", "cle": "MSG:no pellet" },
+    { "texte": "ALLUM. RATÉ", "cle": "MSG:allum rate" },
+    { "texte": "FLAMME IRR.", "cle": "MSG:flamme irr" },
+    { "texte": "TFUM. ELEV.", "cle": "MSG:tfum elev" },
+    { "texte": "S. FUMEES", "cle": "MSG:s fumees" },
+    { "texte": "KCC", "cle": "MSG:kcc" },
+    { "texte": "STATUS XX", "cle": "MSG:status xx" },
+    { "texte": "CORRUPTED MEMORY", "cle": "MSG:corrupted memory" },
+    { "texte": "Déblocage", "cle": "MSG:deblocage" },
+    { "texte": "TEMP+", "cle": "MSG:temp plus" },
+    { "texte": "5.A5", "cle": "MSG:5 a5" },
+    { "texte": "AB12C", "cle": "MSG:ab12c" },
+    { "texte": "A", "cle": "MSG:a" },
+    { "texte": "05", "cle": "MSG:05" },
+    { "texte": "", "cle": "" },
+    { "texte": "...", "cle": "" },
+    { "texte": " - ", "cle": "" }
+  ]
+}

@@ -74,6 +74,32 @@ export function cleCode(texte) {
   return m[1] + (m[2].replace(/^0+/, '') || '0');
 }
 
+/** Préfixe de la clé d'une alarme reconnue par son message (afficheur sans code). Le « : » n'entre jamais dans un code. */
+export const PREFIXE_MESSAGE = 'MSG:';
+
+/**
+ * Clé d'une alarme de la référence, jumelle exacte de `majordhome.ref_cle_alarme` (jeu partagé
+ * `scripts/documents/data/alarmes-messages.json`) : `cleCode(code)` s'il n'est pas vide (« A05 » → « A5 »), sinon
+ * `'MSG:' + cleNom(code)` pour un message d'afficheur sans code (« ALLUM. RATÉ » → « MSG:allum rate »), sinon `''`.
+ * @param {unknown} texte
+ * @returns {string}
+ */
+export function cleAlarme(texte) {
+  const code = cleCode(texte);
+  if (code) return code;
+  const nom = cleNom(texte);
+  return nom ? `${PREFIXE_MESSAGE}${nom}` : '';
+}
+
+/**
+ * Le message d'une clé d'alarme (`cleNom` du message, « no pellet »), ou `''` si la clé est celle d'un code.
+ * @param {unknown} cle
+ * @returns {string}
+ */
+export function messageDeCleAlarme(cle) {
+  return typeof cle === 'string' && cle.startsWith(PREFIXE_MESSAGE) ? cle.slice(PREFIXE_MESSAGE.length) : '';
+}
+
 const DOSSIERS_PAR_CLE = new Map(Object.entries(DOSSIERS_TYPES).map(([nom, type]) => [cleNom(nom), type]));
 
 /** Préfixes et suffixes de fichier sans valeur d'identification (déjà passés par `cleNom`). */

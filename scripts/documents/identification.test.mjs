@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   cleNom, TYPES_IDENTIFIES, DOSSIERS_TYPES, indicesDuChemin, trouverCibles, extraitPourIdentification,
-  OUTIL_IDENTIFICATION, SYSTEME_IDENTIFICATION, blocsIdentification, lireReponseIdentification, accorder, plageValide, cleCode,
+  OUTIL_IDENTIFICATION, SYSTEME_IDENTIFICATION, blocsIdentification, lireReponseIdentification, accorder, plageValide, cleCode, cleAlarme,
 } from '../../src/lib/documents/identification.js';
 
 test('cleNom : mêmes résultats que majordhome.ref_cle_nom', () => {
@@ -316,4 +316,14 @@ test('accorder en pluralité : une lecture seule d’une nature déjà posée = 
   assert.equal(a9.raison, 'lecture');
   // sans option : contradiction, inchangé
   assert.equal(accorder(p).find((x) => x.cible === 'A9').raison, 'contradiction');
+});
+
+test('cleAlarme : jeu partagé avec majordhome.ref_cle_alarme (code, sinon message préfixé « MSG: »)', () => {
+  const { cas } = JSON.parse(readFileSync(new URL('./data/alarmes-messages.json', import.meta.url), 'utf8'));
+  assert.ok(cas.length >= 20);
+  for (const c of cas) assert.equal(cleAlarme(c.texte), c.cle, JSON.stringify(c.texte));
+  assert.equal(cleAlarme(null), '');
+  assert.equal(cleAlarme(undefined), '');
+  // un code se lit toujours comme un code : la clé d'un message ne peut jamais valoir celle d'un code
+  for (const c of cas) if (c.cle.startsWith('MSG:')) assert.equal(cleCode(c.texte), '', JSON.stringify(c.texte));
 });
