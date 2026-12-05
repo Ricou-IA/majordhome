@@ -61,6 +61,34 @@ function texte(v) {
   return v == null ? null : String(v);
 }
 
+/** @param {any} noeud @returns {string} */
+function texteDuNoeud(noeud) {
+  if (!noeud || typeof noeud !== 'object') return '';
+  if (typeof noeud.text === 'string') return noeud.text;
+  return Array.isArray(noeud.children) ? noeud.children.map(texteDuNoeud).join('') : '';
+}
+
+/**
+ * Texte simple d'un champ Pennylane. Désignations, descriptions et titres de section arrivent souvent en texte enrichi
+ * (`[{"type":"paragraph","children":[{"text":"…","bold":true}]}]`) : un paragraphe par ligne, marques de mise en
+ * forme ignorées, paragraphes vides de début et de fin retirés. Un texte qui n'est pas du texte enrichi reste tel quel.
+ * @param {string|null|undefined} v
+ * @returns {string|null}
+ */
+export function texteSimple(v) {
+  if (v == null) return null;
+  const brut = String(v);
+  if (!brut.trimStart().startsWith('[')) return brut;
+  let noeuds;
+  try { noeuds = JSON.parse(brut); } catch { return brut; }
+  if (!Array.isArray(noeuds) || noeuds.length === 0
+    || !noeuds.every((n) => n && typeof n === 'object' && Array.isArray(n.children))) return brut;
+  const paragraphes = noeuds.map(texteDuNoeud);
+  while (paragraphes.length && paragraphes[0].trim() === '') paragraphes.shift();
+  while (paragraphes.length && paragraphes[paragraphes.length - 1].trim() === '') paragraphes.pop();
+  return paragraphes.join('\n');
+}
+
 /** @param {any} a @param {any} b @returns {number} */
 function parRang(a, b) {
   const ra = a.rank ?? Number.MAX_SAFE_INTEGER;
@@ -75,8 +103,8 @@ function lireLigne(l) {
     pennylane_line_id: Number(l.id),
     line_type: 'product',
     section_rank: l.section_rank ?? null,
-    designation: l.label ?? '',
-    description: texte(l.description),
+    designation: texteSimple(l.label) ?? '',
+    description: texteSimple(l.description),
     unit: texte(l.unit),
     quantity: nombre(l.quantity),
     unit_price_ht: nombre(l.raw_currency_unit_price),
@@ -98,8 +126,8 @@ function lireSection(s) {
     pennylane_line_id: Number(s.id),
     line_type: 'section_title',
     section_rank: s.rank ?? null,
-    designation: s.title ?? '',
-    description: texte(s.description),
+    designation: texteSimple(s.title) ?? '',
+    description: texteSimple(s.description),
     unit: null, quantity: null, unit_price_ht: null, discount_type: null, discount_value: null,
     vat_code: null, tva_rate: null, total_ht: null, total_tva: null, total_ttc: null,
     pennylane_product_id: null,

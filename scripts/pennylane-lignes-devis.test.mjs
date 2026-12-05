@@ -10,6 +10,7 @@ import {
   besoinDesSections,
   pagesSuivantes,
   MODE_LIGNES,
+  texteSimple,
 } from '../src/lib/pennylaneLignesDevis.js';
 
 test('tauxTva lit les codes Pennylane, inconnu = null (jamais 0 deviné)', () => {
@@ -140,4 +141,32 @@ test('MODE_LIGNES : off sauf mesure / ecrire écrits tels quels', () => {
   assert.equal(MODE_LIGNES('ecrire'), 'ecrire');
   assert.equal(MODE_LIGNES('ECRIRE'), 'off');
   assert.equal(MODE_LIGNES('true'), 'off');
+});
+
+// Pennylane range désignations, descriptions et titres de section en texte enrichi (paragraphes, gras…).
+const enrichi = (...paras) => JSON.stringify(paras.map((p) => ({
+  type: 'paragraph', children: (Array.isArray(p) ? p : [p]).map((t) => (typeof t === 'string' ? { text: t } : t)),
+})));
+
+test('texteSimple : un paragraphe par ligne, marques ignorées, texte simple inchangé', () => {
+  assert.equal(texteSimple(enrichi('Modèle YUTAMPO', '270 LITRES')), 'Modèle YUTAMPO\n270 LITRES');
+  assert.equal(texteSimple(enrichi(['CUVE ', { text: 'INOX', bold: true }, ' R32'])), 'CUVE INOX R32');
+  assert.equal(texteSimple(enrichi('', 'COP 3.2', '')), 'COP 3.2', 'paragraphes vides de début et de fin retirés');
+  assert.equal(texteSimple(enrichi('A', '', 'B')), 'A\n\nB', 'un paragraphe vide au milieu reste un saut');
+  assert.equal(texteSimple('sole pour foyer800'), 'sole pour foyer800');
+  assert.equal(texteSimple('[pas du JSON'), '[pas du JSON');
+  assert.equal(texteSimple('[1, 2]'), '[1, 2]', 'un tableau qui n’est pas du texte enrichi reste tel quel');
+  assert.equal(texteSimple(''), '');
+  assert.equal(texteSimple(null), null);
+});
+
+test('lignesDuDevis : désignation, description et sections en texte simple', () => {
+  const lignes = lignesDuDevis(
+    [{ id: 1, rank: 1, section_rank: 0, label: enrichi('BALLON HITACHI'), description: enrichi('Modèle YUTAMPO', '270 L') }],
+    [{ id: 9, rank: 0, title: enrichi('ACCESSOIRE POSE'), description: enrichi('Fourni et posé') }],
+  );
+  assert.equal(lignes[0].designation, 'ACCESSOIRE POSE');
+  assert.equal(lignes[0].description, 'Fourni et posé');
+  assert.equal(lignes[1].designation, 'BALLON HITACHI');
+  assert.equal(lignes[1].description, 'Modèle YUTAMPO\n270 L');
 });
