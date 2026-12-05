@@ -22,6 +22,8 @@ const MORCEAUX_SENSIBLES = new Set(['par', 'by', 'work', 'auteur', 'author']);
 const NOMS_SENSIBLES = new Set(['next_action']);
 // Vues du socle qui nomment les autres entreprises de la plateforme.
 const VUES_ECARTEES = new Set(['organizations', 'majordhome_organizations', 'apps', 'admin_users_stats']);
+// Vues en « _all » qui ne sont pas des doublons : les devis de toutes origines (Majord'home et Pennylane).
+const VUES_ALL_RETENUES = new Set(['majordhome_quotes_all', 'majordhome_quote_lines_all']);
 // Noms de classement que les racines ci-dessus attrapent à tort.
 const NOMS_DE_CLASSEMENT = new Set(['source_name', 'status_name', 'type_name', 'category_name']);
 const TYPES_COMPOSES = new Set(['json', 'jsonb', 'array', 'bytea']);
@@ -52,8 +54,9 @@ export function colonneSensible(nom, type) {
 export function vueRetenue(nom) {
   const n = String(nom || '');
   if (VUES_ECARTEES.has(n)) return false;
-  if (n.endsWith('_write') || n.endsWith('_all')) return false;
+  if (n.endsWith('_write') || (n.endsWith('_all') && !VUES_ALL_RETENUES.has(n))) return false;
   if (n.startsWith('majordhome_chantier_gaillac') || n.startsWith('majordhome_assistant_')) return false;
+  if (n === 'majordhome_documents_questions') return false; // questions et réponses du POC documentaire
   return true;
 }
 

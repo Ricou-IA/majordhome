@@ -72,9 +72,13 @@ test('vueRetenue : vues d’écriture, doublons et module provisoire écartés',
   assert.equal(vueRetenue('majordhome_clients_all'), false);
   assert.equal(vueRetenue('majordhome_chantier_gaillac_taches'), false);
   assert.equal(vueRetenue('majordhome_assistant_questions'), false, 'la mémoire de l’assistant n’est pas une donnée métier');
+  assert.equal(vueRetenue('majordhome_documents_questions'), false, 'les questions posées à la documentation non plus');
   for (const v of ['organizations', 'apps', 'admin_users_stats', 'majordhome_organizations']) assert.equal(vueRetenue(v), false, `${v} : elle nomme les autres entreprises`);
   assert.equal(vueRetenue('majordhome_clients'), true);
   assert.equal(vueRetenue('profiles'), true);
+  // Lecture unique des devis (20261206_1) : un « _all » qui n'est pas un doublon, la note de l'assistant y renvoie.
+  assert.equal(vueRetenue('majordhome_quotes_all'), true);
+  assert.equal(vueRetenue('majordhome_quote_lines_all'), true);
 });
 
 test('construireCarte : remplissage, jamais remplie, valeur unique, valeurs, liens', () => {

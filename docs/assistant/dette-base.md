@@ -1,8 +1,8 @@
 # Dette du modèle de données, vue par l’assistant
 
-Fichier produit par `scripts/assistant/carte-base.mjs` le 2026-12-04, à partir des vues du schéma `public` et des données de l’entreprise pilote. Ne pas l’éditer : le régénérer avec la carte.
+Fichier produit par `scripts/assistant/carte-base.mjs` le 2026-12-05, à partir des vues du schéma `public` et des données de l’entreprise pilote. Ne pas l’éditer : le régénérer avec la carte.
 
-## Colonnes jamais remplies (202)
+## Colonnes jamais remplies (205)
 
 Une question qui en dépend reçoit « cette information n’est pas saisie ». À remplir, ou à retirer de la vue.
 
@@ -36,7 +36,9 @@ Une question qui en dépend reçoit « cette information n’est pas saisie ». 
 - `majordhome_pv_dossiers` : `lead_id`, `client_id`, `notes`
 - `majordhome_pv_simulations` : `lead_id`, `client_id`, `comment`
 - `majordhome_quote_lines` : `brand`
+- `majordhome_quote_lines_all` : `brand`
 - `majordhome_quotes` : `conditions`, `notes_internes`, `commentaire`, `intervention_id`
+- `majordhome_quotes_all` : `intervention_id`, `supprime_dans_pennylane_depuis`
 - `majordhome_sms_logs` : `read_at`
 - `majordhome_supplier_products` : `description`, `pennylane_product_id`, `ledger_account_pl_id`, `ledger_account_pl_number`
 - `majordhome_suppliers` : `siret`, `catalog_sync_error`, `customer_account`
@@ -53,11 +55,12 @@ Une question qui en dépend reçoit « cette information n’est pas saisie ». 
 - `profiles` : `avatar_url`, `bio`
 - `projects` : `description`, `created_by`
 
-## Colonnes à valeur unique (171)
+## Colonnes à valeur unique (172)
 
 La colonne porte la même valeur sur toutes les lignes : elle ne distingue rien.
 
 - `catalog_products` : `is_active` (« true »), `has_embedding` (« false »), `currency` (« EUR »)
+- `majordhome_appointment_imprevus` : `client_etait_confirme` (« true »)
 - `majordhome_appointment_technicians` : `notified` (« false »), `confirmed` (« false »)
 - `majordhome_appointments` : `priority` (« normal »), `is_billable` (« true »), `is_recurring` (« false »), `reminder_24h_sent` (« false »), `reminder_1h_sent` (« false »), `source` (« manual »)
 - `majordhome_aspirations` : `domaine` (« pro.invicta-group.fr »), `genre` (« apprentissage »), `plafond_usd`
@@ -66,7 +69,7 @@ La colonne porte la même valeur sur toutes les lignes : elle ne distingue rien.
 - `majordhome_catalog_item_proposals` : `source` (« cle »), `ecart_pct`
 - `majordhome_catalog_items` : `origin` (« auto »)
 - `majordhome_catalog_items_list` : `origin` (« auto »)
-- `majordhome_certificats` : `action_corrective` (« devis »), `photo_plaque_absence` (« Non précisé »)
+- `majordhome_certificats` : `photo_plaque_absence` (« Non précisé »)
 - `majordhome_chantier_pv` : `levee_sent_count`
 - `majordhome_client_activities` : `is_system` (« true »), `is_pinned` (« false »)
 - `majordhome_client_dpe` : `voisinage` (« false »), `version_carte`
@@ -118,6 +121,7 @@ La colonne porte la même valeur sur toutes les lignes : elle ne distingue rien.
 - `majordhome_product_documents` : `document_type` (« Fiche technique »), `mime_type` (« application/pdf »)
 - `majordhome_quote_templates` : `global_discount_percent`, `is_active` (« true »)
 - `majordhome_quotes` : `validity_days`, `global_discount_percent`, `accepted_at`, `refused_at`
+- `majordhome_quotes_all` : `lignes_connues` (« true »)
 - `majordhome_role_permissions` : `allowed` (« true »)
 - `majordhome_sms_logs` : `status` (« sent »), `channel` (« sms »)
 - `majordhome_sources` : `is_active` (« true »)
@@ -137,9 +141,8 @@ La colonne porte la même valeur sur toutes les lignes : elle ne distingue rien.
 - `organization_members` : `status` (« active »), `org_slug` (« mayer-energie »), `org_plan` (« free »), `org_is_active` (« true »), `org_created_at`
 - `projects` : `status` (« active »)
 
-## Vues sans aucune ligne (26)
+## Vues sans aucune ligne (25)
 
-- `majordhome_appointment_imprevus`
 - `majordhome_auto_rdv_invitations`
 - `majordhome_call_attempt_stats`
 - `majordhome_call_attempts`
