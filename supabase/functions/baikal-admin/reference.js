@@ -10,7 +10,7 @@ export const ACTIONS_REFERENCE = Object.freeze(["reference-a-valider", "referenc
 export const GESTES_REFERENCE = Object.freeze(["accepter", "rejeter", "corriger", "ajouter", "rattacher", "ecarter"]);
 
 /** Clés du lot de `ref_reference_charger`, toutes des tableaux. */
-export const CLES_LOT = Object.freeze(["marques", "modeles", "electroniques", "composants", "liens_electroniques", "liens_composants", "alias"]);
+export const CLES_LOT = Object.freeze(["marques", "modeles", "electroniques", "composants", "liens_electroniques", "liens_composants", "alias", "alarmes", "concepts", "metier_heritages"]);
 
 /** Éléments au plus par appel de chargement, toutes clés confondues. */
 export const MAX_ELEMENTS_LOT = 2000;
@@ -20,6 +20,14 @@ const LIMITE_MAX = 500;
 
 /** Refus métier (ERRCODE P0001) : le message EST le code, rendu tel quel en 409. */
 const REFUS_CONNUS = new Set(["geste_inconnu", "deja_traitee", "cible_inconnue", "marque_modifiee"]);
+
+/** Refus métier de la tranche 3 (ERRCODE P0001) rendus en 400 : le message EST le code. */
+const REFUS_400 = new Set(["heritage_cycle", "electronique_modifiee"]);
+
+/** @param {unknown} v @returns {boolean} chaîne non vide une fois rognée */
+function texteNonVide(v) {
+  return typeof v === "string" && v.trim() !== "";
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -66,6 +74,11 @@ export function lireAgir(body) {
   if (b.correction !== undefined && b.correction !== null) {
     if (typeof b.correction !== "object" || Array.isArray(b.correction)) return { ok: false, detail: "correction : objet attendu" };
     correction = /** @type {Record<string, unknown>} */ (b.correction);
+    // La carte d'une alarme est facultative dans la correction (la base prend celle de la proposition et refuse une
+    // autre) ; fournie, elle doit être une clé non vide.
+    if (b.geste === "ajouter" && correction.electronique !== undefined && !texteNonVide(correction.electronique)) {
+      return { ok: false, detail: "correction.electronique : clé non vide attendue" };
+    }
   }
   const auteur = typeof b.auteur === "string" ? b.auteur.trim().slice(0, 200) : "";
   return { ok: true, geste: b.geste, id, correction, auteur: auteur || null };
@@ -87,6 +100,15 @@ export function lireCharger(body) {
     if (!Array.isArray(lot[cle])) return { ok: false, detail: `lot.${cle} : tableau attendu` };
     total += /** @type {unknown[]} */ (lot[cle]).length;
   }
+  // Une alarme n'existe que sous sa carte : refus de forme avant tout appel.
+  for (const a of /** @type {unknown[]} */ (lot.alarmes ?? [])) {
+    if (!a || typeof a !== "object" || Array.isArray(a)) return { ok: false, detail: "lot.alarmes : objets attendus" };
+    if (!texteNonVide(/** @type {Record<string, unknown>} */ (a).electronique)) return { ok: false, detail: "lot.alarmes : electronique obligatoire" };
+  }
+  for (const h of /** @type {unknown[]} */ (lot.metier_heritages ?? [])) {
+    const o = /** @type {Record<string, unknown>} */ (h && typeof h === "object" && !Array.isArray(h) ? h : {});
+    if (!texteNonVide(o.metier) || !texteNonVide(o.herite_de)) return { ok: false, detail: "lot.metier_heritages : metier et herite_de obligatoires" };
+  }
   if (total === 0) return { ok: false, detail: "lot : au moins un élément" };
   if (total > MAX_ELEMENTS_LOT) return { ok: false, detail: `lot : ${MAX_ELEMENTS_LOT} éléments au plus par appel` };
   return { ok: true, lot: /** @type {Record<string, unknown[]>} */ (lot) };
@@ -95,7 +117,7 @@ export function lireCharger(body) {
 /**
  * Traduit une erreur de la base en réponse. Seuls les codes connus sortent : jamais un message brut de la base.
  * 23505 (clé déjà prise, `ajouter`) → 409 cle_existante ; 23503 (clé étrangère : marque, famille, modèle inconnus
- * d'un lot) → 409 reference_inconnue ; 23514 (CHECK : format de clé, nature) → 400 valeur_refusee ; 22P02 (valeur
+ * d'un lot) → 409 reference_inconnue ; 23514 (CHECK : format de clé, nature) et 23502 (NOT NULL : alarme sans carte) → 400 valeur_refusee ; 22P02 (valeur
  * illisible : nombre, booléen, intervalle d'années) → 400 invalid_body.
  * @param {{ code?: string, message?: string } | null | undefined} error
  * @returns {{ statut: number, corps: { error: string } }}
@@ -108,7 +130,8 @@ export function reponseErreurReference(error) {
   // Contraintes de la référence : jamais le message brut (il cite la clé et la table).
   if (code === "23505") return { statut: 409, corps: { error: "cle_existante" } };
   if (code === "23503") return { statut: 409, corps: { error: "reference_inconnue" } };
-  if (code === "23514") return { statut: 400, corps: { error: "valeur_refusee" } };
+  if (code === "23514" || code === "23502") return { statut: 400, corps: { error: "valeur_refusee" } };
+  if (code === "P0001" && REFUS_400.has(message)) return { statut: 400, corps: { error: message } };
   if (code === "P0001" && REFUS_CONNUS.has(message)) return { statut: 409, corps: { error: message } };
   return { statut: 500, corps: { error: "ecriture_impossible" } };
 }

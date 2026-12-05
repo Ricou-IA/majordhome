@@ -76,3 +76,40 @@ test('contraintes de la base : codes stables, jamais le message brut', () => {
     assert.ok(!JSON.stringify(reponseErreurReference({ code, message: brut })).includes('ref_marques'));
   }
 });
+
+test('alarme : la correction d une proposition garde la carte facultative, mais non vide si fournie', () => {
+  const ok = lireAgir({ geste: 'ajouter', id: ID, correction: { cle: 'e_01', code: 'E01', libelle: 'Alarme' } });
+  assert.equal(ok.ok, true);
+  assert.equal(lireAgir({ geste: 'ajouter', id: ID, correction: { cle: 'e_01', code: 'E01', libelle: 'A', electronique: 'carte_a' } }).ok, true);
+  for (const electronique of ['', '  ', 5, null]) {
+    const r = lireAgir({ geste: 'ajouter', id: ID, correction: { cle: 'e_01', code: 'E01', libelle: 'A', electronique } });
+    assert.equal(r.ok, false, String(electronique));
+  }
+});
+
+test('lot : alarmes, concepts et héritages acceptés ; alarme sans carte refusée avant tout appel', () => {
+  const alarme = { cle: 'a1', electronique: 'carte_a', code: 'E01', libelle: 'Alarme' };
+  assert.equal(lireCharger({ lot: { alarmes: [alarme] } }).ok, true);
+  assert.equal(lireCharger({ lot: { alarmes: [{ ...alarme, actif: false }] } }).ok, true);
+  assert.equal(lireCharger({ lot: { concepts: [{ cle: 'c1', metier: 'poele', famille_concept: 'sujet', libelle: 'X', mots: ['a'] }] } }).ok, true);
+  assert.equal(lireCharger({ lot: { metier_heritages: [{ metier: 'a', herite_de: 'b' }] } }).ok, true);
+  for (const electronique of [undefined, '', '  ', 3]) {
+    const r = lireCharger({ lot: { alarmes: [{ ...alarme, electronique }] } });
+    assert.equal(r.ok, false, String(electronique));
+    assert.match(r.detail, /electronique/);
+  }
+  assert.equal(lireCharger({ lot: { alarmes: ['x'] } }).ok, false);
+  assert.equal(lireCharger({ lot: { metier_heritages: [{ metier: 'a' }] } }).ok, false);
+  assert.equal(lireCharger({ lot: { metier_heritages: [{ metier: '', herite_de: 'b' }] } }).ok, false);
+  const trop = { alarmes: new Array(2001).fill(alarme) };
+  assert.equal(lireCharger({ lot: trop }).ok, false);
+});
+
+test('refus de la tranche 3 : cycle, carte déplacée, alarme sans carte', () => {
+  assert.deepEqual(reponseErreurReference({ code: 'P0001', message: 'heritage_cycle' }), { statut: 400, corps: { error: 'heritage_cycle' } });
+  assert.deepEqual(reponseErreurReference({ code: 'P0001', message: 'electronique_modifiee' }), { statut: 400, corps: { error: 'electronique_modifiee' } });
+  assert.deepEqual(reponseErreurReference({ code: '23502', message: 'null value in column "electronique" of relation "ref_alarmes"' }), { statut: 400, corps: { error: 'valeur_refusee' } });
+  assert.deepEqual(reponseErreurReference({ code: '23503', message: 'alias_alarme_inconnue' }), { statut: 409, corps: { error: 'reference_inconnue' } });
+  assert.deepEqual(reponseErreurReference({ code: '22023', message: 'correction_invalide' }), { statut: 400, corps: { error: 'invalid_body' } });
+  assert.ok(!JSON.stringify(reponseErreurReference({ code: '23502', message: 'ref_alarmes' })).includes('ref_alarmes'));
+});
