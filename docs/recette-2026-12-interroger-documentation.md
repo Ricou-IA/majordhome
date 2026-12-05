@@ -129,7 +129,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   Attendu : une seule réponse ; le bouton est inactif pendant la recherche.
   Vérification : **une** ligne de plus dans `documents_questions`, **une** ligne `question_documents`.
 
-- [ ] **C711. Les crédits au journal « Utilisation de l'IA ».**
+- [x] **C711. Les crédits au journal « Utilisation de l'IA ».** 2026-12-05 : capture d'Eric. « Crédits restants ce mois 4 893 sur 5 000 », « Crédits utilisés 107 · 48 appels », « Appels annulés 0 » ; par usage : Question à la base 7 / 86, **Question à la documentation 17 / 17**, Question à la notice 3 / 4, Recherche dans les documents 21 / 0 ; par personne : Eric 44 / 105, Mohammed 4 / 2. Aucun texte de question ni de réponse. Vérifié (`ia_usages` de Mayer depuis le 1ᵉʳ décembre, heure de Paris) : mêmes nombres, tout `reglee`, aucune réservation pendante ; 86 + 17 + 4 = 107 et 5 000 − 107 = 4 893 ; les usages payés par la plateforme (préparation, vecteurs, classement : 0 crédit) ne s'affichent pas.
   Où : Paramètres → Utilisation de l'IA.
   Attendu : les questions de la recette apparaissent sous « Question à la documentation », avec leurs crédits ; le
   solde a baissé d'autant. La recherche (`recherche_documents`), si elle apparaît, est à 0 crédit. Ni le texte d'une
