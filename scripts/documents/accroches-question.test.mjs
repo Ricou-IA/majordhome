@@ -1,0 +1,184 @@
+// node --test scripts/documents/accroches-question.test.mjs — maillage de « Demander à la documentation » (tranche 3).
+// Accroches d'une question (alarmes, concepts, composants des appareils) et fusion des passages maillés après les
+// passages trouvés. Module pur ; les deux derniers tests lisent les sources de l'edge (pas d'exécution).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MAILLAGE, accrochesDeLaQuestion, fusionnerMaillage } from '../../src/lib/documents/accrochesQuestion.js';
+
+const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const lire = (f) => fs.readFileSync(path.join(RACINE, f), 'utf8');
+
+// Forme rendue par public.rag_accroches_appareils (20261210_1).
+const ACCROCHES = {
+  alarmes: [
+    { cle: 'micronova_a5', electronique: 'micronova', code_cle: 'A5', alias: ['Alarme 5'] },
+    { cle: 'micronova_a4', electronique: 'micronova', code_cle: 'A4', alias: [] },
+    { cle: 'micronova_e101', electronique: 'micronova', code_cle: 'E101', alias: [] },
+    { cle: 'micronova_a1', electronique: 'micronova', code_cle: 'A1', alias: ['A1'] },
+  ],
+  concepts: [
+    { cle: 'ne_s_allume_pas', mots: ["ne s'allume pas", 'allumage impossible'] },
+    { cle: 'ramonage', mots: ['ramonage'] },
+    { cle: 'vide', mots: ['', 'de'] },
+  ],
+  composants: [
+    { cle: 'bougie', alias: ["bougie d'allumage", 'résistance'] },
+  ],
+};
+const alarmes = (q, a = ACCROCHES) => accrochesDeLaQuestion(q, a).alarmes;
+const concepts = (q, a = ACCROCHES) => accrochesDeLaQuestion(q, a).concepts;
+
+test('alarme reconnue par son code tel qu\'écrit : « A05 sur mon LODI »', () => {
+  assert.deepEqual(accrochesDeLaQuestion('A05 sur mon LODI', ACCROCHES), { alarmes: ['micronova_a5'], concepts: [], composants: [] });
+  assert.deepEqual(alarmes('le code a-05 revient'), ['micronova_a5']);
+  assert.deepEqual(alarmes('Que veut dire E101 ?'), ['micronova_e101']);
+  assert.deepEqual(alarmes('code E 101 au démarrage'), ['micronova_e101']);
+});
+
+test('alarme reconnue par un alias : « alarme 5 »', () => {
+  assert.deepEqual(alarmes('alarme 5'), ['micronova_a5']);
+  assert.deepEqual(alarmes('ALARME 5 !'), ['micronova_a5']);
+  assert.deepEqual(alarmes('alarme 50'), []);
+});
+
+test('un code de deux signes ne vaut alarme qu\'avec un mot d\'alarme à côté : « format A4 » ne rend rien', () => {
+  assert.deepEqual(alarmes('format A4'), []);
+  assert.deepEqual(alarmes('imprimer la notice en A4'), []);
+  assert.deepEqual(alarmes('le poêle affiche A4'), ['micronova_a4']);
+  assert.deepEqual(alarmes('alarme A4 au démarrage'), ['micronova_a4']);
+  assert.deepEqual(alarmes('A4 s\'affiche à l\'écran'), ['micronova_a4']);
+  assert.deepEqual(alarmes('erreur A 4'), ['micronova_a4']);
+  // le mot d'alarme doit être proche (trois mots au plus)
+  assert.deepEqual(alarmes('il y a une erreur dans le format papier A4'), []);
+  // un alias qui est lui-même un code suit la même règle
+  assert.deepEqual(alarmes('feuille A1'), []);
+  assert.deepEqual(alarmes('code A1'), ['micronova_a1']);
+});
+
+test('jamais un code lu dans un numéro de section', () => {
+  assert.deepEqual(alarmes('voir le paragraphe 5.A5 de la notice'), []);
+  assert.deepEqual(alarmes('alarme au § 3.A4'), []);
+  assert.deepEqual(alarmes('alarme A5.'), ['micronova_a5']); // un point de fin de phrase n'est pas une section
+});
+
+test('un même code sur deux cartes : les deux alarmes', () => {
+  const a = { ...ACCROCHES, alarmes: [...ACCROCHES.alarmes, { cle: 'lx_a5', electronique: 'lx', code_cle: 'A5', alias: [] }] };
+  assert.deepEqual(alarmes('A05', a), ['micronova_a5', 'lx_a5']);
+});
+
+test('concept reconnu par ses mots, racine sans accent : « le poêle ne s\'allume pas »', () => {
+  assert.deepEqual(concepts('le poêle ne s\'allume pas'), ['ne_s_allume_pas']);
+  assert.deepEqual(concepts('Le poêle NE S’ALLUME PAS depuis hier'), ['ne_s_allume_pas']);
+  assert.deepEqual(concepts('allumage impossibles'), ['ne_s_allume_pas']);
+  assert.deepEqual(concepts('les ramonages du conduit'), ['ramonage']);
+  // des mots en désordre ou incomplets ne suffisent pas
+  assert.deepEqual(concepts('pas allumé, ne démarre pas'), []);
+  assert.deepEqual(concepts('allumage'), []);
+  // un mot de moins de trois lettres n'accroche rien
+  assert.deepEqual(concepts('de la fumée'), []);
+});
+
+test('composant reconnu par un alias', () => {
+  assert.deepEqual(accrochesDeLaQuestion('changer la bougie d\'allumage', ACCROCHES).composants, ['bougie']);
+  assert.deepEqual(accrochesDeLaQuestion('la RESISTANCE chauffe', ACCROCHES).composants, ['bougie']);
+});
+
+test('entrées absentes ou mal formées : rien, jamais une erreur', () => {
+  const vide = { alarmes: [], concepts: [], composants: [] };
+  assert.deepEqual(accrochesDeLaQuestion('A05', null), vide);
+  assert.deepEqual(accrochesDeLaQuestion(null, ACCROCHES), vide);
+  assert.deepEqual(accrochesDeLaQuestion('A05', { alarmes: [null, { cle: 'x' }, { code_cle: 'A5' }], concepts: 'non' }), vide);
+  assert.deepEqual(accrochesDeLaQuestion('A05 et A5', ACCROCHES).alarmes, ['micronova_a5']); // sans doublon
+});
+
+// ── Fusion ───────────────────────────────────────────────────────────────────────────────────────────────────
+const trouve = (id, doc, extra = {}) => ({
+  passage_id: id, document_id: doc, couche: 'commune', titre: `Titre ${doc}`, document_type: 'notice', page_debut: 1, page_fin: 1,
+  titre_section: null, contenu: `contenu ${id}`, similarite: 0.8, score: 1, provenance: 'vector', bucket: 'documents-communs',
+  storage_path: `${doc}.pdf`, ...extra,
+});
+const maille = (id, doc, accroche = 'micronova_a5', nature = 'alarme') => ({
+  passage_id: id, document_id: doc, page_debut: 4, page_fin: 4, titre_section: 'Alarmes', contenu: `maillé ${id}`,
+  similarite: 0.6, accroche, accroche_nature: nature,
+});
+
+test('réglages du maillage : 6 par alarme, 12 au total', () => {
+  assert.equal(MAILLAGE.parAlarme, 6);
+  assert.equal(MAILLAGE.total, 12);
+});
+
+test('sans maillé : identique aux trouvés', () => {
+  const t = [trouve('a', 'd1'), trouve('b', 'd2')];
+  assert.deepEqual(fusionnerMaillage(t, []), t);
+  assert.deepEqual(fusionnerMaillage(t, null), t);
+});
+
+test('trouvés en tête, maillés ensuite sans doublon, provenance « maillage »', () => {
+  const t = [trouve('a', 'd1'), trouve('b', 'd2')];
+  const m = [maille('a', 'd1'), maille('c', 'd1'), maille('c', 'd1'), maille('d', 'd9', 'ne_s_allume_pas', 'concept')];
+  const f = fusionnerMaillage(t, m);
+  assert.deepEqual(f.map((l) => l.passage_id), ['a', 'b', 'c', 'd']);
+  assert.equal(f[0], t[0]); // un trouvé reste tel quel, même s'il est aussi maillé
+  assert.equal(f[2].provenance, 'maillage');
+  assert.equal(f[2].accroche, 'micronova_a5');
+  assert.equal(f[2].accroche_nature, 'alarme');
+  assert.equal(f[3].accroche_nature, 'concept');
+  // un maillé d'un document trouvé reprend ses champs de document ; d'un autre document, rien n'est inventé
+  assert.equal(f[2].titre, 'Titre d1');
+  assert.equal(f[2].storage_path, 'd1.pdf');
+  assert.equal(f[2].bucket, 'documents-communs');
+  assert.equal(f[3].titre, null);
+  assert.equal(f[3].storage_path, null);
+  assert.equal(f[2].page_debut, 4);
+  assert.equal(f[2].similarite, 0.6);
+});
+
+test('la nature de l\'accroche vient de accroche_nature, jamais de la clé', () => {
+  const f = fusionnerMaillage([], [
+    { ...maille('x', 'd1', 'micronova_a5'), accroche_nature: undefined },
+    maille('y', 'd1', 'ramonage', 'alarme'),
+    { ...maille('z', 'd1'), accroche_nature: 'autre' },
+  ]);
+  assert.deepEqual(f.map((l) => l.accroche_nature), [null, 'alarme', null]);
+});
+
+test('au plus 12 maillés ajoutés (ou la borne donnée) ; lignes illisibles écartées', () => {
+  const t = [trouve('a', 'd1')];
+  const m = Array.from({ length: 20 }, (_, i) => maille(`m${i}`, 'd1'));
+  assert.equal(fusionnerMaillage(t, m).length, 1 + 12);
+  assert.equal(fusionnerMaillage(t, m, { total: 3 }).length, 1 + 3);
+  assert.equal(fusionnerMaillage(t, [null, {}, { passage_id: 'p', document_id: 'd' }, { ...maille('q', 'd'), contenu: '' }]).length, 1);
+});
+
+test('les passages maillés sont citables comme les autres (même liste numérotée)', async () => {
+  const { verifierReponseQuestion } = await import('../../src/lib/documents/reponseQuestion.js');
+  const f = fusionnerMaillage([trouve('a', 'd1')], [maille('b', 'd2')]);
+  const v = verifierReponseQuestion({ reponse: 'r', rien_trouve: false, d_apres_la_fiche: false, citations: [2, 3], etapes: [] },
+    { nbPassages: f.length, avecContexte: false });
+  assert.deepEqual(v.citations, [2]); // le maillé (rang 2) est accepté, le rang 3 n'existe pas
+});
+
+// ── Edge documents-repondre (lecture des sources) ─────────────────────────────────────────────────────────────
+test('edge : maillage au jeton de la personne, seulement pour un client ou un modèle, entre la recherche et l\'élargissement', () => {
+  const s = lire('supabase/functions/documents-repondre/index.ts');
+  assert.match(s, /user\.rpc\("rag_accroches_appareils"/);
+  assert.match(s, /user\.rpc\("rag_passages_mailles"/);
+  assert.doesNotMatch(s, /admin\.rpc\("rag_accroches_appareils"|admin\.rpc\("rag_passages_mailles"/);
+  assert.match(s, /if \(p\.clientId \|\| p\.equipmentModelId\)/);
+  const i = (m) => s.indexOf(m);
+  const accroches = i('user.rpc("rag_accroches_appareils"');
+  const mailles = i('user.rpc("rag_passages_mailles"');
+  assert.ok(i('rechercherPassages(') < accroches && accroches < i('accrochesDeLaQuestion('));
+  assert.ok(i('accrochesDeLaQuestion(') < mailles && mailles < i('fusionnerMaillage('));
+  assert.ok(i('fusionnerMaillage(') < i('documentsAElargir(') && i('fusionnerMaillage(') < i('elargirPassages('));
+  for (const ligne of s.split('\n').filter((l) => l.includes('console.'))) assert.doesNotMatch(ligne, /question|reponse|contexte|contenu/i, ligne);
+});
+
+test('recherche partagée : rend le vecteur de la question', () => {
+  const s = lire('supabase/functions/_shared/documents/recherche.ts');
+  assert.match(s, /vecteur: number\[\] \| null/);
+  assert.equal((s.match(/\bvecteur, /g) || []).length >= 2, true);
+});

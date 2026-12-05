@@ -22,6 +22,8 @@ export type LigneRecherche = {
 export type ResultatRecherche =
   | {
     ok: true; lignes: LigneRecherche[]; termes: string[]; parMotsSeulement: boolean;
+    /** Vecteur de la question au modèle actif (null : service en panne). Repris par le maillage (rag_passages_mailles). */
+    vecteur: number[] | null;
     /** Faux quand il n'y avait ni vecteur ni mot à chercher : la base n'a pas été interrogée. */
     cherche: boolean;
     jetons: number; coutUsd: number | null; codeErreur: string | null; dureeMs: number;
@@ -57,7 +59,7 @@ export async function rechercherPassages(user: SupabaseClient, p: {
   }
   if (!vecteur && !requete) {
     return {
-      ok: true, lignes: [], termes, parMotsSeulement: true, cherche: false,
+      ok: true, vecteur, lignes: [], termes, parMotsSeulement: true, cherche: false,
       jetons, coutUsd, codeErreur, dureeMs: Math.round(performance.now() - debut),
     };
   }
@@ -82,7 +84,7 @@ export async function rechercherPassages(user: SupabaseClient, p: {
   }
 
   return {
-    ok: true, lignes: (lignes ?? []) as LigneRecherche[], termes, parMotsSeulement: !vecteur, cherche: true,
+    ok: true, vecteur, lignes: (lignes ?? []) as LigneRecherche[], termes, parMotsSeulement: !vecteur, cherche: true,
     jetons, coutUsd, codeErreur, dureeMs: Math.round(performance.now() - debut),
   };
 }

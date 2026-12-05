@@ -35,6 +35,7 @@ import {
   verifierReponseQuestion,
 } from "../_shared/documents/reponseQuestion.js";
 import { COLONNES_CONTEXTE, DEVIS_MAX, INTERVENTIONS_MAX, construireContexteClient } from "../_shared/documents/contexteClient.js";
+import { MAILLAGE, accrochesDeLaQuestion, fusionnerMaillage } from "../_shared/documents/accrochesQuestion.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
@@ -241,10 +242,39 @@ Deno.serve(async (req) => {
     }
     const trouves = [...r.lignes].sort((a, b) => Number(b.score ?? 0) - Number(a.score ?? 0)).slice(0, PASSAGES_MAX);
 
+    // 2 quater. Maillage (tranche 3, spec 2026-12-05 § 5.6), seulement pour une demande sur un client ou un modèle :
+    //        alarmes, concepts et composants de ses appareils (rag_accroches_appareils), ceux que la question nomme
+    //        (accrochesDeLaQuestion, sans appel payant), puis les passages qui les portent (rag_passages_mailles :
+    //        alarme posée, tous documents ; concept, dans les documents de l'appareil), ajoutés après les trouvés.
+    //        Documents de l'appareil = ceux des passages trouvés : la recherche bornée à un client ou un modèle ne rend
+    //        que les documents de ses appareils (filtre de rag_rechercher, cibles de la tranche 2 comprises).
+    //        Tout au jeton de la personne ; une erreur est journalisée (code seul), la réponse continue sans maillage.
+    let avecMaillage: LigneRecherche[] = trouves;
+    if (p.clientId || p.equipmentModelId) {
+      const { data: accroches, error: errAccroches } = await user.rpc("rag_accroches_appareils", {
+        p_org_id: orgId, p_client_id: p.clientId, p_equipment_model_id: p.equipmentModelId,
+      });
+      if (errAccroches) {
+        console.error(`[documents-repondre] accroches des appareils illisibles (code ${errAccroches.code ?? "inconnu"})`);
+      } else {
+        const nommees = accrochesDeLaQuestion(p.question, accroches);
+        if (nommees.alarmes.length || nommees.concepts.length) {
+          const { data: mailles, error: errMailles } = await user.rpc("rag_passages_mailles", {
+            p_org_id: orgId, p_alarmes: nommees.alarmes, p_concepts: nommees.concepts,
+            p_document_ids: [...new Set(trouves.map((l) => l.document_id))],
+            p_vecteur: r.vecteur ? JSON.stringify(r.vecteur) : null, p_modele: MODELE_VECTEURS_ACTIF.cle,
+            p_par_alarme: MAILLAGE.parAlarme, p_total: MAILLAGE.total,
+          });
+          if (errMailles) console.error(`[documents-repondre] passages maillés illisibles (code ${errMailles.code ?? "inconnu"})`);
+          else avecMaillage = fusionnerMaillage(trouves, (mailles ?? []) as Array<Record<string, unknown>>, { total: MAILLAGE.total });
+        }
+      }
+    }
+
     // 2 bis. Documents COURTS trouvés lus en entier (liste d'alarmes, procédure courte : elargirPassages). Lecture au
     //        jeton de la personne, la RLS décide ; une lecture en échec laisse les passages trouvés, jamais d'erreur.
-    let lignes: LigneRecherche[] = trouves;
-    const aElargir = documentsAElargir(trouves);
+    let lignes: LigneRecherche[] = avecMaillage;
+    const aElargir = documentsAElargir(avecMaillage);
     if (aElargir.length) {
       const { data: complets, error: errComplets } = await user.rpc("rag_passages_des_documents", {
         p_document_ids: aElargir, p_passages_max: ELARGISSEMENT.passagesDocumentMax,
@@ -258,7 +288,7 @@ Deno.serve(async (req) => {
           if (!parDocument.has(c.document_id)) parDocument.set(c.document_id, []);
           parDocument.get(c.document_id)!.push(c);
         }
-        lignes = elargirPassages(trouves, parDocument).lignes;
+        lignes = elargirPassages(avecMaillage, parDocument).lignes;
       }
     }
 
