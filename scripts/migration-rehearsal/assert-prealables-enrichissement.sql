@@ -676,6 +676,12 @@ BEGIN
   v_txt := pg_temp.agir('ajouter', v_prop2, '{"cle":"assertal_pression_b","code":"5.A5","libelle":"Pression"}'::jsonb);
   IF v_txt NOT LIKE '22023:%' THEN RAISE EXCEPTION '(11) ajouter une alarme au code illisible : correction_invalide attendu : %', v_txt; END IF;
   v_txt := pg_temp.agir('ajouter', v_prop2, '{"cle":"assertal_pression_b","code":"B09","libelle":"Pression","electronique":"assertal_carte_a"}'::jsonb);
+  IF v_txt NOT LIKE '22023:%' OR EXISTS (SELECT 1 FROM majordhome.ref_alarmes WHERE cle = 'assertal_pression_b')
+     OR (SELECT statut FROM majordhome.ref_propositions WHERE id = v_prop2) <> 'ouverte' THEN
+    RAISE EXCEPTION '(11) une carte de correction différente de celle de la proposition : correction_invalide, rien d''écrit : %', v_txt;
+  END IF;
+  -- la même carte que la proposition (ou aucune) est acceptée
+  v_txt := pg_temp.agir('ajouter', v_prop2, '{"cle":"assertal_pression_b","code":"B09","libelle":"Pression","electronique":"assertal_carte_b"}'::jsonb);
   IF v_txt <> 'ok' THEN RAISE EXCEPTION '(11) ajouter une proposition d''alarme : %', v_txt; END IF;
   IF NOT EXISTS (SELECT 1 FROM majordhome.ref_alarmes a WHERE a.cle = 'assertal_pression_b' AND a.electronique = 'assertal_carte_b'
                    AND a.code = 'B09' AND a.code_cle = 'B9' AND a.libelle = 'Pression' AND a.actif) THEN
@@ -719,6 +725,47 @@ BEGIN
   v_txt := pg_temp.charger(jsonb_build_object('alias', jsonb_build_array(
              jsonb_build_object('nature', 'alarme', 'cible', 'assertal_inexistante', 'texte', 'Fantôme'))));
   IF v_txt NOT LIKE '23503:%' THEN RAISE EXCEPTION '(11) le chargeur refuse un alias d''alarme inconnue : %', v_txt; END IF;
+
+  -- (11 b) proposition d'alarme déjà ouverte, alarme chargée ensuite sous la même carte (code identique) : couverte et close ;
+  --        sous une autre carte : reste ouverte
+  INSERT INTO majordhome.ref_propositions (nature, texte, texte_cle, electronique) VALUES ('alarme', 'E 77', 'e 77', 'assertal_carte_a') RETURNING id INTO v_prop;
+  INSERT INTO majordhome.ref_propositions (nature, texte, texte_cle, electronique) VALUES ('alarme', 'E 77', 'e 77', 'assertal_carte_b') RETURNING id INTO v_prop2;
+  IF majordhome.ref_proposition_couverte('alarme', 'e 77', NULL, 'assertal_carte_a') THEN RAISE EXCEPTION '(11) pas encore couverte'; END IF;
+  v_txt := pg_temp.charger(jsonb_build_object('alarmes', jsonb_build_array(
+             jsonb_build_object('cle', 'assertal_e77_a', 'electronique', 'assertal_carte_a', 'code', 'E077', 'libelle', 'E77'))));
+  IF v_txt NOT LIKE 'ok:%' THEN RAISE EXCEPTION '(11) chargement de l''alarme : %', v_txt; END IF;
+  IF (SELECT statut FROM majordhome.ref_propositions WHERE id = v_prop) <> 'rattachee' THEN
+    RAISE EXCEPTION '(11) l''alarme de même code sous la même carte ferme la proposition (rattachee)';
+  END IF;
+  IF (SELECT statut FROM majordhome.ref_propositions WHERE id = v_prop2) <> 'ouverte' THEN
+    RAISE EXCEPTION '(11) la même proposition sous une autre carte reste ouverte';
+  END IF;
+  -- une clé de code vide : seuls les alias comptent
+  IF majordhome.ref_proposition_couverte('alarme', 'alarme sans chiffre', NULL, 'assertal_carte_a') THEN
+    RAISE EXCEPTION '(11) texte sans code lisible : jamais couvert par un code';
+  END IF;
+
+  -- (11 c) l'identification écrit les propositions d'alarme avec leur carte ; sans carte (ou carte inconnue) : ignorées, lot écrit
+  UPDATE majordhome.rag_documents SET identification = 'en_cours', identification_jeton = v_j, identification_bail = now() + interval '3 minutes' WHERE id = v_d;
+  r := public.rag_identification_ecrire(v_d, v_j, NULL, '[]'::jsonb, jsonb_build_array(
+         jsonb_build_object('nature', 'alarme', 'texte', 'Bip trois fois', 'electronique', 'assertal_carte_a'),
+         jsonb_build_object('nature', 'alarme', 'texte', 'Bip quatre fois'),
+         jsonb_build_object('nature', 'alarme', 'texte', 'Bip cinq fois', 'electronique', 'assertal_rien'),
+         jsonb_build_object('nature', 'modele', 'texte', 'Modele inconnu al', 'marque', 'assertal', 'electronique', 'assertal_carte_a')));
+  IF (r->>'alarmes_sans_carte')::int <> 2 OR (r->>'propositions')::int <> 2 THEN
+    RAISE EXCEPTION '(11) retour de l''identification : alarmes_sans_carte = 2 et 2 propositions attendues : %', r;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.ref_propositions WHERE nature = 'alarme' AND texte_cle = 'bip trois fois' AND electronique = 'assertal_carte_a')
+     OR EXISTS (SELECT 1 FROM majordhome.ref_propositions WHERE texte_cle IN ('bip quatre fois', 'bip cinq fois'))
+     OR NOT EXISTS (SELECT 1 FROM majordhome.ref_propositions WHERE nature = 'modele' AND texte_cle = 'modele inconnu al' AND electronique IS NULL) THEN
+    RAISE EXCEPTION '(11) proposition d''alarme avec sa carte écrite ; sans carte ou carte inconnue ignorées ; une carte donnée à un modèle ignorée';
+  END IF;
+  IF (SELECT identification FROM majordhome.rag_documents WHERE id = v_d) <> 'faite' THEN RAISE EXCEPTION '(11) le lot est écrit quand même'; END IF;
+  -- rejoué : le compteur de la proposition monte, pas de doublon
+  UPDATE majordhome.rag_documents SET identification = 'en_cours', identification_jeton = v_j, identification_bail = now() + interval '3 minutes' WHERE id = v_d;
+  PERFORM public.rag_identification_ecrire(v_d, v_j, NULL, '[]'::jsonb, jsonb_build_array(
+            jsonb_build_object('nature', 'alarme', 'texte', 'Bip trois fois', 'electronique', 'assertal_carte_a')));
+  IF (SELECT nb_documents FROM majordhome.ref_propositions WHERE texte_cle = 'bip trois fois') <> 2 THEN RAISE EXCEPTION '(11) nb_documents d''une proposition d''alarme rencontrée deux fois'; END IF;
 
   -- ── (12) héritages de métiers : ni soi, ni cycle ; plusieurs parents et diamant acceptés ─────────────────────
   SELECT count(*) INTO v_n FROM majordhome.ref_metier_heritages;

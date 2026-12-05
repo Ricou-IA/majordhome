@@ -255,6 +255,7 @@ DECLARE
   v_n_prop int;
   v_type text;
   v_posees_avant text;
+  v_alarmes_sans_carte int;
 BEGIN
   IF (jsonb_typeof(v_cibles) = 'array' AND jsonb_typeof(v_noms) = 'array'
       AND jsonb_array_length(v_cibles) <= 200 AND jsonb_array_length(v_noms) <= 200
@@ -297,15 +298,26 @@ BEGIN
   ON CONFLICT ON CONSTRAINT rag_document_cibles_unique DO NOTHING;
   GET DIAGNOSTICS v_n_cibles = ROW_COUNT;
 
-  INSERT INTO majordhome.ref_propositions AS p (nature, texte, texte_cle, marque)
-  SELECT DISTINCT ON (y.nature, y.texte_cle, y.marque) y.nature, y.texte, y.texte_cle, y.marque
+  -- (ajout 20261209_3) une proposition d'alarme porte sa carte (`electronique`, qui doit exister) ; sans carte, ou avec une
+  -- carte inconnue, elle est ignorée (jamais un lot annulé) et comptée dans `alarmes_sans_carte`. Une carte donnée à une
+  -- autre nature est ignorée.
+  SELECT count(DISTINCT (majordhome.ref_cle_nom(x->>'texte'), NULLIF(lower(btrim(COALESCE(x->>'marque', ''))), ''), NULLIF(btrim(COALESCE(x->>'electronique', '')), '')))
+    INTO v_alarmes_sans_carte
+  FROM jsonb_array_elements(v_noms) x
+  WHERE jsonb_typeof(x) = 'object' AND x->>'nature' = 'alarme' AND majordhome.ref_cle_nom(x->>'texte') <> ''
+    AND (EXISTS (SELECT 1 FROM majordhome.ref_electroniques e WHERE e.cle = NULLIF(btrim(COALESCE(x->>'electronique', '')), ''))) IS NOT TRUE;
+
+  INSERT INTO majordhome.ref_propositions AS p (nature, texte, texte_cle, marque, electronique)
+  SELECT DISTINCT ON (y.nature, y.texte_cle, y.marque, y.electronique) y.nature, y.texte, y.texte_cle, y.marque, y.electronique
   FROM (SELECT x->>'nature' AS nature, left(btrim(x->>'texte'), 200) AS texte,
                majordhome.ref_cle_nom(x->>'texte') AS texte_cle,
-               NULLIF(lower(btrim(COALESCE(x->>'marque', ''))), '') AS marque
+               NULLIF(lower(btrim(COALESCE(x->>'marque', ''))), '') AS marque,
+               CASE WHEN x->>'nature' = 'alarme' THEN NULLIF(btrim(COALESCE(x->>'electronique', '')), '') END AS electronique
         FROM jsonb_array_elements(v_noms) x
         WHERE jsonb_typeof(x) = 'object') y
   WHERE y.texte_cle <> ''
-  ORDER BY y.nature, y.texte_cle, y.marque
+    AND (y.nature <> 'alarme' OR EXISTS (SELECT 1 FROM majordhome.ref_electroniques e WHERE e.cle = y.electronique))
+  ORDER BY y.nature, y.texte_cle, y.marque, y.electronique
   ON CONFLICT ON CONSTRAINT ref_propositions_unique
   DO UPDATE SET nb_documents = p.nb_documents + 1, updated_at = now();
   GET DIAGNOSTICS v_n_prop = ROW_COUNT;
@@ -322,7 +334,8 @@ BEGIN
     PERFORM majordhome.rag_enrichissement_remettre(p_document_id, 'cible_posee');
   END IF;
 
-  RETURN jsonb_build_object('document_id', p_document_id, 'cibles', v_n_cibles, 'propositions', v_n_prop, 'document_type', v_type);
+  RETURN jsonb_build_object('document_id', p_document_id, 'cibles', v_n_cibles, 'propositions', v_n_prop, 'document_type', v_type,
+                            'alarmes_sans_carte', v_alarmes_sans_carte);
 END;
 $$;
 COMMENT ON FUNCTION public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb) IS 'Étiquetage : écrit l''identification d''un document sous bail (55000 sinon) : remplace les cibles indice / lecture, garde les cibles humain, pose le type d''un document à identifier, compte les noms inconnus en propositions ; remet l''enrichissement des passages à a_faire quand l''ensemble des cibles posées a changé. service_role seul.';
@@ -549,7 +562,10 @@ AS $$
     (p_electronique IS NOT NULL AND EXISTS (
        SELECT 1 FROM majordhome.ref_alias a
        JOIN majordhome.ref_alarmes al ON al.cle = a.cible
-       WHERE a.nature = 'alarme' AND a.texte_cle = p_texte_cle AND al.electronique = p_electronique))
+       WHERE a.nature = 'alarme' AND a.texte_cle = p_texte_cle AND al.electronique = p_electronique)
+     OR (majordhome.ref_cle_code(p_texte_cle) <> '' AND EXISTS (
+       SELECT 1 FROM majordhome.ref_alarmes al
+       WHERE al.electronique = p_electronique AND al.code_cle = majordhome.ref_cle_code(p_texte_cle))))
   ELSE
   EXISTS (
     SELECT 1 FROM majordhome.ref_alias a
@@ -567,7 +583,7 @@ AS $$
                                           AND am.texte_cle = majordhome.ref_cle_nom(p_marque))))))
   END;
 $$;
-COMMENT ON FUNCTION majordhome.ref_proposition_couverte(text, text, text, text) IS 'Étiquetage : la référence connaît-elle déjà ce nom proposé ? Alias de même nature (et de la même marque pour un modèle ou une famille) ; pour une alarme, alias d''une alarme de la carte p_electronique (sans carte : jamais couverte). Lue par reference_validation_lister et ref_reference_charger.';
+COMMENT ON FUNCTION majordhome.ref_proposition_couverte(text, text, text, text) IS 'Étiquetage : la référence connaît-elle déjà ce nom proposé ? Alias de même nature (et de la même marque pour un modèle ou une famille) ; pour une alarme, alias d''une alarme de la carte p_electronique, ou alarme de cette carte dont code_cle = ref_cle_code(texte) (sans carte : jamais couverte). Lue par reference_validation_lister et ref_reference_charger.';
 REVOKE EXECUTE ON FUNCTION majordhome.ref_proposition_couverte(text, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION majordhome.ref_proposition_couverte(text, text, text, text) TO service_role;
 
@@ -754,8 +770,10 @@ BEGIN
       VALUES (v_cle, btrim(v_corr->>'marque'), v_libelle, btrim(v_corr->>'metier'), v_p.nature = 'famille',
               NULLIF(btrim(COALESCE(v_corr->>'famille', '')), ''));
     ELSIF v_p.nature = 'alarme' THEN
-      -- (ajout 20261209_3) l'alarme naît sous la carte de la PROPOSITION (jamais celle d'une correction) ; son code doit se lire
-      IF (v_p.electronique IS NOT NULL AND majordhome.ref_cle_code(v_corr->>'code') <> '') IS NOT TRUE THEN
+      -- (ajout 20261209_3) l'alarme naît sous la carte de la PROPOSITION (une correction qui en donne une autre est refusée) ; son code doit se lire
+      -- une carte donnée par la correction doit être celle de la proposition (jamais ignorée en silence)
+      IF (v_p.electronique IS NOT NULL AND majordhome.ref_cle_code(v_corr->>'code') <> ''
+          AND COALESCE(NULLIF(btrim(COALESCE(v_corr->>'electronique', '')), ''), v_p.electronique) = v_p.electronique) IS NOT TRUE THEN
         RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';
       END IF;
       INSERT INTO majordhome.ref_alarmes (cle, electronique, code, libelle)
