@@ -60,7 +60,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   sur M. » (le poêle Lodi 10 compte parmi les N) et « Environ N crédits par question. ». Ni erreur, ni « Chargement… ».
   Vérification : aucune ligne nouvelle dans `documents_questions` ni dans `ia_usages`.
 
-- [ ] **C702. Une question sur un client Invicta documenté : réponse, source, ouverture à la bonne page.**
+- [x] **C702. Une question sur un client Invicta documenté : réponse, source, ouverture à la bonne page.** 2026-12-05 : captures d'Eric. Réponse : conduit extérieur inox calorifugé Ø intérieur 10 à 20 cm ; conduit traditionnel 10×10 / Ø 10 minimum, 20×20 / Ø 20 maximum, sinon tubage inox Ø 15. Sources « NUOVA NOLA-LODI 7-10 · Invicta LODI 10 NOIR · p. 26 » et « p. 25 » ; le clic sur p. 26 ouvre le lecteur à 26 / 56, § 2.3.4 « Raccordement … conduit vertical extérieur type inox calorifugé », qui dit bien Ø 10 à Ø 20. Vérifié : question rangée (sur client, Haiku 5.5, 1 crédit, 0,0009 $, 3,9 s, 2 sources) ; `ia_usages` : `question_documents` réglée 1 crédit + `recherche_documents` réglée 0 crédit ; texte des passages p. 25 / 26 conforme. Voir A702 (repère « D'après la fiche du client »).
   Où : même carte.
   Saisir : « Quel diamètre de conduit pour son poêle ? » puis Entrée.
   Attendu : des blocs gris, puis la réponse en phrases courtes ; « D'après la documentation » avec au moins une source
@@ -184,6 +184,10 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
   dit « rien dans la documentation », ce qui est faux (la notice existe, elle n'est pas lue). Pistes, à trancher par
   Eric : mettre ses documents en préparation à l'ouverture de la question (comme la fenêtre « Trouver la pièce ou la
   panne »), ou dire « documentation pas encore préparée » au lieu de « rien ».
+- **A702. « D'après la fiche du client » affiché sur une réponse tirée de la notice (C702).** Le modèle a posé
+  `d_apres_la_fiche = true` alors que la fiche n'a servi qu'à savoir quel poêle a le client. Pas faux, mais le
+  repère laisse croire qu'une information vient de la fiche. Piste : préciser dans la consigne de ne le poser que si la
+  réponse REPREND une donnée de la fiche (date, contrat, intervention, devis).
 
 ## Résumé
 
