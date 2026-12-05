@@ -1,0 +1,356 @@
+# Étiquetage des documents, tranche 3 : enrichissement des passages et maillage — plan d'implémentation
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal :** chaque passage de la couche commune reçoit ses accroches (cibles resserrées, alarmes, concepts, références imprimées, questions types), et « Demander à la documentation » s'en sert pour ramener les passages des autres documents rattachés à la même alarme ou au même concept.
+
+**Architecture :**
+- **Règles pures** dans `src/lib/documents/enrichissement.js` et `accrochesQuestion.js`, copiées pour Deno.
+- **Une étape « enrichir »** dans `documents-ingestion`, sur le modèle de l'étape « identifier » : accès injectés, testée par node.
+- **Deux migrations :**
+  - `20261210_1` : tables sans vecteur, état de l'étape, RPC ; rejouable sur le harnais ;
+  - `20261210_2` : vecteurs des questions, branche des questions types dans `rag_rechercher`, `rag_passages_mailles` ; répétée en production seulement, dans une transaction annulée, car pgvector est absent du harnais.
+- **Le maillage** se branche dans `documents-repondre`, après la recherche et avant `elargirPassages`.
+
+**Tech Stack :** PostgreSQL 17 (Supabase), PL/pgSQL, pgvector, harnais `scripts/migration-rehearsal/run.mjs`, essai `scripts/documents/essai-en-prod.mjs`, edges Deno, `node --test`, `claude-haiku-5-5`.
+
+**Spec :** `docs/superpowers/specs/2026-12-05-enrichissement-passages-maillage-design.md` (approuvée le 2026-12-05). Elle suppose les tranches 1 et 2 de l'étiquetage :
+- `docs/superpowers/plans/2026-12-05-etiquetage-documents-tranche-1.md` ;
+- `docs/superpowers/plans/2026-12-05-etiquetage-documents-tranche-2-recherche-par-cibles.md`.
+
+## Préalables portés par la session de l'étiquetage (à livrer AVANT ce plan)
+
+Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue le 2026-12-05). Une tâche qui les trouve absents s'arrête et le signale.
+- Tables `majordhome.ref_alarmes` (`cle`, `electronique`, `code`, `code_cle`, `libelle`, `actif`), `ref_concepts` (`cle`, `metier`, `famille_concept` ∈ sujet · geste · symptome, `libelle`, `parent`, `mots text[]`), `ref_metier_heritages(metier, herite_de)`. La nature `alarme` est dans `ref_alias`, `rag_document_cibles`, `ref_cible_existe` et les propositions. Le chargeur `ref_reference_charger` connaît alarmes, concepts et héritages.
+- `cleCode(texte) → string` exporté par `src/lib/documents/identification.js`, et son jumeau SQL `majordhome.ref_cle_code(text)` : normalisation des codes d'alarme (spec § 5.1).
+- `accorder(p, { pluralite: true })` (spec § 5.4).
+- `public.ref_candidats_document(p_document_id uuid) RETURNS jsonb`, service_role. Forme attendue : `{ metier: text|null, cibles_document: [{nature, cible, serie_min, serie_max}], candidats: [{nature, cle, libelle, alias[], electronique?, code_cle?}], liens_cartes: [{modele, electronique, serie_min, serie_max}], concepts: [{cle, famille_concept, libelle, mots[]}] }`. Les concepts sont ceux du métier, héritage compris.
+- `rag_passage_cibles` (`passage_id`, `generation`, `nature`, `cible`, `statut`, `origine`, `confiance`, `raison`). Son écrivain : `public.rag_passage_cibles_ecrire(p_document_id uuid, p_jeton uuid, p_generation int, p_lignes jsonb)`, service_role. Il REMPLACE les cibles des passages cités, sous le jeton d'enrichissement (`rag_documents.enrichissement_jeton`, tâche 2).
+- La remise à `a_faire` de l'enrichissement quand une cible posée du document change (`rag_identification_ecrire`, `reference_validation_agir`).
+- Tranche 2 : `majordhome.rag_cibles_appareil(p_ref, p_serie)`, `majordhome.ref_modele_de_texte`, `majordhome.serie_numerique`, et `rag_rechercher` recréée par `20261209_2`.
+
+## Global Constraints
+
+- **Charte multi-tenant de `CLAUDE.md`** :
+  - REVOKE FROM PUBLIC, anon (et authenticated pour l'interne) à toute fonction SECURITY DEFINER ;
+  - gardes en positif (`IF (autorisé) IS NOT TRUE`), `auth.uid()` NULL refusé d'abord ;
+  - aucune écriture hors RPC service_role ;
+  - toute lecture bornée à `p_org_id`.
+- **Seule la couche commune est enrichie** (`COUCHES_TRAITEES`). Rien d'un client ne part au modèle.
+- **L'enrichissement ne rend jamais un passage introuvable** : sans enrichissement, il reste cherchable comme aujourd'hui.
+- **Une cible ou une alarme de passage n'est posée** que par `accorder(…, { pluralite: true })`, avec l'origine `depot`, sans rattachement ni plage de fichier. Elle doit être un candidat du document. Une alarme n'est posée qu'avec sa carte (spec § 5.4). Ces règles ne sont jamais recopiées.
+- **Les mots des concepts ne recopient aucun groupe de `SYNONYMES_METIER`.** `motsCles.js` est inchangé.
+- **Questions types** : 2 à 4 par passage, 120 caractères au plus, texte simple. Elles servent à retrouver, jamais à répondre.
+- **Coût** : payé par la plateforme, journalisé dans `ia_usages` à 0 crédit (usage `enrichissement_passages`).
+- **Production** : rien sans le oui d'Eric, un geste à la fois. On ne lance jamais `snapshot.mjs`. On ne lit jamais une table entière d'un coup.
+- **Langue et commits** : interface et messages en français, courts. Commits en français, terminés par `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Migrations à partir de `20261210_1`.
+
+## Review Focus
+
+1. **Tableau d'alarmes d'un document à deux cartes possibles** (notice Bild : The Mind ou Phoenix, série inconnue). Aucune alarme n'est posée : toutes sont `a_valider` (`carte_ambigue`). Avec une seule carte possible (LODI → Micronova), elles sont posées. → tâche 1.
+2. **Code court hors contexte** (« 5.A5 », « format A4 », « E1 » dans une adresse). Rien n'est posé sans être une alarme candidate du document ET confirmé par une lecture haute. → tâche 1.
+3. **Réponse du modèle qui déborde** :
+   - un `ordre` hors du lot ;
+   - une clé hors des candidats ;
+   - plus de 4 questions, une question de 300 caractères, du HTML.
+   Tout est filtré, rien de faux n'est écrit. → tâche 1.
+4. **Ré-indexation pendant un enrichissement** (nouvelle génération, bail expiré, jeton perdu). L'écriture d'un lot est refusée, rien n'est mélangé entre générations. → tâche 2.
+5. **Question sans appareil reconnu, ou membre d'une autre organisation.** Aucun maillage, aucune erreur, aucune fuite : `rag_accroches_appareils` refuse, `rag_passages_mailles` rend vide. → tâches 2 et 3.
+
+---
+
+### Task 1 : Règles pures de l'enrichissement
+
+**Files:**
+- Create: `src/lib/documents/enrichissement.js`
+- Modify: `scripts/sync-tournee-engine.mjs` (ajouter `'enrichissement'` et `'accrochesQuestion'` à `DOCUMENTS`)
+- Modify: `src/lib/ia/credits.js` (usage `enrichissement_passages`)
+- Test: `scripts/documents/enrichissement.test.mjs`
+
+**Interfaces:**
+- Consumes : `accorder`, `trouverCibles`, `cleNom`, `cleCode` de `./identification.js`.
+- Produces (tous exportés de `enrichissement.js`) :
+  - `ENRICHISSEMENT = { version: 1, passages_par_lot: 5, caracteres_lot_max: 9000, questions_min: 2, questions_max: 4, question_caracteres_max: 120, modele: 'claude-haiku-5-5', max_tokens: 3000, delai_appel_ms: 40_000, budget_depart_ms: 100_000, plafond_usd_par_passage: 0.10 }` (gelé ; le plafond borne le coût d'un passage du cron, spec § 5.5 « plafond de coût du rattrapage ») ;
+  - `lotsDePassages(passages: Array<{ id, ordre, contenu }>) → Array<Array<…>>` : passages dans l'ordre, au plus 5 par lot, un nouveau lot dès que la somme des `contenu` dépasse 9 000 caractères. Un passage seul plus long fait un lot à lui ;
+  - `indicesDuPassage(texte, ref) → { indices: Array<{nature, cible, exact, texte}>, ambigus: Array<{nature, texte}>, codes: string[] }`. `ref` est la sortie de `ref_candidats_document`. Les alias passent par `trouverCibles`. Les codes sont ceux des alarmes candidates dont le `code_cle` est trouvé par `cleCode` sur chaque mot du texte ;
+  - `OUTIL_ENRICHISSEMENT` : outil strict `enrichir`, champ `passages` (tableau de `{ ordre: int, cibles: [{nature, cle, confiance: 'haute'|'basse'}], concepts: [cle], references: [string], questions: [string], justification: string }`) ;
+  - `SYSTEME_ENRICHISSEMENT` (texte) ;
+  - `blocsEnrichissement(ref, lot) → Array<{type:'text', text, cache_control?}>` : candidats en premier bloc, avec `cache_control: { type: 'ephemeral' }` ; un bloc par passage, préfixé `[ordre N]` ;
+  - `lireReponseEnrichissement(entree, { ref, ordres: number[] }) → { ok: boolean, parPassage: Map<number, {cibles, concepts, references, questions, noms_inconnus}> }`. Il retire :
+    - un ordre absent du lot ;
+    - une clé de cible hors des candidats (elle va dans `noms_inconnus` si c'est du texte) ;
+    - un concept hors de `ref.concepts`.
+
+    Les questions sont nettoyées (balises retirées, espaces réduits), coupées à 120 caractères, au plus 4, et les doublons de `cleNom` retirés ;
+  - `accordPassage({ indices, ambigus, lecture, ref }) → Array<{nature, cible, statut, origine, confiance, raison}>`. Il appelle `accorder({ origine: 'depot', indices, ambigus, lecture: { cibles: lecture } }, { pluralite: true })`, puis applique la règle des alarmes. Une alarme est posée seulement si sa carte (`electronique` du candidat) est :
+    - une électronique posée du document, ou posée par ce même accord ;
+    - OU la carte unique de `ref.liens_cartes` pour les modèles et familles posés du document.
+
+    Sinon elle passe `a_valider` raison `carte_ambigue`. Toute autre ligne posée hors des candidats est retirée.
+- `USAGES.enrichissement_passages = { libelle: 'Enrichissement des passages', estimation: 0, modele: 'claude-haiku-5-5' }`.
+
+- [ ] **Step 1 : écrire les tests**, avec une fixture `ref` : carte `micronova` liée au modèle `lodi`, alarmes `micronova_a5` (code « A05 », `code_cle` `A5`) et `micronova_a1`, concepts `allumage` et `alarmes`, document ciblant `modele lodi`. Tests :
+  - `lotsDePassages` : 12 passages courts → lots de 5, 5, 2 ; un passage de 10 000 caractères → seul dans son lot ;
+  - `indicesDuPassage('A05 : défaut d'allumage. Voir 5.A5', ref)` : un seul code `A5` (dédoublonné), parce que c'est un candidat ; `'format A4'` → aucun code ;
+  - `lireReponseEnrichissement` : ordre 99 retiré ; cible `the_mind` (hors candidats) retirée ; 6 questions → 4 ; question de 300 caractères → 120 ; `<b>x</b>` → `x` ; deux questions de même `cleNom` → une ;
+  - `accordPassage`, LODI : `A05` dans le texte + lecture haute `micronova_a5` → posée (carte déduite de `liens_cartes`) ;
+  - `accordPassage`, deux cartes possibles (variante de fixture : modèle `bild` lié à `the_mind` et `phoenix`, alarme `the_mind_e1`) → `a_valider`, raison `carte_ambigue` ;
+  - `accordPassage`, tableau de trois alarmes de la même carte, toutes lues en haute → trois posées (pluralité) ;
+  - `accordPassage`, lecture basse seule → `a_valider`, jamais posée.
+- [ ] **Step 2 :** `node --test scripts/documents/enrichissement.test.mjs` → échec (module absent).
+- [ ] **Step 3 : implémenter.** `SYSTEME_ENRICHISSEMENT` dit au modèle :
+  - choisir uniquement dans la liste ;
+  - les questions types sont celles d'un technicien de SAV, sans nom de personne ;
+  - un passage qui ne dit rien de plus que le document ne reçoit pas de cible.
+- [ ] **Step 4 :** tests verts ; `npm run sync:tournee-engine` ; `node --test scripts/tournee/sync-engine.test.mjs` vert.
+- [ ] **Step 5 : commit** `feat(documents): règles de l'enrichissement des passages`.
+
+### Task 2 : Tables, état de l'étape et accroches d'un appareil (migration `20261210_1`)
+
+**Files:**
+- Create: `supabase/migrations/20261210_1_rag_enrichissement.sql`
+- Create: `scripts/migration-rehearsal/assert-rag-enrichissement.sql`
+
+**Interfaces:**
+- Consumes : préalables (en tête de plan), `majordhome.rag_peut_lire`, `rag_passages.generation`, `rag_documents.generation_active`.
+- Produces :
+  - colonnes de `rag_documents` :
+    - `enrichissement text NOT NULL DEFAULT 'a_faire'`, CHECK ∈ a_faire · en_cours · faite · echec ;
+    - `enrichissement_jeton uuid`, `enrichissement_bail timestamptz`, `enrichissement_essais int NOT NULL DEFAULT 0`, `enrichissement_generation int`, `enrichissement_reprendre_apres timestamptz` ;
+    - index partiel sur `couche = 'commune' AND enrichissement IN ('a_faire','en_cours')` ;
+  - tables, chacune avec `generation int NOT NULL`, la RLS `rag_peut_lire` par jointure sur le passage, et SELECT pour authenticated et service_role seulement :
+    - `rag_passage_concepts(passage_id, generation, concept)` ;
+    - `rag_passage_references(passage_id, generation, texte, texte_cle)` ;
+    - `rag_passage_questions(id uuid PK, passage_id, generation, ordre smallint, texte)`, CHECK `char_length(texte) BETWEEN 3 AND 120` ;
+  - `majordhome.rag_enrichissement_prenable(d majordhome.rag_documents) → boolean`, seule définition. Elle est vraie si :
+    - la couche est commune et le statut est `pret` ;
+    - `identification = 'faite'` ;
+    - `enrichissement = 'a_faire'`, ou `en_cours` avec un bail expiré, ou `echec` avec `reprendre_apres` passé et moins de 3 essais ;
+    - la référence n'est pas vide ;
+  - `majordhome.rag_enrichissement_a_reveiller() → boolean` ; la commande du cron `documents-ingestion` est reprise à l'identique, plus `OR majordhome.rag_enrichissement_a_reveiller()` ;
+  - `public.rag_enrichissement_prendre(p_limite int) → TABLE(id uuid, jeton uuid, generation int, empreinte text, marque text)` : bail de 3 minutes, essais + 1, génération figée à `generation_active` ;
+  - `public.rag_enrichissement_passages(p_document_id uuid, p_jeton uuid) → TABLE(id uuid, ordre int, contenu text)` : passages de la génération prise, sans ceux qui ont déjà au moins une question (reprise d'un document coupé) ;
+  - `public.rag_enrichissement_ecrire_lot(p_document_id uuid, p_jeton uuid, p_generation int, p_lignes jsonb) → int`. Elle REMPLACE concepts, références et questions des passages cités. Elle refuse :
+    - un jeton faux ou un bail expiré : `jeton_invalide` ;
+    - une génération qui n'est plus active : `generation_perimee` ;
+    - un passage d'un autre document ou d'une autre génération : `passage_inconnu` ;
+    - un concept hors de `ref_concepts` : `concept_inconnu`.
+
+    Bornes : 5 passages, 4 questions et 30 références par passage ;
+  - `public.rag_enrichissement_terminer(p_document_id uuid, p_jeton uuid, p_issue text, p_raison text) → void`, avec `p_issue` ∈ faite · echec. Un échec pose `reprendre_apres = now() + 24 h` ;
+  - `public.rag_enrichissement_rendre(p_document_id uuid, p_jeton uuid) → void` : rend l'essai (panne passagère), le bail court jusqu'à son terme ;
+  - `public.rag_enrichissement_relancer(p_limite int, p_marque text DEFAULT NULL) → int` : remet à `a_faire` les documents `faite` ou `echec` (de cette marque, si elle est donnée), essais à 0 ;
+  - déclencheur : un changement de `generation_active` remet `enrichissement` à `a_faire` et ses essais à 0 ;
+  - `public.rag_accroches_appareils(p_org_id uuid, p_client_id uuid, p_equipment_model_id uuid) → jsonb` (SECURITY DEFINER, authenticated). Gardes de `rag_cibles_question` (tranche 2). Rend `{ alarmes: [{cle, electronique, code_cle, alias[]}], concepts: [{cle, mots[]}], composants: [{cle, alias[]}] }` :
+    - alarmes actives des cartes que `rag_cibles_appareil` rend pour les appareils (réunion pour un client) ;
+    - concepts des métiers de ces appareils, héritage compris ;
+    - composants de ces appareils.
+  - Toutes les RPC `public.rag_enrichissement_*` sont service_role seul (REVOKE FROM PUBLIC, anon, authenticated).
+
+- [ ] **Step 1 : écrire les assertions** (fixture de la tranche 2 étendue : carte `tm_micro`, alarmes `tm_micro_a5`, `tm_micro_a1`, concepts `tm_allumage` et `tm_alarmes` du métier `poele_granules`, héritage `thermo_poele_granules` → `poele_granules`, document commun identifié avec 3 passages de génération 1) :
+  1. `prenable` vrai pour le document ; faux s'il n'est pas identifié ; faux en couche entreprise ;
+  2. `prendre` puis `ecrire_lot` avec le bon jeton → lignes écrites ; écrire deux fois remplace sans dupliquer ;
+  3. mauvais jeton → `jeton_invalide` ; génération 1 alors que l'active est 2 → `generation_perimee` ; passage d'un autre document → `passage_inconnu` ; concept inconnu → `concept_inconnu` ;
+  4. passer `generation_active` à 2 remet `enrichissement` à `a_faire` ;
+  5. `terminer('echec')` → non prenable avant 24 h ; `relancer` → prenable ;
+  6. `rag_accroches_appareils` au jeton d'un membre (client avec un appareil « Lodi » et un appareil d'un modèle hérité `thermo_poele_granules`) : rend `tm_micro_a5` et les concepts du poêle à granulés pour les deux. Membre d'une autre organisation → `42501` ;
+  7. un membre lit les questions d'un passage commun ; `anon` ne lit rien ; aucune écriture directe pour `authenticated` ;
+  8. droits : `has_function_privilege('anon', …)` et `('authenticated', …)` faux pour toutes les `rag_enrichissement_*`.
+- [ ] **Step 2 : jouer sur le harnais** (chaîne de la tranche 2, puis les migrations des préalables, puis `--migration supabase/migrations/20261210_1_rag_enrichissement.sql --assert scripts/migration-rehearsal/assert-rag-enrichissement.sql`) → échec attendu.
+- [ ] **Step 3 : écrire la migration**, avec sa note de retour arrière (les DROP dans l'ordre inverse, et la commande du cron remise telle que `20261207_3` l'a posée).
+- [ ] **Step 4 : rejouer** : vert. Rejouer aussi `assert-rag-identification.sql`, `assert-ref-candidats.sql` et `assert-recherche-par-cibles.sql` : ils restent verts.
+- [ ] **Step 5 : commit** `feat(documents): tables et file de l'enrichissement des passages (20261210_1)`.
+
+### Task 3 : Vecteurs des questions, `rag_rechercher` et passages maillés (migration `20261210_2`)
+
+**Files:**
+- Create: `supabase/migrations/20261210_2_rag_questions_maillage.sql`
+- Create: `scripts/documents/assert-rag-maillage.sql` (forme de `assert-rag-recherche.sql` : sans `BEGIN` / `ROLLBACK`, se termine par `RAISE EXCEPTION 'ESSAI_OK'`)
+
+**Interfaces:**
+- Consumes : tâche 2, `rag_rechercher` de `20261209_2`, `rag_vecteurs` (forme et index de `20261201_2`).
+- Produces :
+  - `majordhome.rag_question_vecteurs(question_id, modele, dimension, embedding)` : même forme que `rag_vecteurs`, index HNSW partiel `openai/text-embedding-3-small`, RLS par jointure, SELECT service_role ;
+  - `public.rag_question_vecteurs_ecrire(p_document_id uuid, p_jeton uuid, p_modele text, p_dimension int, p_lignes jsonb) → int` : sous le jeton d'enrichissement ;
+  - `public.rag_rechercher`, recréée à partir de **sa définition de `20261209_2`**, avec un seul changement : la branche vecteurs prend aussi les questions du modèle actif (`rag_question_vecteurs` → `rag_passage_questions` → passage de la génération active). Pour un passage, elle retient la meilleure similarité des deux, et la provenance `question_type` quand c'est la question qui l'emporte. Réserve et seuil inchangés ;
+  - `public.rag_passages_mailles(p_org_id uuid, p_alarmes text[], p_concepts text[], p_document_ids uuid[], p_vecteur public.vector, p_modele text, p_par_alarme int DEFAULT 6, p_total int DEFAULT 12) → TABLE(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche text)` (SECURITY INVOKER, au jeton de la personne). Elle rend :
+    - les passages de génération active qui portent une alarme de `p_alarmes` au statut `posee`, tous documents confondus, au plus `p_par_alarme` par alarme ;
+    - puis ceux qui portent un concept de `p_concepts` dans `p_document_ids` (les documents de l'appareil, tranche 2) ;
+    - triés par similarité avec `p_vecteur` (NULL : par ordre du passage), au plus `p_total`, avec `accroche` = la clé qui l'a fait venir ;
+    - et elle rend vide sans `auth.uid()` ou hors adhésion active.
+
+- [ ] **Step 1 : écrire `assert-rag-maillage.sql`** (production, données créées dans la transaction : deux documents communs d'essai avec passages, vecteurs, une alarme posée sur un passage de chacun, un concept, une question type dont le vecteur est le plus proche de la question d'essai) :
+  - (a) `rag_passages_mailles` rend les deux passages de l'alarme, dans deux documents ;
+  - (b) un membre d'une autre organisation n'obtient que ce que `rag_peut_lire` permet (couche commune) ; sans `auth.uid()` → vide ;
+  - (c) `rag_rechercher` rend le passage dont seule la question type est proche, provenance `question_type` ;
+  - (d) sur un client réel de Mayer (lecture seule, borné), `rag_rechercher` rend les mêmes passages qu'avant la migration quand aucune question type n'existe.
+- [ ] **Step 2 : écrire la migration**, puis faire le `diff` des corps de `rag_rechercher` entre `20261209_2` et `20261210_2` dans le rapport de tâche : seule la branche vecteurs change.
+- [ ] **Step 3 : pas de preuve locale** (pgvector absent) ; la preuve est l'essai annulé de la mise en service.
+- [ ] **Step 4 : commit** `feat(documents): questions types cherchées et passages maillés (20261210_2)`.
+
+### Task 4 : Étape « enrichir » de `documents-ingestion`
+
+**Files:**
+- Create: `supabase/functions/documents-ingestion/enrichissement.js`
+- Modify: `supabase/functions/documents-ingestion/index.ts`
+- Modify: `supabase/functions/_shared/ia.ts` (option `delaiMs`)
+- Test: `scripts/documents/enrichissement-etape.test.mjs`
+
+**Interfaces:**
+- Consumes : tâche 1 (règles), tâches 2 et 3 (RPC), `vectoriser` et `MODELE_VECTEURS_ACTIF`, `appelerClaude`.
+- Produces :
+  - `appelerClaude(opts & { delaiMs?: number })` : délai par appel, `DELAI_IA_MS` par défaut. Les appels existants sont inchangés ;
+  - `enrichirDocuments(dep, { debutEdge, maintenant }) → Promise<BilanEnrichissement>`, avec des dépendances injectées :
+    - `prendre(1)`, `candidats(documentId)`, `passages(documentId, jeton)`, `appeler(blocs)` ;
+    - `vectoriser(textes)`, `ecrireLot(...)`, `ecrireCibles(...)`, `ecrireVecteursQuestions(...)` ;
+    - `terminer(id, jeton, issue, raison)`, `rendre(id, jeton)`, `journaliser(usage)` ;
+  - `BilanEnrichissement = { documents, lots, passages, cout_usd, posees: Record<nature, n>, a_valider: Record<raison, n>, echecs, rendus }` (le comptage que la spec § 5.4 demande dans `rag_ingestion_runs`) ;
+  - action `enrichir_relancer` de l'edge : corps `{ limite, marque? }` → `rag_enrichissement_relancer`, secrets de `identifier_relancer`.
+
+Règles de l'étape :
+- elle part après l'identification ; aucun lot n'est commencé au-delà de `budget_depart_ms` depuis le début de l'edge (100 s + 40 s de délai < 150 s), ni une fois le coût cumulé du passage au-delà de `plafond_usd_par_passage` ;
+- les lots d'un document s'enchaînent tant que le budget le permet ;
+- un document dont tous les passages sont faits → `terminer('faite')` ;
+- un document coupé par le budget garde ses lots écrits ; il est repris à l'expiration du bail, et seuls les passages sans question sont relus ;
+- par lot : indices, lecture, accord, puis `ecrireCibles` (`rag_passage_cibles_ecrire`), `ecrireLot` et `ecrireVecteursQuestions`, dans cet ordre ;
+- une réponse illisible ou une panne du modèle → `rendre`, et l'essai reste compté ; au troisième essai, `terminer('echec', raison)` ;
+- une panne du service de vecteurs : le lot est écrit sans vecteurs de questions, et le bilan le compte (`questions_sans_vecteur`) ;
+- chaque appel est journalisé (`ia_usages`, usage `enrichissement_passages`, 0 crédit), au nom de l'organisation qui a apporté le document, sinon `MDH_EDITEUR_ORG_ID` (`orgDeJournal`, comme l'identification) ;
+- `noms_inconnus` → propositions par l'écrivain de propositions existant de l'identification ;
+- le bilan part dans `p_detail.enrichissement` de `rag_ingestion_noter`.
+
+- [ ] **Step 1 : tests de l'étape** (fausses dépendances) :
+  - un document de 7 passages → deux lots, `terminer('faite')` ;
+  - le budget atteint après le premier lot → un lot écrit, pas de `terminer` ; le plafond de coût atteint → idem ;
+  - une réponse illisible → `rendre`, rien d'écrit ;
+  - une panne de vecteurs → lot écrit, `questions_sans_vecteur` = nombre de questions ;
+  - un bilan compte posées et à valider par nature et par raison ;
+  - l'ordre d'écriture est cibles, puis lot, puis vecteurs.
+- [ ] **Step 2 :** constater l'échec, implémenter, constater le succès (`node --test scripts/documents/enrichissement-etape.test.mjs`).
+- [ ] **Step 3 : brancher** dans `actionTraiter`, après `identifierLesDocuments`, et ajouter l'action `enrichir_relancer`.
+- [ ] **Step 4 :** `deno check --node-modules-dir=none supabase/functions/documents-ingestion/index.ts` et `supabase/functions/documents-repondre/index.ts` (qui partage `ia.ts`) ; `npm run audit:documents`.
+- [ ] **Step 5 : commit** `feat(documents): étape « enrichir » de l'ingestion`.
+
+### Task 5 : Le maillage dans « Demander à la documentation »
+
+**Files:**
+- Create: `src/lib/documents/accrochesQuestion.js`
+- Modify: `supabase/functions/_shared/documents/recherche.ts` (rendre `vecteur`)
+- Modify: `supabase/functions/documents-repondre/index.ts`
+- Test: `scripts/documents/accroches-question.test.mjs`
+
+**Interfaces:**
+- Consumes : `cleCode`, `cleNom` ; `rag_accroches_appareils` (tâche 2) ; `rag_passages_mailles` (tâche 3) ; les documents de l'appareil de la tranche 2 (`rag_documents_par_cibles`, lus par la même voie qu'elle).
+- Produces :
+  - `accrochesDeLaQuestion(question: string, a: { alarmes, concepts, composants }) → { alarmes: string[], concepts: string[], composants: string[] }`. Une alarme est reconnue si un mot de la question a son `code_cle` (`cleCode`) ou si l'un de ses alias (`cleNom`) est dans la question. Un concept l'est si l'un de ses `mots` est dans la question (racine sans accent, comme `motsCles.js`) ;
+  - `fusionnerMaillage(trouves: LigneRecherche[], mailles: Array<…>, bornes = { total: 12 }) → LigneRecherche[]` : les trouvés d'abord, puis les maillés absents des trouvés, provenance `maillage`, au plus `total` ajoutés ;
+  - `rechercherPassages(...)` rend en plus `vecteur: number[] | null`.
+
+Dans `documents-repondre`, entre l'étape 2 (recherche) et 2 bis (`elargirPassages`) :
+- seulement si la demande a un client ou un modèle ;
+- `user.rpc('rag_accroches_appareils', …)` puis `accrochesDeLaQuestion` ;
+- si une alarme ou un concept est reconnu : `user.rpc('rag_passages_mailles', { p_alarmes, p_concepts, p_document_ids, p_vecteur, p_modele, … })` ;
+- puis `fusionnerMaillage` ;
+- toute erreur est journalisée (code seul), et la réponse continue sans maillage, jamais avec une erreur rendue.
+
+- [ ] **Step 1 : tests :**
+  - « A05 sur mon LODI » → `micronova_a5` ;
+  - « alarme 5 » (alias) → `micronova_a5` ;
+  - « format A4 » → rien ;
+  - « le poêle ne s'allume pas » → concept `ne_s_allume_pas` si ses mots le contiennent ;
+  - `fusionnerMaillage` : sans doublon ; trouvés en tête ; au plus 12 ajoutés ;
+  - sans maillé → identique aux trouvés.
+- [ ] **Step 2 :** constater l'échec, implémenter, constater le succès ; `npm run sync:tournee-engine`.
+- [ ] **Step 3 : brancher dans l'edge** ; `deno check` ; `npm run audit:documents`.
+- [ ] **Step 4 : commit** `feat(documents): la réponse suit les alarmes et les concepts d'un appareil`.
+
+### Task 6 : Amorçage des alarmes et brouillon des concepts
+
+**Files:**
+- Create: `scripts/documents/extraire-guides-alarmes.mjs`
+- Create: `scripts/documents/data/reference-alarmes-invicta.json`
+- Create: `scripts/documents/data/reference-concepts-poele.json`
+- Test: `scripts/documents/reference-alarmes.test.mjs`
+
+**Interfaces:**
+- Consumes : la forme du lot de `ref_reference_charger` étendu (préalable), `cleCode`, `SYNONYMES_METIER`.
+- Produces : deux fichiers JSON chargeables par `reference-charger` (Baikal), **jamais chargés par ce plan**.
+
+Contenu des fichiers :
+- **`extraire-guides-alarmes.mjs --env .env.local --titre "<titre>"`** : lecture seule par l'API de management, un document à la fois. Il rend les passages du guide (génération active, bornés à 60) dans `scripts/documents/out/` (gitignoré).
+- **`reference-alarmes-invicta.json`** : écrit à la main à partir de ces extraits, pour les guides déjà prêts (guide des alarmes, Micronova alarme 4, dépannage Micronova N100, menu installateur Hottoh). Forme : `{ alarmes: [{ cle, electronique, code, libelle, alias[] }] }`.
+- **`reference-concepts-poele.json`** : le brouillon de la spec § 5.2 (sujets, gestes, symptômes du poêle à granulés), « hydraulique » pour `thermo_poele_granules` et `thermo_poele_bois`, et les héritages `thermo_poele_granules → poele_granules` et `thermo_poele_bois → poele_bois`. Chaque concept porte `mots[]`. Le fichier porte `"valide_par_eric": false`.
+
+- [ ] **Step 1 : tests du format** :
+  - chaque alarme a une `electronique` non vide et un `code` dont `cleCode` n'est pas vide ;
+  - `(electronique, cleCode(code))` est unique ;
+  - les clés respectent `^[a-z0-9_]+$` ;
+  - chaque concept a une `famille_concept` ∈ sujet · geste · symptome ;
+  - aucun concept ne contient tous les mots d'un groupe de `SYNONYMES_METIER` ;
+  - l'héritage n'a pas de cycle ;
+  - `valide_par_eric` est présent.
+- [ ] **Step 2 : écrire le script**, et vérifier qu'il refuse de tourner sans jeton. **Le lancer en production** (lecture seule, bornée) seulement sur les quatre guides, pour écrire le fichier des alarmes ; les clés `electronique` sont reprises de la référence Invicta chargée.
+- [ ] **Step 3 : écrire les deux JSON** ; tests verts.
+- [ ] **Step 4 : commit** `feat(documents): amorçage des alarmes Invicta et brouillon des concepts (à relire par Eric)`.
+
+### Task 7 : Bancs et échantillon
+
+**Files:**
+- Create: `scripts/documents/banc-maillage.mjs`, `scripts/documents/data/banc-maillage.json`
+- Create: `scripts/documents/echantillon-enrichissement.mjs`
+- Modify: `scripts/documents/banc-recherche.test.mjs` (ajouter les tests du banc de maillage, ou un fichier de test à part `banc-maillage.test.mjs`)
+
+**Interfaces:**
+- Consumes : `accrochesDeLaQuestion`, `fusionnerMaillage` (tâche 5), `sqlRecherche` et la résolution d'appareil du banc de recherche (tranche 2).
+- Produces :
+  - `banc-maillage.mjs [--dry-run]` : pour chaque question (`{ id, question, appareil, documents_attendus[] }`), recherche puis maillage, rejoués par l'API de management dans une transaction en lecture seule. Le rapport donne le rappel documentaire (documents attendus présents ÷ attendus), avec et sans maillage ;
+  - `echantillon-enrichissement.mjs --taille 50` : tire 50 passages enrichis au hasard (lecture seule, bornée) et écrit pour chacun le texte, ses cibles posées et à valider, ses concepts, ses références et ses questions, dans `scripts/documents/out/echantillon-enrichissement.md`, pour la relecture à la main.
+
+Jeu `banc-maillage.json` : une dizaine de questions dont la réponse est dans plusieurs documents. Elles ne portent que sur des documents d'Invicta déjà prêts :
+- « A05 sur un LODI » ;
+- « codes erreur du CDC LP9 » ;
+- « le poêle fume au démarrage, que vérifier ? » ;
+- « bougie d'allumage de la DATURA » ;
+- etc.
+
+Les attendus sont vides, avec `valide_par_eric: false`.
+
+- [ ] **Step 1 : tests** :
+  - le jeu se valide ;
+  - `--dry-run` liste les questions sans appel ;
+  - le calcul du rappel : 2 attendus dont 1 rendu → 0,5.
+- [ ] **Step 2 : implémenter** ; tests verts. **Ne lancer ni le banc ni l'échantillon en production** : ils dépendent de la mise en service.
+- [ ] **Step 3 : commit** `feat(documents): banc du maillage et échantillon d'enrichissement`.
+
+### Task 8 : Documentation et contrôle d'ensemble
+
+**Files:**
+- Modify: `CLAUDE.md` (section « Étiquetage des documents et référence commune » : sous-section « Tranche 3 »)
+
+- [ ] **Step 1 :** écrire ce qui mord :
+  - l'accord en pluralité ;
+  - l'alarme posée seulement avec sa carte ;
+  - le budget de l'étape (100 s + 40 s) ;
+  - la relance qui est un geste (`enrichir_relancer`) ;
+  - le maillage borné, au jeton de la personne ;
+  - les mots des concepts sans `SYNONYMES_METIER` ;
+  - l'état : « codé, rien en production ».
+- [ ] **Step 2 :** `npm run audit:quality` et `npm run build` : sortie 0.
+- [ ] **Step 3 : commit** `docs(documents): tranche 3 de l'étiquetage dans CLAUDE.md`.
+
+---
+
+## Mise en service (gestes d'Eric, un oui par geste — hors exécution du plan)
+
+Préalable : tranches 1 et 2 en production, préalables de la session de l'étiquetage appliqués, référence Invicta chargée, documents identifiés.
+
+1. **Eric relit et valide** `reference-concepts-poele.json` (concept par concept) et `reference-alarmes-invicta.json`, puis les charge par Baikal (`reference-charger`).
+2. **Essai annulé de `20261210_1` puis `_2`** :
+   `node scripts/documents/essai-en-prod.mjs --absent majordhome.rag_passage_questions supabase/migrations/20261210_1_rag_enrichissement.sql supabase/migrations/20261210_2_rag_questions_maillage.sql scripts/documents/assert-rag-maillage.sql`.
+3. **Appliquer `20261210_1` puis `_2`**, les inscrire au registre, et ajouter leurs fonctions à `FUNCTIONS` de `snapshot.mjs`.
+4. **Déployer** `documents-ingestion` puis `documents-repondre` (`npm run sync:tournee-engine` d'abord).
+5. **Enrichir les 41 documents prêts** : `enrichir_relancer` sur la marque `invicta`, en surveillant `rag_ingestion_runs` et le coût dans `ia_usages` (≈ 0,40 $ attendu).
+6. **Échantillon de 50 passages** relu avec Eric : aucune cible ni alarme posée fausse.
+7. **Bancs** : `banc-recherche.mjs` (avec et sans `--sans-filtre`) au moins aussi bon que le 2026-11-30, « bougie d'allumage » trouvée ; `banc-maillage.mjs` avec les attendus posés par Eric, rappel avant / après.
+8. **Recette dans le navigateur** (skill `recette-navigateur`) : « Demander à la documentation » sur la fiche d'un client avec un LODI, question « A05 ».
+9. **Le stock** (258 documents, 19,51 $ de préparation, plus ≈ 1 à 3 $ d'enrichissement) reste une décision d'Eric à part.
