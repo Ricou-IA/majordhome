@@ -65,8 +65,7 @@ COMMENT ON COLUMN majordhome.rag_documents.indice IS 'Indice de la source pour l
 CREATE INDEX IF NOT EXISTS rag_documents_identification_idx ON majordhome.rag_documents (priorite DESC, created_at)
   WHERE couche = 'commune' AND identification IN ('a_faire', 'en_cours');
 
--- `bulletin` (circulaire du fabricant) est un type de produit ; la mise en file (rag_enfiler_equipment_document) ne le
--- range pas encore en couche commune : il reste dans la couche de l'entreprise tant que la règle n'est pas étendue.
+-- `bulletin` (circulaire du fabricant) est un type de produit, traité comme une notice (fonctions reprises au § 10).
 ALTER TABLE majordhome.equipment_documents DROP CONSTRAINT IF EXISTS equipment_documents_document_type_check;
 ALTER TABLE majordhome.equipment_documents ADD CONSTRAINT equipment_documents_document_type_check
   CHECK (document_type = ANY (ARRAY['notice'::text, 'vue_eclatee'::text, 'fiche_technique'::text, 'procedure'::text,
@@ -622,3 +621,279 @@ $$;
 COMMENT ON FUNCTION public.reference_validation_agir(text, uuid, jsonb, text) IS 'Étiquetage : décision de l''éditeur (Baikal) sur une cible d''un document commun (accepter | rejeter | corriger) ou une proposition (ajouter | rattacher | ecarter). Journalisée dans reference_journal. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.reference_validation_agir(text, uuid, jsonb, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reference_validation_agir(text, uuid, jsonb, text) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 10. `bulletin` est un TYPE DE PRODUIT (spec § 5.2), traité exactement comme notice / vue_eclatee / fiche_technique /
+--     procedure partout où la base porte cette liste. Corps repris À L'IDENTIQUE de leur dernière définition, seule la
+--     liste change (+ le titre « Bulletin » d'un dépôt commun, sinon il s'intitulerait « Vue éclatée ») :
+--       equipment_documents_garde_type, rag_enfiler_equipment_document, equipment_document_classer (20261203_2) ;
+--       equipment_models_set_files (20261112_6).
+--     Laissées : les listes ('notice', 'fiche_technique') d'equipment_model_create_from_web / _attach (20261112_6 / _8),
+--     sous-ensemble voulu de ce qu'une recherche web rattache, pas la liste des types de produit.
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION majordhome.equipment_documents_garde_type() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = majordhome, public
+AS $$
+BEGIN
+  IF NEW.document_type IS NOT DISTINCT FROM OLD.document_type THEN
+    RETURN NEW;
+  END IF;
+  -- « À classer » est un état posé par la base au dépôt, jamais un choix de l'écran.
+  IF current_user = 'authenticated' AND NEW.document_type = 'a_classer' THEN
+    RAISE EXCEPTION 'type_reserve' USING ERRCODE = '42501';
+  END IF;
+  -- Partage bloqué (donnée de client lue, ou retiré du partage) : plus de type de produit pour un modèle ou une
+  -- marque, pour personne. Un document de portée « appareil » reste au dossier du client quel que soit son type.
+  IF OLD.classement ->> 'partage_bloque' = 'true' AND OLD.scope IS DISTINCT FROM 'appareil'
+     AND NEW.document_type IN ('notice', 'fiche_technique', 'procedure', 'vue_eclatee', 'bulletin') THEN
+    RAISE EXCEPTION 'partage_bloque' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION majordhome.equipment_documents_garde_type() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION majordhome.rag_enfiler_equipment_document(p_doc majordhome.equipment_documents, p_priorite int DEFAULT NULL)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, public
+AS $$
+DECLARE
+  v_couche text;
+  v_client uuid;
+  v_etag text;
+  v_empreinte text;
+  v_origine text;
+  v_statut text := 'en_attente';
+  v_erreur text;
+  v_titre text;
+  v_id uuid;
+BEGIN
+  IF p_doc.id IS NULL OR p_doc.org_id IS NULL OR p_doc.storage_path IS NULL THEN
+    RETURN NULL;
+  END IF;
+  IF (lower(p_doc.storage_path) LIKE '%.pdf' OR p_doc.mime_type = 'application/pdf') IS NOT TRUE THEN
+    RETURN NULL;
+  END IF;
+  -- Pas encore classé : la couche dépend du type, que le serveur n'a pas encore posé.
+  IF p_doc.document_type = 'a_classer' THEN
+    RETURN NULL;
+  END IF;
+
+  -- « Ce client seulement » l'emporte : la portée « appareil » va au dossier du client, quel que soit le type.
+  -- Sinon la nature décide. Même règle que coucheDuDocument (src/lib/documents/reglages.js).
+  v_couche := CASE
+    WHEN p_doc.scope = 'appareil' THEN 'dossier'
+    WHEN p_doc.document_type IN ('notice', 'fiche_technique', 'procedure', 'vue_eclatee', 'bulletin') THEN 'commune'
+    ELSE 'entreprise' END;
+
+  IF v_couche = 'dossier' THEN
+    SELECT c.id INTO v_client
+    FROM majordhome.equipments e
+    JOIN majordhome.clients c ON c.project_id = e.project_id AND c.org_id = p_doc.org_id
+    WHERE e.id = p_doc.equipment_id
+    LIMIT 1;
+    IF v_client IS NULL THEN
+      RETURN NULL;
+    END IF;
+  END IF;
+
+  v_origine := CASE
+    WHEN p_doc.source IS NULL THEN 'depot'
+    WHEN p_doc.storage_path LIKE '%/equipment-models/web/%' THEN 'web'
+    ELSE 'releve' END;
+
+  -- Empreinte : même règle que l'edge ia-notice (empreinteReleve) pour un fichier relevé ; sinon l'eTag de l'objet.
+  v_etag := substring(p_doc.storage_path from '/equipment-models/site/doc-([A-Za-z0-9-]+)\.pdf$');
+  IF v_etag IS NOT NULL THEN
+    v_empreinte := 'etag:' || lower(v_etag);
+  ELSE
+    SELECT lower(btrim(replace(regexp_replace(btrim(o.metadata->>'eTag'), '^W/', '', 'i'), '"', ''))) INTO v_etag
+    FROM storage.objects o
+    WHERE o.bucket_id = 'product-documents' AND o.name = p_doc.storage_path
+    LIMIT 1;
+    IF v_etag ~ '^[a-z0-9-]{1,180}$' THEN
+      v_empreinte := 'md5:' || v_etag;
+    ELSE
+      v_empreinte := 'chemin:' || left(p_doc.storage_path, 600);
+      v_statut := 'echec';
+      v_erreur := 'objet_introuvable';
+    END IF;
+  END IF;
+
+  -- Titre. Un document commun déposé à la main est visible de toutes les entreprises : son titre est bâti du type,
+  -- de la marque et du modèle, jamais du libellé ni du nom de fichier saisis (ils peuvent nommer un client).
+  IF v_couche = 'commune' AND v_origine = 'depot' THEN
+    SELECT btrim(concat_ws(' ',
+             CASE p_doc.document_type WHEN 'notice' THEN 'Notice' WHEN 'fiche_technique' THEN 'Fiche technique'
+                                      WHEN 'procedure' THEN 'Procédure'
+                                      WHEN 'bulletin' THEN 'Bulletin' ELSE 'Vue éclatée' END,
+             NULLIF(btrim(COALESCE(p_doc.brand, e.brand)), ''), NULLIF(btrim(COALESCE(p_doc.model, e.model)), '')))
+      INTO v_titre
+    FROM (SELECT 1) un
+    LEFT JOIN majordhome.equipments e ON e.id = p_doc.equipment_id;
+  ELSE
+    v_titre := COALESCE(NULLIF(btrim(p_doc.label), ''), NULLIF(btrim(p_doc.file_name), ''), 'Document');
+  END IF;
+
+  INSERT INTO majordhome.rag_documents AS d
+    (couche, org_id, client_id, origine, apporte_par_org, empreinte, source_path, titre, document_type, marque,
+     statut, erreur, essais, termine_at, priorite)
+  VALUES
+    (v_couche,
+     CASE WHEN v_couche = 'commune' THEN NULL ELSE p_doc.org_id END,
+     v_client, v_origine, p_doc.org_id, left(v_empreinte, 700), p_doc.storage_path,
+     left(COALESCE(NULLIF(v_titre, ''), 'Document'), 300),
+     p_doc.document_type, NULLIF(btrim(p_doc.brand), ''),
+     v_statut, v_erreur, CASE WHEN v_statut = 'echec' THEN 1 ELSE 0 END,
+     CASE WHEN v_statut = 'echec' THEN now() ELSE NULL END,
+     COALESCE(p_priorite, CASE WHEN v_origine = 'releve' THEN 0 ELSE 1 END))
+  ON CONFLICT (couche, empreinte, (COALESCE(org_id, '00000000-0000-0000-0000-000000000000'::uuid)),
+               (COALESCE(client_id, '00000000-0000-0000-0000-000000000000'::uuid)))
+  DO UPDATE SET priorite = GREATEST(d.priorite, EXCLUDED.priorite), updated_at = now()
+  RETURNING d.id INTO v_id;
+
+  INSERT INTO majordhome.rag_sources (rag_document_id, source_type, source_id, org_id)
+  VALUES (v_id, 'equipment_document', p_doc.id, p_doc.org_id)
+  ON CONFLICT (source_type, source_id) DO UPDATE SET rag_document_id = EXCLUDED.rag_document_id;
+
+  RETURN v_id;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION majordhome.rag_enfiler_equipment_document(majordhome.equipment_documents, int) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.equipment_document_classer(p_id uuid, p_type text, p_classement jsonb)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, public
+AS $$
+DECLARE
+  v_classement jsonb := COALESCE(p_classement, '{}'::jsonb);
+BEGIN
+  IF p_type IS NULL OR p_type NOT IN ('notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'bulletin', 'autre') THEN
+    RAISE EXCEPTION 'type_invalide' USING ERRCODE = '22023';
+  END IF;
+  IF jsonb_typeof(v_classement) <> 'object' THEN
+    RAISE EXCEPTION 'classement_invalide' USING ERRCODE = '22023';
+  END IF;
+  -- Un partage bloqué ne va qu'avec « autre » : sinon la trace dirait bloqué et le type partagerait.
+  IF v_classement ->> 'partage_bloque' = 'true' AND p_type <> 'autre' THEN
+    RAISE EXCEPTION 'partage_bloque_exige_autre' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE majordhome.equipment_documents d
+  SET document_type = p_type,
+      classement = (v_classement - 'essais' - 'pris_le') || jsonb_build_object('classe_le', now())
+  WHERE d.id = p_id AND d.document_type = 'a_classer';
+  RETURN FOUND;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.equipment_document_classer(uuid, text, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.equipment_document_classer(uuid, text, jsonb) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.equipment_models_set_files(
+  p_org_id uuid,
+  p_brand text,
+  p_source_version text,
+  p_files jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, public
+AS $$
+DECLARE
+  v_bk text := majordhome.equipment_model_key(p_brand);
+  v_prefix text := p_org_id::text || '/equipment-models/';
+  v_ref text;
+  v_models int := 0;
+  v_docs int := 0;
+  v_retires int := 0;
+BEGIN
+  IF p_org_id IS NULL OR v_bk IS NULL THEN
+    RAISE EXCEPTION 'org_and_brand_required' USING ERRCODE = '22023';
+  END IF;
+  IF p_files IS NULL OR jsonb_typeof(p_files) <> 'array' OR jsonb_array_length(p_files) = 0 THEN
+    RAISE EXCEPTION 'files_empty' USING ERRCODE = '22023';
+  END IF;
+
+  IF to_regclass('pg_temp.t_files') IS NOT NULL THEN DROP TABLE pg_temp.t_files; END IF;
+  CREATE TEMP TABLE t_files ON COMMIT DROP AS
+    SELECT f.source_id, f.photo_path,
+           CASE WHEN jsonb_typeof(f.exploded_views) = 'array' THEN f.exploded_views ELSE '[]'::jsonb END AS exploded_views,
+           CASE WHEN jsonb_typeof(f.documents) = 'array' THEN f.documents ELSE '[]'::jsonb END AS documents,
+           COALESCE(jsonb_typeof(f.documents) = 'array', false) AS documents_fournis,
+           NULL::uuid AS model_id
+    FROM jsonb_to_recordset(p_files) AS f(source_id text, photo_path text, exploded_views jsonb, documents jsonb);
+  CREATE INDEX ON t_files (source_id);
+  ANALYZE t_files;
+  IF (SELECT count(*) - count(DISTINCT source_id) FROM t_files) > 0 THEN
+    RAISE EXCEPTION 'model_en_double' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE t_files f SET model_id = em.id
+  FROM majordhome.equipment_models em
+  WHERE em.org_id = p_org_id AND em.brand_key = v_bk AND em.source_id = f.source_id;
+  SELECT f.source_id INTO v_ref FROM t_files f WHERE f.model_id IS NULL LIMIT 1;
+  IF v_ref IS NOT NULL THEN
+    RAISE EXCEPTION 'modele_introuvable: %', v_ref USING ERRCODE = '22023';
+  END IF;
+
+  IF to_regclass('pg_temp.t_docs') IS NOT NULL THEN DROP TABLE pg_temp.t_docs; END IF;
+  CREATE TEMP TABLE t_docs ON COMMIT DROP AS
+    SELECT f.model_id, d.id AS source_doc_id, d.type, d.label, d.file_name, d.storage_path, d.file_size, d.mime_type, d."fileKey" AS file_key
+    FROM t_files f
+    CROSS JOIN LATERAL jsonb_to_recordset(f.documents)
+      AS d(id text, type text, label text, file_name text, storage_path text, file_size bigint, mime_type text, "fileKey" text);
+  CREATE INDEX ON t_docs (model_id, source_doc_id);
+  ANALYZE t_docs;
+
+  -- Tout chemin écrit doit être sous le dossier de l'org (les colonnes texte de equipment_models n'ont pas de CHECK).
+  SELECT x.p INTO v_ref FROM (
+    SELECT photo_path AS p FROM t_files WHERE photo_path IS NOT NULL
+    UNION ALL SELECT v ->> 'path' FROM t_files, jsonb_array_elements(exploded_views) v
+    UNION ALL SELECT storage_path FROM t_docs
+  ) x WHERE x.p IS NULL OR x.p NOT LIKE v_prefix || '%' LIMIT 1;
+  IF FOUND THEN
+    RAISE EXCEPTION 'chemin_hors_org: %', COALESCE(v_ref, '(vide)') USING ERRCODE = '22023';
+  END IF;
+  SELECT source_doc_id INTO v_ref FROM t_docs
+  WHERE COALESCE(source_doc_id, '') = '' OR COALESCE(file_name, '') = ''
+     OR type IS NULL OR type NOT IN ('notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'bulletin', 'autre') LIMIT 1;
+  IF FOUND THEN
+    RAISE EXCEPTION 'document_invalide: %', COALESCE(v_ref, '(sans identifiant)') USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE majordhome.equipment_models em SET
+    photo_path = COALESCE(f.photo_path, em.photo_path),
+    exploded_views = CASE WHEN jsonb_array_length(f.exploded_views) > 0 THEN f.exploded_views ELSE em.exploded_views END,
+    updated_at = now()
+  FROM t_files f WHERE em.id = f.model_id;
+  GET DIAGNOSTICS v_models = ROW_COUNT;
+
+  DELETE FROM majordhome.equipment_documents d
+  USING t_files f
+  WHERE d.equipment_model_id = f.model_id AND f.documents_fournis
+    AND d.source ? 'id'  -- document RELEVÉ seulement : un document web passé par une fusion n'a pas d'identifiant du site
+    AND NOT EXISTS (SELECT 1 FROM t_docs t WHERE t.model_id = f.model_id AND t.source_doc_id = d.source ->> 'id');
+  GET DIAGNOSTICS v_retires = ROW_COUNT;
+
+  INSERT INTO majordhome.equipment_documents
+    (org_id, brand, model, document_type, label, file_name, storage_path, file_size, mime_type, equipment_model_id, source)
+  SELECT p_org_id, em.brand, em.reference, t.type, NULLIF(btrim(t.label), ''), t.file_name, t.storage_path, t.file_size::integer, t.mime_type,
+         em.id, jsonb_build_object('site', em.source ->> 'site', 'id', t.source_doc_id, 'fileKey', t.file_key, 'version', p_source_version)
+  FROM t_docs t JOIN majordhome.equipment_models em ON em.id = t.model_id
+  ON CONFLICT (equipment_model_id, (source ->> 'id')) WHERE equipment_model_id IS NOT NULL DO UPDATE SET
+    document_type = EXCLUDED.document_type, label = EXCLUDED.label, file_name = EXCLUDED.file_name,
+    storage_path = EXCLUDED.storage_path, file_size = EXCLUDED.file_size, mime_type = EXCLUDED.mime_type, source = EXCLUDED.source;
+  GET DIAGNOSTICS v_docs = ROW_COUNT;
+
+  RETURN jsonb_build_object('ok', true, 'modeles', v_models, 'documents', v_docs, 'documents_retires', v_retires);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.equipment_models_set_files(uuid, text, text, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.equipment_models_set_files(uuid, text, text, jsonb) TO service_role;
+COMMENT ON FUNCTION public.equipment_models_set_files(uuid, text, text, jsonb) IS
+  'Seul écrivain des fichiers d''un modèle d''appareil (service_role) : photo et vues éclatées posées si fournies, documents relevés remplacés par la liste (lignes seulement — les objets Storage, partagés par contenu, restent). Refuse un chemin hors du dossier de l''org.';

@@ -467,6 +467,79 @@ BEGIN
     RAISE EXCEPTION '(14) témoin : sans source editeur, le document déposé part avec sa dernière source';
   END IF;
 
-  RAISE NOTICE 'assert-rag-identification : OK (1)-(14)';
+  -- ── (15) « bulletin » est un type de produit : mis en file comme une notice, refusé si le partage est bloqué ──
+  -- relevé de (2) : couche commune, comme une notice relevée
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.empreinte = 'etag:assertidbul' AND d.couche = 'commune'
+                   AND d.org_id IS NULL AND d.document_type = 'bulletin' AND d.origine = 'releve') THEN
+    RAISE EXCEPTION '(15) un bulletin relevé va en couche commune';
+  END IF;
+  INSERT INTO storage.objects (bucket_id, name, metadata) VALUES
+    ('product-documents', v_mayer || '/equipment-models/manuel/assertid-bul1.pdf', '{"eTag":"\"assertidbul1\""}'),
+    ('product-documents', v_mayer || '/equipment-models/manuel/assertid-bul2.pdf', '{"eTag":"\"assertidbul2\""}'),
+    ('product-documents', v_mayer || '/equipment-models/manuel/assertid-bul3.pdf', '{"eTag":"\"assertidbul3\""}'),
+    ('product-documents', v_mayer || '/equipment-models/manuel/assertid-bul4.pdf', '{"eTag":"\"assertidbul4\""}');
+  -- dépôt à la main pour un modèle, classé « bulletin » à la main : commune, titre « Bulletin … »
+  INSERT INTO majordhome.equipment_documents (org_id, brand, model, document_type, file_name, storage_path, mime_type, scope)
+    VALUES (v_mayer, 'ASSERTID', 'Blade', 'notice', 'b1.pdf', v_mayer || '/equipment-models/manuel/assertid-bul1.pdf', 'application/pdf', 'modele')
+    RETURNING id INTO v_l_dep;
+  UPDATE majordhome.equipment_documents SET document_type = 'bulletin' WHERE id = v_l_dep;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d JOIN majordhome.rag_sources s ON s.rag_document_id = d.id
+                 WHERE s.source_id = v_l_dep AND d.couche = 'commune' AND d.org_id IS NULL AND d.origine = 'depot'
+                   AND d.document_type = 'bulletin' AND d.titre = 'Bulletin ASSERTID Blade') THEN
+    RAISE EXCEPTION '(15) un bulletin déposé pour un modèle va en couche commune, titre « Bulletin ASSERTID Blade »';
+  END IF;
+  -- pour une marque, classé par le serveur : commune aussi
+  INSERT INTO majordhome.equipment_documents (org_id, brand, document_type, file_name, storage_path, mime_type, scope)
+    VALUES (v_mayer, 'ASSERTID', 'notice', 'b2.pdf', v_mayer || '/equipment-models/manuel/assertid-bul2.pdf', 'application/pdf', 'marque')
+    RETURNING id INTO v_l_dep2;
+  IF (SELECT document_type FROM majordhome.equipment_documents WHERE id = v_l_dep2) <> 'a_classer' THEN
+    RAISE EXCEPTION '(15) fixture : un dépôt à la main naît à classer';
+  END IF;
+  IF public.equipment_document_classer(v_l_dep2, 'bulletin', '{"type_lu":"bulletin"}'::jsonb) IS NOT TRUE THEN
+    RAISE EXCEPTION '(15) le classement doit accepter « bulletin »';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d JOIN majordhome.rag_sources s ON s.rag_document_id = d.id
+                 WHERE s.source_id = v_l_dep2 AND d.couche = 'commune' AND d.document_type = 'bulletin') THEN
+    RAISE EXCEPTION '(15) un bulletin classé pour une marque va en couche commune';
+  END IF;
+  -- partage bloqué : plus de bulletin pour un modèle, pour personne
+  INSERT INTO majordhome.equipment_documents (org_id, brand, model, document_type, file_name, storage_path, mime_type, scope)
+    VALUES (v_mayer, 'ASSERTID', 'Blade', 'notice', 'b3.pdf', v_mayer || '/equipment-models/manuel/assertid-bul3.pdf', 'application/pdf', 'modele')
+    RETURNING id INTO v_l_dep;
+  IF public.equipment_document_classer(v_l_dep, 'autre', '{"partage_bloque":true,"raison_code":"donnees_client"}'::jsonb) IS NOT TRUE THEN
+    RAISE EXCEPTION '(15) fixture : classement « autre », partage bloqué';
+  END IF;
+  ok := false;
+  BEGIN
+    UPDATE majordhome.equipment_documents SET document_type = 'bulletin' WHERE id = v_l_dep;
+  EXCEPTION WHEN SQLSTATE '42501' THEN ok := SQLERRM = 'partage_bloque';
+  END;
+  IF NOT ok THEN RAISE EXCEPTION '(15) un bulletin doit être refusé sur un document au partage bloqué'; END IF;
+  -- et le serveur ne peut pas poser bulletin avec un partage bloqué
+  INSERT INTO majordhome.equipment_documents (org_id, brand, model, document_type, file_name, storage_path, mime_type, scope)
+    VALUES (v_mayer, 'ASSERTID', 'Blade', 'notice', 'b4.pdf', v_mayer || '/equipment-models/manuel/assertid-bul4.pdf', 'application/pdf', 'modele')
+    RETURNING id INTO v_l_dep2;
+  ok := false;
+  BEGIN
+    PERFORM public.equipment_document_classer(v_l_dep2, 'bulletin', '{"partage_bloque":true}'::jsonb);
+  EXCEPTION WHEN SQLSTATE '22023' THEN ok := SQLERRM = 'partage_bloque_exige_autre';
+  END;
+  IF NOT ok THEN RAISE EXCEPTION '(15) classer « bulletin » avec un partage bloqué doit être refusé'; END IF;
+  -- le relevé de fichiers d'un modèle (écrivain réel, corps repris de 20261112_6) accepte un bulletin, mis en file en commune
+  -- (index de 20261111_3, en production mais absent de la photo : son ON CONFLICT en dépend)
+  CREATE UNIQUE INDEX IF NOT EXISTS equipment_documents_model_source_unique
+    ON majordhome.equipment_documents (equipment_model_id, (source ->> 'id')) WHERE equipment_model_id IS NOT NULL;
+  PERFORM public.equipment_models_set_files(v_mayer, 'ASSERTID', 'p1', jsonb_build_array(jsonb_build_object('source_id', 'src-id-1',
+    'documents', jsonb_build_array(jsonb_build_object('id', 'BUL1', 'type', 'bulletin', 'label', 'Circulaire 3-23', 'file_name', 'c.pdf',
+      'storage_path', v_mayer || '/equipment-models/site/doc-assertidbulrel.pdf', 'file_size', 10, 'mime_type', 'application/pdf', 'fileKey', 'K')))));
+  IF NOT EXISTS (SELECT 1 FROM majordhome.equipment_documents ed
+                 JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = ed.id
+                 JOIN majordhome.rag_documents d ON d.id = s.rag_document_id
+                 WHERE ed.equipment_model_id = v_em AND ed.source ->> 'id' = 'BUL1' AND ed.document_type = 'bulletin'
+                   AND d.couche = 'commune' AND d.empreinte = 'etag:assertidbulrel') THEN
+    RAISE EXCEPTION '(15) equipment_models_set_files doit accepter un bulletin relevé (mis en file en commune)';
+  END IF;
+
+  RAISE NOTICE 'assert-rag-identification : OK (1)-(15)';
 END $$;
 ROLLBACK;
