@@ -10,14 +10,18 @@
 --     Lecture : même règle que le passage (rag_peut_lire sur sa couche) ; aucune écriture hors RPC service_role ;
 --     supprimées avec leur passage.
 --   • majordhome.rag_enrichissement_prenable(d) : SEULE définition de « document à enrichir » (couche commune, prêt,
---     identifié ; jamais tenté, à faire, bail expiré, ou échec dont la reprise est passée et qui a moins de 3 essais ;
+--     identifié ; jamais tenté, à faire, bail expiré, ou échec dont la reprise est passée et qui a moins de 6 essais ;
 --     référence commune non vide). Lue par la prise ET par le réveil du cron. Elle se compose comme celle de
 --     l'identification (20261207_3 § 3) : une partie sans sous-requête, incorporée par le planificateur (l'index
 --     partiel rag_documents_enrichissement_idx resserre les lignes lues), et la garde « référence non vide ».
 --   • majordhome.rag_enrichissement_a_reveiller() : le cron réveille l'edge quand un document est à enrichir.
 --   • RPC service_role (aucun état ajouté : les colonnes enrichissement_* naissent en 20261209_3) :
 --       rag_enrichissement_prendre(limite)                 bail de 3 minutes, jeton, un essai de plus ; rend la
---                                                          génération active (que l'écrivain revérifie à chaque lot) ;
+--                                                          génération active (que l'écrivain revérifie à chaque lot)
+--                                                          et les essais (l'edge termine en échec à 3 ou plus) ;
+--                                                          un document en cours au bail expiré à 3 essais ou plus
+--                                                          n'est pas pris : il passe en échec (traitement interrompu,
+--                                                          comme rag_document_prendre), repris dans 24 h ;
 --       rag_enrichissement_passages(document, jeton)       passages de la génération active à relire : TOUS à la
 --                                                          première prise (essais = 1 : document neuf, remis ou
 --                                                          relancé), sans ceux qui ont déjà une question en reprise ;
@@ -25,8 +29,13 @@
 --                                                          REMPLACE concepts, références et questions des passages
 --                                                          cités, puis note les noms inconnus en propositions
 --                                                          (majordhome.ref_propositions_noter, 20261209_3) ;
---       rag_enrichissement_terminer(document, jeton, issue, raison, version)   faite | echec (reprise dans 24 h) ;
---       rag_enrichissement_rendre(document, jeton)        rend l'essai (panne passagère), le bail court à son terme ;
+--       rag_enrichissement_terminer(document, jeton, issue, raison, version)   faite | echec (reprise dans 24 h tant
+--                                                          que moins de 6 essais ; au-delà, seule la relance) ; la
+--                                                          raison n'est PAS stockée (aucune colonne) : l'edge la
+--                                                          journalise dans rag_ingestion_runs ;
+--       rag_enrichissement_rendre(document, jeton, compte) compte = false (budget épuisé) : essai rendu (jamais sous
+--                                                          1), bail libéré, a_faire ; compte = true (panne, réponse
+--                                                          illisible) : essai compté, le bail court à son terme ;
 --       rag_enrichissement_relancer(limite, marque?)      faite / echec → à faire, essais 0.
 --   • public.rag_accroches_appareils(org, client, fiche modèle) : alarmes actives des cartes, concepts des métiers
 --     (héritage compris) et composants des appareils d'une question, au jeton de la personne (gardes de
@@ -51,7 +60,7 @@
 --   2. Puis :
 --   DROP FUNCTION IF EXISTS public.rag_accroches_appareils(uuid, uuid, uuid);
 --   DROP FUNCTION IF EXISTS public.rag_enrichissement_relancer(int, text);
---   DROP FUNCTION IF EXISTS public.rag_enrichissement_rendre(uuid, uuid);
+--   DROP FUNCTION IF EXISTS public.rag_enrichissement_rendre(uuid, uuid, boolean);
 --   DROP FUNCTION IF EXISTS public.rag_enrichissement_terminer(uuid, uuid, text, text, int);
 --   DROP FUNCTION IF EXISTS public.rag_enrichissement_ecrire_lot(uuid, uuid, int, jsonb, jsonb);
 --   DROP FUNCTION IF EXISTS public.rag_enrichissement_passages(uuid, uuid);
@@ -135,9 +144,9 @@ AS $$
           OR d.enrichissement = 'a_faire'
           OR (d.enrichissement = 'en_cours' AND COALESCE(d.enrichissement_bail_jusqua, '-infinity'::timestamptz) <= now())
           OR (d.enrichissement = 'echec' AND COALESCE(d.enrichissement_reprendre_apres, '-infinity'::timestamptz) <= now()
-              AND d.enrichissement_essais < 3));
+              AND d.enrichissement_essais < 6));
 $$;
-COMMENT ON FUNCTION majordhome.rag_enrichissement_etat_prenable(majordhome.rag_documents) IS 'Étiquetage tranche 3 : état d''un document à enrichir (couche commune, prêt, identifié ; jamais tenté, à faire, bail expiré, ou échec repris avec moins de 3 essais). Sans sous-requête : incorporée, l''index partiel rag_documents_enrichissement_idx reste utilisable. Partie de rag_enrichissement_prenable.';
+COMMENT ON FUNCTION majordhome.rag_enrichissement_etat_prenable(majordhome.rag_documents) IS 'Étiquetage tranche 3 : état d''un document à enrichir (couche commune, prêt, identifié ; jamais tenté, à faire, bail expiré, ou échec repris avec moins de 6 essais). Sans sous-requête : incorporée, l''index partiel rag_documents_enrichissement_idx reste utilisable. Partie de rag_enrichissement_prenable.';
 REVOKE EXECUTE ON FUNCTION majordhome.rag_enrichissement_etat_prenable(majordhome.rag_documents) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION majordhome.rag_enrichissement_etat_prenable(majordhome.rag_documents) TO service_role;
 
@@ -159,7 +168,7 @@ STABLE
 AS $$
   SELECT majordhome.rag_enrichissement_etat_prenable(d) AND majordhome.rag_enrichissement_reference_chargee();
 $$;
-COMMENT ON FUNCTION majordhome.rag_enrichissement_prenable(majordhome.rag_documents) IS 'Étiquetage tranche 3 : le document est-il à enrichir (couche commune, prêt, identifié ; NULL ou a_faire, en_cours au bail expiré, ou echec dont la reprise est passée avec moins de 3 essais ; référence commune non vide) ? Seule définition, lue par rag_enrichissement_prendre et rag_enrichissement_a_reveiller.';
+COMMENT ON FUNCTION majordhome.rag_enrichissement_prenable(majordhome.rag_documents) IS 'Étiquetage tranche 3 : le document est-il à enrichir (couche commune, prêt, identifié ; NULL ou a_faire, en_cours au bail expiré, ou echec dont la reprise est passée avec moins de 6 essais ; référence commune non vide) ? Seule définition, lue par rag_enrichissement_prendre et rag_enrichissement_a_reveiller.';
 REVOKE EXECUTE ON FUNCTION majordhome.rag_enrichissement_prenable(majordhome.rag_documents) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION majordhome.rag_enrichissement_prenable(majordhome.rag_documents) TO service_role;
 
@@ -178,12 +187,21 @@ GRANT EXECUTE ON FUNCTION majordhome.rag_enrichissement_a_reveiller() TO service
 -- 3. Prendre : bail de 3 minutes, jeton, un essai de plus ; la génération active est rendue
 -- ---------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.rag_enrichissement_prendre(p_limite int DEFAULT 1)
-RETURNS TABLE (id uuid, jeton uuid, generation int, empreinte text, marque text)
+RETURNS TABLE (id uuid, jeton uuid, generation int, empreinte text, marque text, essais int)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = majordhome, core, public
 AS $$
 BEGIN
+  -- Traitement interrompu (comme rag_document_prendre) : un document en cours dont le bail a expiré à 3 essais ou plus
+  -- (l'edge est tombée sans rendre ni terminer) n'est pas repris ; il passe en échec, repris dans 24 h tant qu'il a
+  -- moins de 6 essais (rag_enrichissement_prenable), seule la relance le remet au-delà.
+  UPDATE majordhome.rag_documents d
+  SET enrichissement = 'echec', enrichissement_jeton = NULL, enrichissement_bail_jusqua = NULL,
+      enrichissement_reprendre_apres = now() + interval '24 hours'
+  WHERE majordhome.rag_enrichissement_etat_prenable(d)
+    AND d.enrichissement = 'en_cours' AND d.enrichissement_essais >= 3;
+
   RETURN QUERY
   WITH choisis AS (
     SELECT d.id
@@ -202,12 +220,12 @@ BEGIN
     FROM choisis c
     WHERE d.id = c.id
     RETURNING d.id AS doc_id, d.enrichissement_jeton AS doc_jeton, d.generation_active AS doc_generation,
-              d.empreinte AS doc_empreinte, d.marque AS doc_marque
+              d.empreinte AS doc_empreinte, d.marque AS doc_marque, d.enrichissement_essais AS doc_essais
   )
-  SELECT p.doc_id, p.doc_jeton, p.doc_generation, p.doc_empreinte, p.doc_marque FROM pris p;
+  SELECT p.doc_id, p.doc_jeton, p.doc_generation, p.doc_empreinte, p.doc_marque, p.doc_essais FROM pris p;
 END;
 $$;
-COMMENT ON FUNCTION public.rag_enrichissement_prendre(int) IS 'Étiquetage tranche 3 : prend des documents à enrichir (rag_enrichissement_prenable), priorité puis ancienneté ; bail de 3 min, jeton, essais + 1. Rend id, jeton, génération active (revérifiée par l''écrivain à chaque lot), empreinte, marque. service_role seul.';
+COMMENT ON FUNCTION public.rag_enrichissement_prendre(int) IS 'Étiquetage tranche 3 : met d''abord en échec (repris dans 24 h) les documents en cours au bail expiré à 3 essais ou plus (traitement interrompu), puis prend des documents à enrichir (rag_enrichissement_prenable), priorité puis ancienneté ; bail de 3 min, jeton, essais + 1. Rend id, jeton, génération active (revérifiée par l''écrivain à chaque lot), empreinte, marque et essais (après la prise : l''edge met en échec à 3 ou plus). service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_enrichissement_prendre(int) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_enrichissement_prendre(int) TO service_role;
 
@@ -374,7 +392,7 @@ GRANT EXECUTE ON FUNCTION public.rag_enrichissement_ecrire_lot(uuid, uuid, int, 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 6. Terminer : faite | echec (reprise dans 24 h) ; version de la règle posée ; jeton et bail retirés
 -- ---------------------------------------------------------------------------------------------------------------
--- p_raison n'est pas stockée (aucune colonne) : l'edge la journalise dans rag_ingestion_runs.
+-- p_raison n'est pas stockée (aucune colonne, choix accepté) : l'edge la journalise dans rag_ingestion_runs.
 CREATE OR REPLACE FUNCTION public.rag_enrichissement_terminer(p_document_id uuid, p_jeton uuid, p_issue text, p_raison text, p_version int)
 RETURNS void
 LANGUAGE plpgsql
@@ -408,31 +426,47 @@ BEGIN
   WHERE d.id = p_document_id;
 END;
 $$;
-COMMENT ON FUNCTION public.rag_enrichissement_terminer(uuid, uuid, text, text, int) IS 'Étiquetage tranche 3 : clôt l''enrichissement d''un document pris sous ce jeton : faite (essais 0) ou echec (repris après 24 h s''il a moins de 3 essais) ; pose enrichissement_version. p_raison non stockée. Refus : parametres_invalides, jeton_invalide, bail_expire, document_introuvable. service_role seul.';
+COMMENT ON FUNCTION public.rag_enrichissement_terminer(uuid, uuid, text, text, int) IS 'Étiquetage tranche 3 : clôt l''enrichissement d''un document pris sous ce jeton : faite (essais 0) ou echec (repris après 24 h s''il a moins de 6 essais) ; pose enrichissement_version. p_raison non stockée. Refus : parametres_invalides, jeton_invalide, bail_expire, document_introuvable. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_enrichissement_terminer(uuid, uuid, text, text, int) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_enrichissement_terminer(uuid, uuid, text, text, int) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 7. Rendre l'essai (panne passagère) : le bail court jusqu'à son terme, le document n'est pas repris dans le passage
+-- 7. Rendre un document pris sous ce jeton
 -- ---------------------------------------------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.rag_enrichissement_rendre(p_document_id uuid, p_jeton uuid)
+--   p_compte = false (budget de temps épuisé, rien de raté) : l'essai est rendu (essais − 1, jamais sous 1 : la prise
+--     suivante reste une REPRISE, qui saute les passages déjà enrichis — sous 1 elle redeviendrait une première prise et
+--     relirait tout, sans fin pour un document trop long pour un passage) et le bail est libéré tout de suite (a_faire,
+--     jeton et bail retirés) ;
+--   p_compte = true (panne passagère, réponse illisible) : l'essai reste compté, le bail court jusqu'à son terme (rien
+--     n'est écrit : l'appel ne fait que le dire).
+-- Sans effet sous un autre jeton ou un bail expiré. p_compte nul : parametres_invalides.
+CREATE OR REPLACE FUNCTION public.rag_enrichissement_rendre(p_document_id uuid, p_jeton uuid, p_compte boolean)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = majordhome, core, public
 AS $$
 BEGIN
+  IF p_compte IS NULL THEN
+    RAISE EXCEPTION 'parametres_invalides' USING ERRCODE = '22023';
+  END IF;
+  IF p_compte THEN
+    RETURN;
+  END IF;
   UPDATE majordhome.rag_documents d
-  SET enrichissement_essais = GREATEST(d.enrichissement_essais - 1, 0)
+  SET enrichissement = 'a_faire',
+      enrichissement_essais = GREATEST(d.enrichissement_essais - 1, 1),
+      enrichissement_jeton = NULL,
+      enrichissement_bail_jusqua = NULL
   WHERE d.id = p_document_id
     AND d.enrichissement = 'en_cours'
     AND p_jeton IS NOT NULL AND d.enrichissement_jeton = p_jeton
     AND d.enrichissement_bail_jusqua > now();
 END;
 $$;
-COMMENT ON FUNCTION public.rag_enrichissement_rendre(uuid, uuid) IS 'Étiquetage tranche 3 : rend l''essai d''un document pris sous ce jeton (panne passagère) ; le bail court jusqu''à son terme. Sans effet sous un autre jeton ou un bail expiré. service_role seul.';
-REVOKE EXECUTE ON FUNCTION public.rag_enrichissement_rendre(uuid, uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.rag_enrichissement_rendre(uuid, uuid) TO service_role;
+COMMENT ON FUNCTION public.rag_enrichissement_rendre(uuid, uuid, boolean) IS 'Étiquetage tranche 3 : rend un document pris sous ce jeton. p_compte = false (budget épuisé) : essai rendu (jamais sous 1, la prise suivante reste une reprise), bail libéré, a_faire. p_compte = true (panne, réponse illisible) : essai compté, bail gardé jusqu''à son terme. Sans effet sous un autre jeton ou un bail expiré. service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.rag_enrichissement_rendre(uuid, uuid, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.rag_enrichissement_rendre(uuid, uuid, boolean) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 8. Relancer (après un chargement de la référence, sur décision) : faite / echec → a_faire, essais 0

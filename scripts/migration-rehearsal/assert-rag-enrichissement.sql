@@ -234,8 +234,14 @@ BEGIN
   IF pg_temp.prenable(v_d) IS NOT FALSE THEN RAISE EXCEPTION '(1) échec avant sa reprise : non prenable'; END IF;
   UPDATE majordhome.rag_documents SET enrichissement_reprendre_apres = now() - interval '1 second' WHERE id = v_d;
   IF pg_temp.prenable(v_d) IS NOT TRUE THEN RAISE EXCEPTION '(1) échec repris, 1 essai : prenable'; END IF;
-  UPDATE majordhome.rag_documents SET enrichissement_essais = 3 WHERE id = v_d;
-  IF pg_temp.prenable(v_d) IS NOT FALSE THEN RAISE EXCEPTION '(1) échec à 3 essais : non prenable'; END IF;
+  UPDATE majordhome.rag_documents SET enrichissement_essais = 5 WHERE id = v_d;
+  IF pg_temp.prenable(v_d) IS NOT TRUE THEN RAISE EXCEPTION '(1) échec repris, 5 essais : prenable'; END IF;
+  UPDATE majordhome.rag_documents SET enrichissement_essais = 6 WHERE id = v_d;
+  IF pg_temp.prenable(v_d) IS NOT FALSE THEN RAISE EXCEPTION '(1) échec à 6 essais : non prenable (seule la relance le remet)'; END IF;
+  -- en cours au bail expiré : prenable quel que soit le nombre d'essais (le plafond est tenu par la prise, (5))
+  UPDATE majordhome.rag_documents SET enrichissement = 'en_cours', enrichissement_bail_jusqua = now() - interval '1 second',
+         enrichissement_reprendre_apres = NULL WHERE id = v_d;
+  IF pg_temp.prenable(v_d) IS NOT TRUE THEN RAISE EXCEPTION '(1) en cours, bail expiré, 6 essais : prenable'; END IF;
   UPDATE majordhome.rag_documents SET statut = 'en_cours', enrichissement = NULL, enrichissement_essais = 0,
          enrichissement_reprendre_apres = NULL WHERE id = v_d;
   IF pg_temp.prenable(v_d) IS NOT FALSE THEN RAISE EXCEPTION '(1) document pas prêt : non prenable'; END IF;
@@ -263,8 +269,8 @@ DECLARE
 BEGIN
   SELECT * INTO v_r FROM public.rag_enrichissement_prendre(1) LIMIT 1;
   IF v_r.id IS DISTINCT FROM v_d OR v_r.jeton IS NULL OR v_r.generation IS DISTINCT FROM 1
-     OR v_r.empreinte IS DISTINCT FROM 'assert-enr:D' OR v_r.marque IS DISTINCT FROM 'TM' THEN
-    RAISE EXCEPTION '(2) prise : % / % / % / % / %', pg_temp.nom(v_r.id), v_r.jeton, v_r.generation, v_r.empreinte, v_r.marque;
+     OR v_r.empreinte IS DISTINCT FROM 'assert-enr:D' OR v_r.marque IS DISTINCT FROM 'TM' OR v_r.essais IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION '(2) prise : % / % / % / % / % / %', pg_temp.nom(v_r.id), v_r.jeton, v_r.generation, v_r.empreinte, v_r.marque, v_r.essais;
   END IF;
   v_j := v_r.jeton;
   IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.enrichissement = 'en_cours'
@@ -443,15 +449,40 @@ DECLARE
   v_d uuid := pg_temp.fx('D'); v_j uuid; v_txt text; v_n int;
 BEGIN
   v_j := pg_temp.prendre(v_d);
-  -- rendre : l'essai est rendu, le bail court encore
-  PERFORM public.rag_enrichissement_rendre(v_d, gen_random_uuid());
-  IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 1 THEN RAISE EXCEPTION '(5) rendre sous un autre jeton : sans effet'; END IF;
-  PERFORM public.rag_enrichissement_rendre(v_d, v_j);
-  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.enrichissement = 'en_cours' AND d.enrichissement_essais = 0
-                   AND d.enrichissement_jeton = v_j AND d.enrichissement_bail_jusqua > now()) THEN
-    RAISE EXCEPTION '(5) rendre : essai rendu, bail gardé';
+  IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 1 THEN RAISE EXCEPTION '(5) prise : essais 1 attendus'; END IF;
+  -- rendre sous un autre jeton : sans effet
+  PERFORM public.rag_enrichissement_rendre(v_d, gen_random_uuid(), false);
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.enrichissement = 'en_cours'
+                   AND d.enrichissement_essais = 1 AND d.enrichissement_jeton = v_j) THEN
+    RAISE EXCEPTION '(5) rendre sous un autre jeton : sans effet';
   END IF;
-  IF pg_temp.prenable(v_d) IS NOT FALSE THEN RAISE EXCEPTION '(5) rendu : pas repris avant la fin du bail'; END IF;
+  -- rendre(true) (panne, réponse illisible) : l'essai reste compté, le bail court jusqu'à son terme
+  PERFORM public.rag_enrichissement_rendre(v_d, v_j, true);
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.enrichissement = 'en_cours' AND d.enrichissement_essais = 1
+                   AND d.enrichissement_jeton = v_j AND d.enrichissement_bail_jusqua > now()) THEN
+    RAISE EXCEPTION '(5) rendre(true) : essai gardé, bail gardé';
+  END IF;
+  IF pg_temp.prenable(v_d) IS NOT FALSE THEN RAISE EXCEPTION '(5) rendre(true) : pas repris avant la fin du bail'; END IF;
+  BEGIN
+    PERFORM public.rag_enrichissement_rendre(v_d, v_j, NULL);
+    RAISE EXCEPTION '(5) rendre sans p_compte : refus attendu';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  -- rendre(false) (budget épuisé) : essai rendu sans repasser en première prise, bail libéré, prenable tout de suite
+  PERFORM public.rag_enrichissement_rendre(v_d, v_j, false);
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.enrichissement = 'a_faire' AND d.enrichissement_essais = 1
+                   AND d.enrichissement_jeton IS NULL AND d.enrichissement_bail_jusqua IS NULL) THEN
+    RAISE EXCEPTION '(5) rendre(false) : a_faire, essais 1, jeton et bail retirés';
+  END IF;
+  IF pg_temp.prenable(v_d) IS NOT TRUE THEN RAISE EXCEPTION '(5) rendre(false) : prenable de suite'; END IF;
+  -- la prise suivante est une reprise : les passages qui ont déjà une question sont sautés (pas de relecture payée)
+  v_j := pg_temp.prendre(v_d);
+  IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 2 THEN RAISE EXCEPTION '(5) reprise après budget : essais 2'; END IF;
+  v_txt := pg_temp.passages(v_d, v_j);
+  IF v_txt <> 'P3' THEN RAISE EXCEPTION '(5) reprise après budget : P3 seul attendu, %', v_txt; END IF;
+  PERFORM public.rag_enrichissement_rendre(v_d, v_j, false);
+  IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 1 THEN RAISE EXCEPTION '(5) rendre(false) depuis 2 : essais 1'; END IF;
+  v_j := pg_temp.prendre(v_d);
 
   v_txt := pg_temp.terminer(v_d, gen_random_uuid(), 'faite', 1);
   IF v_txt <> 'jeton_invalide' THEN RAISE EXCEPTION '(5) terminer sous un autre jeton : %', v_txt; END IF;
@@ -493,6 +524,28 @@ BEGIN
   IF pg_temp.prenable(v_d) IS NOT FALSE THEN RAISE EXCEPTION '(5) faite : non prenable'; END IF;
   v_n := public.rag_enrichissement_relancer(5000);
   IF v_n < 1 OR pg_temp.prenable(v_d) IS NOT TRUE THEN RAISE EXCEPTION '(5) relance sans marque'; END IF;
+
+  -- traitement interrompu : en cours, bail expiré, 3 essais → la prise le met en échec au lieu de le prendre
+  v_j := pg_temp.prendre(v_d);
+  UPDATE majordhome.rag_documents SET enrichissement_essais = 3, enrichissement_bail_jusqua = now() - interval '1 second' WHERE id = v_d;
+  IF pg_temp.prenable(v_d) IS NOT TRUE THEN RAISE EXCEPTION '(5) bail expiré à 3 essais : prenable (le plafond est à la prise)'; END IF;
+  IF EXISTS (SELECT 1 FROM public.rag_enrichissement_prendre(5) p WHERE p.id = v_d) THEN
+    RAISE EXCEPTION '(5) bail expiré à 3 essais : ne doit pas être pris';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.enrichissement = 'echec' AND d.enrichissement_essais = 3
+                   AND d.enrichissement_jeton IS NULL AND d.enrichissement_bail_jusqua IS NULL
+                   AND d.enrichissement_reprendre_apres > now() + interval '23 hours') THEN
+    RAISE EXCEPTION '(5) bail expiré à 3 essais : échec, reprise dans 24 h, jeton et bail retirés';
+  END IF;
+  IF pg_temp.prenable(v_d) IS NOT FALSE THEN RAISE EXCEPTION '(5) interrompu : non prenable avant 24 h'; END IF;
+  -- 24 h plus tard (3 essais < 6) : repris
+  UPDATE majordhome.rag_documents SET enrichissement_reprendre_apres = now() - interval '1 second' WHERE id = v_d;
+  v_j := pg_temp.prendre(v_d);
+  IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 4 THEN RAISE EXCEPTION '(5) échec repris : essais 4'; END IF;
+  -- bail expiré à 2 essais : pris normalement
+  UPDATE majordhome.rag_documents SET enrichissement_essais = 2, enrichissement_bail_jusqua = now() - interval '1 second' WHERE id = v_d;
+  v_j := pg_temp.prendre(v_d);
+  IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 3 THEN RAISE EXCEPTION '(5) bail expiré à 2 essais : repris, essais 3'; END IF;
   RAISE NOTICE 'assert-rag-enrichissement : (5) OK';
 END $$;
 
@@ -578,7 +631,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['public.rag_enrichissement_prendre(integer)', 'public.rag_enrichissement_passages(uuid, uuid)',
                            'public.rag_enrichissement_ecrire_lot(uuid, uuid, integer, jsonb, jsonb)',
                            'public.rag_enrichissement_terminer(uuid, uuid, text, text, integer)',
-                           'public.rag_enrichissement_rendre(uuid, uuid)', 'public.rag_enrichissement_relancer(integer, text)',
+                           'public.rag_enrichissement_rendre(uuid, uuid, boolean)', 'public.rag_enrichissement_relancer(integer, text)',
                            'majordhome.rag_enrichissement_prenable(majordhome.rag_documents)',
                            'majordhome.rag_enrichissement_a_reveiller()'] LOOP
     IF has_function_privilege('anon', f, 'EXECUTE') OR has_function_privilege('authenticated', f, 'EXECUTE')
@@ -615,6 +668,15 @@ BEGIN
   END LOOP;
   IF position('rag_documents_enrichissement_idx' IN v_txt) = 0 THEN
     RAISE EXCEPTION '(9) le réveil n''utilise pas l''index partiel :%', v_txt;
+  END IF;
+  -- balayage « traitement interrompu » de la prise
+  v_txt := '';
+  FOR v_rec IN EXECUTE 'EXPLAIN SELECT d.id FROM majordhome.rag_documents d WHERE majordhome.rag_enrichissement_etat_prenable(d)
+                        AND d.enrichissement = ''en_cours'' AND d.enrichissement_essais >= 3' LOOP
+    v_txt := v_txt || E'\n' || v_rec."QUERY PLAN";
+  END LOOP;
+  IF position('rag_documents_enrichissement_idx' IN v_txt) = 0 OR position('etat_prenable' IN v_txt) > 0 THEN
+    RAISE EXCEPTION '(9) le balayage de la prise n''utilise pas l''index partiel :%', v_txt;
   END IF;
   PERFORM set_config('enable_seqscan', 'on', true);
   RAISE NOTICE 'assert-rag-enrichissement : (9) OK';

@@ -126,10 +126,10 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
   - `majordhome.rag_enrichissement_prenable(d majordhome.rag_documents) → boolean`, seule définition. Elle est vraie si :
     - la couche est commune et le statut est `pret` ;
     - `identification = 'faite'` ;
-    - `enrichissement` NULL ou `a_faire`, ou `en_cours` avec `enrichissement_bail_jusqua` passé, ou `echec` avec `enrichissement_reprendre_apres` passé et moins de 3 essais ;
+    - `enrichissement` NULL ou `a_faire`, ou `en_cours` avec `enrichissement_bail_jusqua` passé, ou `echec` avec `enrichissement_reprendre_apres` passé et moins de 6 essais (au-delà, seul `relancer` le remet) ; `en_cours` au bail passé reste prenable sans plafond (le plafond est tenu par la prise) ;
     - la référence n'est pas vide ;
   - `majordhome.rag_enrichissement_a_reveiller() → boolean` ; la commande du cron `documents-ingestion` est reprise à l'identique, plus `OR majordhome.rag_enrichissement_a_reveiller()` ;
-  - `public.rag_enrichissement_prendre(p_limite int) → TABLE(id uuid, jeton uuid, generation int, empreinte text, marque text)` : passe le document `en_cours`, bail de 3 minutes, essais + 1, rend `generation_active` (que l'écrivain revérifie à chaque lot) ;
+  - `public.rag_enrichissement_prendre(p_limite int) → TABLE(id uuid, jeton uuid, generation int, empreinte text, marque text, essais int)` : passe le document `en_cours`, bail de 3 minutes, essais + 1, rend `generation_active` (que l'écrivain revérifie à chaque lot) et les essais après la prise. Un document `en_cours` au bail expiré dont `enrichissement_essais >= 3` n'est PAS pris : il passe `echec` (`reprendre_apres = now() + 24 h`, jeton et bail à NULL), comme `rag_document_prendre` (« traitement interrompu ») ;
   - `public.rag_enrichissement_passages(p_document_id uuid, p_jeton uuid) → TABLE(id uuid, ordre int, contenu text)` : à la première prise (`enrichissement_essais = 1` après la prise : document neuf, remis ou relancé), TOUS les passages de la génération active ; en reprise (`essais > 1`), sans ceux qui ont déjà au moins une question (reprise d'un document coupé) ; le consommateur cite chaque passage du lot dans `rag_passage_cibles_ecrire`, avec ou sans cible (ligne `{ passage_id }` seule = « traité, zéro cible », qui vide ses cibles périmées) ;
   - `public.rag_enrichissement_ecrire_lot(p_document_id uuid, p_jeton uuid, p_generation int, p_lignes jsonb, p_noms_inconnus jsonb DEFAULT '[]') → int`. Elle REMPLACE concepts, références et questions des passages cités, puis passe `p_noms_inconnus` à `majordhome.ref_propositions_noter(p_document_id, p_noms_inconnus)` (interne, `20261209_3` ; une alarme sans carte y est ignorée et comptée `alarmes_sans_carte`). Elle refuse :
     - un jeton faux, ou un document pas `en_cours` : `jeton_invalide` ; un bail expiré : `bail_expire` ;
@@ -138,8 +138,10 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
     - un concept hors de `ref_concepts` : `concept_inconnu`.
 
     Bornes : 5 passages, 4 questions et 30 références par passage ;
-  - `public.rag_enrichissement_terminer(p_document_id uuid, p_jeton uuid, p_issue text, p_raison text, p_version int) → void`, avec `p_issue` ∈ faite · echec ; pose `enrichissement_version = p_version` ; un échec pose `enrichissement_reprendre_apres = now() + 24 h` ;
-  - `public.rag_enrichissement_rendre(p_document_id uuid, p_jeton uuid) → void` : rend l'essai (panne passagère), le bail court jusqu'à son terme ;
+  - `public.rag_enrichissement_terminer(p_document_id uuid, p_jeton uuid, p_issue text, p_raison text, p_version int) → void`, avec `p_issue` ∈ faite · echec ; pose `enrichissement_version = p_version` ; un échec pose `enrichissement_reprendre_apres = now() + 24 h` ; `p_raison` n'est pas stockée (l'edge la journalise dans `rag_ingestion_runs`) ;
+  - `public.rag_enrichissement_rendre(p_document_id uuid, p_jeton uuid, p_compte boolean) → void` :
+    - `p_compte = false` (budget de temps épuisé, rien de raté) : rend l'essai (essais − 1, jamais sous 1 : la prise suivante reste une reprise et saute les passages déjà enrichis), libère le bail tout de suite (jeton et bail à NULL, `a_faire`) ;
+    - `p_compte = true` (panne passagère ou réponse illisible) : l'essai reste compté, le bail court jusqu'à son terme ;
   - `public.rag_enrichissement_relancer(p_limite int, p_marque text DEFAULT NULL) → int` : remet à `a_faire` les documents `faite` ou `echec` (de cette marque, si elle est donnée), essais à 0 ;
   - `public.rag_accroches_appareils(p_org_id uuid, p_client_id uuid, p_equipment_model_id uuid) → jsonb` (SECURITY DEFINER, authenticated). Gardes de `rag_cibles_question` (tranche 2). Rend `{ alarmes: [{cle, electronique, code_cle, alias[]}], concepts: [{cle, mots[]}], composants: [{cle, alias[]}] }` :
     - alarmes actives des cartes que `rag_cibles_appareil` rend pour les appareils (réunion pour un client) ;
@@ -152,7 +154,7 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
   2. `prendre` puis `ecrire_lot` avec le bon jeton → lignes écrites ; écrire deux fois remplace sans dupliquer ; `rag_enrichissement_passages` à la première prise rend tous les passages de la génération active ; en reprise (`essais > 1`) il écarte ceux qui ont déjà une question ; remise `cible_posee` (écriture d'identification qui ajoute une cible posée) puis prise → `essais = 1` et TOUS les passages rendus, questions existantes comprises ;
   3. mauvais jeton → `jeton_invalide` ; bail expiré → `bail_expire` ; génération 1 alors que l'active est 2 → `generation_changee` ; passage d'un autre document → `passage_etranger` ; concept inconnu → `concept_inconnu` (mêmes noms d'exception que `rag_passage_cibles_ecrire` des préalables) ;
   4. passer `generation_active` à 2 (déclencheur des préalables) remet `enrichissement` à `a_faire`, et un `ecrire_lot` avec l'ancien jeton est refusé ;
-  5. `terminer('echec')` → non prenable avant 24 h ; `relancer` → prenable ;
+  5. `terminer('echec')` → non prenable avant 24 h ; `relancer` → prenable ; `rendre(false)` → essai rendu, prenable de suite, la prise suivante est une reprise ; `rendre(true)` → essai gardé, non prenable avant la fin du bail ; échec repris à 24 h avec essais < 6, pas à 6 ; bail expiré à 3 essais → échec au lieu d'être pris ;
   6. `rag_accroches_appareils` au jeton d'un membre (client avec un appareil « Lodi » et un appareil d'un modèle hérité `thermo_poele_granules`) : rend `tm_micro_a5` et les concepts du poêle à granulés pour les deux. Membre d'une autre organisation → `42501` ;
   7. un membre lit les questions d'un passage commun ; `anon` ne lit rien ; aucune écriture directe pour `authenticated` ;
   8. droits : `has_function_privilege('anon', …)` et `('authenticated', …)` faux pour toutes les `rag_enrichissement_*`.
@@ -203,7 +205,7 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
   - `enrichirDocuments(dep, { debutEdge, maintenant }) → Promise<BilanEnrichissement>`, avec des dépendances injectées :
     - `prendre(1)`, `candidats(documentId)`, `passages(documentId, jeton)`, `appeler(blocs)` ;
     - `vectoriser(textes)`, `ecrireLot(...)`, `ecrireCibles(...)`, `ecrireVecteursQuestions(...)` ;
-    - `terminer(id, jeton, issue, raison, version)` (version = `ENRICHISSEMENT.version`), `rendre(id, jeton)`, `journaliser(usage)` ;
+    - `terminer(id, jeton, issue, raison, version)` (version = `ENRICHISSEMENT.version`), `rendre(id, jeton, compte)`, `journaliser(usage)` ;
   - `BilanEnrichissement = { documents, lots, passages, cout_usd, posees: Record<nature, n>, a_valider: Record<raison, n>, echecs, rendus }` (le comptage que la spec § 5.4 demande dans `rag_ingestion_runs`) ;
   - action `enrichir_relancer` de l'edge : corps `{ limite, marque? }` → `rag_enrichissement_relancer`, secrets de `identifier_relancer`.
 
@@ -211,9 +213,9 @@ Règles de l'étape :
 - elle part après l'identification ; aucun lot n'est commencé au-delà de `budget_depart_ms` depuis le début de l'edge (100 s + 40 s de délai < 150 s), ni une fois le coût cumulé du passage au-delà de `plafond_usd_par_passage` ;
 - les lots d'un document s'enchaînent tant que le budget le permet ;
 - un document dont tous les passages sont faits → `terminer('faite')` ;
-- un document coupé par le budget garde ses lots écrits ; il est repris à l'expiration du bail, et seuls les passages sans question sont relus ;
+- un document coupé par le budget garde ses lots écrits et est rendu par `rendre(false)` (essai rendu, bail libéré) ; à la prise suivante, une reprise, seuls les passages sans question sont relus ;
 - par lot : indices, lecture, accord, puis `ecrireCibles` (`rag_passage_cibles_ecrire`), `ecrireLot` et `ecrireVecteursQuestions`, dans cet ordre ;
-- une réponse illisible ou une panne du modèle → `rendre`, et l'essai reste compté ; au troisième essai, `terminer('echec', raison)` ;
+- une réponse illisible ou une panne du modèle → `rendre(true)`, l'essai reste compté ; au troisième essai (`essais` rendu par `prendre` ≥ 3 au moment de l'échec), `terminer('echec', raison)` ;
 - une panne du service de vecteurs : le lot est écrit sans vecteurs de questions, et le bilan le compte (`questions_sans_vecteur`) ;
 - chaque appel est journalisé (`ia_usages`, usage `enrichissement_passages`, 0 crédit), au nom de l'organisation qui a apporté le document, sinon `MDH_EDITEUR_ORG_ID` (`orgDeJournal`, comme l'identification) ;
 - `noms_inconnus` → propositions : elles passent par `majordhome.ref_propositions_noter(document, noms)` (interne, `20261209_3`), appelée par l'écrivain de l'enrichissement de `20261210_1` sous son jeton ;
@@ -221,8 +223,8 @@ Règles de l'étape :
 
 - [ ] **Step 1 : tests de l'étape** (fausses dépendances) :
   - un document de 7 passages → deux lots, `terminer('faite')` ;
-  - le budget atteint après le premier lot → un lot écrit, pas de `terminer` ; le plafond de coût atteint → idem ;
-  - une réponse illisible → `rendre`, rien d'écrit ;
+  - le budget atteint après le premier lot → un lot écrit, `rendre(false)`, pas de `terminer` ; le plafond de coût atteint → idem ;
+  - une réponse illisible → `rendre(true)`, rien d'écrit ; la même au troisième essai → `terminer('echec')` ;
   - une panne de vecteurs → lot écrit, `questions_sans_vecteur` = nombre de questions ;
   - un bilan compte posées et à valider par nature et par raison ;
   - l'ordre d'écriture est cibles, puis lot, puis vecteurs.
