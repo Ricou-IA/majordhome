@@ -1,0 +1,168 @@
+// node --test scripts/documents/enrichissement.test.mjs
+// Règles pures de l'enrichissement des passages (src/lib/documents/enrichissement.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ENRICHISSEMENT, lotsDePassages, indicesDuPassage, OUTIL_ENRICHISSEMENT, SYSTEME_ENRICHISSEMENT,
+  blocsEnrichissement, lireReponseEnrichissement, accordPassage,
+} from '../../src/lib/documents/enrichissement.js';
+
+const ref = {
+  metier: 'chauffage',
+  cibles_document: [{ nature: 'modele', cible: 'lodi', serie_min: null, serie_max: null }],
+  candidats: [
+    { nature: 'modele', cle: 'lodi', libelle: 'Lodi', alias: ['lodi 2'] },
+    { nature: 'electronique', cle: 'micronova', libelle: 'Micronova', alias: [] },
+    { nature: 'alarme', cle: 'micronova_a5', libelle: 'Alarme A05', alias: [], electronique: 'micronova', code_cle: 'A5' },
+    { nature: 'alarme', cle: 'micronova_a1', libelle: 'Alarme A01', alias: [], electronique: 'micronova', code_cle: 'A1' },
+  ],
+  liens_cartes: [{ modele: 'lodi', electronique: 'micronova', serie_min: null, serie_max: null }],
+  concepts: [
+    { cle: 'allumage', famille_concept: 'fonction', libelle: 'Allumage', mots: ['allumage'] },
+    { cle: 'alarmes', famille_concept: 'fonction', libelle: 'Alarmes', mots: ['alarme'] },
+  ],
+};
+
+const refDeuxCartes = {
+  ...ref,
+  cibles_document: [{ nature: 'modele', cible: 'bild', serie_min: null, serie_max: null }],
+  candidats: [
+    { nature: 'modele', cle: 'bild', libelle: 'Bild', alias: [] },
+    { nature: 'alarme', cle: 'the_mind_e1', libelle: 'Alarme E1', alias: [], electronique: 'the_mind', code_cle: 'E1' },
+  ],
+  liens_cartes: [
+    { modele: 'bild', electronique: 'the_mind', serie_min: null, serie_max: null },
+    { modele: 'bild', electronique: 'phoenix', serie_min: null, serie_max: null },
+  ],
+};
+
+test('réglages gelés', () => {
+  assert.ok(Object.isFrozen(ENRICHISSEMENT));
+  assert.equal(ENRICHISSEMENT.passages_par_lot, 5);
+  assert.equal(ENRICHISSEMENT.plafond_usd_par_passage, 0.10);
+});
+
+test('lotsDePassages : lots de 5, 5, 2 ; un long passage seul', () => {
+  const courts = Array.from({ length: 12 }, (_, i) => ({ id: i, ordre: i, contenu: 'x'.repeat(100) }));
+  assert.deepEqual(lotsDePassages(courts).map((l) => l.length), [5, 5, 2]);
+  const lots = lotsDePassages([
+    { id: 1, ordre: 0, contenu: 'a' },
+    { id: 2, ordre: 1, contenu: 'x'.repeat(10_000) },
+    { id: 3, ordre: 2, contenu: 'b' },
+  ]);
+  assert.deepEqual(lots.map((l) => l.map((p) => p.ordre)), [[0], [1], [2]]);
+  assert.deepEqual(lotsDePassages([]), []);
+});
+
+test('indicesDuPassage : code dédoublonné, candidat seulement', () => {
+  const r = indicesDuPassage('A05 : défaut d\'allumage. Voir 5.A5', ref);
+  assert.deepEqual(r.codes, ['A5']);
+  assert.deepEqual(r.indices.filter((i) => i.nature === 'alarme').map((i) => i.cible), ['micronova_a5']);
+  assert.deepEqual(r.ambigus, []);
+  assert.deepEqual(indicesDuPassage('format A4', ref).codes, []);
+  assert.deepEqual(indicesDuPassage('format A4', ref).indices, []);
+});
+
+test('indicesDuPassage : nom cité par son libellé ou son alias', () => {
+  const r = indicesDuPassage('Le poêle Lodi 2 démarre.', ref);
+  assert.deepEqual(r.indices.map((i) => `${i.nature}|${i.cible}`), ['modele|lodi']);
+});
+
+test('outil et consigne', () => {
+  assert.equal(OUTIL_ENRICHISSEMENT.name, 'enrichir');
+  assert.equal(OUTIL_ENRICHISSEMENT.strict, true);
+  assert.ok(SYSTEME_ENRICHISSEMENT.includes('technicien de SAV'));
+});
+
+test('blocsEnrichissement : candidats en cache, un bloc par passage', () => {
+  const b = blocsEnrichissement(ref, [{ ordre: 3, contenu: 'abc' }, { ordre: 4, contenu: 'def' }]);
+  assert.equal(b.length, 3);
+  assert.deepEqual(b[0].cache_control, { type: 'ephemeral' });
+  assert.ok(b[0].text.includes('micronova_a5'));
+  assert.ok(b[1].text.startsWith('[ordre 3]'));
+  assert.equal(b[1].cache_control, undefined);
+});
+
+test('lireReponseEnrichissement : ordre, cibles, concepts, questions', () => {
+  const entree = {
+    passages: [
+      { ordre: 99, cibles: [], concepts: [], references: [], questions: ['x'], justification: '' },
+      {
+        ordre: 1,
+        cibles: [
+          { nature: 'alarme', cle: 'micronova_a5', confiance: 'haute' },
+          { nature: 'electronique', cle: 'the_mind', confiance: 'haute' },
+        ],
+        concepts: ['allumage', 'inconnu'],
+        references: ['A05', 'A05'],
+        questions: ['Q1 ?', '<b>x</b>', 'y'.repeat(300), 'Q1 ?', 'Q2 ?', 'Q3 ?', 'Q4 ?'],
+        justification: 'ok',
+      },
+    ],
+  };
+  const r = lireReponseEnrichissement(entree, { ref, ordres: [1, 2] });
+  assert.equal(r.ok, true);
+  assert.deepEqual([...r.parPassage.keys()], [1]);
+  const p = r.parPassage.get(1);
+  assert.deepEqual(p.cibles, [{ nature: 'alarme', cible: 'micronova_a5', confiance: 'haute' }]);
+  assert.deepEqual(p.noms_inconnus, [{ nature: 'electronique', texte: 'the_mind' }]);
+  assert.deepEqual(p.concepts, ['allumage']);
+  assert.deepEqual(p.references, ['A05']);
+  assert.equal(p.questions.length, 4);
+  assert.equal(p.questions[0], 'Q1 ?');
+  assert.equal(p.questions[1], 'x');
+  assert.equal(p.questions[2].length, 120);
+});
+
+test('lireReponseEnrichissement : doublons de cleNom et réponse illisible', () => {
+  const r = lireReponseEnrichissement({ passages: [{ ordre: 1, cibles: [], concepts: [], references: [], questions: ['Pourquoi ça fume ?', 'pourquoi ca fume', 'Autre'], justification: '' }] }, { ref, ordres: [1] });
+  assert.deepEqual(r.parPassage.get(1).questions, ['Pourquoi ça fume ?', 'Autre']);
+  assert.equal(lireReponseEnrichissement(null, { ref, ordres: [1] }).ok, false);
+  assert.equal(lireReponseEnrichissement({}, { ref, ordres: [1] }).ok, false);
+});
+
+test('accordPassage LODI : A05 + lecture haute → posée (carte déduite de liens_cartes)', () => {
+  const { indices, ambigus } = indicesDuPassage('A05 : défaut d\'allumage', ref);
+  const r = accordPassage({ indices, ambigus, lecture: [{ nature: 'alarme', cible: 'micronova_a5', confiance: 'haute' }], ref });
+  const a = r.find((x) => x.cible === 'micronova_a5');
+  assert.equal(a.statut, 'posee');
+});
+
+test('accordPassage : carte ambiguë → a_valider carte_ambigue', () => {
+  const r = accordPassage({
+    indices: [{ nature: 'alarme', cible: 'the_mind_e1', exact: true, texte: 'E1' }],
+    ambigus: [],
+    lecture: [{ nature: 'alarme', cible: 'the_mind_e1', confiance: 'haute' }],
+    ref: refDeuxCartes,
+  });
+  const a = r.find((x) => x.cible === 'the_mind_e1');
+  assert.equal(a.statut, 'a_valider');
+  assert.equal(a.raison, 'carte_ambigue');
+});
+
+test('accordPassage : trois alarmes de la même carte, toutes posées (pluralité)', () => {
+  const ref3 = {
+    ...ref,
+    candidats: [...ref.candidats, { nature: 'alarme', cle: 'micronova_a3', libelle: 'Alarme A03', alias: [], electronique: 'micronova', code_cle: 'A3' }],
+  };
+  const lecture = ['micronova_a5', 'micronova_a1', 'micronova_a3'].map((cible) => ({ nature: 'alarme', cible, confiance: 'haute' }));
+  const { indices, ambigus } = indicesDuPassage('A05 A01 A03', ref3);
+  const r = accordPassage({ indices, ambigus, lecture, ref: ref3 });
+  assert.equal(r.filter((x) => x.nature === 'alarme' && x.statut === 'posee').length, 3);
+});
+
+test('accordPassage : lecture basse seule → a_valider, jamais posée', () => {
+  const r = accordPassage({ indices: [], ambigus: [], lecture: [{ nature: 'alarme', cible: 'micronova_a5', confiance: 'basse' }], ref });
+  assert.equal(r.length, 1);
+  assert.equal(r[0].statut, 'a_valider');
+});
+
+test('accordPassage : ligne posée hors des candidats retirée', () => {
+  const r = accordPassage({
+    indices: [{ nature: 'modele', cible: 'fantome', exact: true, texte: 'fantome' }],
+    ambigus: [],
+    lecture: [{ nature: 'modele', cible: 'fantome', confiance: 'haute' }],
+    ref,
+  });
+  assert.deepEqual(r, []);
+});
