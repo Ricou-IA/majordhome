@@ -244,7 +244,7 @@ export function creditsMaxQuestion({ caracteres, maxTokens, modele }) {
  * `passagesDocumentMax` est passé tel quel à la base (rag_passages_des_documents), qui ne rend que les documents
  * qui en ont autant ou moins ; `caracteresMax` borne ce qui est AJOUTÉ (la consigne, donc le prix, reste bornée).
  */
-export const ELARGISSEMENT = Object.freeze({ passagesDocumentMax: 15, documentsMax: 3, caracteresMax: 24000, passagesTotalMax: 40 });
+export const ELARGISSEMENT = Object.freeze({ passagesDocumentMax: 15, documentsMax: 8, caracteresMax: 24000, passagesTotalMax: 40 });
 
 /**
  * Documents à demander entiers : ceux des passages trouvés, dans l'ordre du classement, `documentsMax` au plus.

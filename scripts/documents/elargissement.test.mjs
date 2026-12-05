@@ -22,7 +22,7 @@ test('réglages : seuil de document court, budget borné', () => {
 
 test('documents à élargir : ordre du classement, sans doublon, borné', () => {
   const lignes = [trouve('a', 'd1'), trouve('b', 'd2'), trouve('c', 'd1'), trouve('d', 'd3'), trouve('e', 'd4')];
-  assert.deepEqual(documentsAElargir(lignes), ['d1', 'd2', 'd3']);
+  assert.deepEqual(documentsAElargir(lignes), ['d1', 'd2', 'd3', 'd4']);
   assert.deepEqual(documentsAElargir(lignes, 2), ['d1', 'd2']);
   assert.deepEqual(documentsAElargir(null), []);
   assert.deepEqual(documentsAElargir([{ document_id: '' }, {}]), []);
