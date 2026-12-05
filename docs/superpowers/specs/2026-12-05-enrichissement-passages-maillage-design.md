@@ -110,9 +110,11 @@ d'une organisation Majord'home, écriture `service_role`, clé immuable `^[a-z0-
 | `actif` | une alarme abandonnée par une version de carte reste, inactive |
 
 Unicité `(electronique, code_cle)`. Les alias d'une alarme en toutes lettres (« alarme 5 », « défaut allumage ») vont dans
-`ref_alias`, nature `alarme`. La nature `alarme` (et `concept` pour `rag_passage_concepts` s'il passe par les cibles)
-s'ajoute aux contrôles existants : CHECK de `ref_alias.nature`, de `rag_document_cibles.nature`, et
-`majordhome.ref_cible_existe`. `ref_reference_charger` charge aussi les alarmes ; une alarme inconnue lue
+`ref_alias`, nature `alarme`. La nature `alarme` s'ajoute aux contrôles existants : CHECK de `ref_alias.nature`, de
+`rag_document_cibles.nature`, et `majordhome.ref_cible_existe`. Les concepts n'y entrent pas : ils ont leur propre
+table (`rag_passage_concepts`) et ne passent pas par les cibles. Une proposition d'alarme porte sa **carte**
+(`ref_propositions` reçoit l'électronique, pas seulement la marque) ; la validation de Baikal
+(`reference_validation_lister` / `_agir`, « créer depuis une proposition ») sait créer une alarme sous sa carte. `ref_reference_charger` charge aussi les alarmes ; une alarme inconnue lue
 dans un passage devient une proposition (`ref_propositions`, nature `alarme`, avec la clé de la carte).
 
 **Amorçage** : un script lit les guides des alarmes déjà prêts (Invicta : guide des alarmes, Micronova alarme 4,
@@ -139,7 +141,8 @@ comme la référence Edilkamin.
 
 `SYNONYMES_METIER` **reste dans `motsCles.js`, inchangé** dans cette tranche : ses groupes sont surtout des
 synonymes de pièces (bougie / résistance, extracteur / ventilateur), pas des concepts ; les déplacer risquerait de
-faire régresser le banc. Les concepts ont leurs propres `mots`. Les groupes de pièces deviendront des alias de
+faire régresser le banc. Les concepts ont leurs propres `mots`, **qui ne recopient jamais ces groupes** (pas deux
+listes pour un même sens). Les groupes de pièces deviendront des alias de
 composants quand la référence les portera. *(Choix du rédacteur, écart à l'étiquetage § 5.3, qui prévoyait la
 migration.)*
 
@@ -184,12 +187,21 @@ Pour chaque passage :
    recherche des `code_cle` des alarmes candidates.
 2. **Lecture** par le modèle léger (§ 5.5), qui choisit uniquement parmi les candidats.
 3. **Accord**, par la fonction `accorder` de `identification.js` (importée, jamais recopiée), appelée au niveau du
-   passage **avec l'origine `depot`, sans rattachement ni plage de nom de fichier**, quelle que soit l'origine du
-   document : les règles propres à un document (l'éditeur fait foi, le rattachement fait foi, la série lue dans le
-   nom du fichier) ne s'appliquent pas à une mention dans un passage. Une cible n'est donc posée que si le texte la
-   nomme ET la lecture la confirme avec une confiance haute. Trois règles en plus :
+   passage sous la forme **`accorder(…, { pluralite: true })`**, **avec l'origine `depot`, sans rattachement ni plage
+   de nom de fichier**, quelle que soit l'origine du document : les règles propres à un document (l'éditeur fait foi,
+   le rattachement fait foi, la série lue dans le nom du fichier) ne s'appliquent pas à une mention dans un passage.
+   Une cible n'est donc posée que si le texte la nomme ET la lecture la confirme avec une confiance haute.
+   **Pourquoi l'option** : sans elle, deux indices de même nature vers deux cibles rendent toute la nature
+   ambiguë (règle juste pour un document, « de quel appareil parle-t-il ? ») ; or un tableau d'alarmes cite A01 à
+   A15, une nomenclature dix composants, une notice commune quatre modèles. Avec `pluralite`, une nature n'est
+   ambiguë que si UN MÊME texte mène à deux cibles (`ambigus` rendu par `trouverCibles`) ; une lecture seule d'une
+   nature déjà posée devient `a_valider` raison `lecture` (pas `contradiction`). Option absente = comportement
+   d'aujourd'hui, testé. L'option est portée par la session de l'étiquetage. Trois règles en plus :
    - **resserrer seulement** : une cible de passage hors des candidats n'est jamais posée ; un nom hors liste lu
      par le modèle part en proposition (`ref_propositions`), jamais en cible ;
+   - **un code n'est cherché que parmi les alarmes candidates** (celles des cartes du document) : un code court
+     (« A5 », « E1 ») se trouve aussi dans un numéro de section ou un format de papier ; la lecture haute reste
+     exigée ;
    - **une alarme n'est posée qu'avec sa carte** : la carte est une électronique posée du document ou du passage,
      **ou la carte unique que la référence lie aux modèles et familles posés** (`ref_modele_electroniques`, filtrée
      par la plage de série posée quand il y en a une). C'est le cas de la notice LODI, qui ne cible que son modèle.
@@ -199,7 +211,8 @@ Pour chaque passage :
      (aucune copie).
 4. Une cible ou une alarme `a_valider` d'un passage **n'entre pas dans la file de Baikal** dans cette tranche : elle
    n'élargit la recherche que quand rien de posé ne répond. Seules les propositions d'ajout remontent à
-   l'éditeur. *(Choix du rédacteur : le volume par passage noierait la file.)*
+   l'éditeur. *(Choix du rédacteur : le volume par passage noierait la file.)* Elles sont **comptées** dans
+   `rag_ingestion_runs` (posées / à valider, par nature et par raison), pour voir si l'accord est trop strict.
 
 ### 5.5 L'étape « enrichir » de `documents-ingestion`
 
@@ -292,13 +305,18 @@ composants, documents posés), dans `documents-repondre` :
    RPC de candidats par document (session de l'étiquetage), étape « enrichir », maillage, bancs.
 5. Rattrapage des 41 documents prêts, puis traitement du stock (19,51 $ de préparation, décision d'Eric à part).
 
-**Frontière avec la session de l'étiquetage, à fixer à sa relecture** : elle porte `rag_passage_cibles`, la RPC
-`ref_candidats_document`, l'extension de `ref_reference_charger` aux alarmes et aux concepts, et la remise à
-`a_faire` de l'enrichissement quand une validation de Baikal change les cibles d'un document. La tranche 2
-(recherche par cibles, forme de `rag_rechercher`) n'a pas encore de plan : celui de cette tranche se fera contre
-le sien, pas avant.
+**Frontière avec la session de l'étiquetage (convenue à sa relecture, 2026-12-05)** : elle porte
+`rag_passage_cibles` (avec `generation`), la RPC `ref_candidats_document(p_document_id)`, l'extension de
+`ref_reference_charger` aux alarmes et aux concepts, la nature `alarme` dans ses contrôles et dans les
+propositions, la remise à `a_faire` de l'enrichissement (dans `rag_identification_ecrire` ET
+`reference_validation_agir`, quand une cible posée change) et l'option `pluralite` d'`accorder`. Elle écrit aussi
+la tranche 2 (recherche par cibles) ; le plan de cette tranche se fera contre le sien.
 
 ## 9. Laissé au constructeur
+
+**À trancher à l'amorçage des alarmes, sur les vrais guides** : le sens d'un code peut changer d'une version de
+carte à l'autre (The Mind rev 3.0). Soit la clé de l'électronique est versionnée (`the_mind_v3`), soit
+`ref_alarmes` porte une plage de version.
 
 Noms exacts des colonnes et des RPC, découpage des lots au-delà de la règle des cinq passages, consigne du modèle,
 bornes exactes du maillage (mesurées sur le banc), forme de l'index des vecteurs de questions, plafond de coût du
