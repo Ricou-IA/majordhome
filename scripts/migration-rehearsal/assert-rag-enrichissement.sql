@@ -16,13 +16,17 @@ CREATE FUNCTION pg_temp.nom(p uuid) RETURNS text LANGUAGE sql AS $f$
   SELECT COALESCE((SELECT f.cle FROM enr_fx f WHERE f.id = p), '?')
 $f$;
 
--- rag_enrichissement_ecrire_lot → « ok:<n> » ou le message de l'exception.
+-- rag_enrichissement_ecrire_lot → « ok:<lignes> » ou le message de l'exception ; le retour complet est gardé dans
+-- enr_retour (une ligne, remplacée à chaque appel réussi).
+CREATE TEMP TABLE enr_retour (r jsonb);
 CREATE FUNCTION pg_temp.lot(p_doc uuid, p_jeton uuid, p_gen int, p_lignes jsonb, p_noms jsonb DEFAULT '[]'::jsonb)
 RETURNS text LANGUAGE plpgsql AS $f$
-DECLARE n int;
+DECLARE r jsonb;
 BEGIN
-  n := public.rag_enrichissement_ecrire_lot(p_doc, p_jeton, p_gen, p_lignes, p_noms);
-  RETURN 'ok:' || n;
+  r := public.rag_enrichissement_ecrire_lot(p_doc, p_jeton, p_gen, p_lignes, p_noms);
+  DELETE FROM enr_retour;
+  INSERT INTO enr_retour VALUES (r);
+  RETURN 'ok:' || COALESCE(r->>'lignes', '?');
 EXCEPTION WHEN OTHERS THEN
   RETURN SQLERRM;
 END $f$;
@@ -148,10 +152,11 @@ BEGIN
   WHERE om.org_id = v_mayer AND om.role = 'org_admin' AND om.status = 'active'
     AND NOT EXISTS (SELECT 1 FROM core.organization_members o2 WHERE o2.user_id = om.user_id AND o2.org_id <> v_mayer)
   ORDER BY om.user_id LIMIT 1;
+  -- administrateur de l'autre organisation de préférence : il passe toutes les gardes avec SA propre organisation
   SELECT om.user_id INTO v_autre FROM core.organization_members om
   WHERE om.org_id = v_org2 AND om.status = 'active'
     AND NOT EXISTS (SELECT 1 FROM core.organization_members o2 WHERE o2.user_id = om.user_id AND o2.org_id <> v_org2)
-  ORDER BY om.user_id LIMIT 1;
+  ORDER BY (om.role = 'org_admin') DESC, om.user_id LIMIT 1;
   SELECT c.id, c.project_id INTO v_client, v_projet FROM majordhome.clients c
   WHERE c.org_id = v_mayer AND c.project_id IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM majordhome.equipments e WHERE e.project_id = c.project_id)
@@ -181,6 +186,7 @@ BEGIN
   INSERT INTO majordhome.ref_concepts (cle, metier, famille_concept, libelle, mots) VALUES
     ('tm_allumage', 'poele_granules', 'sujet', 'Allumage', ARRAY['allumage', 'allumer']),
     ('tm_alarmes', 'poele_granules', 'sujet', 'Alarmes', ARRAY['alarme']),
+    ('tm_thermo_eau', 'thermo_poele_granules', 'sujet', 'Circuit d''eau', ARRAY['eau', 'circulateur']),
     ('tm_clim_gaz', 'tm_climatisation', 'sujet', 'Gaz frigorigène', ARRAY['gaz']);
   INSERT INTO majordhome.ref_metier_heritages (metier, herite_de) VALUES ('thermo_poele_granules', 'poele_granules');
 
@@ -208,6 +214,10 @@ BEGIN
   INSERT INTO majordhome.rag_passages (document_id, couche, generation, ordre, page_debut, page_fin, contenu, contenu_indexe)
     VALUES (v_d2, 'commune', 1, 1, 1, 1, 'Passage d''un autre document', 'x') RETURNING id INTO v_p;
   INSERT INTO enr_fx VALUES ('PX', v_p);
+  -- un passage de niveau 0 (résumé de section) de D, génération 1 : jamais enrichi
+  INSERT INTO majordhome.rag_passages (document_id, couche, generation, niveau, ordre, page_debut, page_fin, contenu, contenu_indexe)
+    VALUES (v_d, 'commune', 1, 0, 1, 1, 3, 'Résumé', 'x') RETURNING id INTO v_p;
+  INSERT INTO enr_fx VALUES ('PN0', v_p);
 
   -- un client de Mayer avec un appareil Lodi et un appareil Thermo (texte) ; une fiche modèle Thermo de Mayer
   INSERT INTO majordhome.equipments (project_id, category, brand, model) VALUES (v_projet, 'autre', 'TM', 'Lodi');
@@ -216,7 +226,7 @@ BEGIN
   INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name, ref_modele)
   VALUES (v_mayer, 'TM', v_bk, 'assert-enr-1', 'TMTHERMO', 'tmthermo', 'THERMO TM', 'Thermo', 'tm_thermo') RETURNING id INTO v_fiche;
 
-  INSERT INTO enr_fx VALUES ('mayer', v_mayer), ('admin', v_admin), ('autre', v_autre), ('client', v_client), ('fiche', v_fiche);
+  INSERT INTO enr_fx VALUES ('mayer', v_mayer), ('org2', v_org2), ('admin', v_admin), ('autre', v_autre), ('client', v_client), ('fiche', v_fiche);
 END $$;
 
 -- ── (1) prenable, réveil, commande du cron ────────────────────────────────────────────────────────────────────
@@ -320,6 +330,15 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM majordhome.ref_propositions p WHERE p.nature = 'composant' AND p.texte_cle = majordhome.ref_cle_nom('Bougie assert-enr XYZ')) THEN
     RAISE EXCEPTION '(2) les noms inconnus doivent devenir des propositions';
   END IF;
+  -- retour : lignes, propositions, alarmes sans carte (le bilan de l'edge les lit)
+  IF (SELECT r FROM enr_retour) IS DISTINCT FROM '{"lignes": 9, "propositions": 1, "alarmes_sans_carte": 0}'::jsonb THEN
+    RAISE EXCEPTION '(2) retour du lot : %', (SELECT r FROM enr_retour);
+  END IF;
+  -- marquage : chaque passage cité est noté enrichi sous ce jeton et cette génération, les autres non
+  IF (SELECT string_agg(pg_temp.nom(e.passage_id), ',' ORDER BY pg_temp.nom(e.passage_id)) FROM majordhome.rag_passage_enrichis e
+      WHERE e.document_id = v_d AND e.jeton = v_j AND e.generation = 1) IS DISTINCT FROM 'P1,P2' THEN
+    RAISE EXCEPTION '(2) marquage après le premier lot : P1,P2 attendus';
+  END IF;
 
   -- le même passage réécrit : remplacé, sans doublon ; un passage non cité ne bouge pas
   v_txt := pg_temp.lot(v_d, v_j, 1, jsonb_build_array(
@@ -336,12 +355,20 @@ BEGIN
              'references', '[]'::jsonb, 'questions', '[]'::jsonb)));
   IF v_txt <> 'ok:0' THEN RAISE EXCEPTION '(2) passage sans accroche : %', v_txt; END IF;
 
-  -- reprise (bail expiré, essais 2) : les passages qui ont déjà une question sont écartés
+  -- reprise (bail expiré, essais 2) : les passages déjà traités dans ce tour sont écartés, y compris P3 cité sans
+  -- question (« traité » se lit dans le marquage, pas dans les questions)
   UPDATE majordhome.rag_documents SET enrichissement_bail_jusqua = now() - interval '1 second' WHERE id = v_d;
   v_j := pg_temp.prendre(v_d);
   IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 2 THEN RAISE EXCEPTION '(2) reprise : essais 2 attendus'; END IF;
   v_txt := pg_temp.passages(v_d, v_j);
-  IF v_txt <> 'P3' THEN RAISE EXCEPTION '(2) reprise : P3 seul attendu, %', v_txt; END IF;
+  IF v_txt <> '' THEN RAISE EXCEPTION '(2) reprise : aucun passage attendu (P3 cité sans question est traité), %', v_txt; END IF;
+
+  -- reprise sans aucun lot écrit sous ce jeton, puis rendre(false) : aucun progrès, l'essai reste compté (rien ne change)
+  PERFORM public.rag_enrichissement_rendre(v_d, v_j, false);
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.enrichissement = 'en_cours'
+                   AND d.enrichissement_essais = 2 AND d.enrichissement_jeton = v_j AND d.enrichissement_bail_jusqua > now()) THEN
+    RAISE EXCEPTION '(2) rendre(false) sans lot écrit sous ce jeton : essai gardé (2), en cours, jeton et bail gardés';
+  END IF;
 
   -- une identification qui ajoute une cible posée remet l'étape à faire ; la prise suivante relit TOUT
   PERFORM pg_temp.identifier(v_d, jsonb_build_array(jsonb_build_object('nature', 'marque', 'cible', 'tm', 'origine', 'lecture',
@@ -419,12 +446,30 @@ BEGIN
   IF v_txt <> 'parametres_invalides' THEN RAISE EXCEPTION '(3) lignes hors tableau : %', v_txt; END IF;
   v_txt := pg_temp.lot(gen_random_uuid(), v_j, 1, v_ok);
   IF v_txt <> 'document_introuvable' THEN RAISE EXCEPTION '(3) document inconnu : %', v_txt; END IF;
+  -- un passage de niveau 0 (résumé) n'est jamais enrichi : étranger
+  v_txt := pg_temp.lot(v_d, v_j, 1, jsonb_build_array(pg_temp.ligne(pg_temp.fx('PN0'), ARRAY[]::text[], ARRAY[]::text[], ARRAY['Question ?'])));
+  IF v_txt <> 'passage_etranger' THEN RAISE EXCEPTION '(3) passage de niveau 0 : %', v_txt; END IF;
+
+  -- noms inconnus : élément sans nature, de nature hors liste, ou qui n'est pas un objet → refus AVANT toute écriture
+  v_txt := pg_temp.lot(v_d, v_j, 1, v_ok, '[{"texte": "Nom assert-enr sans nature"}]'::jsonb);
+  IF v_txt <> 'ligne_invalide' THEN RAISE EXCEPTION '(3) nom inconnu sans nature : %', v_txt; END IF;
+  v_txt := pg_temp.lot(v_d, v_j, 1, v_ok, '[{"nature": "piece", "texte": "Nom assert-enr piece"}]'::jsonb);
+  IF v_txt <> 'ligne_invalide' THEN RAISE EXCEPTION '(3) nom inconnu de nature hors liste : %', v_txt; END IF;
+  v_txt := pg_temp.lot(v_d, v_j, 1, v_ok, '["Nom assert-enr en texte"]'::jsonb);
+  IF v_txt <> 'ligne_invalide' THEN RAISE EXCEPTION '(3) nom inconnu qui n''est pas un objet : %', v_txt; END IF;
+  IF EXISTS (SELECT 1 FROM majordhome.ref_propositions p WHERE p.texte LIKE 'Nom assert-enr%') THEN
+    RAISE EXCEPTION '(3) un nom refusé ne doit devenir aucune proposition';
+  END IF;
 
   IF (SELECT string_agg(q.texte, '|' ORDER BY q.ordre) FROM majordhome.rag_passage_questions q WHERE q.passage_id = v_p1) IS DISTINCT FROM v_avant THEN
     RAISE EXCEPTION '(3) un refus ne doit rien écrire';
   END IF;
-  -- le bon jeton passe toujours
-  IF pg_temp.lot(v_d, v_j, 1, v_ok) <> 'ok:3' THEN RAISE EXCEPTION '(3) écriture valide après les refus'; END IF;
+  -- le bon jeton passe toujours ; une alarme sans carte est ignorée et comptée
+  v_txt := pg_temp.lot(v_d, v_j, 1, v_ok, '[{"nature": "alarme", "texte": "E99 assert-enr"}]'::jsonb);
+  IF v_txt <> 'ok:3' THEN RAISE EXCEPTION '(3) écriture valide après les refus : %', v_txt; END IF;
+  IF (SELECT r FROM enr_retour) IS DISTINCT FROM '{"lignes": 3, "propositions": 0, "alarmes_sans_carte": 1}'::jsonb THEN
+    RAISE EXCEPTION '(3) retour, alarme sans carte : %', (SELECT r FROM enr_retour);
+  END IF;
   RAISE NOTICE 'assert-rag-enrichissement : (3) OK';
 END $$;
 
@@ -454,7 +499,7 @@ END $$;
 -- ── (5) fin, rendu, relance ───────────────────────────────────────────────────────────────────────────────────
 DO $$
 DECLARE
-  v_d uuid := pg_temp.fx('D'); v_j uuid; v_txt text; v_n int;
+  v_d uuid := pg_temp.fx('D'); v_j uuid; v_txt text; v_n int; v_dk uuid; v_dl uuid;
 BEGIN
   v_j := pg_temp.prendre(v_d);
   IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 1 THEN RAISE EXCEPTION '(5) prise : essais 1 attendus'; END IF;
@@ -476,22 +521,35 @@ BEGIN
     RAISE EXCEPTION '(5) rendre sans p_compte : refus attendu';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
-  -- rendre(false) (budget épuisé) : essai rendu sans repasser en première prise, bail libéré, prenable tout de suite
+  -- rendre(false) sans aucun lot écrit sous ce jeton (aucun progrès) : sans effet, l'essai reste compté
+  PERFORM public.rag_enrichissement_rendre(v_d, v_j, false);
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.enrichissement = 'en_cours' AND d.enrichissement_essais = 1
+                   AND d.enrichissement_jeton = v_j AND d.enrichissement_bail_jusqua > now()) THEN
+    RAISE EXCEPTION '(5) rendre(false) sans progrès : essai, jeton et bail gardés';
+  END IF;
+  -- un lot (P1), puis rendre(false) (budget épuisé) : essai rendu sans repasser en première prise, bail libéré,
+  -- prenable tout de suite
+  v_txt := pg_temp.lot(v_d, v_j, 1, jsonb_build_array(pg_temp.ligne(pg_temp.fx('P1'), ARRAY['tm_allumage'], ARRAY[]::text[], ARRAY['Question un ?'])));
+  IF v_txt <> 'ok:2' THEN RAISE EXCEPTION '(5) lot avant le rendu : %', v_txt; END IF;
   PERFORM public.rag_enrichissement_rendre(v_d, v_j, false);
   IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.enrichissement = 'a_faire' AND d.enrichissement_essais = 1
                    AND d.enrichissement_jeton IS NULL AND d.enrichissement_bail_jusqua IS NULL) THEN
-    RAISE EXCEPTION '(5) rendre(false) : a_faire, essais 1, jeton et bail retirés';
+    RAISE EXCEPTION '(5) rendre(false) après un lot : a_faire, essais 1, jeton et bail retirés';
   END IF;
   IF pg_temp.prenable(v_d) IS NOT TRUE THEN RAISE EXCEPTION '(5) rendre(false) : prenable de suite'; END IF;
-  -- la prise suivante est une reprise (essais 2) : rien n'a été écrit dans ce tour (la première prise a effacé les
-  -- accroches d'avant), tous les passages restent à faire ; la reprise sélective est vérifiée en (10)
+  -- la prise suivante est une reprise (essais 2) : P1, traité dans ce tour, est sauté
   v_j := pg_temp.prendre(v_d);
   IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 2 THEN RAISE EXCEPTION '(5) reprise après budget : essais 2'; END IF;
   v_txt := pg_temp.passages(v_d, v_j);
-  IF v_txt <> 'P1,P2,P3' THEN RAISE EXCEPTION '(5) reprise après budget, rien écrit dans ce tour : P1,P2,P3 attendus, %', v_txt; END IF;
+  IF v_txt <> 'P2,P3' THEN RAISE EXCEPTION '(5) reprise après budget : P2,P3 attendus, %', v_txt; END IF;
+  -- un lot sous le jeton de la reprise (P2), rendre(false) : essai rendu (2 → 1, jamais sous 1)
+  v_txt := pg_temp.lot(v_d, v_j, 1, jsonb_build_array(pg_temp.ligne(pg_temp.fx('P2'), ARRAY[]::text[], ARRAY[]::text[], ARRAY['Question deux ?'])));
+  IF v_txt <> 'ok:1' THEN RAISE EXCEPTION '(5) lot de la reprise : %', v_txt; END IF;
   PERFORM public.rag_enrichissement_rendre(v_d, v_j, false);
   IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 1 THEN RAISE EXCEPTION '(5) rendre(false) depuis 2 : essais 1'; END IF;
   v_j := pg_temp.prendre(v_d);
+  v_txt := pg_temp.passages(v_d, v_j);
+  IF v_txt <> 'P3' THEN RAISE EXCEPTION '(5) seconde reprise : P3 attendu, %', v_txt; END IF;
 
   v_txt := pg_temp.terminer(v_d, gen_random_uuid(), 'faite', 1);
   IF v_txt <> 'jeton_invalide' THEN RAISE EXCEPTION '(5) terminer sous un autre jeton : %', v_txt; END IF;
@@ -555,6 +613,28 @@ BEGIN
   UPDATE majordhome.rag_documents SET enrichissement_essais = 2, enrichissement_bail_jusqua = now() - interval '1 second' WHERE id = v_d;
   v_j := pg_temp.prendre(v_d);
   IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 3 THEN RAISE EXCEPTION '(5) bail expiré à 2 essais : repris, essais 3'; END IF;
+
+  -- relance par une marque écrite comme on l'écrit (« Edilkamin », « La Nordica ») : la cible marque posée (clé
+  -- « edilkamin », « la_nordica ») est retrouvée par la clé normalisée ; un document d'une autre marque n'est pas touché
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type, generation_active, statut,
+                                        identification, enrichissement)
+    VALUES ('commune', 'assert-enr:DK', 'assert-enr/DK.pdf', 'Notice Edilkamin', 'notice', 1, 'pret', 'faite', 'faite') RETURNING id INTO v_dk;
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type, generation_active, statut,
+                                        identification, enrichissement)
+    VALUES ('commune', 'assert-enr:DL', 'assert-enr/DL.pdf', 'Notice La Nordica', 'notice', 1, 'pret', 'faite', 'faite') RETURNING id INTO v_dl;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut) VALUES
+    (v_dk, 'marque', 'edilkamin', 'humain', 'posee'), (v_dl, 'marque', 'la_nordica', 'humain', 'posee');
+  v_n := public.rag_enrichissement_relancer(5000, 'Edilkamin');
+  IF v_n < 1 OR (SELECT enrichissement FROM majordhome.rag_documents WHERE id = v_dk) IS DISTINCT FROM 'a_faire'
+     OR (SELECT enrichissement FROM majordhome.rag_documents WHERE id = v_dl) IS DISTINCT FROM 'faite' THEN
+    RAISE EXCEPTION '(5) relance « Edilkamin » : DK à faire, DL intact attendus (% relancés)', v_n;
+  END IF;
+  v_n := public.rag_enrichissement_relancer(5000, 'La Nordica');
+  IF v_n < 1 OR (SELECT enrichissement FROM majordhome.rag_documents WHERE id = v_dl) IS DISTINCT FROM 'a_faire' THEN
+    RAISE EXCEPTION '(5) relance « La Nordica » : DL à faire attendu (% relancés)', v_n;
+  END IF;
+  -- hors file pour la suite
+  UPDATE majordhome.rag_documents SET statut = 'en_cours' WHERE id IN (v_dk, v_dl);
   RAISE NOTICE 'assert-rag-enrichissement : (5) OK';
 END $$;
 
@@ -571,8 +651,9 @@ BEGIN
                  WHERE a->>'electronique' = 'tm_micro' AND a->>'code_cle' = 'A5' AND (a->'alias') @> '["alarme 5"]'::jsonb) THEN
     RAISE EXCEPTION '(6) forme d''une alarme : %', v->'alarmes';
   END IF;
+  -- concepts : poêle à granulés (Lodi, et Thermo par héritage) ET thermo-poêle (Thermo, résolu par son TEXTE marque + modèle)
   v_txt := (SELECT string_agg(c->>'cle', ',' ORDER BY c->>'cle') FROM jsonb_array_elements(v->'concepts') c);
-  IF v_txt IS DISTINCT FROM 'tm_alarmes,tm_allumage' THEN RAISE EXCEPTION '(6) concepts du poêle à granulés : %', v_txt; END IF;
+  IF v_txt IS DISTINCT FROM 'tm_alarmes,tm_allumage,tm_thermo_eau' THEN RAISE EXCEPTION '(6) concepts du client (Lodi + Thermo) : %', v_txt; END IF;
   IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v->'concepts') c WHERE c->>'cle' = 'tm_allumage' AND (c->'mots') @> '["allumer"]'::jsonb) THEN
     RAISE EXCEPTION '(6) mots d''un concept : %', v->'concepts';
   END IF;
@@ -581,11 +662,11 @@ BEGIN
     RAISE EXCEPTION '(6) composants : %', v->'composants';
   END IF;
 
-  -- la fiche modèle Thermo seule : concepts hérités du poêle à granulés, aucune alarme (pas de carte)
+  -- la fiche modèle Thermo seule : son concept propre et ceux hérités du poêle à granulés, aucune alarme (pas de carte)
   v := pg_temp.accroches(pg_temp.fx('admin'), pg_temp.fx('mayer'), NULL, pg_temp.fx('fiche'));
   IF v ? 'erreur' THEN RAISE EXCEPTION '(6) fiche modèle : %', v; END IF;
   v_txt := (SELECT string_agg(c->>'cle', ',' ORDER BY c->>'cle') FROM jsonb_array_elements(v->'concepts') c);
-  IF v_txt IS DISTINCT FROM 'tm_alarmes,tm_allumage' OR jsonb_array_length(v->'alarmes') <> 0 OR jsonb_array_length(v->'composants') <> 0 THEN
+  IF v_txt IS DISTINCT FROM 'tm_alarmes,tm_allumage,tm_thermo_eau' OR jsonb_array_length(v->'alarmes') <> 0 OR jsonb_array_length(v->'composants') <> 0 THEN
     RAISE EXCEPTION '(6) Thermo (héritage) : %', v;
   END IF;
 
@@ -596,6 +677,16 @@ BEGIN
   IF v->>'erreur' IS DISTINCT FROM '42501' THEN RAISE EXCEPTION '(6) autre organisation, fiche modèle : %', v; END IF;
   v := pg_temp.accroches(NULL, pg_temp.fx('mayer'), pg_temp.fx('client'), NULL);
   IF v->>'erreur' IS DISTINCT FROM '42501' THEN RAISE EXCEPTION '(6) sans utilisateur : %', v; END IF;
+  -- un membre d'une autre organisation avec SA propre organisation (gardes passées) et un client ou une fiche de Mayer :
+  -- listes vides, rien de Mayer
+  v := pg_temp.accroches(pg_temp.fx('autre'), pg_temp.fx('org2'), pg_temp.fx('client'), NULL);
+  IF v ? 'erreur' OR v IS DISTINCT FROM '{"alarmes": [], "concepts": [], "composants": []}'::jsonb THEN
+    RAISE EXCEPTION '(6) autre organisation (la sienne), client de Mayer : listes vides attendues, %', v;
+  END IF;
+  v := pg_temp.accroches(pg_temp.fx('autre'), pg_temp.fx('org2'), NULL, pg_temp.fx('fiche'));
+  IF v ? 'erreur' OR v IS DISTINCT FROM '{"alarmes": [], "concepts": [], "composants": []}'::jsonb THEN
+    RAISE EXCEPTION '(6) autre organisation (la sienne), fiche de Mayer : listes vides attendues, %', v;
+  END IF;
   RAISE NOTICE 'assert-rag-enrichissement : (6) OK';
 END $$;
 
@@ -607,14 +698,25 @@ BEGIN
   -- accroches posées ici (les prises de (5) effacent celles d'avant : première prise d'un tour)
   DELETE FROM majordhome.rag_passage_questions WHERE passage_id = pg_temp.fx('P1');
   DELETE FROM majordhome.rag_passage_concepts WHERE passage_id = pg_temp.fx('P1');
+  DELETE FROM majordhome.rag_passage_references WHERE passage_id = pg_temp.fx('P1');
   INSERT INTO majordhome.rag_passage_questions (passage_id, generation, ordre, texte) VALUES (pg_temp.fx('P1'), 1, 1, 'Question lue ?');
   INSERT INTO majordhome.rag_passage_concepts (passage_id, generation, concept) VALUES (pg_temp.fx('P1'), 1, 'tm_allumage');
+  INSERT INTO majordhome.rag_passage_references (passage_id, generation, texte, texte_cle) VALUES (pg_temp.fx('P1'), 1, 'Bougie B12', 'bougie b12');
   v_n := pg_temp.lire(pg_temp.fx('admin'), 'rag_passage_questions', pg_temp.fx('P1'));
   IF v_n < 1 THEN RAISE EXCEPTION '(7) un membre lit les questions d''un passage commun : %', v_n; END IF;
   v_n := pg_temp.lire(pg_temp.fx('admin'), 'rag_passage_concepts', pg_temp.fx('P1'));
   IF v_n < 1 THEN RAISE EXCEPTION '(7) un membre lit les concepts d''un passage commun : %', v_n; END IF;
-  v_n := pg_temp.lire(pg_temp.fx('admin'), 'rag_passage_references', pg_temp.fx('P2'));
-  IF v_n < 0 THEN RAISE EXCEPTION '(7) un membre lit les références d''un passage commun : %', v_n; END IF;
+  v_n := pg_temp.lire(pg_temp.fx('admin'), 'rag_passage_references', pg_temp.fx('P1'));
+  IF v_n <> 1 THEN RAISE EXCEPTION '(7) un membre lit les références d''un passage commun : %', v_n; END IF;
+  -- le marquage est interne : RLS sans règle, aucun droit pour authenticated ni anon
+  IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname = 'majordhome' AND c.relname = 'rag_passage_enrichis' AND c.relrowsecurity)
+     OR EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'majordhome' AND tablename = 'rag_passage_enrichis')
+     OR has_table_privilege('authenticated', 'majordhome.rag_passage_enrichis', 'SELECT')
+     OR has_table_privilege('authenticated', 'majordhome.rag_passage_enrichis', 'INSERT')
+     OR has_table_privilege('anon', 'majordhome.rag_passage_enrichis', 'SELECT') THEN
+    RAISE EXCEPTION '(7) rag_passage_enrichis : RLS sans règle, fermée à authenticated et anon attendue';
+  END IF;
   FOREACH t IN ARRAY ARRAY['rag_passage_concepts', 'rag_passage_references', 'rag_passage_questions'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                    WHERE n.nspname = 'majordhome' AND c.relname = t AND c.relrowsecurity) THEN
@@ -726,8 +828,9 @@ BEGIN
   IF (SELECT enrichissement_essais FROM majordhome.rag_documents WHERE id = v_d) <> 1 THEN RAISE EXCEPTION '(10) première prise : essais 1'; END IF;
   IF EXISTS (SELECT 1 FROM majordhome.rag_passage_questions q JOIN majordhome.rag_passages p ON p.id = q.passage_id WHERE p.document_id = v_d)
      OR EXISTS (SELECT 1 FROM majordhome.rag_passage_concepts c JOIN majordhome.rag_passages p ON p.id = c.passage_id WHERE p.document_id = v_d)
-     OR EXISTS (SELECT 1 FROM majordhome.rag_passage_references r JOIN majordhome.rag_passages p ON p.id = r.passage_id WHERE p.document_id = v_d) THEN
-    RAISE EXCEPTION '(10) première prise : concepts, références et questions de tous les passages (toutes générations) effacés';
+     OR EXISTS (SELECT 1 FROM majordhome.rag_passage_references r JOIN majordhome.rag_passages p ON p.id = r.passage_id WHERE p.document_id = v_d)
+     OR EXISTS (SELECT 1 FROM majordhome.rag_passage_enrichis e WHERE e.document_id = v_d) THEN
+    RAISE EXCEPTION '(10) première prise : concepts, références, questions et marquage de tous les passages (toutes générations) effacés';
   END IF;
   IF (SELECT count(*) FROM majordhome.rag_passage_cibles c JOIN majordhome.rag_passages p ON p.id = c.passage_id WHERE p.document_id = v_d) <> v_cibles THEN
     RAISE EXCEPTION '(10) première prise : les cibles de passage ne sont pas touchées';

@@ -9,6 +9,10 @@
 --                                          120 caractères (leurs vecteurs : 20261210_2).
 --     Lecture : même règle que le passage (rag_peut_lire sur sa couche) ; aucune écriture hors RPC service_role ;
 --     supprimées avec leur passage.
+--   • majordhome.rag_passage_enrichis (passage_id, document_id, generation, jeton, enrichi_le) : marquage INTERNE
+--     « passage traité dans le tour en cours », posé par l'écriture d'un lot pour chaque passage cité (avec ou sans
+--     accroche ; une question n'est pas la preuve qu'un passage est traité). RLS sans règle, aucun droit pour
+--     authenticated ni anon.
 --   • majordhome.rag_enrichissement_prenable(d) : SEULE définition de « document à enrichir » (couche commune, prêt,
 --     identifié ; jamais tenté, à faire, bail expiré, ou échec dont la reprise est passée et qui a moins de 6 essais ;
 --     référence commune non vide). Lue par la prise ET par le réveil du cron. Elle se compose comme celle de
@@ -22,8 +26,8 @@
 --                                                          à la première prise d'un tour (essais = 1 : document
 --                                                          neuf, remis ou relancé), efface concepts, références et
 --                                                          questions de tous ses passages (toutes générations ; pas
---                                                          les cibles de passage, que chaque lot remplace) : en
---                                                          reprise, « a déjà une question » = « enrichi dans CE tour ».
+--                                                          les cibles de passage, que chaque lot remplace) et leur
+--                                                          marquage : en reprise, « marqué » = « traité dans CE tour ».
 --                                                          Un document en cours de nouvel enrichissement perd donc
 --                                                          ses questions types jusqu'à ce que ses lots repassent
 --                                                          (accepté) ;
@@ -32,19 +36,31 @@
 --                                                          comme rag_document_prendre), repris dans 24 h ;
 --       rag_enrichissement_passages(document, jeton)       passages de la génération active à relire : TOUS à la
 --                                                          première prise (essais = 1 : document neuf, remis ou
---                                                          relancé), sans ceux qui ont déjà une question en reprise ;
+--                                                          relancé), sans ceux déjà marqués en reprise ;
 --       rag_enrichissement_ecrire_lot(document, jeton, génération, lignes, noms_inconnus)
 --                                                          REMPLACE concepts, références et questions des passages
---                                                          cités, puis note les noms inconnus en propositions
---                                                          (majordhome.ref_propositions_noter, 20261209_3) ;
+--                                                          cités (niveau 1), les MARQUE sous ce jeton, puis note les
+--                                                          noms inconnus en propositions (nature obligatoire, dans
+--                                                          la contrainte de ref_propositions ;
+--                                                          majordhome.ref_propositions_noter, 20261209_3) ; rend
+--                                                          { lignes, propositions, alarmes_sans_carte } (bilan de
+--                                                          l'edge) ;
 --       rag_enrichissement_terminer(document, jeton, issue, raison, version)   faite | echec (reprise dans 24 h tant
 --                                                          que moins de 6 essais ; au-delà, seule la relance) ; la
 --                                                          raison n'est PAS stockée (aucune colonne) : l'edge la
 --                                                          journalise dans rag_ingestion_runs ;
---       rag_enrichissement_rendre(document, jeton, compte) compte = false (budget épuisé) : essai rendu (jamais sous
---                                                          1), bail libéré, a_faire ; compte = true (panne, réponse
---                                                          illisible) : essai compté, le bail court à son terme ;
---       rag_enrichissement_relancer(limite, marque?)      faite / echec → à faire, essais 0.
+--       rag_enrichissement_rendre(document, jeton, compte) compte = false (budget épuisé) : SI un lot a été écrit
+--                                                          sous ce jeton (garde de progrès : marquage portant ce
+--                                                          jeton), essai rendu (jamais sous 1), bail libéré, a_faire ;
+--                                                          sinon rien ne change (essai compté : un document qui
+--                                                          n'avance jamais finit en échec par le plafond de 3) ;
+--                                                          compte = true (panne, réponse illisible) : essai compté, le
+--                                                          bail court à son terme ;
+--       rag_enrichissement_relancer(limite, marque?)      faite / echec → à faire, essais 0 ; la marque est écrite
+--                                                          comme on l'écrit (« Edilkamin »), comparée par sa clé.
+--   • Limite acceptée : la première prise n'efface PAS les cibles de passage (rag_passage_cibles) : chaque lot les
+--     remplace pour les passages qu'il cite ; un tour interrompu (échec) laisse donc aux passages non cités leurs
+--     cibles du tour précédent jusqu'au tour suivant.
 --   • public.rag_accroches_appareils(org, client, fiche modèle) : alarmes actives des cartes, concepts des métiers
 --     (héritage compris) et composants des appareils d'une question, au jeton de la personne (gardes de
 --     rag_cibles_question, 20261209_1).
@@ -52,9 +68,10 @@
 --     `OR majordhome.rag_enrichissement_a_reveiller()`.
 -- Refus nommés de l'écriture d'un lot (mêmes noms que rag_passage_cibles_ecrire, rien n'est écrit) : jeton_invalide
 -- (jeton faux, nul, ou document pas en_cours), bail_expire, generation_changee, passage_etranger (passage d'un autre
--- document ou d'une autre génération), concept_inconnu ; + parametres_invalides (plus de 5 passages, lignes ou noms
--- hors tableau), ligne_invalide (passage cité deux fois, plus de 4 questions, question hors 3..120 caractères, plus de
--- 30 références, élément qui n'est pas un texte), document_introuvable.
+-- document, d'une autre génération, ou de niveau 0), concept_inconnu ; + parametres_invalides (plus de 5 passages,
+-- lignes ou noms hors tableau), ligne_invalide (passage cité deux fois, plus de 4 questions, question hors 3..120
+-- caractères, plus de 30 références, élément qui n'est pas un texte, nom inconnu qui n'est pas un objet ou sans nature
+-- de la contrainte de ref_propositions), document_introuvable.
 -- Spec : docs/superpowers/specs/2026-12-05-enrichissement-passages-maillage-design.md § 5.3, 5.5, 5.6.
 -- Plan : docs/superpowers/plans/2026-12-05-etiquetage-documents-tranche-3-enrichissement-maillage.md (tâche 2).
 -- Répétition : scripts/migration-rehearsal/assert-rag-enrichissement.sql (chaîne dans son en-tête).
@@ -78,7 +95,8 @@
 --   DROP FUNCTION IF EXISTS majordhome.rag_enrichissement_reference_chargee();
 --   DROP FUNCTION IF EXISTS majordhome.rag_enrichissement_etat_prenable(majordhome.rag_documents);
 --   DROP INDEX IF EXISTS majordhome.rag_documents_enrichissement_idx;
---   DROP TABLE IF EXISTS majordhome.rag_passage_questions, majordhome.rag_passage_references, majordhome.rag_passage_concepts;
+--   DROP TABLE IF EXISTS majordhome.rag_passage_enrichis, majordhome.rag_passage_questions, majordhome.rag_passage_references,
+--     majordhome.rag_passage_concepts;
 --   (Les colonnes enrichissement_* de rag_documents et le déclencheur de génération appartiennent à 20261209_3.)
 
 -- ---------------------------------------------------------------------------------------------------------------
@@ -114,6 +132,19 @@ CREATE TABLE IF NOT EXISTS majordhome.rag_passage_questions (
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT rag_passage_questions_ordre_uniq UNIQUE (passage_id, ordre)
 );
+CREATE TABLE IF NOT EXISTS majordhome.rag_passage_enrichis (
+  passage_id  uuid PRIMARY KEY REFERENCES majordhome.rag_passages(id) ON DELETE CASCADE,
+  document_id uuid NOT NULL REFERENCES majordhome.rag_documents(id) ON DELETE CASCADE,
+  generation  int NOT NULL,
+  jeton       uuid NOT NULL,
+  enrichi_le  timestamptz NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE majordhome.rag_passage_enrichis IS 'Étiquetage tranche 3 : marquage interne « ce passage a été traité dans le tour d''enrichissement en cours », posé par public.rag_enrichissement_ecrire_lot pour CHAQUE passage cité (avec ou sans accroche), sous le jeton de la prise. Lu par rag_enrichissement_passages (reprise : passages non marqués) et par rag_enrichissement_rendre (garde de progrès : un essai n''est rendu que si un lot a été écrit sous ce jeton). Effacé à la première prise d''un tour, avec les accroches. RLS sans règle, aucun droit pour authenticated ni anon.';
+CREATE INDEX IF NOT EXISTS rag_passage_enrichis_doc_jeton_idx ON majordhome.rag_passage_enrichis (document_id, jeton);
+ALTER TABLE majordhome.rag_passage_enrichis ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON majordhome.rag_passage_enrichis FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON majordhome.rag_passage_enrichis TO service_role;
+
 COMMENT ON TABLE majordhome.rag_passage_questions IS 'Étiquetage tranche 3 : questions types (1 à 4, 3 à 120 caractères, texte simple) auxquelles un passage répond ; servent à retrouver le passage, jamais à répondre. id = clé de leurs vecteurs (20261210_2). Lecture : rag_peut_lire sur la couche du passage. Écriture : public.rag_enrichissement_ecrire_lot (service_role) seulement.';
 
 DO $$
@@ -240,20 +271,22 @@ BEGIN
     DELETE FROM majordhome.rag_passage_references r USING premiers x WHERE r.passage_id = x.id
   ), sans_questions AS (
     DELETE FROM majordhome.rag_passage_questions q USING premiers x WHERE q.passage_id = x.id
+  ), sans_marquage AS (
+    DELETE FROM majordhome.rag_passage_enrichis e USING premiers x WHERE e.passage_id = x.id
   )
   SELECT p.doc_id, p.doc_jeton, p.doc_generation, p.doc_empreinte, p.doc_marque, p.doc_essais FROM pris p;
 END;
 $$;
-COMMENT ON FUNCTION public.rag_enrichissement_prendre(int) IS 'Étiquetage tranche 3 : met d''abord en échec (repris dans 24 h) les documents en cours au bail expiré à 3 essais ou plus (traitement interrompu), puis prend des documents à enrichir (rag_enrichissement_prenable), priorité puis ancienneté ; bail de 3 min, jeton, essais + 1 ; à la première prise d''un tour (essais = 1), efface concepts, références et questions de tous ses passages (pas les cibles de passage). Rend id, jeton, génération active (revérifiée par l''écrivain à chaque lot), empreinte, marque et essais (après la prise : l''edge met en échec à 3 ou plus). service_role seul.';
+COMMENT ON FUNCTION public.rag_enrichissement_prendre(int) IS 'Étiquetage tranche 3 : met d''abord en échec (repris dans 24 h) les documents en cours au bail expiré à 3 essais ou plus (traitement interrompu), puis prend des documents à enrichir (rag_enrichissement_prenable), priorité puis ancienneté ; bail de 3 min, jeton, essais + 1 ; à la première prise d''un tour (essais = 1), efface concepts, références, questions et marquage de tous ses passages (pas les cibles de passage). Rend id, jeton, génération active (revérifiée par l''écrivain à chaque lot), empreinte, marque et essais (après la prise : l''edge met en échec à 3 ou plus). service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_enrichissement_prendre(int) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_enrichissement_prendre(int) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 4. Passages à relire, sous le jeton
 -- ---------------------------------------------------------------------------------------------------------------
--- Première prise (essais ≤ 1 : document neuf, remis ou relancé) : tous les passages (niveau 1) de la génération active,
--- questions existantes comprises. Reprise (essais > 1 : document coupé par le budget ou bail expiré) : sans ceux qui
--- ont déjà au moins une question. Le consommateur cite chaque passage rendu dans rag_passage_cibles_ecrire, avec ou
+-- Première prise (essais ≤ 1 : document neuf, remis ou relancé) : tous les passages (niveau 1) de la génération active.
+-- Reprise (essais > 1 : document coupé par le budget ou bail expiré) : sans ceux déjà traités dans ce tour (marqués
+-- dans rag_passage_enrichis par un lot, même cités sans aucune accroche). Le consommateur cite chaque passage rendu dans rag_passage_cibles_ecrire, avec ou
 -- sans cible (une ligne { passage_id } seule vide ses cibles périmées).
 CREATE OR REPLACE FUNCTION public.rag_enrichissement_passages(p_document_id uuid, p_jeton uuid)
 RETURNS TABLE (id uuid, ordre int, contenu text)
@@ -283,22 +316,26 @@ BEGIN
     AND p.generation = v_doc.generation_active
     AND p.niveau = 1
     AND (v_doc.enrichissement_essais <= 1
-         OR NOT EXISTS (SELECT 1 FROM majordhome.rag_passage_questions q WHERE q.passage_id = p.id))
+         OR NOT EXISTS (SELECT 1 FROM majordhome.rag_passage_enrichis e WHERE e.passage_id = p.id))
   ORDER BY p.ordre;
 END;
 $$;
-COMMENT ON FUNCTION public.rag_enrichissement_passages(uuid, uuid) IS 'Étiquetage tranche 3 : passages (niveau 1, génération active) d''un document pris sous ce jeton : tous à la première prise (essais = 1), sans ceux qui ont déjà une question en reprise (essais > 1). Refus : jeton_invalide, bail_expire, document_introuvable. service_role seul.';
+COMMENT ON FUNCTION public.rag_enrichissement_passages(uuid, uuid) IS 'Étiquetage tranche 3 : passages (niveau 1, génération active) d''un document pris sous ce jeton : tous à la première prise (essais = 1), sans ceux déjà traités dans ce tour (rag_passage_enrichis) en reprise (essais > 1). Refus : jeton_invalide, bail_expire, document_introuvable. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_enrichissement_passages(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_enrichissement_passages(uuid, uuid) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 5. Écrire un lot : p_lignes = [{ passage_id, concepts: [clé], references: [texte], questions: [texte] }] (5 au plus)
---    p_noms_inconnus = [{ nature, texte, marque?, electronique? }] → propositions (ref_propositions_noter).
---    Rend le nombre de lignes écrites (concepts + références + questions).
+--    p_noms_inconnus = [{ nature, texte, marque?, electronique? }] → propositions (ref_propositions_noter) ; nature
+--    obligatoire, prise dans la contrainte de ref_propositions (marque, modele, famille, electronique, composant, alarme).
+--    Marque CHAQUE passage cité dans rag_passage_enrichis (sous ce jeton), avec ou sans accroche.
+--    Rend { lignes, propositions, alarmes_sans_carte } : lignes écrites (concepts + références + questions), puis le
+--    retour de ref_propositions_noter (propositions notées, alarmes ignorées faute de carte connue).
 -- ---------------------------------------------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.rag_enrichissement_ecrire_lot(p_document_id uuid, p_jeton uuid, p_generation int,
-                                                                p_lignes jsonb, p_noms_inconnus jsonb DEFAULT '[]'::jsonb)
-RETURNS int
+DROP FUNCTION IF EXISTS public.rag_enrichissement_ecrire_lot(uuid, uuid, int, jsonb, jsonb);
+CREATE FUNCTION public.rag_enrichissement_ecrire_lot(p_document_id uuid, p_jeton uuid, p_generation int,
+                                                     p_lignes jsonb, p_noms_inconnus jsonb DEFAULT '[]'::jsonb)
+RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = majordhome, core, public
@@ -313,6 +350,7 @@ DECLARE
   v_questions jsonb;
   v_n int;
   v_total int := 0;
+  v_prop jsonb;
 BEGIN
   IF (jsonb_typeof(v_lignes) = 'array' AND jsonb_array_length(v_lignes) <= 5
       AND jsonb_typeof(v_noms) = 'array' AND jsonb_array_length(v_noms) <= 200) IS NOT TRUE THEN
@@ -355,7 +393,8 @@ BEGIN
       RAISE EXCEPTION 'ligne_invalide' USING ERRCODE = '22023';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM majordhome.rag_passages p
-                   WHERE p.id = (v_x->>'passage_id')::uuid AND p.document_id = p_document_id AND p.generation = p_generation) THEN
+                   WHERE p.id = (v_x->>'passage_id')::uuid AND p.document_id = p_document_id AND p.generation = p_generation
+                     AND p.niveau = 1) THEN
       RAISE EXCEPTION 'passage_etranger' USING ERRCODE = '22023';
     END IF;
     IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_concepts) c
@@ -363,6 +402,14 @@ BEGIN
       RAISE EXCEPTION 'concept_inconnu' USING ERRCODE = '22023';
     END IF;
   END LOOP;
+
+  -- noms inconnus : chacun est un objet dont la nature est dans la contrainte de ref_propositions (sinon l'INSERT de
+  -- ref_propositions_noter échouerait après l'écriture des accroches, ou le nom serait perdu en silence)
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_noms) x
+             WHERE jsonb_typeof(x) <> 'object'
+                OR (x->>'nature' IN ('marque', 'modele', 'famille', 'electronique', 'composant', 'alarme')) IS NOT TRUE) THEN
+    RAISE EXCEPTION 'ligne_invalide' USING ERRCODE = '22023';
+  END IF;
 
   -- Remplacement : les accroches des passages cités, et seulement les leurs, dans la même transaction.
   DELETE FROM majordhome.rag_passage_concepts c
@@ -397,14 +444,24 @@ BEGIN
   GET DIAGNOSTICS v_n = ROW_COUNT;
   v_total := v_total + v_n;
 
+  -- marquage : chaque passage cité est traité dans ce tour (reprise, garde de progrès de rag_enrichissement_rendre)
+  INSERT INTO majordhome.rag_passage_enrichis (passage_id, document_id, generation, jeton, enrichi_le)
+  SELECT (x->>'passage_id')::uuid, p_document_id, p_generation, p_jeton, now()
+  FROM jsonb_array_elements(v_lignes) x
+  ON CONFLICT (passage_id) DO UPDATE
+    SET document_id = EXCLUDED.document_id, generation = EXCLUDED.generation, jeton = EXCLUDED.jeton,
+        enrichi_le = EXCLUDED.enrichi_le;
+
   -- noms inconnus lus dans le lot → propositions (même écrivain que l'identification ; une alarme sans carte y est
   -- ignorée et comptée)
-  PERFORM majordhome.ref_propositions_noter(p_document_id, v_noms);
+  v_prop := majordhome.ref_propositions_noter(p_document_id, v_noms);
 
-  RETURN v_total;
+  RETURN jsonb_build_object('lignes', v_total,
+                            'propositions', COALESCE((v_prop->>'propositions')::int, 0),
+                            'alarmes_sans_carte', COALESCE((v_prop->>'alarmes_sans_carte')::int, 0));
 END;
 $$;
-COMMENT ON FUNCTION public.rag_enrichissement_ecrire_lot(uuid, uuid, int, jsonb, jsonb) IS 'Étiquetage tranche 3 : écrit les accroches d''un lot de passages (5 au plus : concepts, 30 références, 4 questions de 3 à 120 caractères par passage) sous bail d''enrichissement, en REMPLAÇANT celles des passages cités, puis note les noms inconnus en propositions (ref_propositions_noter). Refus nommés sans rien écrire : jeton_invalide, bail_expire, generation_changee, passage_etranger, concept_inconnu, ligne_invalide, parametres_invalides, document_introuvable. Rend le nombre de lignes écrites. service_role seul.';
+COMMENT ON FUNCTION public.rag_enrichissement_ecrire_lot(uuid, uuid, int, jsonb, jsonb) IS 'Étiquetage tranche 3 : écrit les accroches d''un lot de passages (5 au plus : concepts, 30 références, 4 questions de 3 à 120 caractères par passage) sous bail d''enrichissement, en REMPLAÇANT celles des passages cités, marque chaque passage cité (rag_passage_enrichis, sous ce jeton), puis note les noms inconnus en propositions (ref_propositions_noter ; nature obligatoire, dans la contrainte de ref_propositions). Refus nommés sans rien écrire : jeton_invalide, bail_expire, generation_changee, passage_etranger (autre document, autre génération, niveau 0), concept_inconnu, ligne_invalide, parametres_invalides, document_introuvable. Rend { lignes, propositions, alarmes_sans_carte }. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_enrichissement_ecrire_lot(uuid, uuid, int, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_enrichissement_ecrire_lot(uuid, uuid, int, jsonb, jsonb) TO service_role;
 
@@ -452,10 +509,12 @@ GRANT EXECUTE ON FUNCTION public.rag_enrichissement_terminer(uuid, uuid, text, t
 -- ---------------------------------------------------------------------------------------------------------------
 -- 7. Rendre un document pris sous ce jeton
 -- ---------------------------------------------------------------------------------------------------------------
---   p_compte = false (budget de temps épuisé, rien de raté) : l'essai est rendu (essais − 1, jamais sous 1 : la prise
---     suivante reste une REPRISE, qui saute les passages déjà enrichis — sous 1 elle redeviendrait une première prise et
---     relirait tout, sans fin pour un document trop long pour un passage) et le bail est libéré tout de suite (a_faire,
---     jeton et bail retirés) ;
+--   p_compte = false (budget de temps épuisé, rien de raté) : SI au moins un lot a été écrit sous ce jeton (garde de
+--     progrès : une ligne de rag_passage_enrichis porte ce jeton), l'essai est rendu (essais − 1, jamais sous 1 : la
+--     prise suivante reste une REPRISE, qui saute les passages déjà traités — sous 1 elle redeviendrait une première
+--     prise et relirait tout, sans fin pour un document trop long pour un passage) et le bail est libéré tout de suite
+--     (a_faire, jeton et bail retirés). Sans aucun lot écrit sous ce jeton, rien ne change : l'essai reste compté et le
+--     bail court à son terme (un document qui n'avance jamais finit en échec par le plafond de 3 essais de la prise) ;
 --   p_compte = true (panne passagère, réponse illisible) : l'essai reste compté, le bail court jusqu'à son terme (rien
 --     n'est écrit : l'appel ne fait que le dire).
 -- Sans effet sous un autre jeton ou un bail expiré. p_compte nul : parametres_invalides.
@@ -480,18 +539,20 @@ BEGIN
   WHERE d.id = p_document_id
     AND d.enrichissement = 'en_cours'
     AND p_jeton IS NOT NULL AND d.enrichissement_jeton = p_jeton
-    AND d.enrichissement_bail_jusqua > now();
+    AND d.enrichissement_bail_jusqua > now()
+    AND EXISTS (SELECT 1 FROM majordhome.rag_passage_enrichis e WHERE e.document_id = p_document_id AND e.jeton = p_jeton);
 END;
 $$;
-COMMENT ON FUNCTION public.rag_enrichissement_rendre(uuid, uuid, boolean) IS 'Étiquetage tranche 3 : rend un document pris sous ce jeton. p_compte = false (budget épuisé) : essai rendu (jamais sous 1, la prise suivante reste une reprise), bail libéré, a_faire. p_compte = true (panne, réponse illisible) : essai compté, bail gardé jusqu''à son terme. Sans effet sous un autre jeton ou un bail expiré. service_role seul.';
+COMMENT ON FUNCTION public.rag_enrichissement_rendre(uuid, uuid, boolean) IS 'Étiquetage tranche 3 : rend un document pris sous ce jeton. p_compte = false (budget épuisé) : si au moins un lot a été écrit sous ce jeton (rag_passage_enrichis), essai rendu (jamais sous 1, la prise suivante reste une reprise), bail libéré, a_faire ; sans lot écrit, rien ne change (essai compté, le plafond de 3 joue). p_compte = true (panne, réponse illisible) : essai compté, bail gardé jusqu''à son terme. Sans effet sous un autre jeton ou un bail expiré. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_enrichissement_rendre(uuid, uuid, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_enrichissement_rendre(uuid, uuid, boolean) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 8. Relancer (après un chargement de la référence, sur décision) : faite / echec → a_faire, essais 0
 -- ---------------------------------------------------------------------------------------------------------------
--- p_marque (facultative) : clé de la référence posée sur le document (cible marque posée) ou marque du document, par
--- ref_cle_nom. Une marque donnée dont la clé est vide ne relance rien. Rend le nombre de documents remis en file.
+-- p_marque (facultative), écrite comme on l'écrit (« Edilkamin », « La Nordica ») : sa clé ref_cle_nom est comparée à la
+-- marque du document (ref_cle_nom aussi) et, espaces remplacées par « _ », à la clé de la cible marque posée (« edilkamin »,
+-- « la_nordica »). Une marque donnée dont la clé est vide ne relance rien. Rend le nombre de documents remis en file.
 CREATE OR REPLACE FUNCTION public.rag_enrichissement_relancer(p_limite int DEFAULT 200, p_marque text DEFAULT NULL)
 RETURNS int
 LANGUAGE plpgsql
@@ -510,7 +571,7 @@ BEGIN
            OR (v_cle <> '' AND (majordhome.ref_cle_nom(d.marque) = v_cle
                                 OR EXISTS (SELECT 1 FROM majordhome.rag_document_cibles c
                                            WHERE c.document_id = d.id AND c.nature = 'marque' AND c.statut = 'posee'
-                                             AND c.cible = v_marque))))
+                                             AND c.cible = replace(v_cle, ' ', '_')))))
     ORDER BY d.created_at
     LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 200), 5000))
     FOR UPDATE SKIP LOCKED
@@ -524,7 +585,7 @@ BEGIN
   RETURN v_n;
 END;
 $$;
-COMMENT ON FUNCTION public.rag_enrichissement_relancer(int, text) IS 'Étiquetage tranche 3 : remet à faire (essais 0) des documents communs enrichis ou en échec, les plus anciens d''abord, de cette marque si elle est donnée (cible marque posée, ou marque du document par ref_cle_nom). Rend le nombre remis en file. service_role seul (action enrichir_relancer de l''edge).';
+COMMENT ON FUNCTION public.rag_enrichissement_relancer(int, text) IS 'Étiquetage tranche 3 : remet à faire (essais 0) des documents communs enrichis ou en échec, les plus anciens d''abord, de cette marque si elle est donnée (clé ref_cle_nom de p_marque comparée à la marque du document et, espaces en « _ », à la cible marque posée). Rend le nombre remis en file. service_role seul (action enrichir_relancer de l''edge).';
 REVOKE EXECUTE ON FUNCTION public.rag_enrichissement_relancer(int, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_enrichissement_relancer(int, text) TO service_role;
 
