@@ -143,7 +143,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   Attendu : aucune carte « Demander à la documentation », aucun bouton « Demander sur ce modèle » ni « Questions
   posées ».
 
-- [ ] **C713. Dix vraies questions de SAV, notées par Eric.**
+- [x] **C713. Dix vraies questions de SAV, notées par Eric.** 2026-12-05 : le tableau n'a pas été rempli. Questions de SAV réellement posées pendant la recette : alarme de dépression, codes erreurs (fiche BRUZZECHESSE) ; diamètre de conduit, dernier entretien, nettoyage de la vitre, puissance (fiche BOYER) ; réglage de la vis sans fin (Bibliothèque, Lodi 10) ; « canalisable ? » (SIAM, notice non préparée, A701). Avis d'Eric : « oui ça servira et c'est surtout à faire évoluer dans le temps. C'est un bon use case pour notre RAG. » **POC jugé concluant par Eric**, sans le décompte des dix notes.
   Où : cinq depuis des fiches de clients Invicta, cinq depuis la Bibliothèque.
   Saisir : des questions réellement posées en SAV (panne, réglage, pièce, entretien).
   Attendu, pour chacune, la note d'Eric : **gagne du temps** · **juste mais inutile** · **faux**. Une réponse fausse se
@@ -210,4 +210,13 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
 
 ## Résumé
 
-(à remplir : tests validés, anomalies, décision sur le POC.)
+2026-12-05.
+- **Validés** : C701 à C713 (C707 : retour du focus à la fermeture non vu à l'écran ; C709 : mise en page sur
+  téléphone non détaillée).
+- **Anomalie** : R701 (marque seule qui ne se repliait pas) corrigée (`c44e72d8`, en ligne) ; retest **C714 ouvert**.
+- **Remarques ouvertes, à trancher par Eric** : A701 (question sur un modèle dont la notice n'est pas préparée :
+  « rien » au lieu de « pas encore préparée »), A702 (repère « D'après la fiche du client » posé à tort), A703 (un
+  refus du modèle coûte 1 crédit), A704 (libellé d'une source trop long).
+- **Décision sur le POC** : concluant pour Eric, à faire évoluer dans le temps (« un bon use case pour notre RAG »).
+- **Changé pendant la recette** : question à la documentation sur Haiku 5.5 à 1 crédit ; toute l'IA regroupée dans
+  le seul module `ia_service` (« Intelligence artificielle ») ; module refermé chez Cimaj.
