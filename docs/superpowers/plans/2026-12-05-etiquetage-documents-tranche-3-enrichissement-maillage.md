@@ -18,6 +18,8 @@
 - `docs/superpowers/plans/2026-12-05-etiquetage-documents-tranche-1.md` ;
 - `docs/superpowers/plans/2026-12-05-etiquetage-documents-tranche-2-recherche-par-cibles.md`.
 
+**Exécution :** un sous-agent par tâche, relu avant la suivante (Eric, 2026-12-05 : « Une tâche, un relecteur »). Ne démarre qu'une fois la tranche 2 et la migration `20261209_3` des préalables livrées.
+
 ## Préalables portés par la session de l'étiquetage (à livrer AVANT ce plan)
 
 Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue le 2026-12-05). Une tâche qui les trouve absents s'arrête et le signale.
