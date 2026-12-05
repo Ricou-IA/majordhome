@@ -1,7 +1,7 @@
 /**
  * ChangerTypeDocumentDialog.jsx — Fenêtre « Changer le type » d'un document d'appareil
  * ============================================================================
- * L'IA pose le type d'un document déposé ; l'administrateur de l'entreprise le corrige ici. Les cinq types de
+ * L'IA pose le type d'un document déposé ; l'administrateur de l'entreprise le corrige ici. Les six types de
  * `typesProposes` : un type de produit est fermé quand le partage du document est bloqué (donnée de client lue, ou
  * document retiré du partage) et qu'il vaut pour un modèle ou une marque — la base tient la même règle. La mention de
  * partage (`mentionPartage`) dit quand le nouveau type rend le contenu consultable par toutes les entreprises.

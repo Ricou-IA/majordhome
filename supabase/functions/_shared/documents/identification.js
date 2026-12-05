@@ -75,11 +75,11 @@ function sansParasites(cle) {
  * Ce que dit le chemin d'un fichier du Drive : type du dossier, textes candidats (segments de dossier non génériques et
  * nom du fichier nettoyé), plage de numéros de série (« inf à N » = jusqu'à N − 1, « sup N » = à partir de N + 1).
  * @param {string} chemin chemin relatif au Drive, séparateur « / »
- * @returns {{ type: string|null, textes: string[], plage: { serie_min: number|null, serie_max: number|null }|null }}
+ * @returns {{ type: string|null, textes: string[], texteFichier: string, plage: { serie_min: number|null, serie_max: number|null }|null }}
  */
 export function indicesDuChemin(chemin) {
   const segments = String(chemin ?? '').replace(/\\/g, '/').split('/').map((s) => s.trim()).filter(Boolean);
-  if (!segments.length) return { type: null, textes: [], plage: null };
+  if (!segments.length) return { type: null, textes: [], texteFichier: '', plage: null };
   const fichier = segments[segments.length - 1].replace(/\.[A-Za-z0-9]{2,5}$/, '');
   const dossiers = segments.slice(0, -1);
 
@@ -100,21 +100,26 @@ export function indicesDuChemin(chemin) {
   if (inf) { serie_max = Number(inf[1]) - 1; nom = nom.replace(inf[0], ' '); }
   const sup = nom.match(/(?:^| )sup(?: a)? (\d{4,})(?= |$)/);
   if (sup) { serie_min = Number(sup[1]) + 1; nom = nom.replace(sup[0], ' '); }
-  ajouter(sansParasites(nom.replace(/ +/g, ' ').trim()));
+  const texteFichier = sansParasites(nom.replace(/ +/g, ' ').trim());
+  ajouter(texteFichier);
 
   const plage = serie_min == null && serie_max == null ? null : { serie_min, serie_max };
-  return { type, textes, plage };
+  return { type, textes, texteFichier, plage };
 }
 
 /**
  * Cibles du référentiel que citent des textes. Un alias compte quand il figure comme suite de mots ENTIÈRE ; dans un même
  * texte le plus long l'emporte (« vyda 2 » masque « vyda »). `exact` : le texte normalisé égale l'alias.
+ * `du_fichier` : la cible vient du nom du fichier (`texteFichier`, dernier texte de `indicesDuChemin`), seul endroit où se lit une plage de série.
  * @param {string[]} textes
  * @param {Array<{ nature: string, cible: string, texte_cle: string }>} alias
- * @returns {Array<{ nature: string, cible: string, exact: boolean }>}
+ * @param {string} [texteFichier] texte du nom du fichier, tel que rendu par `indicesDuChemin`
+ * @returns {Array<{ nature: string, cible: string, exact: boolean, du_fichier: boolean }>}
  */
-export function trouverCibles(textes, alias) {
+export function trouverCibles(textes, alias, texteFichier) {
   const liste = Array.isArray(alias) ? alias : [];
+  const cleFichier = cleNom(texteFichier);
+  /** @type {Map<string, { nature: string, cible: string, exact: boolean, du_fichier: boolean, mots: Set<string> }>} */
   const trouvees = new Map();
   for (const brut of Array.isArray(textes) ? textes : []) {
     const t = cleNom(brut);
@@ -124,12 +129,25 @@ export function trouverCibles(textes, alias) {
     const gardes = retenus.filter((a) => !retenus.some((b) => b.texte_cle !== a.texte_cle && ` ${b.texte_cle} `.includes(` ${a.texte_cle} `)));
     for (const a of gardes) {
       const k = `${a.nature}|${a.cible}`;
-      const exact = t === a.texte_cle;
       const deja = trouvees.get(k);
-      trouvees.set(k, { nature: a.nature, cible: a.cible, exact: exact || deja?.exact === true });
+      const mots = deja?.mots ?? new Set();
+      mots.add(a.texte_cle);
+      trouvees.set(k, {
+        nature: a.nature,
+        cible: a.cible,
+        exact: t === a.texte_cle || deja?.exact === true,
+        du_fichier: (cleFichier !== '' && t === cleFichier) || deja?.du_fichier === true,
+        mots,
+      });
     }
   }
-  return [...trouvees.values()];
+  // Le plus long l'emporte aussi d'un texte à l'autre : « evia » (dossier) s'efface devant « evia 2 » (fichier), même nature.
+  const toutes = [...trouvees.values()];
+  const longueurs = (r) => [...r.mots];
+  return toutes
+    .filter((r) => !toutes.some((o) => o !== r && o.nature === r.nature
+      && longueurs(r).every((m) => longueurs(o).some((n) => n !== m && ` ${n} `.includes(` ${m} `)))))
+    .map(({ nature, cible, exact, du_fichier }) => ({ nature, cible, exact, du_fichier }));
 }
 
 /** Pages lues et caractères gardés pour l'identification. */
@@ -283,11 +301,12 @@ export function lireReponseIdentification(input, candidats) {
  * Règles : rattachement aux modèles liés = posée ; indice + lecture sur la même cible = posée ; dépôt de l'éditeur +
  * indice exact non ambigu = posée ; lecture seule ou indice seul = à valider ; lecture qui contredit une cible posée =
  * à valider « contradiction » ; deux cibles de même nature pour un texte = aucune posée, « ambigu » ; la plage de série
- * de l'indice prime sur celle de la lecture. Une origine « web » est traitée comme un dépôt.
+ * de l'indice prime sur celle de la lecture, mais ne s'applique qu'à un modèle trouvé dans le nom du fichier (`du_fichier`),
+ * jamais à une marque ni à un rattachement. Une lecture « basse » ne confirme jamais un indice. Une origine « web » est traitée comme un dépôt.
  * @param {{
  *   origine: 'editeur'|'releve'|'depot'|'web',
  *   rattachements?: string[],
- *   indices?: Array<{ nature: string, cible: string, exact: boolean }>,
+ *   indices?: Array<{ nature: string, cible: string, exact: boolean, du_fichier?: boolean }>,
  *   plage?: { serie_min: number|null, serie_max: number|null }|null,
  *   lecture?: { cibles: Array<{ nature: string, cible: string, confiance: string, serie_min?: number|null, serie_max?: number|null }> },
  *   ambigus?: Array<{ nature: string, texte: string }>,
@@ -301,13 +320,15 @@ export function accorder(p) {
   const plage = p?.plage && (p.plage.serie_min != null || p.plage.serie_max != null) ? p.plage : null;
   const sortie = new Map();
   const poser = (r) => { const k = `${r.nature}|${r.cible}`; if (!sortie.has(k)) sortie.set(k, r); };
-  const serieIndice = (l) => (plage ? { serie_min: plage.serie_min ?? null, serie_max: plage.serie_max ?? null } : { serie_min: l?.serie_min ?? null, serie_max: l?.serie_max ?? null });
+  const serieIndice = (l, i) => (plage && i?.nature === 'modele' && i.du_fichier === true ? { serie_min: plage.serie_min ?? null, serie_max: plage.serie_max ?? null } : { serie_min: l?.serie_min ?? null, serie_max: l?.serie_max ?? null });
   const serieLecture = (l) => ({ serie_min: l.serie_min ?? null, serie_max: l.serie_max ?? null });
   const lectureDe = (nature, cible) => lecture.find((l) => l.nature === nature && l.cible === cible);
+  /** Une lecture « basse » ne confirme rien : seule une lecture « haute » compte pour un accord. */
+  const lectureHaute = (nature, cible) => { const l = lectureDe(nature, cible); return l && l.confiance === 'haute' ? l : undefined; };
 
   // 1. Rattachements : les modèles liés par la base font foi.
   for (const cible of Array.isArray(p?.rattachements) ? p.rattachements : []) {
-    poser({ nature: 'modele', cible, ...serieIndice(lectureDe('modele', cible)), origine: 'indice', statut: 'posee', confiance: 'haute', raison: 'rattachement' });
+    poser({ nature: 'modele', cible, ...serieIndice(lectureHaute('modele', cible)), origine: 'indice', statut: 'posee', confiance: 'haute', raison: 'rattachement' });
   }
   const poseeParNature = new Set([...sortie.values()].map((r) => r.nature));
 
@@ -324,18 +345,18 @@ export function accorder(p) {
   // Indices.
   for (const i of indices) {
     if (ambigues.has(i.nature)) {
-      poser({ nature: i.nature, cible: i.cible, ...serieIndice(lectureDe(i.nature, i.cible)), origine: 'indice', statut: 'a_valider', confiance: 'basse', raison: 'ambigu' });
+      poser({ nature: i.nature, cible: i.cible, ...serieIndice(lectureHaute(i.nature, i.cible), i), origine: 'indice', statut: 'a_valider', confiance: 'basse', raison: 'ambigu' });
       continue;
     }
-    const l = lectureDe(i.nature, i.cible);
+    const l = lectureHaute(i.nature, i.cible);
     if (l) {
-      poser({ nature: i.nature, cible: i.cible, ...serieIndice(l), origine: 'indice', statut: 'posee', confiance: 'haute', raison: 'accord' });
+      poser({ nature: i.nature, cible: i.cible, ...serieIndice(l, i), origine: 'indice', statut: 'posee', confiance: 'haute', raison: 'accord' });
       poseeParNature.add(i.nature);
     } else if (editeur && i.exact) {
-      poser({ nature: i.nature, cible: i.cible, ...serieIndice(null), origine: 'indice', statut: 'posee', confiance: 'haute', raison: 'depot_editeur' });
+      poser({ nature: i.nature, cible: i.cible, ...serieIndice(null, i), origine: 'indice', statut: 'posee', confiance: 'haute', raison: 'depot_editeur' });
       poseeParNature.add(i.nature);
     } else {
-      poser({ nature: i.nature, cible: i.cible, ...serieIndice(null), origine: 'indice', statut: 'a_valider', confiance: i.exact ? 'haute' : 'basse', raison: 'indice' });
+      poser({ nature: i.nature, cible: i.cible, ...serieIndice(null, i), origine: 'indice', statut: 'a_valider', confiance: i.exact ? 'haute' : 'basse', raison: 'indice' });
     }
   }
 

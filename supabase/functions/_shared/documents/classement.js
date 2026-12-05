@@ -2,7 +2,7 @@
 // src/lib/documents/classement.js — classement d'un document déposé par l'IA (module PUR, copié pour Deno).
 // Spec : docs/superpowers/specs/2026-12-01-depot-par-profil-type-ia-bibliotheque-design.md § 5.2.
 // Le déposant ne choisit plus de type : la base pose « à classer », l'edge `documents-ingestion` lit le début du texte
-// du PDF et demande au modèle l'un des cinq types. Ce qui part au modèle : cet extrait, rien d'autre (ni nom de
+// du PDF et demande au modèle l'un des six types. Ce qui part au modèle : cet extrait, rien d'autre (ni nom de
 // client, ni appareil, ni nom de fichier). Une donnée de client lue ⇒ « autre » et partage bloqué.
 // Toute modification : `npm run sync:tournee-engine` puis redéployer `documents-ingestion`.
 
@@ -139,7 +139,7 @@ export function mentionClassement(doc) {
 }
 
 /**
- * Types proposés à « Changer le type » : les cinq, dans l'ordre ; un type de produit est bloqué quand le partage du
+ * Types proposés à « Changer le type » : les six, dans l'ordre ; un type de produit est bloqué quand le partage du
  * document l'est et que sa portée est le modèle ou la marque (même règle que le déclencheur en base).
  * @param {{ scope?: string, classement?: Record<string, unknown>|null }|null|undefined} doc
  * @returns {Array<{ value: string, bloque: boolean }>}

@@ -67,10 +67,10 @@ test('alias : le plus long l’emporte, exact quand le texte égale l’alias', 
     { nature: 'marque', cible: 'edilkamin_vyda', texte_cle: 'vyda' },
     { nature: 'modele', cible: 'edilkamin_vyda_2', texte_cle: 'vyda 2' },
   ];
-  assert.deepEqual(trouverCibles(['vyda 2'], alias), [{ nature: 'modele', cible: 'edilkamin_vyda_2', exact: true }]);
-  assert.deepEqual(trouverCibles(['vyda'], alias), [{ nature: 'marque', cible: 'edilkamin_vyda', exact: true }]);
+  assert.deepEqual(trouverCibles(['vyda 2'], alias), [{ nature: 'modele', cible: 'edilkamin_vyda_2', exact: true, du_fichier: false }]);
+  assert.deepEqual(trouverCibles(['vyda'], alias), [{ nature: 'marque', cible: 'edilkamin_vyda', exact: true, du_fichier: false }]);
   const r = trouverCibles(['notice vyda 2 detail'], alias);
-  assert.deepEqual(r, [{ nature: 'modele', cible: 'edilkamin_vyda_2', exact: false }]);
+  assert.deepEqual(r, [{ nature: 'modele', cible: 'edilkamin_vyda_2', exact: false, du_fichier: false }]);
   assert.deepEqual(trouverCibles(['vydax'], alias), []);
   assert.deepEqual(trouverCibles([], alias), []);
 });
@@ -85,6 +85,33 @@ test('alias : suite de mots entière seulement ; deux cibles de même nature rem
   const deux = trouverCibles(['aris blade'], alias).map((c) => c.cible).sort();
   assert.deepEqual(deux, ['m_aris', 'm_blade']);
   assert.deepEqual(trouverCibles(['aris', 'aris'], alias).length, 1);
+});
+
+test('chemins réels : famille du dossier et variante du fichier, même nature « modele » → la variante seule', () => {
+  const alias = [
+    { nature: 'modele', cible: 'evia', texte_cle: 'evia' },
+    { nature: 'modele', cible: 'evia_2', texte_cle: 'evia 2' },
+    { nature: 'modele', cible: 'vyda', texte_cle: 'vyda' },
+    { nature: 'modele', cible: 'vyda_at', texte_cle: 'vyda at' },
+    { nature: 'marque', cible: 'edilkamin', texte_cle: 'edilkamin' },
+  ];
+  const evia = indicesDuChemin('SAV/NOTICES SIMPLIFIEES ENTRETIEN/EVIA/NOTICE EVIA 2 PHOENIX 2023.pptx');
+  assert.deepEqual(evia.textes, ['sav', 'evia', 'evia 2 phoenix 2023']);
+  const c1 = trouverCibles(evia.textes, alias, evia.texteFichier);
+  assert.deepEqual(c1, [{ nature: 'modele', cible: 'evia_2', exact: false, du_fichier: true }]);
+  const vyda = indicesDuChemin('SAV/NOTICES SIMPLIFIEES ENTRETIEN/VYDA/NOTICE VYDA AT 2023.pptx');
+  const c2 = trouverCibles(vyda.textes, alias, vyda.texteFichier);
+  assert.deepEqual(c2, [{ nature: 'modele', cible: 'vyda_at', exact: false, du_fichier: true }]);
+  // sans variante dans le fichier, la famille du dossier reste
+  const seule = indicesDuChemin('NOTICES SIMPLIFIEES ENTRETIEN/EVIA/NOTICE 2023.pdf');
+  assert.deepEqual(trouverCibles(seule.textes, alias, seule.texteFichier).map((c) => c.cible), ['evia']);
+  // une nature différente n'est pas masquée
+  const mixte = trouverCibles(['edilkamin evia'], alias).map((c) => c.cible).sort();
+  assert.deepEqual(mixte, ['edilkamin', 'evia']);
+  // et le résultat n'est plus ambigu pour accorder
+  const r = accorder({ ...base, origine: 'editeur', indices: c1 });
+  assert.equal(r.length, 1);
+  assert.notEqual(r[0].raison, 'ambigu');
 });
 
 test('extrait : quatre premières pages non vides, 8 000 caractères', () => {
@@ -158,9 +185,22 @@ test('accord 1 : rattachement = posée, indice, « rattachement »', () => {
   assert.deepEqual([r[0].nature, r[0].cible, r[0].statut, r[0].origine, r[0].raison], ['modele', 'm1', 'posee', 'indice', 'rattachement']);
 });
 test('accord 2 : indice ET lecture sur la même cible = posée', () => {
-  const r = accorder({ ...base, indices: [ind('m1', false)], lecture: { cibles: [lec('m1', 'basse')] } });
+  const r = accorder({ ...base, indices: [ind('m1', false)], lecture: { cibles: [lec('m1', 'haute')] } });
   assert.equal(r.length, 1);
   assert.deepEqual([r[0].statut, r[0].origine, r[0].raison], ['posee', 'indice', 'accord']);
+});
+test('lecture basse : ne confirme jamais un indice (règle propre de l’indice)', () => {
+  const seul = accorder({ ...base, indices: [ind('m1', false)], lecture: { cibles: [lec('m1', 'basse')] } });
+  assert.equal(seul.length, 1);
+  assert.deepEqual([seul[0].statut, seul[0].raison], ['a_valider', 'indice']);
+  const exactDepot = accorder({ ...base, indices: [ind('m1')], lecture: { cibles: [lec('m1', 'basse')] } });
+  assert.deepEqual([exactDepot[0].statut, exactDepot[0].raison], ['a_valider', 'indice']);
+  const editeur = accorder({ ...base, origine: 'editeur', indices: [ind('m1')], lecture: { cibles: [lec('m1', 'basse')] } });
+  assert.deepEqual([editeur[0].statut, editeur[0].raison], ['posee', 'depot_editeur']);
+  const editeurApprox = accorder({ ...base, origine: 'editeur', indices: [ind('m1', false)], lecture: { cibles: [lec('m1', 'basse')] } });
+  assert.equal(editeurApprox[0].statut, 'a_valider');
+  const ratt = accorder({ ...base, rattachements: ['m1'], lecture: { cibles: [lec('m1', 'basse')] } });
+  assert.deepEqual([ratt.length, ratt[0].statut, ratt[0].raison], [1, 'posee', 'rattachement']);
 });
 test('accord 3 : dépôt éditeur + indice exact non ambigu = posée ; hors éditeur = à valider', () => {
   const e = accorder({ ...base, origine: 'editeur', indices: [ind('m1')] });
@@ -192,10 +232,23 @@ test('accord 6 : deux cibles de même nature = aucune posée, toutes à valider 
 });
 test('accord 7 : la plage de série de l’indice prime sur celle de la lecture', () => {
   const plage = { serie_min: null, serie_max: 3917473 };
-  const r = accorder({ ...base, plage, indices: [ind('m1')], lecture: { cibles: [lec('m1', 'haute', 'modele', 5, 9)] } });
+  const fichier = { ...ind('m1'), du_fichier: true };
+  const r = accorder({ ...base, plage, indices: [fichier], lecture: { cibles: [lec('m1', 'haute', 'modele', 5, 9)] } });
   assert.deepEqual([r[0].serie_min, r[0].serie_max], [null, 3917473]);
   const sans = accorder({ ...base, indices: [ind('m1')], lecture: { cibles: [lec('m1', 'haute', 'modele', 5, 9)] } });
   assert.deepEqual([sans[0].serie_min, sans[0].serie_max], [5, 9]);
+});
+test('accord 7 bis : la plage ne vaut que pour un modèle du nom de fichier, jamais pour une marque ni un rattachement', () => {
+  const plage = { serie_min: null, serie_max: 3917473 };
+  const r = accorder({
+    ...base, origine: 'editeur', plage, rattachements: ['m0'],
+    indices: [{ ...ind('edilkamin', true, 'marque'), du_fichier: false }, { ...ind('tiny'), du_fichier: true }],
+  });
+  assert.deepEqual([trouve(r, 'tiny').serie_min, trouve(r, 'tiny').serie_max], [null, 3917473]);
+  for (const c of ['edilkamin', 'm0']) assert.deepEqual([trouve(r, c).serie_min, trouve(r, c).serie_max], [null, null], c);
+  // un modèle venu d'un dossier (pas du fichier) n'hérite pas non plus de la plage
+  const dossier = accorder({ ...base, origine: 'editeur', plage, indices: [{ ...ind('tiny'), du_fichier: false }] });
+  assert.deepEqual([dossier[0].serie_min, dossier[0].serie_max], [null, null]);
 });
 test('jamais d’origine « humain » ; la raison est toujours écrite ; web = dépôt', () => {
   const r = accorder({ ...base, origine: 'editeur', rattachements: ['m0'], indices: [ind('m1'), ind('m2', false, 'marque')], lecture: { cibles: [lec('m1'), lec('m3', 'basse'), lec('m4', 'haute', 'marque')] } });

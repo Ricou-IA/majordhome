@@ -35,13 +35,14 @@ const EQUIPMENT_DOCUMENT_BUCKET = 'product-documents';
 
 /**
  * Types de document — libellés affichés. Le déposant ne choisit plus : un PDF naît « à classer » (`a_classer`, posé par
- * la base), l'IA écrit ensuite l'un de ces cinq types ; l'administrateur peut le corriger (`changerType`).
+ * la base), l'IA écrit ensuite l'un de ces six types ; l'administrateur peut le corriger (`changerType`).
  */
 export const EQUIPMENT_DOCUMENT_TYPES = [
   { value: 'notice', label: 'Notice technique' },
   { value: 'vue_eclatee', label: 'Vue éclatée' },
   { value: 'fiche_technique', label: 'Fiche technique' },
   { value: 'procedure', label: 'Procédure' },
+  { value: 'bulletin', label: 'Bulletin technique' },
   { value: 'autre', label: 'Autre' },
 ];
 

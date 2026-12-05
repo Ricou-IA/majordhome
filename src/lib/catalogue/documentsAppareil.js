@@ -9,7 +9,7 @@
 
 import { rangerDocumentsModele, titreDocumentModele } from './nomenclature.js';
 
-const LIBELLES_TYPE = { notice: 'Notice technique', fiche_technique: 'Fiche technique', procedure: 'Procédure' };
+const LIBELLES_TYPE = { notice: 'Notice technique', fiche_technique: 'Fiche technique', procedure: 'Procédure', bulletin: 'Bulletin technique' };
 const TYPES_ONGLET = new Set(['notice', 'fiche_technique', 'procedure']);
 
 /** Compartiments de stockage que le lecteur sait ouvrir : les documents d'appareil et les copies des documents communs. */
