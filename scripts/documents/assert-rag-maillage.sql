@@ -15,13 +15,18 @@
 --       document_introuvable) ; un vecteur part avec sa question ; droits ;
 --   (a) rag_passages_mailles rend les passages de l'alarme posée dans deux documents, triés par proximité, puis le
 --       passage du concept dans les documents de l'appareil ; ni alarme à valider, ni génération inactive, ni concept
---       hors des documents de l'appareil ; bornes par alarme et totale ; sans vecteur : sans proximité ;
+--       hors des documents de l'appareil ; bornes par alarme et totale ; sans vecteur : sans proximité ; chaque passage
+--       maillé porte les champs de source de rag_rechercher (couche, titre, type, compartiment, chemin : copie
+--       documents-communs pour un document commun, origine pour un document d'entreprise), lus par
+--       majordhome.rag_sources_passages (SECURITY DEFINER, comme rag_rechercher) ;
 --   (b) un membre d'une autre organisation n'obtient que la couche commune ; au nom de Mayer ou sans utilisateur :
 --       rien ; anon n'exécute pas ; un compte membre de deux organisations qui demande pour l'une ne reçoit jamais un
---       passage d'entreprise de l'autre ; une organisation hors Majord'home (même membre actif) : rien ;
+--       passage d'entreprise de l'autre ; une organisation hors Majord'home (même membre actif) : rien ; mêmes bornes
+--       pour rag_sources_passages ;
 --   (c) rag_rechercher rend le passage dont seule la question type est proche, provenance « question_type »
 --       (« intersection » si les mots le trouvent aussi ; à égalité, la proximité du passage l'emporte) ; question d'une
---       génération inactive ou d'un autre modèle ignorée ; filtre client ; l'index des questions sert la branche.
+--       génération inactive ou d'un autre modèle ignorée ; filtre client ; l'index des questions sert la branche ;
+--       rag_sources_passages rend, passage par passage, les champs de source que rend rag_rechercher.
 -- Fixtures créées dans la transaction : un concept « zzmaill_concept », deux documents communs prêts, un document
 -- d'entreprise de Mayer, un dossier d'un vrai client de Mayer sans appareil, leurs passages, vecteurs (1 536
 -- composantes), alarme « zzmaill_alarme » posée (et à valider), concept, questions types. Vrais membres : un
@@ -243,6 +248,7 @@ DECLARE
   v_autre uuid;
   v_admin_mayer uuid;
   v_membre_autre uuid;
+  v_res3 jsonb; v_n2 int;
   v_double uuid; v_double_org uuid;
   v_hors uuid; v_hors_org uuid;
   v_client uuid;
@@ -273,6 +279,7 @@ DECLARE
   f_m text := 'public.rag_passages_mailles(uuid, text[], text[], uuid[], public.vector, text, integer, integer)';
   f_e text := 'public.rag_question_vecteurs_ecrire(uuid, uuid, text, integer, jsonb)';
   f_s text := 'majordhome.rag_similarites(uuid[], public.vector, text)';
+  f_src text := 'majordhome.rag_sources_passages(uuid, uuid[])';
   f_r text := 'public.rag_rechercher(uuid, text, public.vector, text, integer, text[], uuid, uuid, double precision, double precision)';
 BEGIN
   -- Vecteurs de 1 536 composantes : A = (1, 0, 0…), B = (0, 1, 0…), C = (0, 0, 1, 0…), proches de A = (0,95 ; 0,05…)
@@ -494,6 +501,7 @@ BEGIN
      OR has_table_privilege('authenticated', 'majordhome.rag_question_vecteurs', 'INSERT')
      OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'majordhome.rag_question_vecteurs'::regclass)
      OR has_function_privilege('anon', f_s, 'EXECUTE')
+     OR has_function_privilege('anon', f_src, 'EXECUTE') OR NOT has_function_privilege('authenticated', f_src, 'EXECUTE')
      OR has_function_privilege('anon', f_m, 'EXECUTE') OR NOT has_function_privilege('authenticated', f_m, 'EXECUTE')
      OR has_function_privilege('anon', f_r, 'EXECUTE') OR NOT has_function_privilege('authenticated', f_r, 'EXECUTE') THEN
     RAISE EXCEPTION '(e) droits inattendus';
@@ -501,14 +509,21 @@ BEGIN
   IF (SELECT prosecdef FROM pg_proc WHERE oid = f_m::regprocedure) THEN
     RAISE EXCEPTION '(e) rag_passages_mailles doit être SECURITY INVOKER';
   END IF;
+  -- comme rag_rechercher : SECURITY DEFINER (authenticated ne lit ni source_bucket ni source_path)
+  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = f_src::regprocedure)
+     OR has_column_privilege('authenticated', 'majordhome.rag_documents', 'source_path', 'SELECT')
+     OR has_column_privilege('authenticated', 'majordhome.rag_documents', 'source_bucket', 'SELECT') THEN
+    RAISE EXCEPTION '(e) rag_sources_passages doit être SECURITY DEFINER, et les colonnes d''origine fermées à authenticated';
+  END IF;
 
   -- ══ (a) passages maillés, administrateur de Mayer ═════════════════════════════════════════════════════════
   PERFORM set_config('request.jwt.claim.sub', v_admin_mayer::text, true);
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_admin_mayer, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT COALESCE(jsonb_agg(jsonb_build_object('p', x.passage_id, 'd', x.document_id, 's', x.similarite, 'a', x.accroche, 'n', x.accroche_nature) ORDER BY x.n), '[]'::jsonb)
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('p', x.passage_id, 'd', x.document_id, 's', x.similarite, 'a', x.accroche, 'n', x.accroche_nature,
+                   'co', x.couche, 't', x.titre, 'ty', x.document_type, 'b', x.bucket, 'c', x.storage_path) ORDER BY x.n), '[]'::jsonb)
     INTO v_res FROM public.rag_passages_mailles(v_mayer, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele)
-    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, n);
+    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, couche, titre, document_type, bucket, storage_path, n);
   RESET ROLE;
   -- ordre attendu : alarme d'abord, par proximité (PE = A, PA1 = proche, PA2 = moins proche), puis le concept (PK1) ;
   -- PA1 porte aussi le concept : une seule fois, avec l'accroche de l'alarme
@@ -527,14 +542,25 @@ BEGIN
      OR (SELECT e->>'d' FROM jsonb_array_elements(v_res) e WHERE e->>'p' = v_pa2::text) <> v_c2::text THEN
     RAISE EXCEPTION '(a) PA1 (premier document, proche) et PA2 (second document) attendus : %', v_res;
   END IF;
+  -- champs de source, comme rag_rechercher : document commun = sa copie (documents-communs), jamais le chemin
+  -- d'origine ; document d'entreprise = compartiment et chemin d'origine
+  IF (SELECT jsonb_build_array(e->>'co', e->>'t', e->>'ty', e->>'b', e->>'c') FROM jsonb_array_elements(v_res) e WHERE e->>'p' = v_pa1::text)
+       IS DISTINCT FROM jsonb_build_array('commune', 'Notice maillage 1', 'notice', 'documents-communs', 'assert_maill1.pdf')
+     OR (SELECT jsonb_build_array(e->>'co', e->>'t', e->>'b', e->>'c') FROM jsonb_array_elements(v_res) e WHERE e->>'p' = v_pa2::text)
+       IS DISTINCT FROM jsonb_build_array('commune', 'Notice maillage 2', 'documents-communs', 'assert_maill2.pdf')
+     OR (SELECT jsonb_build_array(e->>'co', e->>'t', e->>'ty', e->>'b', e->>'c') FROM jsonb_array_elements(v_res) e WHERE e->>'p' = v_pe::text)
+       IS DISTINCT FROM jsonb_build_array('entreprise', 'Procédure maison maillage', 'autre', 'product-documents', v_mayer || '/x/maillage.pdf')
+     OR (SELECT e->>'t' FROM jsonb_array_elements(v_res) e WHERE e->>'p' = v_pk1::text) IS DISTINCT FROM 'Notice maillage 1' THEN
+    RAISE EXCEPTION '(a) titre et chemin des passages maillés inattendus : %', v_res;
+  END IF;
   -- bornes : une par alarme ; deux au total ; sans vecteur, pas de proximité
   SET LOCAL ROLE authenticated;
   SELECT COALESCE(jsonb_agg(x.passage_id ORDER BY x.n), '[]'::jsonb)
     INTO v_res FROM public.rag_passages_mailles(v_mayer, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele, 1)
-    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, n);
+    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, couche, titre, document_type, bucket, storage_path, n);
   SELECT COALESCE(jsonb_agg(x.passage_id ORDER BY x.n), '[]'::jsonb)
     INTO v_res2 FROM public.rag_passages_mailles(v_mayer, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele, 6, 2)
-    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, n);
+    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, couche, titre, document_type, bucket, storage_path, n);
   RESET ROLE;
   -- p_par_alarme = 1 : PE seul pour l'alarme ; PA1 revient alors par le concept (premier document)
   IF v_res IS DISTINCT FROM jsonb_build_array(v_pe, v_pa1, v_pk1) THEN RAISE EXCEPTION '(a) une par alarme : %', v_res; END IF;
@@ -566,11 +592,17 @@ BEGIN
   SET LOCAL ROLE authenticated;
   SELECT COALESCE(jsonb_agg(x.passage_id ORDER BY x.n), '[]'::jsonb)
     INTO v_res FROM public.rag_passages_mailles(v_autre, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1, v_e1], v_va, v_modele)
-    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, n);
+    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, couche, titre, document_type, bucket, storage_path, n);
   SELECT count(*) INTO v_n FROM public.rag_passages_mailles(v_mayer, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele);
   SELECT COALESCE(jsonb_object_agg(s.passage_id, s.similarite), '{}'::jsonb) INTO v_res2
     FROM majordhome.rag_similarites(ARRAY[v_pe, v_pd, v_pa1], v_va, v_modele) s;
+  SELECT COALESCE(jsonb_agg(s.passage_id ORDER BY s.passage_id), '[]'::jsonb) INTO v_res3
+    FROM majordhome.rag_sources_passages(v_autre, ARRAY[v_pe, v_pd, v_pa1]) s;
+  SELECT count(*) INTO v_n2 FROM majordhome.rag_sources_passages(v_mayer, ARRAY[v_pe, v_pd, v_pa1]);
   RESET ROLE;
+  IF v_res3 IS DISTINCT FROM jsonb_build_array(v_pa1) OR v_n2 <> 0 THEN
+    RAISE EXCEPTION '(b) sources : couche commune seulement pour l''autre entreprise, rien au nom de Mayer : % / %', v_res3, v_n2;
+  END IF;
   IF v_res IS DISTINCT FROM jsonb_build_array(v_pa1, v_pa2, v_pk1) THEN
     RAISE EXCEPTION '(b) autre entreprise : PA1, PA2, PK1 (couche commune) seulement : %', v_res;
   END IF;
@@ -583,6 +615,7 @@ BEGIN
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO v_n FROM public.rag_passages_mailles(v_mayer, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele);
   SELECT v_n + count(*) INTO v_n FROM majordhome.rag_similarites(ARRAY[v_pa1], v_va, v_modele);
+  SELECT v_n + count(*) INTO v_n FROM majordhome.rag_sources_passages(v_mayer, ARRAY[v_pa1, v_pe]);
   RESET ROLE;
   IF v_n <> 0 THEN RAISE EXCEPTION '(b) sans utilisateur : rien attendu (%)', v_n; END IF;
 
@@ -622,8 +655,13 @@ BEGIN
   SET LOCAL ROLE authenticated;
   SELECT COALESCE(jsonb_agg(x.passage_id ORDER BY x.n), '[]'::jsonb)
     INTO v_res FROM public.rag_passages_mailles(v_double_org, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1, v_e1], v_va, v_modele)
-    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, n);
+    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, couche, titre, document_type, bucket, storage_path, n);
+  SELECT COALESCE(jsonb_agg(s.passage_id), '[]'::jsonb) INTO v_res3
+    FROM majordhome.rag_sources_passages(v_double_org, ARRAY[v_pe, v_pa1]) s;
   RESET ROLE;
+  IF v_res3 IS DISTINCT FROM jsonb_build_array(v_pa1) THEN
+    RAISE EXCEPTION '(b2) sources, demande pour l''autre : PA1 seulement (jamais la source de PE de Mayer) : %', v_res3;
+  END IF;
   IF v_res IS DISTINCT FROM jsonb_build_array(v_pa1, v_pa2, v_pk1) THEN
     RAISE EXCEPTION '(b2) membre de deux organisations, demande pour l''autre : PA1, PA2, PK1 seulement (jamais PE de Mayer) : %', v_res;
   END IF;
@@ -631,6 +669,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_hors, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO v_n FROM public.rag_passages_mailles(v_hors_org, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele);
+  SELECT v_n + count(*) INTO v_n FROM majordhome.rag_sources_passages(v_hors_org, ARRAY[v_pa1]);
   RESET ROLE;
   IF v_n <> 0 THEN RAISE EXCEPTION '(b3) organisation hors Majord''home : rien attendu (%)', v_n; END IF;
 
@@ -664,6 +703,18 @@ BEGIN
   END IF;
   IF (SELECT e->>'provenance' FROM jsonb_array_elements(v_res2) e WHERE e->>'passage_id' = v_pq::text) IS DISTINCT FROM 'intersection' THEN
     RAISE EXCEPTION '(c) PQ trouvé aussi par les mots : intersection attendue : %', v_res2;
+  END IF;
+  -- champs de source : rag_sources_passages rend, pour chaque passage trouvé, exactement ceux de rag_rechercher
+  SET LOCAL ROLE authenticated;
+  SELECT COALESCE(jsonb_object_agg(s.passage_id, jsonb_build_array(s.couche, s.titre, s.document_type, s.bucket, s.storage_path)), '{}'::jsonb)
+    INTO v_res3
+    FROM majordhome.rag_sources_passages(v_mayer, ARRAY(SELECT (e->>'passage_id')::uuid FROM jsonb_array_elements(v_res) e LIMIT 30)) s;
+  RESET ROLE;
+  IF (SELECT count(*) FROM jsonb_array_elements(v_res) e) = 0
+     OR EXISTS (SELECT 1 FROM (SELECT e FROM jsonb_array_elements(v_res) e LIMIT 30) t
+                WHERE v_res3->(t.e->>'passage_id') IS DISTINCT FROM
+                      jsonb_build_array(t.e->'couche', t.e->'titre', t.e->'document_type', t.e->'bucket', t.e->'storage_path')) THEN
+    RAISE EXCEPTION '(c) champs de source différents de rag_rechercher : % / %', v_res3, v_res;
   END IF;
   -- filtre client : son dossier, sorti par sa question
   SET LOCAL ROLE authenticated;

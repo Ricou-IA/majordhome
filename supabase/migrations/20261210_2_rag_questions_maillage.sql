@@ -28,7 +28,14 @@
 --     POSÉE demandée (tous documents confondus, au plus p_par_alarme par alarme), puis ceux qui portent un concept
 --     demandé dans p_document_ids ; triés par proximité avec p_vecteur (sans vecteur : par ordre du passage), au plus
 --     p_total ; accroche = la clé qui l'a fait venir, accroche_nature = 'alarme' | 'concept'. Présélections et
---     troncatures écrites en tête de la fonction (§ 5.2).
+--     troncatures écrites en tête de la fonction (§ 5.2). En fin de ligne, les champs de source que rag_rechercher rend
+--     pour un passage (couche, titre, document_type, bucket, storage_path), lus par majordhome.rag_sources_passages.
+--   • majordhome.rag_sources_passages(org, passages) : ces champs de source, calculés EXACTEMENT comme rag_rechercher
+--     (couche commune : compartiment documents-communs et chemin de sa copie ; autres couches : compartiment et chemin
+--     d'origine), seulement pour les passages de génération active que l'utilisateur lit (rag_peut_lire) et bornés à
+--     p_org_id (couche commune ou org_id = p_org_id), membre actif de cette entreprise de Majord'home. SECURITY
+--     DEFINER comme rag_rechercher : authenticated ne lit ni source_bucket ni source_path (droits par colonne de
+--     rag_documents). 30 passages au plus (p_total de rag_passages_mailles).
 -- Spec : docs/superpowers/specs/2026-12-05-enrichissement-passages-maillage-design.md § 5.5, 5.6.
 -- Plan : docs/superpowers/plans/2026-12-05-etiquetage-documents-tranche-3-enrichissement-maillage.md (tâche 3).
 --
@@ -43,6 +50,7 @@
 --      inclus : définition, COMMENT, REVOKE, GRANT) — elle ne lit plus rag_question_vecteurs.
 --   2. Puis :
 --   DROP FUNCTION IF EXISTS public.rag_passages_mailles(uuid, text[], text[], uuid[], public.vector, text, int, int);
+--   DROP FUNCTION IF EXISTS majordhome.rag_sources_passages(uuid, uuid[]);
 --   DROP FUNCTION IF EXISTS majordhome.rag_membre_actif_majordhome(uuid);
 --   DROP FUNCTION IF EXISTS majordhome.rag_similarites(uuid[], public.vector, text);
 --   DROP FUNCTION IF EXISTS public.rag_question_vecteurs_ecrire(uuid, uuid, text, int, jsonb);
@@ -464,6 +472,40 @@ REVOKE EXECUTE ON FUNCTION majordhome.rag_membre_actif_majordhome(uuid) FROM PUB
 GRANT EXECUTE ON FUNCTION majordhome.rag_membre_actif_majordhome(uuid) TO authenticated, service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
+-- 5.1 bis Champs de source d'un passage maillé : ceux que rag_rechercher rend pour un passage (couche, titre,
+--     document_type, bucket, storage_path), calculés EXACTEMENT comme elle (couche commune : copie de l'espace commun,
+--     compartiment documents-communs, jamais le chemin d'origine ; autres couches : compartiment et chemin d'origine).
+--     SECURITY DEFINER comme rag_rechercher : authenticated ne lit ni source_bucket ni source_path (droits par colonne
+--     de rag_documents). Règle d'accès qui n'est pas plus large que celle de rag_rechercher : appelant membre actif de
+--     p_org_id, entreprise de Majord'home (rag_membre_actif_majordhome) ; passages de niveau 1, de génération active,
+--     lisibles par lui (rag_peut_lire, la règle des couches de rag_rechercher), bornés à p_org_id (couche commune ou
+--     org_id = p_org_id). 30 passages au plus (p_total de rag_passages_mailles), les premiers de la liste. Interne :
+--     lue par public.rag_passages_mailles.
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION majordhome.rag_sources_passages(p_org_id uuid, p_passage_ids uuid[])
+RETURNS TABLE (passage_id uuid, couche text, titre text, document_type text, bucket text, storage_path text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+  SELECT p.id, p.couche, d.titre, d.document_type,
+         CASE WHEN p.couche = 'commune' AND d.storage_path IS NOT NULL THEN 'documents-communs'
+              WHEN p.couche = 'commune' THEN NULL ELSE d.source_bucket END,
+         CASE WHEN p.couche = 'commune' THEN d.storage_path ELSE d.source_path END
+  FROM majordhome.rag_passages p
+  JOIN majordhome.rag_documents d ON d.id = p.document_id AND d.generation_active = p.generation
+  WHERE (majordhome.rag_membre_actif_majordhome(p_org_id)) IS TRUE
+    AND p.id = ANY ((COALESCE(p_passage_ids, ARRAY[]::uuid[]))[1:30])
+    AND p.niveau = 1
+    AND (p.couche = 'commune' OR p.org_id = p_org_id)
+    AND (majordhome.rag_peut_lire(p.couche, p.org_id, p.created_by)) IS TRUE;
+$$;
+COMMENT ON FUNCTION majordhome.rag_sources_passages(uuid, uuid[]) IS 'Étiquetage tranche 3 : champs de source (couche, titre, document_type, bucket, storage_path) de passages, calculés comme public.rag_rechercher (couche commune : copie documents-communs ; autres : compartiment et chemin d''origine), pour les seuls passages de niveau 1, de génération active, lisibles par l''utilisateur connecté (rag_peut_lire) et bornés à p_org_id, appelant membre actif de cette entreprise de Majord''home ; 30 au plus. Lue par public.rag_passages_mailles (SECURITY INVOKER).';
+REVOKE EXECUTE ON FUNCTION majordhome.rag_sources_passages(uuid, uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION majordhome.rag_sources_passages(uuid, uuid[]) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
 -- 5.2 Passages maillés. Appelée AU JETON DE L'UTILISATEUR par l'edge documents-repondre (SECURITY INVOKER : la RLS de
 --    rag_passages, rag_passage_cibles et rag_passage_concepts, toutes sous rag_peut_lire de la couche du passage,
 --    décide de ce qui est lu). Garde en positif (rag_membre_actif_majordhome) : sans utilisateur, ou si p_org_id n'est
@@ -479,6 +521,8 @@ GRANT EXECUTE ON FUNCTION majordhome.rag_membre_actif_majordhome(uuid) TO authen
 --    puis par proximité avec p_vecteur (proximité du passage ou de ses questions types, majordhome.rag_similarites ;
 --    sans vecteur ou sans modèle : par document puis ordre du passage), au plus p_total.
 --    accroche = la clé qui l'a fait venir, accroche_nature = 'alarme' | 'concept'.
+--    En fin de ligne : couche, titre, document_type, bucket, storage_path, comme rag_rechercher les rend pour un
+--    passage (majordhome.rag_sources_passages, 5.1 bis), lus pour les seuls passages gardés.
 --    Troncatures, dans cet ordre (aucune autre) :
 --      • entrées : 8 premières alarmes de p_alarmes, 20 premiers concepts de p_concepts, 50 premiers documents de
 --        p_document_ids ; p_par_alarme ramené à 1..20, p_total à 1..30 ;
@@ -502,7 +546,8 @@ CREATE OR REPLACE FUNCTION public.rag_passages_mailles(
   p_total int DEFAULT 12)
 RETURNS TABLE (
   passage_id uuid, document_id uuid, page_debut int, page_fin int, titre_section text, contenu text,
-  similarite double precision, accroche text, accroche_nature text)
+  similarite double precision, accroche text, accroche_nature text,
+  couche text, titre text, document_type text, bucket text, storage_path text)
 LANGUAGE plpgsql
 STABLE
 SECURITY INVOKER
@@ -586,16 +631,28 @@ BEGIN
       SELECT cc.pid, cc.cle, pr.sim, 2 FROM cand_concept cc LEFT JOIN proximites pr ON pr.pid = cc.pid
     ) g
     ORDER BY g.pid, g.groupe, g.sim DESC NULLS LAST, g.cle
+  ), gardes AS (
+    SELECT p.id AS pid, p.document_id AS did, p.page_debut AS pdeb, p.page_fin AS pfin, p.titre_section AS sect,
+           p.contenu AS txt, r.sim, r.cle, r.groupe, p.ordre AS rang_doc
+    FROM retenus r
+    JOIN majordhome.rag_passages p ON p.id = r.pid
+    ORDER BY r.groupe, r.sim DESC NULLS LAST, p.document_id, p.ordre
+    LIMIT v_total
+  ), sources AS (
+    -- champs de source des seuls passages gardés, calculés comme rag_rechercher (SECURITY DEFINER, même règle d'accès)
+    SELECT s.passage_id AS pid, s.couche AS src_couche, s.titre AS src_titre, s.document_type AS src_type,
+           s.bucket AS src_bucket, s.storage_path AS src_chemin
+    FROM majordhome.rag_sources_passages(p_org_id, ARRAY(SELECT g.pid FROM gardes g)) s
   )
-  SELECT p.id, p.document_id, p.page_debut, p.page_fin, p.titre_section, p.contenu, r.sim, r.cle,
-         CASE r.groupe WHEN 1 THEN 'alarme' ELSE 'concept' END
-  FROM retenus r
-  JOIN majordhome.rag_passages p ON p.id = r.pid
-  ORDER BY r.groupe, r.sim DESC NULLS LAST, p.document_id, p.ordre
-  LIMIT v_total;
+  SELECT g.pid, g.did, g.pdeb, g.pfin, g.sect, g.txt, g.sim, g.cle,
+         CASE g.groupe WHEN 1 THEN 'alarme' ELSE 'concept' END,
+         so.src_couche, so.src_titre, so.src_type, so.src_bucket, so.src_chemin
+  FROM gardes g
+  LEFT JOIN sources so ON so.pid = g.pid
+  ORDER BY g.groupe, g.sim DESC NULLS LAST, g.did, g.rang_doc;
 END;
 $$;
 COMMENT ON FUNCTION public.rag_passages_mailles(uuid, text[], text[], uuid[], public.vector, text, int, int) IS
-  'Étiquetage tranche 3 : passages maillés d''une question, au jeton de la personne (SECURITY INVOKER, la RLS décide), bornés à p_org_id (couche commune ou org_id = p_org_id) : passages de génération active portant une alarme posée demandée (tous documents, présélection de 200 par alarme, p_par_alarme plus proches gardés), puis un concept demandé dans p_document_ids (400 au plus) ; triés par proximité avec p_vecteur, au plus p_total ; accroche = la clé qui l''a fait venir, accroche_nature = alarme | concept. Vide sans utilisateur ou si p_org_id n''est pas une entreprise de Majord''home dont il est membre actif.';
+  'Étiquetage tranche 3 : passages maillés d''une question, au jeton de la personne (SECURITY INVOKER, la RLS décide), bornés à p_org_id (couche commune ou org_id = p_org_id) : passages de génération active portant une alarme posée demandée (tous documents, présélection de 200 par alarme, p_par_alarme plus proches gardés), puis un concept demandé dans p_document_ids (400 au plus) ; triés par proximité avec p_vecteur, au plus p_total ; accroche = la clé qui l''a fait venir, accroche_nature = alarme | concept ; puis les champs de source de rag_rechercher (couche, titre, document_type, bucket, storage_path, majordhome.rag_sources_passages). Vide sans utilisateur ou si p_org_id n''est pas une entreprise de Majord''home dont il est membre actif.';
 REVOKE ALL ON FUNCTION public.rag_passages_mailles(uuid, text[], text[], uuid[], public.vector, text, int, int) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rag_passages_mailles(uuid, text[], text[], uuid[], public.vector, text, int, int) TO authenticated, service_role;

@@ -19,7 +19,15 @@
 //    - composant : l'un de ses alias figure dans la question (`cleNom`).
 // 2. `fusionnerMaillage` : les passages trouvés d'abord, tels quels ; puis les passages maillés absents des trouvés,
 //    provenance « maillage », 12 au plus. La nature de l'accroche est celle que rend la base (`accroche_nature`),
-//    jamais déduite de la clé (une clé d'alarme et une clé de concept ont la même forme).
+//    jamais déduite de la clé (une clé d'alarme et une clé de concept ont la même forme). Les champs de source (couche,
+//    titre, type, compartiment, chemin) sont ceux que rend rag_passages_mailles, calculés comme rag_rechercher.
+//
+// LIMITE (documents de l'appareil) : l'edge passe pour p_document_ids les documents des passages TROUVÉS. Aucune
+// fonction ne rend, au jeton de la personne, la liste des documents des appareils d'un client ou d'une fiche modèle
+// (le filtre est calculé dans rag_rechercher ; rag_documents_appareils et documents_question_etat_client sont
+// service_role et ne rendent pas cette liste). La recherche bornée à un client ou un modèle ne rend que des documents
+// de ses appareils, donc les trouvés en sont un sous-ensemble ; mais un concept n'attire de passages que des documents
+// déjà touchés par la recherche. Les alarmes ne sont pas concernées (tous documents confondus).
 
 import { cleCode, cleNom } from './identification.js';
 
@@ -174,7 +182,8 @@ const texteOuNull = (v) => (typeof v === 'string' && v !== '' ? v : null);
  * Passages donnés au modèle : les trouvés d'abord, tels quels, puis les maillés absents des trouvés, provenance
  * « maillage », `bornes.total` au plus (12 par défaut). Un maillé garde `accroche` et `accroche_nature` (« alarme » ou
  * « concept » seulement, tel que rendu par la base, sinon null). Les champs du document (titre, type, couche,
- * fichier) sont ceux que rend la base, sinon ceux d'un trouvé du même document, sinon null : rien n'est inventé.
+ * fichier) sont ceux que rend la base (rag_passages_mailles), sinon ceux d'un trouvé du même document, sinon null :
+ * rien n'est inventé.
  * Un maillé sans identifiant, sans document ou sans contenu est écarté.
  * @template {{ passage_id: string, document_id: string }} L
  * @param {L[]} trouves passages trouvés, du meilleur au moins bon

@@ -136,6 +136,18 @@ test('trouvés en tête, maillés ensuite sans doublon, provenance « maillage �
   assert.equal(f[2].similarite, 0.6);
 });
 
+test('champs de source rendus par la base : repris tels quels, même pour un document non trouvé', () => {
+  const avecSource = { ...maille('x', 'd9'), couche: 'commune', titre: 'Procédure Micronova', document_type: 'procedure',
+    bucket: 'documents-communs', storage_path: 'etag_abc.pdf' };
+  const [, f] = fusionnerMaillage([trouve('a', 'd1')], [avecSource]);
+  assert.deepEqual([f.couche, f.titre, f.document_type, f.bucket, f.storage_path],
+    ['commune', 'Procédure Micronova', 'procedure', 'documents-communs', 'etag_abc.pdf']);
+  // ceux de la base priment sur ceux d'un trouvé du même document
+  const [, g] = fusionnerMaillage([trouve('a', 'd1')], [{ ...avecSource, document_id: 'd1', titre: 'Titre base' }]);
+  assert.equal(g.titre, 'Titre base');
+  assert.equal(g.storage_path, 'etag_abc.pdf');
+});
+
 test('la nature de l\'accroche vient de accroche_nature, jamais de la clé', () => {
   const f = fusionnerMaillage([], [
     { ...maille('x', 'd1', 'micronova_a5'), accroche_nature: undefined },
