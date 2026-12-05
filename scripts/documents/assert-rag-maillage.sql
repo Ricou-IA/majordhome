@@ -17,14 +17,18 @@
 --       passage du concept dans les documents de l'appareil ; ni alarme à valider, ni génération inactive, ni concept
 --       hors des documents de l'appareil ; bornes par alarme et totale ; sans vecteur : sans proximité ;
 --   (b) un membre d'une autre organisation n'obtient que la couche commune ; au nom de Mayer ou sans utilisateur :
---       rien ; anon n'exécute pas ;
+--       rien ; anon n'exécute pas ; un compte membre de deux organisations qui demande pour l'une ne reçoit jamais un
+--       passage d'entreprise de l'autre ; une organisation hors Majord'home (même membre actif) : rien ;
 --   (c) rag_rechercher rend le passage dont seule la question type est proche, provenance « question_type »
 --       (« intersection » si les mots le trouvent aussi ; à égalité, la proximité du passage l'emporte) ; question d'une
 --       génération inactive ou d'un autre modèle ignorée ; filtre client ; l'index des questions sert la branche.
 -- Fixtures créées dans la transaction : un concept « zzmaill_concept », deux documents communs prêts, un document
 -- d'entreprise de Mayer, un dossier d'un vrai client de Mayer sans appareil, leurs passages, vecteurs (1 536
 -- composantes), alarme « zzmaill_alarme » posée (et à valider), concept, questions types. Vrais membres : un
--- administrateur de Mayer et un membre d'une autre entreprise de Majord'home. Lectures bornées (LIMIT).
+-- administrateur de Mayer et un membre d'une autre entreprise de Majord'home ; pour (b2) et (b3), un compte réel
+-- membre de Mayer et d'une autre organisation (de Majord'home, puis hors Majord'home) s'il existe, sinon une adhésion
+-- d'essai de l'administrateur de Mayer créée dans la transaction (refusée si un déclencheur de
+-- core.organization_members peut agir hors de la base). Lectures bornées (LIMIT).
 
 -- ── Oracle de (d) : rag_rechercher de 20261209_2, corps recopié TEL QUEL (sans SECURITY DEFINER : appelée par le
 --    propriétaire de la fonction, comme la vraie l'est) ──────────────────────────────────────────────────────────
@@ -239,6 +243,8 @@ DECLARE
   v_autre uuid;
   v_admin_mayer uuid;
   v_membre_autre uuid;
+  v_double uuid; v_double_org uuid;
+  v_hors uuid; v_hors_org uuid;
   v_client uuid;
   v_client_reel uuid;
   v_vec_reel public.vector;
@@ -326,7 +332,10 @@ BEGIN
 
   PERFORM set_config('request.jwt.claim.sub', v_admin_mayer::text, true);
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_admin_mayer, 'role', 'authenticated')::text, true);
-  -- (d1) sans filtre
+  -- (d1) sans filtre. Lecture d'un échec : le chemin sans filtre passe par un index APPROCHÉ (HNSW, balayage itératif
+  -- « relaxed_order ») et les deux fonctions ont des plans différents ; un écart qui ne porte que sur les dernières
+  -- lignes de la réserve est un écart de plan, pas une régression (la branche questions est vide ici). Un écart sur
+  -- les premières lignes, sur une provenance ou sur un score, en est une.
   SET LOCAL ROLE authenticated;
   SELECT COALESCE(jsonb_agg(jsonb_build_array(x.passage_id, x.provenance, round(x.score::numeric, 12), round(x.similarite::numeric, 12)) ORDER BY x.n), '[]'::jsonb)
     INTO v_res FROM public.rag_rechercher(v_mayer, v_modele, v_vec_reel, '"nettoyage" OR "alarme"', 20) WITH ORDINALITY x(passage_id, document_id, couche, titre, document_type, page_debut, page_fin, titre_section, contenu, similarite, score, provenance, bucket, storage_path, n);
@@ -345,6 +354,9 @@ BEGIN
   RESET ROLE;
   SELECT COALESCE(jsonb_agg(jsonb_build_array(x.passage_id, x.provenance, round(x.score::numeric, 12), round(x.similarite::numeric, 12)) ORDER BY x.n), '[]'::jsonb)
     INTO v_res2 FROM pg_temp.rag_rechercher_avant(v_mayer, v_modele, v_vec_reel, '"nettoyage" OR "alarme"', 20, ARRAY['commune', 'entreprise', 'dossier'], v_client_reel) WITH ORDINALITY x(passage_id, document_id, couche, titre, document_type, page_debut, page_fin, titre_section, contenu, similarite, score, provenance, bucket, storage_path, n);
+  IF jsonb_array_length(v_res) = 0 THEN
+    RAISE EXCEPTION '(d2) le client réel % doit avoir au moins un passage trouvé (sinon la comparaison ne prouve rien)', v_client_reel;
+  END IF;
   IF v_res IS DISTINCT FROM v_res2 THEN
     RAISE EXCEPTION '(d2) client réel : résultats différents de 20261209_2 : après % ; avant %', v_res, v_res2;
   END IF;
@@ -494,9 +506,9 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', v_admin_mayer::text, true);
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_admin_mayer, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
-  SELECT COALESCE(jsonb_agg(jsonb_build_object('p', x.passage_id, 'd', x.document_id, 's', x.similarite, 'a', x.accroche) ORDER BY x.n), '[]'::jsonb)
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('p', x.passage_id, 'd', x.document_id, 's', x.similarite, 'a', x.accroche, 'n', x.accroche_nature) ORDER BY x.n), '[]'::jsonb)
     INTO v_res FROM public.rag_passages_mailles(v_mayer, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele)
-    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, n);
+    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, n);
   RESET ROLE;
   -- ordre attendu : alarme d'abord, par proximité (PE = A, PA1 = proche, PA2 = moins proche), puis le concept (PK1) ;
   -- PA1 porte aussi le concept : une seule fois, avec l'accroche de l'alarme
@@ -505,7 +517,9 @@ BEGIN
     RAISE EXCEPTION '(a) PE, PA1, PA2 puis PK1 attendus : %', v_res;
   END IF;
   IF (SELECT count(*) FROM jsonb_array_elements(v_res) e WHERE e->>'a' = v_alarme) <> 3
-     OR (SELECT e->>'a' FROM jsonb_array_elements(v_res) e WHERE e->>'p' = v_pk1::text) IS DISTINCT FROM v_concept THEN
+     OR (SELECT e->>'a' FROM jsonb_array_elements(v_res) e WHERE e->>'p' = v_pk1::text) IS DISTINCT FROM v_concept
+     OR (SELECT count(*) FROM jsonb_array_elements(v_res) e WHERE e->>'a' = v_alarme AND e->>'n' = 'alarme') <> 3
+     OR (SELECT e->>'n' FROM jsonb_array_elements(v_res) e WHERE e->>'p' = v_pk1::text) IS DISTINCT FROM 'concept' THEN
     RAISE EXCEPTION '(a) accroches inattendues : %', v_res;
   END IF;
   IF (SELECT (e->>'s')::float8 FROM jsonb_array_elements(v_res) e WHERE e->>'p' = v_pa1::text) < 0.99
@@ -517,10 +531,10 @@ BEGIN
   SET LOCAL ROLE authenticated;
   SELECT COALESCE(jsonb_agg(x.passage_id ORDER BY x.n), '[]'::jsonb)
     INTO v_res FROM public.rag_passages_mailles(v_mayer, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele, 1)
-    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, n);
+    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, n);
   SELECT COALESCE(jsonb_agg(x.passage_id ORDER BY x.n), '[]'::jsonb)
     INTO v_res2 FROM public.rag_passages_mailles(v_mayer, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele, 6, 2)
-    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, n);
+    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, n);
   RESET ROLE;
   -- p_par_alarme = 1 : PE seul pour l'alarme ; PA1 revient alors par le concept (premier document)
   IF v_res IS DISTINCT FROM jsonb_build_array(v_pe, v_pa1, v_pk1) THEN RAISE EXCEPTION '(a) une par alarme : %', v_res; END IF;
@@ -552,7 +566,7 @@ BEGIN
   SET LOCAL ROLE authenticated;
   SELECT COALESCE(jsonb_agg(x.passage_id ORDER BY x.n), '[]'::jsonb)
     INTO v_res FROM public.rag_passages_mailles(v_autre, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1, v_e1], v_va, v_modele)
-    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, n);
+    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, n);
   SELECT count(*) INTO v_n FROM public.rag_passages_mailles(v_mayer, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele);
   SELECT COALESCE(jsonb_object_agg(s.passage_id, s.similarite), '{}'::jsonb) INTO v_res2
     FROM majordhome.rag_similarites(ARRAY[v_pe, v_pd, v_pa1], v_va, v_modele) s;
@@ -571,6 +585,54 @@ BEGIN
   SELECT v_n + count(*) INTO v_n FROM majordhome.rag_similarites(ARRAY[v_pa1], v_va, v_modele);
   RESET ROLE;
   IF v_n <> 0 THEN RAISE EXCEPTION '(b) sans utilisateur : rien attendu (%)', v_n; END IF;
+
+  -- (b2) un compte membre de Mayer ET d'une autre entreprise de Majord'home, qui demande pour l'autre : jamais le
+  -- passage d'entreprise de Mayer (lisible par lui, hors de p_org_id). (b3) une organisation hors Majord'home dont il
+  -- est membre actif : rien. Comptes réels si possible ; sinon une adhésion d'essai est créée dans la transaction
+  -- (annulée), seulement si aucun déclencheur de core.organization_members ne peut agir hors de la base.
+  SELECT om.user_id, om2.org_id INTO v_double, v_double_org
+    FROM core.organization_members om
+    JOIN core.organization_members om2 ON om2.user_id = om.user_id AND om2.org_id <> v_mayer AND om2.status = 'active'
+    JOIN majordhome.organizations mo ON mo.core_org_id = om2.org_id
+    WHERE om.org_id = v_mayer AND om.status = 'active' LIMIT 1;
+  SELECT om.user_id, om2.org_id INTO v_hors, v_hors_org
+    FROM core.organization_members om
+    JOIN core.organization_members om2 ON om2.user_id = om.user_id AND om2.status = 'active'
+    WHERE om.org_id = v_mayer AND om.status = 'active'
+      AND NOT EXISTS (SELECT 1 FROM majordhome.organizations mo WHERE mo.core_org_id = om2.org_id) LIMIT 1;
+  IF (v_double IS NULL OR v_hors IS NULL)
+     AND EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_proc f ON f.oid = t.tgfoid
+                 WHERE t.tgrelid = 'core.organization_members'::regclass AND NOT t.tgisinternal
+                   AND f.prosrc ~* '(http|net\.|dblink|pg_notify)') THEN
+    RAISE EXCEPTION 'fixtures (b2)(b3) : aucun compte réel, et un déclencheur de core.organization_members peut agir hors de la base : à trancher avant l''essai';
+  END IF;
+  IF v_double IS NULL THEN
+    INSERT INTO core.organization_members (org_id, user_id, role, status) VALUES (v_autre, v_admin_mayer, 'member', 'active');
+    v_double := v_admin_mayer; v_double_org := v_autre;
+  END IF;
+  IF v_hors IS NULL THEN
+    SELECT o.id INTO v_hors_org FROM core.organizations o
+      WHERE NOT EXISTS (SELECT 1 FROM majordhome.organizations mo WHERE mo.core_org_id = o.id) ORDER BY o.id LIMIT 1;
+    IF v_hors_org IS NULL THEN RAISE EXCEPTION 'fixtures (b3) : aucune organisation hors Majord''home'; END IF;
+    INSERT INTO core.organization_members (org_id, user_id, role, status) VALUES (v_hors_org, v_admin_mayer, 'member', 'active');
+    v_hors := v_admin_mayer;
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub', v_double::text, true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_double, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT COALESCE(jsonb_agg(x.passage_id ORDER BY x.n), '[]'::jsonb)
+    INTO v_res FROM public.rag_passages_mailles(v_double_org, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1, v_e1], v_va, v_modele)
+    WITH ORDINALITY x(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche, accroche_nature, n);
+  RESET ROLE;
+  IF v_res IS DISTINCT FROM jsonb_build_array(v_pa1, v_pa2, v_pk1) THEN
+    RAISE EXCEPTION '(b2) membre de deux organisations, demande pour l''autre : PA1, PA2, PK1 seulement (jamais PE de Mayer) : %', v_res;
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub', v_hors::text, true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_hors, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_n FROM public.rag_passages_mailles(v_hors_org, ARRAY[v_alarme], ARRAY[v_concept], ARRAY[v_c1], v_va, v_modele);
+  RESET ROLE;
+  IF v_n <> 0 THEN RAISE EXCEPTION '(b3) organisation hors Majord''home : rien attendu (%)', v_n; END IF;
 
   -- ══ (c) rag_rechercher : branche des questions types ═══════════════════════════════════════════════════════
   PERFORM set_config('request.jwt.claim.sub', v_admin_mayer::text, true);

@@ -177,15 +177,16 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
   - `majordhome.rag_question_vecteurs(question_id, modele, dimension, embedding)` : même forme que `rag_vecteurs`, index HNSW partiel `openai/text-embedding-3-small`, RLS par jointure, SELECT service_role ;
   - `public.rag_question_vecteurs_ecrire(p_document_id uuid, p_jeton uuid, p_modele text, p_dimension int, p_lignes jsonb) → int` : sous le jeton d'enrichissement ;
   - `public.rag_rechercher`, recréée à partir de **sa définition de `20261209_2`**, avec un seul changement : la branche vecteurs prend aussi les questions du modèle actif (`rag_question_vecteurs` → `rag_passage_questions` → passage de la génération active). Pour un passage, elle retient la meilleure similarité des deux, et la provenance `question_type` quand c'est la question qui l'emporte. Réserve et seuil inchangés ;
-  - `public.rag_passages_mailles(p_org_id uuid, p_alarmes text[], p_concepts text[], p_document_ids uuid[], p_vecteur public.vector, p_modele text, p_par_alarme int DEFAULT 6, p_total int DEFAULT 12) → TABLE(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche text)` (SECURITY INVOKER, au jeton de la personne). Elle rend :
+  - `public.rag_passages_mailles(p_org_id uuid, p_alarmes text[], p_concepts text[], p_document_ids uuid[], p_vecteur public.vector, p_modele text, p_par_alarme int DEFAULT 6, p_total int DEFAULT 12) → TABLE(passage_id, document_id, page_debut, page_fin, titre_section, contenu, similarite, accroche text, accroche_nature text)` (SECURITY INVOKER, au jeton de la personne, bornée à `p_org_id` comme `rag_rechercher` : couche commune ou `org_id = p_org_id`). Elle rend :
     - les passages de génération active qui portent une alarme de `p_alarmes` au statut `posee`, tous documents confondus, au plus `p_par_alarme` par alarme ;
     - puis ceux qui portent un concept de `p_concepts` dans `p_document_ids` (les documents de l'appareil, tranche 2) ;
-    - triés par similarité avec `p_vecteur` (NULL : par ordre du passage), au plus `p_total`, avec `accroche` = la clé qui l'a fait venir ;
-    - et elle rend vide sans `auth.uid()` ou hors adhésion active.
+    - triés par similarité avec `p_vecteur` (NULL : par ordre du passage), au plus `p_total`, avec `accroche` = la clé qui l'a fait venir et `accroche_nature` = `'alarme'` | `'concept'` ;
+    - et elle rend vide sans `auth.uid()`, ou si `p_org_id` n'est pas une entreprise de Majord'home dont l'appelant est membre ACTIF (`majordhome.rag_membre_actif_majordhome`, jointure `majordhome.organizations`).
+  - Présélection AVANT la proximité, écrite en tête de la fonction : 8 alarmes, 20 concepts, 50 documents ; 200 passages par alarme (document, ordre), 400 passages de concepts au total ; ces 2 000 candidats au plus vont à `majordhome.rag_similarites` (proximités des passages lisibles, plafond 2 000, SECURITY DEFINER car `authenticated` ne lit pas les vecteurs) dans un ordre fixe (alarmes, puis concepts, doublon à sa première place) ; seul ensuite le classement par proximité garde les `p_par_alarme` plus proches.
 
 - [ ] **Step 1 : écrire `assert-rag-maillage.sql`** (production, données créées dans la transaction : deux documents communs d'essai avec passages, vecteurs, une alarme posée sur un passage de chacun, un concept, une question type dont le vecteur est le plus proche de la question d'essai) :
   - (a) `rag_passages_mailles` rend les deux passages de l'alarme, dans deux documents ;
-  - (b) un membre d'une autre organisation n'obtient que ce que `rag_peut_lire` permet (couche commune) ; sans `auth.uid()` → vide ;
+  - (b) un membre d'une autre organisation n'obtient que ce que `rag_peut_lire` permet (couche commune) ; sans `auth.uid()` → vide ; un compte membre de deux organisations qui demande pour l'une ne reçoit jamais un passage d'entreprise de l'autre ; `p_org_id` hors Majord'home → vide ;
   - (c) `rag_rechercher` rend le passage dont seule la question type est proche, provenance `question_type` ;
   - (d) sur un client réel de Mayer (lecture seule, borné), `rag_rechercher` rend les mêmes passages qu'avant la migration quand aucune question type n'existe.
 - [ ] **Step 2 : écrire la migration**, puis faire le `diff` des corps de `rag_rechercher` entre `20261209_2` et `20261210_2` dans le rapport de tâche : seule la branche vecteurs change.
@@ -248,7 +249,7 @@ Règles de l'étape :
 - Consumes : `cleCode`, `cleNom` ; `rag_accroches_appareils` (tâche 2) ; `rag_passages_mailles` (tâche 3) ; les documents de l'appareil de la tranche 2 (`rag_documents_par_cibles`, lus par la même voie qu'elle).
 - Produces :
   - `accrochesDeLaQuestion(question: string, a: { alarmes, concepts, composants }) → { alarmes: string[], concepts: string[], composants: string[] }`. Une alarme est reconnue si un mot de la question a son `code_cle` (`cleCode`) ou si l'un de ses alias (`cleNom`) est dans la question. Un concept l'est si l'un de ses `mots` est dans la question (racine sans accent, comme `motsCles.js`) ;
-  - `fusionnerMaillage(trouves: LigneRecherche[], mailles: Array<…>, bornes = { total: 12 }) → LigneRecherche[]` : les trouvés d'abord, puis les maillés absents des trouvés, provenance `maillage`, au plus `total` ajoutés ;
+  - `fusionnerMaillage(trouves: LigneRecherche[], mailles: Array<…>, bornes = { total: 12 }) → LigneRecherche[]` : les trouvés d'abord, puis les maillés absents des trouvés, provenance `maillage`, au plus `total` ajoutés. Un maillé porte `accroche` et `accroche_nature` (`'alarme'` | `'concept'`, rendu par `rag_passages_mailles`) : c'est `accroche_nature` qui dit si la clé est une alarme ou un concept (les deux ont le même format de clé), jamais une déduction depuis la clé ;
   - `rechercherPassages(...)` rend en plus `vecteur: number[] | null`.
 
 Dans `documents-repondre`, entre l'étape 2 (recherche) et 2 bis (`elargirPassages`) :

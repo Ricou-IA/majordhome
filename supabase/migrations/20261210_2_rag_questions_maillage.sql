@@ -22,11 +22,13 @@
 --     signature, droits, SET et filtres inchangés. Sans aucune question type, elle rend exactement ce que rendait
 --     20261209_2 (assertion (d)).
 --   • public.rag_passages_mailles(org, alarmes, concepts, documents, vecteur, modèle, par alarme, total) : SECURITY
---     INVOKER, au jeton de la personne (la RLS des passages et des cibles décide) ; vide sans utilisateur ou hors
---     adhésion active de p_org_id dans une entreprise de Majord'home. Passages de génération active qui portent une
---     alarme POSÉE demandée (tous documents confondus, au plus p_par_alarme par alarme), puis ceux qui portent un
---     concept demandé dans p_document_ids ; triés par proximité avec p_vecteur (sans vecteur : par ordre du
---     passage), au plus p_total ; accroche = la clé (alarme ou concept) qui l'a fait venir.
+--     INVOKER, au jeton de la personne (la RLS des passages et des cibles décide), bornée à p_org_id (couche commune
+--     ou org_id = p_org_id) ; vide sans utilisateur ou si p_org_id n'est pas une entreprise de Majord'home dont il est
+--     membre actif (majordhome.rag_membre_actif_majordhome). Passages de génération active qui portent une alarme
+--     POSÉE demandée (tous documents confondus, au plus p_par_alarme par alarme), puis ceux qui portent un concept
+--     demandé dans p_document_ids ; triés par proximité avec p_vecteur (sans vecteur : par ordre du passage), au plus
+--     p_total ; accroche = la clé qui l'a fait venir, accroche_nature = 'alarme' | 'concept'. Présélections et
+--     troncatures écrites en tête de la fonction (§ 5.2).
 -- Spec : docs/superpowers/specs/2026-12-05-enrichissement-passages-maillage-design.md § 5.5, 5.6.
 -- Plan : docs/superpowers/plans/2026-12-05-etiquetage-documents-tranche-3-enrichissement-maillage.md (tâche 3).
 --
@@ -41,6 +43,7 @@
 --      inclus : définition, COMMENT, REVOKE, GRANT) — elle ne lit plus rag_question_vecteurs.
 --   2. Puis :
 --   DROP FUNCTION IF EXISTS public.rag_passages_mailles(uuid, text[], text[], uuid[], public.vector, text, int, int);
+--   DROP FUNCTION IF EXISTS majordhome.rag_membre_actif_majordhome(uuid);
 --   DROP FUNCTION IF EXISTS majordhome.rag_similarites(uuid[], public.vector, text);
 --   DROP FUNCTION IF EXISTS public.rag_question_vecteurs_ecrire(uuid, uuid, text, int, jsonb);
 --   DROP TABLE IF EXISTS majordhome.rag_question_vecteurs;
@@ -154,7 +157,8 @@ GRANT EXECUTE ON FUNCTION public.rag_question_vecteurs_ecrire(uuid, uuid, text, 
 --    ne rend qu'un nombre par passage, et seulement pour les passages de génération active que l'utilisateur
 --    connecté peut lire (rag_peut_lire : rien sans auth.uid()). Proximité = la meilleure de celle du passage et de
 --    celles de ses questions types, pour le modèle nommé et la dimension du vecteur. Distance exacte : l'ensemble est
---    petit (1 000 passages au plus, les premiers de la liste). Un passage sans vecteur du modèle n'est pas rendu.
+--    petit : PLAFOND de 2 000 passages, les premiers de la liste dans son ordre (au-delà : ignorés, sans proximité).
+--    Un passage sans vecteur du modèle n'est pas rendu. rag_passages_mailles lui envoie au plus 2 000 candidats.
 -- ---------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION majordhome.rag_similarites(p_passage_ids uuid[], p_vecteur public.vector, p_modele text)
 RETURNS TABLE (passage_id uuid, similarite double precision)
@@ -177,7 +181,7 @@ AS $$
     WHERE q.passage_id = p.id AND qv.modele = p_modele AND qv.dimension = public.vector_dims(p_vecteur)
   ) x
   WHERE p_vecteur IS NOT NULL AND p_modele IS NOT NULL
-    AND p.id = ANY ((COALESCE(p_passage_ids, ARRAY[]::uuid[]))[1:1000])
+    AND p.id = ANY ((COALESCE(p_passage_ids, ARRAY[]::uuid[]))[1:2000])
     AND (majordhome.rag_peut_lire(p.couche, p.org_id, p.created_by)) IS TRUE
   GROUP BY p.id;
 $$;
@@ -438,20 +442,54 @@ REVOKE EXECUTE ON FUNCTION public.rag_rechercher(uuid, text, public.vector, text
 GRANT EXECUTE ON FUNCTION public.rag_rechercher(uuid, text, public.vector, text, int, text[], uuid, uuid, double precision, double precision) TO authenticated, service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 5. Passages maillés. Appelée AU JETON DE L'UTILISATEUR par l'edge documents-repondre (SECURITY INVOKER : la RLS de
+-- 5. Passages maillés
+-- 5.1 Garde : l'utilisateur connecté est membre ACTIF de p_org_id, et p_org_id est une entreprise de Majord'home
+--     (majordhome.organizations). SECURITY DEFINER : core.organization_members n'est pas lisible en entier au jeton.
+--     Interne au maillage ; jamais NULL (faux sans utilisateur ou sans organisation).
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION majordhome.rag_membre_actif_majordhome(p_org_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+  SELECT COALESCE(auth.uid() IS NOT NULL AND p_org_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM core.organization_members om
+    JOIN majordhome.organizations mo ON mo.core_org_id = om.org_id
+    WHERE om.user_id = auth.uid() AND om.status = 'active' AND om.org_id = p_org_id), false);
+$$;
+COMMENT ON FUNCTION majordhome.rag_membre_actif_majordhome(uuid) IS 'Étiquetage tranche 3 : l''utilisateur connecté est-il membre actif de p_org_id, entreprise de Majord''home (majordhome.organizations) ? Jamais NULL. Garde de public.rag_passages_mailles.';
+REVOKE EXECUTE ON FUNCTION majordhome.rag_membre_actif_majordhome(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION majordhome.rag_membre_actif_majordhome(uuid) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 5.2 Passages maillés. Appelée AU JETON DE L'UTILISATEUR par l'edge documents-repondre (SECURITY INVOKER : la RLS de
 --    rag_passages, rag_passage_cibles et rag_passage_concepts, toutes sous rag_peut_lire de la couche du passage,
---    décide seule de ce qui est lu). Garde en positif : sans utilisateur, ou s'il n'est pas membre actif de p_org_id
---    ET d'une entreprise de Majord'home (rag_peut_lire, même helper que les autres lectures du RAG), rien n'est rendu
---    (jamais d'erreur : le maillage est un complément, la réponse continue sans lui).
+--    décide de ce qui est lu). Garde en positif (rag_membre_actif_majordhome) : sans utilisateur, ou si p_org_id n'est
+--    pas une entreprise de Majord'home dont il est membre actif, rien n'est rendu (jamais d'erreur : le maillage est un
+--    complément, la réponse continue sans lui). Bornée à p_org_id comme rag_rechercher : un passage d'une autre
+--    organisation n'est jamais rendu, même lisible par un compte membre de plusieurs (couche commune, ou org_id =
+--    p_org_id).
 --    Rend, pour la génération active, niveau 1 :
 --      1. les passages qui portent une alarme de p_alarmes au statut « posee » (tous documents confondus), au plus
---         p_par_alarme par alarme (les plus proches de p_vecteur) ;
+--         p_par_alarme par alarme, les plus proches de p_vecteur ;
 --      2. puis ceux qui portent un concept de p_concepts dans p_document_ids (les documents de l'appareil) ;
---    sans doublon (un passage venu par une alarme garde cette accroche), triés par proximité avec p_vecteur (proximité
---    du passage ou de ses questions types, majordhome.rag_similarites ; sans vecteur ou sans modèle : par document puis
---    ordre du passage), au plus p_total. accroche = la clé (alarme ou concept) qui l'a fait venir.
---    Bornes : 20 alarmes, 20 concepts, 50 documents, 50 candidats par alarme et 100 par concept avant le tri,
---    p_par_alarme 1..20, p_total 1..30.
+--    sans doublon (un passage venu par une alarme garde cette accroche), triés par groupe (alarmes, puis concepts),
+--    puis par proximité avec p_vecteur (proximité du passage ou de ses questions types, majordhome.rag_similarites ;
+--    sans vecteur ou sans modèle : par document puis ordre du passage), au plus p_total.
+--    accroche = la clé qui l'a fait venir, accroche_nature = 'alarme' | 'concept'.
+--    Troncatures, dans cet ordre (aucune autre) :
+--      • entrées : 8 premières alarmes de p_alarmes, 20 premiers concepts de p_concepts, 50 premiers documents de
+--        p_document_ids ; p_par_alarme ramené à 1..20, p_total à 1..30 ;
+--      • présélection AVANT tout calcul de proximité (on ne peut pas trier sur une proximité qu'on n'a pas encore) :
+--        200 passages par alarme, pris par document puis ordre du passage (au-delà, un passage de cette alarme n'est
+--        jamais considéré) ; 400 passages de concepts au total, pris par rang du concept dans p_concepts, document,
+--        ordre ;
+--      • ces candidats (8 × 200 + 400 = 2 000 au plus, exactement le PLAFOND de majordhome.rag_similarites, donc rien
+--        n'y est coupé) lui sont envoyés dans un ordre fixe : alarmes d'abord (rang de l'alarme, document, ordre), puis
+--        concepts ; un passage présent deux fois garde sa première place ;
+--      • seul ensuite le classement par proximité garde les p_par_alarme plus proches de chaque alarme, puis p_total.
 -- ---------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.rag_passages_mailles(
   p_org_id uuid,
@@ -464,7 +502,7 @@ CREATE OR REPLACE FUNCTION public.rag_passages_mailles(
   p_total int DEFAULT 12)
 RETURNS TABLE (
   passage_id uuid, document_id uuid, page_debut int, page_fin int, titre_section text, contenu text,
-  similarite double precision, accroche text)
+  similarite double precision, accroche text, accroche_nature text)
 LANGUAGE plpgsql
 STABLE
 SECURITY INVOKER
@@ -474,14 +512,11 @@ AS $$
 DECLARE
   v_par_alarme int := LEAST(GREATEST(COALESCE(p_par_alarme, 6), 1), 20);
   v_total int := LEAST(GREATEST(COALESCE(p_total, 12), 1), 30);
-  v_alarmes text[] := (COALESCE(p_alarmes, ARRAY[]::text[]))[1:20];
+  v_alarmes text[] := (COALESCE(p_alarmes, ARRAY[]::text[]))[1:8];
   v_concepts text[] := (COALESCE(p_concepts, ARRAY[]::text[]))[1:20];
   v_docs uuid[] := (COALESCE(p_document_ids, ARRAY[]::uuid[]))[1:50];
 BEGIN
-  IF auth.uid() IS NULL THEN
-    RETURN;
-  END IF;
-  IF (majordhome.rag_peut_lire('entreprise', p_org_id, NULL) AND majordhome.rag_peut_lire('commune', NULL, NULL)) IS NOT TRUE THEN
+  IF (majordhome.rag_membre_actif_majordhome(p_org_id)) IS NOT TRUE THEN
     RETURN;
   END IF;
   IF COALESCE(cardinality(v_alarmes), 0) = 0 AND COALESCE(cardinality(v_concepts), 0) = 0 THEN
@@ -490,32 +525,48 @@ BEGIN
 
   RETURN QUERY
   WITH cand_alarme AS (
-    SELECT x.pid, x.cle
+    -- présélection : 200 par alarme, par document puis ordre ; rang global = rang de l'alarme, puis ce rang
+    SELECT x.pid, x.cle, x.rang
     FROM (
       SELECT pc.passage_id AS pid, pc.cible AS cle,
-             row_number() OVER (PARTITION BY pc.cible ORDER BY p.document_id, p.ordre) AS n
+             row_number() OVER (PARTITION BY pc.cible ORDER BY p.document_id, p.ordre) AS n,
+             row_number() OVER (ORDER BY array_position(v_alarmes, pc.cible), p.document_id, p.ordre) AS rang
       FROM majordhome.rag_passage_cibles pc
       JOIN majordhome.rag_passages p ON p.id = pc.passage_id AND p.niveau = 1
       JOIN majordhome.rag_documents d ON d.id = p.document_id AND d.generation_active = p.generation
       WHERE pc.nature = 'alarme' AND pc.statut = 'posee' AND pc.cible = ANY (v_alarmes)
+        AND (p.couche = 'commune' OR p.org_id = p_org_id)
     ) x
-    WHERE x.n <= 50
+    WHERE x.n <= 200
   ), cand_concept AS (
-    SELECT x.pid, x.cle
+    -- présélection : 400 au total, par rang du concept, document, ordre
+    SELECT x.pid, x.cle, x.rang
     FROM (
       SELECT pk.passage_id AS pid, pk.concept AS cle,
-             row_number() OVER (PARTITION BY pk.concept ORDER BY p.document_id, p.ordre) AS n
+             row_number() OVER (ORDER BY array_position(v_concepts, pk.concept), p.document_id, p.ordre) AS rang
       FROM majordhome.rag_passage_concepts pk
       JOIN majordhome.rag_passages p ON p.id = pk.passage_id AND p.niveau = 1
       JOIN majordhome.rag_documents d ON d.id = p.document_id AND d.generation_active = p.generation
       WHERE pk.concept = ANY (v_concepts) AND p.document_id = ANY (v_docs)
+        AND (p.couche = 'commune' OR p.org_id = p_org_id)
     ) x
-    WHERE x.n <= 100
+    WHERE x.rang <= 400
+  ), candidats AS (
+    -- ordre fixe envoyé à rag_similarites : alarmes d'abord, puis concepts ; un doublon garde sa première place
+    SELECT array_agg(z.pid ORDER BY z.rang) AS ids
+    FROM (
+      SELECT DISTINCT ON (y.pid) y.pid, y.rang
+      FROM (
+        SELECT ca.pid, ca.rang FROM cand_alarme ca
+        UNION ALL
+        SELECT cc.pid, 1000000 + cc.rang FROM cand_concept cc
+      ) y
+      ORDER BY y.pid, y.rang
+    ) z
   ), proximites AS (
     SELECT s.passage_id AS pid, s.similarite AS sim
-    FROM majordhome.rag_similarites(
-           ARRAY(SELECT ca.pid FROM cand_alarme ca UNION SELECT cc.pid FROM cand_concept cc),
-           p_vecteur, p_modele) s
+    FROM candidats c
+    CROSS JOIN LATERAL majordhome.rag_similarites(c.ids, p_vecteur, p_modele) s
   ), par_alarme AS (
     SELECT y.pid, y.cle, y.sim
     FROM (
@@ -536,7 +587,8 @@ BEGIN
     ) g
     ORDER BY g.pid, g.groupe, g.sim DESC NULLS LAST, g.cle
   )
-  SELECT p.id, p.document_id, p.page_debut, p.page_fin, p.titre_section, p.contenu, r.sim, r.cle
+  SELECT p.id, p.document_id, p.page_debut, p.page_fin, p.titre_section, p.contenu, r.sim, r.cle,
+         CASE r.groupe WHEN 1 THEN 'alarme' ELSE 'concept' END
   FROM retenus r
   JOIN majordhome.rag_passages p ON p.id = r.pid
   ORDER BY r.groupe, r.sim DESC NULLS LAST, p.document_id, p.ordre
@@ -544,6 +596,6 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION public.rag_passages_mailles(uuid, text[], text[], uuid[], public.vector, text, int, int) IS
-  'Étiquetage tranche 3 : passages maillés d''une question, au jeton de la personne (SECURITY INVOKER, la RLS décide) : passages de génération active portant une alarme posée demandée (tous documents, p_par_alarme par alarme), puis un concept demandé dans p_document_ids ; triés par proximité avec p_vecteur, au plus p_total ; accroche = la clé qui l''a fait venir. Vide sans utilisateur ou hors adhésion active de p_org_id dans une entreprise de Majord''home.';
+  'Étiquetage tranche 3 : passages maillés d''une question, au jeton de la personne (SECURITY INVOKER, la RLS décide), bornés à p_org_id (couche commune ou org_id = p_org_id) : passages de génération active portant une alarme posée demandée (tous documents, présélection de 200 par alarme, p_par_alarme plus proches gardés), puis un concept demandé dans p_document_ids (400 au plus) ; triés par proximité avec p_vecteur, au plus p_total ; accroche = la clé qui l''a fait venir, accroche_nature = alarme | concept. Vide sans utilisateur ou si p_org_id n''est pas une entreprise de Majord''home dont il est membre actif.';
 REVOKE ALL ON FUNCTION public.rag_passages_mailles(uuid, text[], text[], uuid[], public.vector, text, int, int) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rag_passages_mailles(uuid, text[], text[], uuid[], public.vector, text, int, int) TO authenticated, service_role;
