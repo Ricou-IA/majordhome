@@ -17,6 +17,10 @@
 //                               qu'une entreprise ne voit pas (erreur, essais, coût, qui a apporté le document)
 //   document-preparer | document-relancer | document-retirer-partage → { document_id, auteur } ⇒ RPC
 //                               bibliotheque_admin_agir (journal majordhome.bibliotheque_journal) ; règles dans ./documents.js
+//   reference-a-valider       → { limite?, apres? } ⇒ { validation } : file de validation de la référence commune et des
+//                               étiquettes (RPC reference_validation_lister)
+//   reference-agir            → { geste, id, correction?, auteur? } ⇒ RPC reference_validation_agir
+//   reference-charger         → { lot } (2 000 éléments au plus) ⇒ RPC ref_reference_charger ; règles dans ./reference.js
 //
 // Contrat Membres v1 de Baikal (membres, membre-creer, membre-mot-de-passe, membre-bloquer) :
 // le manifeste porte un bloc `membres` (actions publiées + rôles), le relais
@@ -37,9 +41,10 @@ import { CATALOGUE, modulesEffectifs, validerModules } from "../_shared/modules.
 import { blocManifeste, estActionMembres, traiterMembres } from "../_shared/membres-relais-v1.ts";
 import { siteMembres } from "./membres.ts";
 import { ACTIONS_DOCUMENTS, gesteDe, lireDemande, reponseErreur } from "./documents.js";
+import { ACTIONS_REFERENCE, lireListe, lireAgir, lireCharger, reponseErreurReference } from "./reference.js";
 
 const MDH_BAIKAL_KEY = Deno.env.get("MDH_BAIKAL_KEY") || "";
-const ACTIONS = ["manifeste", "catalogue", "organisations", "modules", ...ACTIONS_DOCUMENTS];
+const ACTIONS = ["manifeste", "catalogue", "organisations", "modules", ...ACTIONS_DOCUMENTS, ...ACTIONS_REFERENCE];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req: Request) => {
@@ -141,6 +146,45 @@ Deno.serve(async (req: Request) => {
           return jsonResponse(r.corps, r.statut, req);
         }
         return jsonResponse({ document: data }, 200, req);
+      }
+
+      case "reference-a-valider": {
+        const demande = lireListe(body);
+        if (!demande.ok) return jsonResponse({ error: "invalid_body", detail: demande.detail }, 400, req);
+        const { data, error } = await getAdminClient().rpc("reference_validation_lister", {
+          p_limite: demande.limite, p_apres: demande.apres,
+        });
+        if (error) {
+          console.error(`[baikal-admin] ${action} : ${sanitizeError(error, "liste illisible")}`);
+          return jsonResponse({ error: "validation_illisible" }, 500, req);
+        }
+        return jsonResponse({ validation: data }, 200, req);
+      }
+
+      case "reference-agir": {
+        const demande = lireAgir(body);
+        if (!demande.ok) return jsonResponse({ error: "invalid_body", detail: demande.detail }, 400, req);
+        const { data, error } = await getAdminClient().rpc("reference_validation_agir", {
+          p_geste: demande.geste, p_id: demande.id, p_correction: demande.correction, p_auteur: demande.auteur,
+        });
+        if (error) {
+          const r = reponseErreurReference(error);
+          if (r.statut === 500) console.error(`[baikal-admin] ${action} : ${sanitizeError(error, "écriture impossible")}`);
+          return jsonResponse(r.corps, r.statut, req);
+        }
+        return jsonResponse({ resultat: data }, 200, req);
+      }
+
+      case "reference-charger": {
+        const demande = lireCharger(body);
+        if (!demande.ok) return jsonResponse({ error: "invalid_body", detail: demande.detail }, 400, req);
+        const { data, error } = await getAdminClient().rpc("ref_reference_charger", { p_lot: demande.lot });
+        if (error) {
+          const r = reponseErreurReference(error);
+          if (r.statut === 500) console.error(`[baikal-admin] ${action} : ${sanitizeError(error, "écriture impossible")}`);
+          return jsonResponse(r.corps, r.statut, req);
+        }
+        return jsonResponse({ compteurs: data }, 200, req);
       }
 
       default:

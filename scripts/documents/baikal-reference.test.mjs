@@ -1,0 +1,67 @@
+// scripts/documents/baikal-reference.test.mjs — actions de validation de la référence dans l'edge baikal-admin
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ACTIONS_REFERENCE, lireListe, lireAgir, lireCharger, reponseErreurReference } from '../../supabase/functions/baikal-admin/reference.js';
+
+const ID = '11111111-1111-4111-8111-111111111111';
+
+test('les trois actions sont publiées', () => {
+  assert.deepEqual([...ACTIONS_REFERENCE], ['reference-a-valider', 'reference-agir', 'reference-charger']);
+});
+
+test('liste : limite 1..500 (100 par défaut), curseur uuid', () => {
+  assert.deepEqual(lireListe({}), { ok: true, limite: 100, apres: null });
+  assert.deepEqual(lireListe(null), { ok: true, limite: 100, apres: null });
+  assert.deepEqual(lireListe({ limite: 500, apres: ID }), { ok: true, limite: 500, apres: ID });
+  for (const limite of [0, 501, 1.5, '10', -1]) assert.equal(lireListe({ limite }).ok, false, String(limite));
+  assert.equal(lireListe({ apres: 'abc' }).ok, false);
+  assert.equal(lireListe({ apres: 7 }).ok, false);
+});
+
+test('geste : connu, id uuid, correction objet ou null, auteur borné', () => {
+  for (const geste of ['accepter', 'rejeter', 'corriger', 'ajouter', 'rattacher', 'ecarter']) {
+    assert.equal(lireAgir({ geste, id: ID }).ok, true, geste);
+  }
+  assert.equal(lireAgir({ geste: 'supprimer', id: ID }).ok, false);
+  assert.equal(lireAgir({ id: ID }).ok, false);
+  assert.equal(lireAgir({ geste: 'accepter', id: 'abc' }).ok, false);
+  assert.equal(lireAgir({ geste: 'accepter' }).ok, false);
+  assert.equal(lireAgir(null).ok, false);
+  assert.equal(lireAgir({ geste: 'accepter', id: ID, correction: [1] }).ok, false);
+  assert.equal(lireAgir({ geste: 'accepter', id: ID, correction: 'x' }).ok, false);
+  const a = lireAgir({ geste: 'corriger', id: ID, correction: { cle: 'a' }, auteur: 'x'.repeat(500) });
+  assert.deepEqual(a.correction, { cle: 'a' });
+  assert.equal(a.auteur.length, 200);
+  const b = lireAgir({ geste: 'accepter', id: ID });
+  assert.equal(b.correction, null);
+  assert.equal(b.auteur, null);
+});
+
+test('lot : clés connues, tableaux, 2 000 éléments au plus', () => {
+  assert.equal(lireCharger({ lot: { marques: [{ cle: 'a' }] } }).ok, true);
+  assert.equal(lireCharger({}).ok, false);
+  assert.equal(lireCharger({ lot: [] }).ok, false);
+  assert.equal(lireCharger({ lot: {} }).ok, false);
+  assert.equal(lireCharger({ lot: { inconnue: [1] } }).ok, false);
+  assert.equal(lireCharger({ lot: { marques: {} } }).ok, false);
+  const pile = { marques: new Array(1000).fill({}), modeles: new Array(1000).fill({}) };
+  assert.equal(lireCharger({ lot: pile }).ok, true);
+  const trop = { marques: new Array(1000).fill({}), modeles: new Array(1000).fill({}), alias: [{}] };
+  assert.equal(lireCharger({ lot: trop }).ok, false);
+  assert.equal(lireCharger({ lot: { marques: new Array(2001).fill({}) } }).ok, false);
+});
+
+test('refus de la base traduits en réponses', () => {
+  assert.deepEqual(reponseErreurReference({ code: 'P0002', message: 'cible_introuvable' }), { statut: 404, corps: { error: 'introuvable' } });
+  assert.deepEqual(reponseErreurReference({ code: 'P0002', message: 'proposition_introuvable' }), { statut: 404, corps: { error: 'introuvable' } });
+  assert.deepEqual(reponseErreurReference({ code: '22023', message: 'correction_invalide' }), { statut: 400, corps: { error: 'invalid_body' } });
+  for (const m of ['deja_traitee', 'cible_inconnue', 'marque_modifiee', 'geste_inconnu']) {
+    assert.deepEqual(reponseErreurReference({ code: 'P0001', message: m }), { statut: 409, corps: { error: m } });
+  }
+});
+
+test('une erreur inconnue ne laisse rien fuir', () => {
+  assert.deepEqual(reponseErreurReference({ code: 'XX000', message: 'secret interne' }), { statut: 500, corps: { error: 'ecriture_impossible' } });
+  assert.deepEqual(reponseErreurReference({ code: 'P0001', message: 'relation "x" does not exist' }), { statut: 500, corps: { error: 'ecriture_impossible' } });
+  assert.deepEqual(reponseErreurReference(null), { statut: 500, corps: { error: 'ecriture_impossible' } });
+});
