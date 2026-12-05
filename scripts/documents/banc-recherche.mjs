@@ -25,7 +25,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extraireTermes, requeteMots } from '../../src/lib/documents/motsCles.js';
 import { MODELE_VECTEURS_ACTIF, RECHERCHE } from '../../src/lib/documents/reglages.js';
-import { noterQuestion, questionsDuBanc, resumer, sqlRecherche } from './banc-recherche-regles.mjs';
+import { noterQuestion, questionsDuBanc, resumer, sqlAppareil, sqlRecherche } from './banc-recherche-regles.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -67,7 +67,9 @@ const attendu = (q) => (q.absent ? 'réponse absente du document (non notée)'
 if (DRY) {
   console.log(`Banc de recherche : ${questions.length} question(s), ${NOMBRE} passages par question, modèle ${MODELE}${MOTS_SEULS ? ' (mots seuls)' : ''}.`);
   for (const q of questions) {
-    const borne = SANS_FILTRE || !q.equipmentModelId ? 'toute la couche commune' : `appareil ${q.equipmentModelId.slice(0, 8)}`;
+    const borne = SANS_FILTRE ? 'toute la couche commune'
+      : q.appareil ? `appareil « ${q.appareil.marque} ${q.appareil.modele} » d'un client de l'organisation`
+        : q.equipmentModelId ? `appareil ${q.equipmentModelId.slice(0, 8)}` : 'toute la couche commune';
     console.log(`- ${q.id}${q.valide ? '' : ' [attendu non validé]'} : « ${q.question} » → ${attendu(q)} ; ${borne} ; mots : ${requeteMots(extraireTermes(q.question)) || '(aucun)'}`);
   }
   console.log('Aucun appel fait (--dry-run).');
@@ -133,9 +135,15 @@ for (const q of questions) {
   const ligne = { ...q, note: { controle: 'aucun', trouve: null, rang: null, provenance: null }, passages: [], erreur: null, dureeMs: 0 };
   try {
     const vecteur = MOTS_SEULS ? null : await vecteurDe(q.question);
+    // appareil du jeu : un client réel de l'organisation, résolu ici en lecture seule, jamais écrit ni affiché
+    let clientId = null;
+    if (q.appareil && !SANS_FILTRE) {
+      clientId = (await sql(sqlAppareil({ orgId: ORG, ...q.appareil })))[0]?.id ?? null;
+      if (!clientId) throw new Error(`aucun client de l'organisation n'a l'appareil « ${q.appareil.marque} ${q.appareil.modele} »`);
+    }
     ligne.passages = await sql(sqlRecherche({
       userId, orgId: ORG, modele: MODELE, vecteur, requeteMots: requeteMots(extraireTermes(q.question)), nombre: NOMBRE,
-      equipmentModelId: SANS_FILTRE ? null : q.equipmentModelId, poidsCommune: 1, seuil: RECHERCHE.seuil,
+      equipmentModelId: SANS_FILTRE ? null : q.equipmentModelId, clientId, poidsCommune: 1, seuil: RECHERCHE.seuil,
     }));
     ligne.note = noterQuestion(q, ligne.passages);
   } catch (e) {

@@ -8,14 +8,24 @@ const COUCHES = ['commune', 'entreprise', 'dossier', 'personnel'];
  * Le jeu de questions : celles du banc de la notice (reprises, jamais recopiées) puis celles propres à la recherche.
  * @param {{questions: Array<object>}} bancNotice contenu de scripts/ia/data/banc-notice.json
  * @param {{questions: Array<object>}} propres contenu de scripts/documents/data/banc-recherche.json
- * @returns {Array<{id: string, question: string, equipmentModelId: string|null, documentContient: string,
+ * @returns {Array<{id: string, question: string, equipmentModelId: string|null, appareil: {marque: string, modele: string}|null, documentContient: string,
  *   page: number|null, absent: boolean, valide: boolean, origine: 'notice'|'recherche', note: string}>}
  */
+function lireAppareil(q) {
+  if (q.appareil == null) return null;
+  if (q.equipment_model_id != null) throw new Error(`question ${q.id} : « appareil » et « equipment_model_id » sont exclusifs`);
+  const marque = typeof q.appareil.marque === 'string' ? q.appareil.marque.trim() : '';
+  const modele = typeof q.appareil.modele === 'string' ? q.appareil.modele.trim() : '';
+  if (!marque || !modele) throw new Error(`question ${q.id} : « appareil » demande une marque et un modèle`);
+  return { marque, modele };
+}
+
 export function questionsDuBanc(bancNotice, propres) {
   const lire = (origine) => (q) => ({
     id: String(q.id),
     question: String(q.question),
     equipmentModelId: q.equipment_model_id ?? null,
+    appareil: lireAppareil(q),
     documentContient: String(q.attendu?.document_contient ?? ''),
     page: Number.isInteger(q.attendu?.page) ? q.attendu.page : null,
     absent: q.attendu?.absent === true,
@@ -71,6 +81,27 @@ const identifiant = (nom, v) => {
   if (typeof v !== 'string' || !UUID.test(v)) throw new Error(`identifiant invalide (${nom})`);
   return `'${v.toLowerCase()}'::uuid`;
 };
+/**
+ * Résolution d'un appareil du jeu (marque + modèle saisis) : UNE requête de lecture bornée, le premier client de
+ * l'organisation (ordre par id) qui a un appareil de cette marque et de ce modèle, comparés par `ref_cle_nom` des deux
+ * côtés. Aucun identifiant de client n'entre dans le dépôt : il ne vit que le temps du banc.
+ * @param {{orgId: string, marque: string, modele: string}} p
+ * @returns {string}
+ */
+export function sqlAppareil(p) {
+  const org = identifiant('orgId', p.orgId);
+  if (typeof p.marque !== 'string' || !p.marque.trim() || typeof p.modele !== 'string' || !p.modele.trim()) {
+    throw new Error('appareil invalide (marque et modèle)');
+  }
+  return `SELECT c.id FROM majordhome.clients c
+JOIN majordhome.equipments e ON e.project_id = c.project_id
+WHERE c.org_id = ${org}
+  AND majordhome.ref_cle_nom(e.brand) = majordhome.ref_cle_nom(${texte(p.marque)})
+  AND majordhome.ref_cle_nom(e.model) = majordhome.ref_cle_nom(${texte(p.modele)})
+ORDER BY c.id
+LIMIT 1`;
+}
+
 const nombre = (nom, v) => {
   if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`nombre invalide (${nom})`);
   return String(v);
@@ -81,13 +112,14 @@ const nombre = (nom, v) => {
  * l'appel, et l'appel dépend de cette pose (p_org_id) pour que l'ordre d'évaluation ne soit pas laissé au planificateur.
  * `rag_rechercher` dérive les couches permises d'auth.uid() : le banc voit ce que verrait cette personne.
  * @param {{userId: string, orgId: string, modele: string, vecteur: number[]|null, requeteMots: string, nombre: number,
- *   equipmentModelId: string|null, poidsCommune: number, seuil: number, couches?: string[], contenuEntier?: boolean}} p
+ *   equipmentModelId: string|null, clientId?: string|null, poidsCommune: number, seuil: number, couches?: string[], contenuEntier?: boolean}} p
  *   `contenuEntier` : le passage entier et l'emplacement du fichier (banc de réponses), au lieu d'un extrait
  * @returns {string}
  */
 export function sqlRecherche(p) {
   identifiant('userId', p.userId); // contrôle seul : la valeur part dans les réglages JWT, pas en uuid
   const org = identifiant('orgId', p.orgId);
+  const client = p.clientId == null ? 'NULL' : identifiant('clientId', p.clientId);
   const modele = p.equipmentModelId == null ? 'NULL' : identifiant('equipmentModelId', p.equipmentModelId);
   if (!Number.isInteger(p.nombre) || p.nombre < 1 || p.nombre > 20) throw new Error('nombre invalide (nombre de passages)');
   let vecteur = 'NULL';
@@ -113,7 +145,7 @@ FROM qui, LATERAL public.rag_rechercher(
   p_requete_mots := ${texte(p.requeteMots ?? '')},
   p_nombre := ${p.nombre},
   p_couches := ARRAY[${couches.map(texte).join(', ')}],
-  p_client_id := NULL,
+  p_client_id := ${client},
   p_equipment_model_id := ${modele},
   p_poids_commune := ${nombre('poidsCommune', p.poidsCommune)},
   p_seuil := ${nombre('seuil', p.seuil)}) r`;

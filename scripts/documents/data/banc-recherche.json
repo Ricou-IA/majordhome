@@ -24,6 +24,51 @@
       "attendu": { "document_contient": "LODI", "page": null, "absent": false },
       "valide_par_eric": false,
       "note": "Le modèle est nommé dans la question, sans filtre d'appareil : les mots doivent suffire à sortir la notice NUOVA NOLA-LODI 7-10 parmi toute la couche commune. Page non fixée (nettoyage de la vitre ou vue éclatée)."
+    },
+    {
+      "id": "cibles-blade-alarme",
+      "equipment_model_id": null,
+      "appareil": { "marque": "EDILKAMIN", "modele": "Blade" },
+      "question": "Blade, alarme A03",
+      "attendu": { "document_contient": "", "page": null, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question sur un appareil réel du parc (premier client de l'organisation qui a un Edilkamin Blade). Attendu à poser par Eric après le chargement d'Edilkamin."
+    },
+    {
+      "id": "cibles-tiny-codes",
+      "equipment_model_id": null,
+      "appareil": { "marque": "EDILKAMIN", "modele": "Tiny" },
+      "question": "codes erreur du Tiny",
+      "attendu": { "document_contient": "", "page": null, "absent": false },
+      "valide_par_eric": false,
+      "note": "Appareil réel du parc (Edilkamin Tiny). Attendu à poser par Eric après le chargement d'Edilkamin."
+    },
+    {
+      "id": "cibles-lou-radiocommande",
+      "equipment_model_id": null,
+      "appareil": { "marque": "EDILKAMIN", "modele": "Lou" },
+      "question": "appairer la radiocommande d'une Lou",
+      "attendu": { "document_contient": "", "page": null, "absent": false },
+      "valide_par_eric": false,
+      "note": "Appareil réel du parc (Edilkamin Lou). Attendu à poser par Eric après le chargement d'Edilkamin."
+    },
+    {
+      "id": "cibles-kelly-brasier",
+      "equipment_model_id": null,
+      "appareil": { "marque": "EDILKAMIN", "modele": "Kelly" },
+      "question": "nettoyage du brasier d'une Kelly",
+      "attendu": { "document_contient": "", "page": null, "absent": false },
+      "valide_par_eric": false,
+      "note": "Appareil réel du parc (Edilkamin Kelly). Attendu à poser par Eric après le chargement d'Edilkamin."
+    },
+    {
+      "id": "cibles-iris-eclatee",
+      "equipment_model_id": null,
+      "appareil": { "marque": "EDILKAMIN", "modele": "Iris+" },
+      "question": "vue éclatée Iris+",
+      "attendu": { "document_contient": "", "page": null, "absent": false },
+      "valide_par_eric": false,
+      "note": "Appareil réel du parc (Edilkamin Iris+). Attendu à poser par Eric après le chargement d'Edilkamin."
     }
   ]
 }

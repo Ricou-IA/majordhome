@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { noterQuestion, questionsDuBanc, resumer, sqlRecherche } from './banc-recherche-regles.mjs';
+import { noterQuestion, questionsDuBanc, resumer, sqlAppareil, sqlRecherche } from './banc-recherche-regles.mjs';
 
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const lire = (f) => JSON.parse(fs.readFileSync(path.resolve(ici, f), 'utf8'));
@@ -98,4 +98,44 @@ test('la requête : une seule instruction, l\'utilisateur posé avant l\'appel, 
   assert.throws(() => sqlRecherche({ ...base, equipmentModelId: 'pas-un-uuid' }), /identifiant/);
   assert.throws(() => sqlRecherche({ ...base, vecteur: [0.1, 'x'] }), /vecteur/);
   assert.throws(() => sqlRecherche({ ...base, nombre: '8; DROP' }), /nombre/);
+});
+
+test('clientId : refusé s il n est pas un identifiant, présent dans la requête sinon, NULL par défaut', () => {
+  const base = {
+    userId: '11111111-1111-4111-8111-111111111111', orgId: '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1',
+    modele: 'm', vecteur: null, requeteMots: 'a', nombre: 8, equipmentModelId: null, poidsCommune: 1, seuil: 0.35,
+  };
+  assert.match(sqlRecherche(base), /p_client_id := NULL/);
+  assert.match(sqlRecherche({ ...base, clientId: '22222222-2222-4222-8222-222222222222' }), /p_client_id := '22222222-2222-4222-8222-222222222222'::uuid/);
+  assert.throws(() => sqlRecherche({ ...base, clientId: "x'; DROP TABLE a; --" }), /identifiant/);
+});
+
+test('une question à « appareil » (sans equipment_model_id) passe la validation du jeu', () => {
+  const propres = lire('./data/banc-recherche.json');
+  const questions = questionsDuBanc(lire('../ia/data/banc-notice.json'), propres);
+  const parAppareil = questions.filter((q) => q.appareil);
+  assert.ok(parAppareil.length >= 5);
+  for (const q of parAppareil) {
+    assert.equal(q.equipmentModelId, null);
+    assert.equal(q.valide, false, 'attendu non validé');
+    assert.equal(q.documentContient, '');
+    assert.equal(q.page, null);
+  }
+  assert.ok(questions.some((q) => q.question === 'Blade, alarme A03' && q.appareil.marque === 'EDILKAMIN'));
+  // le jeu d'avant est inchangé : aucune question antérieure ne porte « appareil »
+  assert.ok(questions.filter((q) => !q.appareil).length >= 20);
+  // exclusifs, et marque + modèle obligatoires
+  assert.throws(() => questionsDuBanc({}, { questions: [{ id: 'x', question: 'q', equipment_model_id: 'a', appareil: { marque: 'A', modele: 'B' } }] }), /exclusifs/);
+  assert.throws(() => questionsDuBanc({}, { questions: [{ id: 'x', question: 'q', appareil: { marque: 'A' } }] }), /marque et un modèle/);
+});
+
+test('la résolution de l appareil : une lecture bornée par organisation, ref_cle_nom des deux côtés', () => {
+  const requete = sqlAppareil({ orgId: '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1', marque: "EDILKAMIN", modele: "l'Iris+" });
+  assert.match(requete, /c\.org_id = '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1'::uuid/);
+  assert.match(requete, /ref_cle_nom\(e\.brand\) = majordhome\.ref_cle_nom\('EDILKAMIN'\)/);
+  assert.match(requete, /'l''Iris\+'/);
+  assert.match(requete, /ORDER BY c\.id\s+LIMIT 1/);
+  assert.doesNotMatch(requete, /\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b/i);
+  assert.throws(() => sqlAppareil({ orgId: 'x', marque: 'A', modele: 'B' }), /identifiant/);
+  assert.throws(() => sqlAppareil({ orgId: '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1', marque: ' ', modele: 'B' }), /appareil/);
 });
