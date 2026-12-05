@@ -13,8 +13,13 @@
 //   - vectoriser_question (idem) : vecteur et termes d'une question, pour le banc de recherche.
 //   - identifier_relancer (idem, corps `{ limite }`) : remet en file d'identification des documents déjà identifiés ou
 //     en échec (après un chargement de la référence commune) — rag_identification_relancer.
+//   - enrichir_relancer (idem, corps `{ limite, marque? }`) : remet en file d'enrichissement des documents déjà enrichis
+//     ou en échec, de cette marque si elle est donnée (après un chargement d'alarmes, de concepts ou d'alias) —
+//     rag_enrichissement_relancer.
 // Après les documents, `traiter` IDENTIFIE les documents communs au texte prêt (passe « identifier », identification.js) :
 // de quel appareil parle chacun, d'après le chemin du fichier, la référence commune et une lecture par le modèle.
+// Puis il ENRICHIT les documents communs identifiés (étape « enrichir », enrichissement.js) : cibles, alarmes, concepts,
+// références et questions types de chaque passage, par lots de cinq passages, vecteurs des questions compris.
 // Seule la couche commune est traitée (les autres attendent une décision). La plateforme paie : rien n'est réservé,
 // chaque appel est journalisé (ia_usages, 0 crédit) au nom de l'entreprise qui a apporté le document.
 // Les règles sont dans src/lib/documents/*.js (copiées dans _shared/documents/) : cette edge ne décide rien.
@@ -34,8 +39,11 @@ import { DECOUPAGE, MODELE_VECTEURS_ACTIF } from "../_shared/documents/reglages.
 import { ErreurVecteurs, vectoriser } from "../_shared/documents/vecteurs.ts";
 import { CLASSEMENT, OUTIL_CLASSEMENT, SYSTEME_CLASSEMENT, blocsClassement } from "../_shared/documents/classement.js";
 import { OUTIL_IDENTIFICATION, SYSTEME_IDENTIFICATION } from "../_shared/documents/identification.js";
+import { ENRICHISSEMENT, OUTIL_ENRICHISSEMENT, SYSTEME_ENRICHISSEMENT } from "../_shared/documents/enrichissement.js";
 import { classerDocuments } from "./classement.js";
 import { IDENTIFICATION, budgetIdentification, identifierDocuments } from "./identification.js";
+import { enrichirDocuments } from "./enrichissement.js";
+import type { BilanEnrichissement } from "./enrichissement.js";
 
 /** Aucune étape sans modèle n'est commencée au-delà (l'edge est coupée à 150 s). */
 const BUDGET_MS = 90_000;
@@ -408,6 +416,95 @@ async function identifierLesDocuments(
   }
 }
 
+/**
+ * Étape « enrichir » : branche les accès réels (RPC du serveur, modèle, vecteurs) sur `enrichirDocuments`. Le modèle ne
+ * reçoit que la liste des candidats du document et le texte de ses passages (couche commune). La plateforme paie :
+ * chaque appel est journalisé à 0 crédit (usage enrichissement_passages ; vecteurs des questions : vecteurs_document)
+ * au nom de l'organisation de journal du document. Ne lève jamais.
+ */
+async function enrichirLesDocuments(admin: SupabaseClient, debutEdge: number): Promise<BilanEnrichissement | { erreur: string }> {
+  const rpc = async (nom: string, params: Record<string, unknown>) => {
+    const { data, error } = await admin.rpc(nom, params);
+    if (error) {
+      // Le message de la base porte le refus nommé (jeton_invalide, passage_etranger…) : enrichissement.js le lit.
+      console.error(`[documents-ingestion] enrichissement : ${nom} refusée (code ${error.code ?? "inconnu"}${error.message ? `, ${error.message}` : ""})`);
+      throw error;
+    }
+    return data;
+  };
+  try {
+    const bilan = await enrichirDocuments({
+      prendre: async (limite: number) => {
+        const data = await rpc("rag_enrichissement_prendre", { p_limite: limite });
+        return (Array.isArray(data) ? data : []) as Array<{
+          id: string; jeton: string; generation: number; empreinte: string; marque: string | null; essais: number; apporte_par_org: string | null;
+        }>;
+      },
+      candidats: (documentId: string) => rpc("ref_candidats_document", { p_document_id: documentId }),
+      passages: async (documentId: string, jeton: string) => {
+        const data = await rpc("rag_enrichissement_passages", { p_document_id: documentId, p_jeton: jeton });
+        return (Array.isArray(data) ? data : []) as Array<{ id: string; ordre: number; contenu: string }>;
+      },
+      appeler: (blocs: Array<Record<string, unknown>>) => appelerClaude({
+        modele: ENRICHISSEMENT.modele, system: SYSTEME_ENRICHISSEMENT, blocs, outil: OUTIL_ENRICHISSEMENT,
+        maxTokens: ENRICHISSEMENT.max_tokens, delaiMs: ENRICHISSEMENT.delai_appel_ms,
+      }),
+      cout: (resultat: unknown) => {
+        const r = resultat as ResultatClaude;
+        return detailsAppel(ENRICHISSEMENT.modele, r?.usage ?? null, r?.dureeMs ?? 0).cout_usd;
+      },
+      vectoriser: async (textes: string[], org: string) => {
+        const debut = performance.now();
+        let calcul: { vecteurs: number[][]; jetons: number; coutUsd: number | null };
+        try {
+          calcul = await vectoriser(textes, MODELE_VECTEURS_ACTIF);
+        } catch (e) {
+          if (e instanceof ErreurVecteurs) console.error(`[documents-ingestion] enrichissement : ${e.message}`);
+          throw e;
+        }
+        const { error } = await admin.rpc("ia_usage_journaliser", {
+          p_org_id: org, p_user_id: null, p_usage: "vecteurs_document",
+          p_details: {
+            cout_usd: calcul.coutUsd, fournisseur: MODELE_VECTEURS_ACTIF.fournisseur, modele: MODELE_VECTEURS_ACTIF.cle,
+            jetons: { entree: calcul.jetons, sortie: 0, cache_ecriture: 0, cache_lecture: 0 },
+            duree_ms: Math.round(performance.now() - debut), code_erreur: null,
+          },
+        });
+        if (error) console.error(`[documents-ingestion] journal des vecteurs de questions impossible (code ${error.code ?? "inconnu"})`);
+        return calcul;
+      },
+      ecrireCibles: (id: string, jeton: string, generation: number, lignes: Array<Record<string, unknown>>) =>
+        rpc("rag_passage_cibles_ecrire", { p_document_id: id, p_jeton: jeton, p_generation: generation, p_lignes: lignes }),
+      ecrireLot: async (id: string, jeton: string, generation: number, lignes: Array<Record<string, unknown>>, noms: Array<Record<string, unknown>>) =>
+        ((await rpc("rag_enrichissement_ecrire_lot", {
+          p_document_id: id, p_jeton: jeton, p_generation: generation, p_lignes: lignes, p_noms_inconnus: noms,
+        })) ?? {}) as { lignes?: number; propositions?: number; alarmes_sans_carte?: number; questions?: Array<{ id: string; passage_id: string; ordre: number }> },
+      ecrireVecteursQuestions: (id: string, jeton: string, lignes: Array<{ question_id: string; embedding: number[] }>) =>
+        rpc("rag_question_vecteurs_ecrire", {
+          p_document_id: id, p_jeton: jeton, p_modele: MODELE_VECTEURS_ACTIF.cle, p_dimension: MODELE_VECTEURS_ACTIF.dimension, p_lignes: lignes,
+        }),
+      terminer: (id: string, jeton: string, issue: "faite" | "echec", raison: string | null, version: number) =>
+        rpc("rag_enrichissement_terminer", { p_document_id: id, p_jeton: jeton, p_issue: issue, p_raison: raison, p_version: version }),
+      rendre: (id: string, jeton: string, compte: boolean) =>
+        rpc("rag_enrichissement_rendre", { p_document_id: id, p_jeton: jeton, p_compte: compte }),
+      journaliser: async (org: string, resultat: unknown) => {
+        const r = resultat as ResultatClaude;
+        const details = detailsAppel(ENRICHISSEMENT.modele, r.usage, r.dureeMs, r.ok ? null : "ia_indisponible");
+        const { error } = await admin.rpc("ia_usage_journaliser", { p_org_id: org, p_user_id: null, p_usage: "enrichissement_passages", p_details: details });
+        if (error) console.error(`[documents-ingestion] journal d'enrichissement impossible (code ${error.code ?? "inconnu"})`);
+      },
+      orgDeJournal,
+    }, { debutEdge });
+    if (bilan.sans_organisation > 0) {
+      console.error(`[documents-ingestion] MDH_EDITEUR_ORG_ID absent : ${bilan.sans_organisation} document(s) de l'éditeur non enrichi(s)`);
+    }
+    return bilan;
+  } catch (e) {
+    console.error(`[documents-ingestion] enrichissement : ${sanitizeError(e, "erreur inattendue")}`);
+    return { erreur: codeDe(e) ?? "inattendue" };
+  }
+}
+
 async function actionTraiter(admin: SupabaseClient) {
   const debut = Date.now();
   const tempsRestant = () => BUDGET_MS - (Date.now() - debut);
@@ -464,18 +561,31 @@ async function actionTraiter(admin: SupabaseClient) {
   // n'identifie rien, le cron revient quand l'ingestion est faite. Une panne de la passe est notée, n'efface rien.
   const identification = await identifierLesDocuments(admin, budgetIdentification(debut, Date.now()));
 
+  // Enrichissement des passages des documents communs identifiés, après l'identification. Aucun lot n'est commencé plus
+  // de ENRICHISSEMENT.budget_depart_ms (100 s) après le DÉBUT de l'edge, chaque appel au modèle est borné à
+  // delai_appel_ms (40 s) : 100 + 40 = 140 s < 150 s. Plafond de coût par passage : plafond_usd_par_passage.
+  const enrichissement = await enrichirLesDocuments(admin, debut);
+
   const traites = detail.filter((d) => d.issue === "pret").length;
   const { error: errJournal } = await admin.rpc("rag_ingestion_noter", {
     p_debut: new Date(debut).toISOString(), p_traites: traites, p_erreurs: erreurs,
-    p_detail: { documents: detail, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, identification, duree_ms: Date.now() - debut },
+    p_detail: { documents: detail, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, identification, enrichissement, duree_ms: Date.now() - debut },
   });
   if (errJournal) console.error(`[documents-ingestion] journal du passage impossible (code ${errJournal.code ?? "inconnu"})`);
-  return { traites, erreurs, vus: detail.length, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, identification };
+  return { traites, erreurs, vus: detail.length, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, identification, enrichissement };
 }
 
 async function actionIdentifierRelancer(admin: SupabaseClient, limite: unknown) {
   const n = Number.isInteger(limite) && (limite as number) > 0 ? (limite as number) : 200;
   const { data, error } = await admin.rpc("rag_identification_relancer", { p_limite: n });
+  if (error) throw error;
+  return { relances: Number(data ?? 0) };
+}
+
+async function actionEnrichirRelancer(admin: SupabaseClient, limite: unknown, marque: unknown) {
+  const n = Number.isInteger(limite) && (limite as number) > 0 ? (limite as number) : 200;
+  const m = typeof marque === "string" && marque.trim() ? marque.trim().slice(0, 100) : null;
+  const { data, error } = await admin.rpc("rag_enrichissement_relancer", { p_limite: n, p_marque: m });
   if (error) throw error;
   return { relances: Number(data ?? 0) };
 }
@@ -541,6 +651,7 @@ Deno.serve(async (req) => {
     if (action === "mesurer") return jsonResponse(await actionMesurer(admin), 200);
     if (action === "etat") return jsonResponse(await actionEtat(admin), 200);
     if (action === "identifier_relancer") return jsonResponse(await actionIdentifierRelancer(admin, body.limite), 200);
+    if (action === "enrichir_relancer") return jsonResponse(await actionEnrichirRelancer(admin, body.limite, body.marque), 200);
     if (action === "vectoriser_question") {
       const question = typeof body.question === "string" ? body.question.trim().slice(0, 500) : "";
       if (!question) return jsonResponse({ error: "question requise" }, 400);

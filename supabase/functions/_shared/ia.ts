@@ -68,7 +68,7 @@ function jetonsDe(message: any): Jetons | null {
 }
 
 /**
- * Appelle le modèle (SDK officiel, en flux, délai DELAI_IA_MS, aucun nouvel essai automatique). Le texte du flux est
+ * Appelle le modèle (SDK officiel, en flux, délai `delaiMs` — DELAI_IA_MS par défaut —, aucun nouvel essai automatique). Le texte du flux est
  * accumulé au fil de l'eau.
  * Avec `outil` : l'outil est FORCÉ (tool_choice) et `entree` = son entrée (ou, à défaut, le texte rendu) ; si l'API
  * refuse le choix forcé (400 citant tool_choice), un second appel laisse le choix au modèle (`auto`). Sans outil : texte libre.
@@ -79,8 +79,11 @@ function jetonsDe(message: any): Jetons | null {
  */
 export async function appelerClaude(opts: {
   modele: string; system: string; blocs: Bloc[]; outil?: Outil; maxTokens: number; garderPartiel?: boolean;
+  /** Délai de l'appel (ms), DELAI_IA_MS par défaut ; borné à DELAI_IA_MS. */
+  delaiMs?: number;
 }): Promise<ResultatClaude> {
   const debut = performance.now();
+  const delaiMs = typeof opts.delaiMs === "number" && opts.delaiMs > 0 ? Math.min(opts.delaiMs, DELAI_IA_MS) : DELAI_IA_MS;
   const echec = (
     transitoire: boolean, statut: number | null, usage: Jetons | null = null, refus = false, delaiSansTexte = false,
   ): ResultatClaude => ({
@@ -109,7 +112,7 @@ export async function appelerClaude(opts: {
     texteFlux = "";
     instantane = null;
     const ctrl = new AbortController();
-    const minuterie = setTimeout(() => { delaiDepasse = true; ctrl.abort(); }, DELAI_IA_MS);
+    const minuterie = setTimeout(() => { delaiDepasse = true; ctrl.abort(); }, delaiMs);
     try {
       const flux = client.messages.stream(params, { signal: ctrl.signal });
       flux.on("text", (delta: string) => { texteFlux += delta; });
@@ -140,13 +143,13 @@ export async function appelerClaude(opts: {
       // prend la réserve entière et le journal porte un coût NULL plutôt qu'un coût faux.
       const usage = null;
       if (opts.garderPartiel && texteFlux.trim()) {
-        console.error(`[ia] appel ${opts.modele} abandonné après ${DELAI_IA_MS} ms : texte partiel gardé`);
+        console.error(`[ia] appel ${opts.modele} abandonné après ${delaiMs} ms : texte partiel gardé`);
         return {
           ok: true, entree: texteFlux, texte: texteFlux, usage, dureeMs: performance.now() - debut, stopReason: "delai",
           modele: typeof instantane?.model === "string" ? instantane.model : opts.modele,
         };
       }
-      console.error(`[ia] appel ${opts.modele} abandonné après ${DELAI_IA_MS} ms`);
+      console.error(`[ia] appel ${opts.modele} abandonné après ${delaiMs} ms`);
       return echec(true, null, usage, false, !texteFlux.trim());
     }
     const statut = typeof (e as { status?: number })?.status === "number" ? (e as { status: number }).status : null;

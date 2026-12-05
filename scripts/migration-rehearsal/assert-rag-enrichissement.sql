@@ -193,8 +193,8 @@ BEGIN
   -- D : document commun prêt et identifié (Lodi posé), trois passages de génération 1 et un de génération 2 ;
   -- D2 : un autre document commun ; DE : document d'entreprise ; DN : document commun pas encore identifié
   INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type, generation_active, statut,
-                                        identification, priorite, marque)
-    VALUES ('commune', 'assert-enr:D', 'assert-enr/D.pdf', 'Notice Lodi', 'notice', 1, 'pret', 'faite', 1000, 'TM') RETURNING id INTO v_d;
+                                        identification, priorite, marque, apporte_par_org)
+    VALUES ('commune', 'assert-enr:D', 'assert-enr/D.pdf', 'Notice Lodi', 'notice', 1, 'pret', 'faite', 1000, 'TM', v_mayer) RETURNING id INTO v_d;
   INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut) VALUES (v_d, 'modele', 'tm_lodi', 'humain', 'posee');
   INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type, generation_active, statut, identification)
     VALUES ('commune', 'assert-enr:D2', 'assert-enr/D2.pdf', 'Autre notice', 'notice', 1, 'pret', 'faite') RETURNING id INTO v_d2;
@@ -290,6 +290,11 @@ BEGIN
      OR v_r.empreinte IS DISTINCT FROM 'assert-enr:D' OR v_r.marque IS DISTINCT FROM 'TM' OR v_r.essais IS DISTINCT FROM 1 THEN
     RAISE EXCEPTION '(2) prise : % / % / % / % / % / %', pg_temp.nom(v_r.id), v_r.jeton, v_r.generation, v_r.empreinte, v_r.marque, v_r.essais;
   END IF;
+  -- l'organisation qui a apporté le document est rendue (journal de l'edge)
+  IF v_r.apporte_par_org IS NULL
+     OR v_r.apporte_par_org IS DISTINCT FROM (SELECT d.apporte_par_org FROM majordhome.rag_documents d WHERE d.id = v_d) THEN
+    RAISE EXCEPTION '(2) prise : organisation qui a apporté le document attendue, %', v_r.apporte_par_org;
+  END IF;
   v_j := v_r.jeton;
   IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.enrichissement = 'en_cours'
                    AND d.enrichissement_jeton = v_j AND d.enrichissement_essais = 1
@@ -330,9 +335,19 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM majordhome.ref_propositions p WHERE p.nature = 'composant' AND p.texte_cle = majordhome.ref_cle_nom('Bougie assert-enr XYZ')) THEN
     RAISE EXCEPTION '(2) les noms inconnus doivent devenir des propositions';
   END IF;
-  -- retour : lignes, propositions, alarmes sans carte (le bilan de l'edge les lit)
-  IF (SELECT r FROM enr_retour) IS DISTINCT FROM '{"lignes": 9, "propositions": 1, "alarmes_sans_carte": 0}'::jsonb THEN
+  -- retour : lignes, propositions, alarmes sans carte (le bilan de l'edge les lit), questions écrites
+  IF (SELECT r - 'questions' FROM enr_retour) IS DISTINCT FROM '{"lignes": 9, "propositions": 1, "alarmes_sans_carte": 0}'::jsonb THEN
     RAISE EXCEPTION '(2) retour du lot : %', (SELECT r FROM enr_retour);
+  END IF;
+  -- questions : les quatre écrites, chacune avec son id, son passage et son rang (l'edge y attache les vecteurs)
+  IF (SELECT jsonb_array_length(r->'questions') FROM enr_retour) IS DISTINCT FROM 4
+     OR EXISTS (SELECT 1 FROM enr_retour, jsonb_array_elements(r->'questions') x
+                WHERE NOT EXISTS (SELECT 1 FROM majordhome.rag_passage_questions q
+                                  WHERE q.id = (x->>'id')::uuid AND q.passage_id = (x->>'passage_id')::uuid
+                                    AND q.ordre = (x->>'ordre')::int))
+     OR (SELECT string_agg(pg_temp.nom((x->>'passage_id')::uuid) || ':' || (x->>'ordre'), ',' ORDER BY pg_temp.nom((x->>'passage_id')::uuid), (x->>'ordre')::int)
+         FROM enr_retour, jsonb_array_elements(r->'questions') x) IS DISTINCT FROM 'P1:1,P1:2,P2:1,P2:2' THEN
+    RAISE EXCEPTION '(2) questions rendues par le lot : %', (SELECT r->'questions' FROM enr_retour);
   END IF;
   -- marquage : chaque passage cité est noté enrichi sous ce jeton et cette génération, les autres non
   IF (SELECT string_agg(pg_temp.nom(e.passage_id), ',' ORDER BY pg_temp.nom(e.passage_id)) FROM majordhome.rag_passage_enrichis e
@@ -467,7 +482,7 @@ BEGIN
   -- le bon jeton passe toujours ; une alarme sans carte est ignorée et comptée
   v_txt := pg_temp.lot(v_d, v_j, 1, v_ok, '[{"nature": "alarme", "texte": "E99 assert-enr"}]'::jsonb);
   IF v_txt <> 'ok:3' THEN RAISE EXCEPTION '(3) écriture valide après les refus : %', v_txt; END IF;
-  IF (SELECT r FROM enr_retour) IS DISTINCT FROM '{"lignes": 3, "propositions": 0, "alarmes_sans_carte": 1}'::jsonb THEN
+  IF (SELECT r - 'questions' FROM enr_retour) IS DISTINCT FROM '{"lignes": 3, "propositions": 0, "alarmes_sans_carte": 1}'::jsonb THEN
     RAISE EXCEPTION '(3) retour, alarme sans carte : %', (SELECT r FROM enr_retour);
   END IF;
   RAISE NOTICE 'assert-rag-enrichissement : (3) OK';
