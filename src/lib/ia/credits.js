@@ -25,7 +25,7 @@ export const USAGES = Object.freeze({
   // 13 crédits ; on affiche le plus haut. Enchaînées en moins de cinq minutes, les questions coûtent ≈ 0,011 $.
   question_base: { libelle: 'Question à la base', estimation: 14, modele: 'claude-sonnet-5-5' },
   // Estimation provisoire (calcul : ≈ 0,001 $ la question avec Haiku), à fixer par le banc de réponses.
-  question_documents: { libelle: 'Question à la documentation', estimation: 2, modele: 'claude-haiku-5-5' },
+  question_documents: { libelle: 'Question à la documentation', estimation: 1, modele: 'claude-haiku-5-5' },
 });
 
 /**

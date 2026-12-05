@@ -82,4 +82,5 @@ test('usage question_documents', () => {
   assert.equal(USAGES.question_documents.modele, 'claude-haiku-5-5');
   assert.ok(Object.hasOwn(TARIFS_MODELES, USAGES.question_documents.modele));
   assert.ok(Number.isInteger(USAGES.question_documents.estimation) && USAGES.question_documents.estimation >= 1);
+  assert.equal(USAGES.question_documents.estimation, 1); // banc du 2026-12-04 : Haiku 5.5, question isolée < 0,01 $
 });
