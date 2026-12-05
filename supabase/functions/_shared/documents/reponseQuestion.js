@@ -134,6 +134,8 @@ export function phraseAppareils(etat) {
       const serie = a.serie_connue ? '' : ', numéro de série inconnu';
       return `${nom} = ${a.ref_libelle} : carte ${cartes.join(' ou ')}${serie}. Si la réponse dépend de la carte, dis-le.`;
     }
+    // la référence ne connaît aucune carte pour ce modèle (cas le plus fréquent) : rien à dire de la carte
+    if (!cartes.length) return `${nom} = ${a.ref_libelle}.`;
     return `${nom} = ${a.ref_libelle}, carte ${cartes.join(' ou ')}.`;
   }).join('\n');
 }

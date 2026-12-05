@@ -212,6 +212,12 @@ test('phraseAppareils : carte incertaine, série inconnue ou connue', () => {
     '« Edilkamin Blade » = Edilkamin Blade : carte Micronova ou Sit. Si la réponse dépend de la carte, dis-le.');
 });
 
+test('phraseAppareils : appareil reconnu dont la référence ne connaît aucune carte : aucune mention de carte', () => {
+  const a = { ...APP, cartes: [], cartes_incertaines: false };
+  assert.equal(phraseAppareils({ appareils: [a] }), '« Edilkamin Blade » = Edilkamin Blade.');
+  assert.equal(phraseAppareils({ appareils: [{ ...a, cartes: undefined }] }), '« Edilkamin Blade » = Edilkamin Blade.');
+});
+
 test('phraseAppareils : appareil non reconnu', () => {
   const a = { libelle: 'KELLY 9kW', reconnu: false, ref_libelle: null, serie_connue: false, cartes: [], cartes_incertaines: false };
   assert.equal(phraseAppareils({ appareils: [a] }), '« KELLY 9kW » : modèle non reconnu dans la référence, ses documents peuvent manquer.');
