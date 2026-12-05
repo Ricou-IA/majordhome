@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   PASSAGES_MAX, MAX_TOKENS_QUESTION, APPAREILS_PAR_SOURCE_MAX, CODES_QUESTION, OUTIL_REPONSE_QUESTION,
   validerDemande, decisionAppel, construireConsigneQuestion, verifierReponseQuestion, sourcesDeLaReponse,
-  reponseAGarder, reponseSansModele, creditsMaxQuestion,
+  reponseAGarder, reponseSansModele, creditsMaxQuestion, phraseAppareils,
 } from '../../src/lib/documents/reponseQuestion.js';
 
 const UUID = '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1';
@@ -195,4 +195,45 @@ test('consigne : une liste demandée part élément par élément, complète, av
   assert.match(system, /TOUS les éléments/);
   assert.match(system, /documents différents/);
   assert.match(OUTIL_REPONSE_QUESTION.input_schema.properties.etapes.description, /liste demandée/);
+});
+
+// ── État des appareils (référence commune) ──────────────────────────────────────────────────────────────────────
+const APP = { libelle: 'Edilkamin Blade', reconnu: true, ref_libelle: 'Edilkamin Blade', serie_connue: true, cartes: ['Micronova'], cartes_incertaines: false };
+
+test('phraseAppareils : appareil reconnu, carte sûre', () => {
+  assert.equal(phraseAppareils({ appareils: [APP] }), '« Edilkamin Blade » = Edilkamin Blade, carte Micronova.');
+});
+
+test('phraseAppareils : carte incertaine, série inconnue ou connue', () => {
+  const a = { ...APP, serie_connue: false, cartes: ['Micronova', 'Sit'], cartes_incertaines: true };
+  assert.equal(phraseAppareils({ appareils: [a] }),
+    '« Edilkamin Blade » = Edilkamin Blade : carte Micronova ou Sit, numéro de série inconnu. Si la réponse dépend de la carte, dis-le.');
+  assert.equal(phraseAppareils({ appareils: [{ ...a, serie_connue: true }] }),
+    '« Edilkamin Blade » = Edilkamin Blade : carte Micronova ou Sit. Si la réponse dépend de la carte, dis-le.');
+});
+
+test('phraseAppareils : appareil non reconnu', () => {
+  const a = { libelle: 'KELLY 9kW', reconnu: false, ref_libelle: null, serie_connue: false, cartes: [], cartes_incertaines: false };
+  assert.equal(phraseAppareils({ appareils: [a] }), '« KELLY 9kW » : modèle non reconnu dans la référence, ses documents peuvent manquer.');
+});
+
+test('phraseAppareils : une ligne par appareil, rien à dire = chaîne vide', () => {
+  assert.equal(phraseAppareils({ appareils: [APP, APP] }).split('\n').length, 2);
+  assert.equal(phraseAppareils(null), '');
+  assert.equal(phraseAppareils(undefined), '');
+  assert.equal(phraseAppareils({ appareils: [] }), '');
+  assert.equal(phraseAppareils({}), '');
+});
+
+test('construireConsigneQuestion : sans appareils, identique à avant ; avec, un bloc avant la question', () => {
+  const base = { question: 'Q ?', passages: P(2), contexte: 'Appareils\n- x' };
+  const avant = construireConsigneQuestion(base);
+  assert.deepEqual(construireConsigneQuestion({ ...base, appareils: '' }), avant);
+  assert.deepEqual(construireConsigneQuestion({ ...base, appareils: undefined }), avant);
+  const avec = construireConsigneQuestion({ ...base, appareils: phraseAppareils({ appareils: [APP] }) });
+  assert.equal(avec.blocs.length, avant.blocs.length + 1);
+  assert.equal(avec.system, avant.system);
+  assert.match(avec.blocs.at(-2).text, /^Appareils\n« Edilkamin Blade »/);
+  assert.equal(avec.blocs.at(-1).text, 'Question : Q ?');
+  assert.deepEqual(avec.blocs.filter((b) => !b.text.startsWith('Appareils\n')), avant.blocs);
 });

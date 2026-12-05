@@ -30,7 +30,7 @@ import { annulerCredits, appelerClaude, iaConfiguree, reglerCredits, reserverCre
 import { MODELE_VECTEURS_ACTIF } from "../_shared/documents/reglages.js";
 import { rechercherPassages, type LigneRecherche } from "../_shared/documents/recherche.ts";
 import {
-  ELARGISSEMENT, MAX_TOKENS_QUESTION, OUTIL_REPONSE_QUESTION, PASSAGES_MAX, construireConsigneQuestion, creditsMaxQuestion,
+  ELARGISSEMENT, MAX_TOKENS_QUESTION, OUTIL_REPONSE_QUESTION, PASSAGES_MAX, construireConsigneQuestion, creditsMaxQuestion, phraseAppareils,
   decisionAppel, documentsAElargir, elargirPassages, reponseAGarder, reponseSansModele, validerDemande,
   verifierReponseQuestion,
 } from "../_shared/documents/reponseQuestion.js";
@@ -229,6 +229,16 @@ Deno.serve(async (req) => {
       });
       if (errJournal) console.error(`[documents-repondre] journal de la recherche impossible (code ${errJournal.code ?? "inconnu"})`);
     }
+    // 2 ter. État des appareils dans la référence commune, au jeton de la personne. Une erreur est journalisée (code seul)
+    //        et la réponse continue sans ce bloc : jamais une erreur rendue pour cette lecture.
+    let appareils = "";
+    {
+      const { data: etat, error: errEtat } = await user.rpc("rag_cibles_question", {
+        p_org_id: orgId, p_client_id: p.clientId, p_equipment_model_id: p.equipmentModelId,
+      });
+      if (errEtat) console.error(`[documents-repondre] état des appareils illisible (code ${errEtat.code ?? "inconnu"})`);
+      else appareils = phraseAppareils(etat);
+    }
     const trouves = [...r.lignes].sort((a, b) => Number(b.score ?? 0) - Number(a.score ?? 0)).slice(0, PASSAGES_MAX);
 
     // 2 bis. Documents COURTS trouvés lus en entier (liste d'alarmes, procédure courte : elargirPassages). Lecture au
@@ -370,7 +380,7 @@ Deno.serve(async (req) => {
       return refus("ia_indisponible");
     }
     const modele = USAGES.question_documents.modele as string; // modèle DEMANDÉ : tarifé et journalisé
-    const { system, blocs } = construireConsigneQuestion({ question: p.question, passages, contexte: fiche.texte, ficheIncomplete });
+    const { system, blocs } = construireConsigneQuestion({ question: p.question, passages, contexte: fiche.texte, ficheIncomplete, appareils });
     const caracteres = system.length + blocs.reduce((n: number, b: { text: string }) => n + b.text.length, 0);
     let reservation;
     try {

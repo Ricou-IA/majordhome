@@ -118,12 +118,34 @@ function blocDuPassage(p) {
 }
 
 /**
- * Consigne et blocs envoyés au modèle : les passages ENTIERS, numérotés, puis la fiche du client, puis la question.
+ * État des appareils vus par la référence commune (rendu de `rag_cibles_question`) : une ligne par appareil. Dit au modèle
+ * si l'appareil est reconnu et si sa carte électronique est incertaine. Chaîne vide quand il n'y a rien à dire.
+ * @param {{ appareils?: Array<{ libelle: string, reconnu: boolean, ref_libelle: string|null, serie_connue: boolean, cartes: string[], cartes_incertaines: boolean }> }|null|undefined} etat
+ * @returns {string}
+ */
+export function phraseAppareils(etat) {
+  const liste = Array.isArray(etat?.appareils) ? etat.appareils : [];
+  return liste.map((a) => {
+    const nom = `« ${a.libelle} »`;
+    if (!a.reconnu) return `${nom} : modèle non reconnu dans la référence, ses documents peuvent manquer.`;
+    const cartes = Array.isArray(a.cartes) ? a.cartes : [];
+    if (a.cartes_incertaines) {
+      const serie = a.serie_connue ? '' : ', numéro de série inconnu';
+      return `${nom} = ${a.ref_libelle} : carte ${cartes.join(' ou ')}${serie}. Si la réponse dépend de la carte, dis-le.`;
+    }
+    return `${nom} = ${a.ref_libelle}, carte ${cartes.join(' ou ')}.`;
+  }).join('\n');
+}
+
+/**
+ * Consigne et blocs envoyés au modèle : les passages ENTIERS, numérotés, puis la fiche du client, puis les appareils
+ * reconnus, puis la question.
  * `ficheIncomplete` : une lecture de la fiche a échoué ; c'est dit au modèle, pour qu'il ne prenne pas un manque pour un fait.
- * @param {{ question: string, passages: Passage[], contexte: string, ficheIncomplete?: boolean }} p
+ * `appareils` : texte de `phraseAppareils`, ajouté en bloc « Appareils » quand il n'est pas vide.
+ * @param {{ question: string, passages: Passage[], contexte: string, ficheIncomplete?: boolean, appareils?: string }} p
  * @returns {{ system: string, blocs: Array<{ type: 'text', text: string }> }}
  */
-export function construireConsigneQuestion({ question, passages, contexte, ficheIncomplete = false }) {
+export function construireConsigneQuestion({ question, passages, contexte, ficheIncomplete = false, appareils = '' }) {
   /** @type {Array<{ type: 'text', text: string }>} */
   const blocs = [];
   const liste = Array.isArray(passages) ? passages : [];
@@ -131,6 +153,8 @@ export function construireConsigneQuestion({ question, passages, contexte, fiche
   const fiche = String(contexte ?? '').trim();
   const titreFiche = ficheIncomplete ? 'Fiche du client (incomplète : une partie n’a pas pu être lue)' : 'Fiche du client';
   if (fiche || ficheIncomplete) blocs.push({ type: 'text', text: fiche ? `${titreFiche}\n${fiche}` : titreFiche });
+  const etat = String(appareils ?? '').trim();
+  if (etat) blocs.push({ type: 'text', text: `Appareils\n${etat}` });
   blocs.push({ type: 'text', text: `Question : ${question}` });
   return { system: CONSIGNE, blocs };
 }
