@@ -32,7 +32,7 @@ GRANT EXECUTE ON FUNCTION majordhome.ref_cle_nom(text) TO authenticated, service
 
 -- ── Tables ──────────────────────────────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS majordhome.ref_marques (
-  cle        text PRIMARY KEY,
+  cle        text PRIMARY KEY CHECK (cle ~ '^[a-z0-9_]+$'),
   libelle    text NOT NULL,
   metiers    text[] NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS majordhome.ref_marques (
 );
 
 CREATE TABLE IF NOT EXISTS majordhome.ref_modeles (
-  cle         text PRIMARY KEY,
+  cle         text PRIMARY KEY CHECK (cle ~ '^[a-z0-9_]+$'),
   marque      text NOT NULL REFERENCES majordhome.ref_marques(cle),
   libelle     text NOT NULL,
   metier      text NOT NULL,
@@ -52,13 +52,14 @@ CREATE TABLE IF NOT EXISTS majordhome.ref_modeles (
   photo_path  text NULL,
   created_at  timestamptz NOT NULL DEFAULT now(),
   updated_at  timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT ref_modeles_famille_pas_soi CHECK (famille IS NULL OR famille <> cle)
+  CONSTRAINT ref_modeles_famille_pas_soi CHECK (famille IS NULL OR famille <> cle),
+  CONSTRAINT ref_modeles_cle_prefixee CHECK (left(cle, length(marque) + 1) = marque || '_')
 );
 CREATE INDEX IF NOT EXISTS ref_modeles_marque_idx ON majordhome.ref_modeles (marque);
 CREATE INDEX IF NOT EXISTS ref_modeles_famille_idx ON majordhome.ref_modeles (famille) WHERE famille IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS majordhome.ref_electroniques (
-  cle        text PRIMARY KEY,
+  cle        text PRIMARY KEY CHECK (cle ~ '^[a-z0-9_]+$'),
   libelle    text NOT NULL,
   fabricant  text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -66,7 +67,7 @@ CREATE TABLE IF NOT EXISTS majordhome.ref_electroniques (
 );
 
 CREATE TABLE IF NOT EXISTS majordhome.ref_composants (
-  cle        text PRIMARY KEY,
+  cle        text PRIMARY KEY CHECK (cle ~ '^[a-z0-9_]+$'),
   nature     text NOT NULL CHECK (nature IN ('radiocommande','motoreducteur','module_wifi','allumeur','autre')),
   libelle    text NOT NULL,
   fabricant  text NULL,
@@ -146,7 +147,8 @@ BEGIN
   END LOOP;
 END $$;
 
--- ── equipment_models.ref_modele + déclencheur de rattachement ──────────────────────────────────────────────
+-- ── equipment_models.ref_modele + déclencheur de rattachement ──
+-- La clé de marque est recalculée ici (equipment_models_set_keys, qui pose brand_key, passe après ce déclencheur).────────────────────────────────────────────
 ALTER TABLE majordhome.equipment_models
   ADD COLUMN IF NOT EXISTS ref_modele text NULL REFERENCES majordhome.ref_modeles(cle);
 CREATE INDEX IF NOT EXISTS equipment_models_ref_modele_idx ON majordhome.equipment_models (ref_modele) WHERE ref_modele IS NOT NULL;
@@ -161,14 +163,14 @@ BEGIN
   IF NEW.origin = 'releve_fabricant' AND NEW.ref_modele IS NULL THEN
     SELECT r.cle INTO NEW.ref_modele
       FROM majordhome.ref_modeles r
-     WHERE r.releve_cle = NEW.brand_key || ':' || NEW.source_id;
+     WHERE r.releve_cle = majordhome.equipment_model_key(NEW.brand) || ':' || NEW.source_id;
   END IF;
   RETURN NEW;
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION majordhome.equipment_models_poser_ref_modele() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS equipment_models_ref_modele ON majordhome.equipment_models;
-CREATE TRIGGER equipment_models_ref_modele BEFORE INSERT OR UPDATE OF source_id, brand_key ON majordhome.equipment_models
+CREATE TRIGGER equipment_models_ref_modele BEFORE INSERT OR UPDATE OF source_id, brand, brand_key ON majordhome.equipment_models
   FOR EACH ROW EXECUTE FUNCTION majordhome.equipment_models_poser_ref_modele();
 
 -- ── Chargeur : upsert par clé, n'efface jamais rien, puis rattache les modèles relevés ────────────────────────
@@ -188,11 +190,23 @@ BEGIN
     RAISE EXCEPTION 'lot_invalide' USING ERRCODE = '22023';
   END IF;
 
+  -- jamais de changement de marque d'un modèle existant
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(p_lot->'modeles', '[]'::jsonb)) x
+              JOIN majordhome.ref_modeles m ON m.cle = x->>'cle'
+             WHERE m.marque IS DISTINCT FROM x->>'marque') THEN
+    RAISE EXCEPTION 'marque_modifiee' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Champs facultatifs : une clé absente du lot garde la valeur actuelle (COALESCE), jamais un NULL écrit.
   INSERT INTO majordhome.ref_marques (cle, libelle, metiers)
   SELECT x->>'cle', x->>'libelle',
          COALESCE(ARRAY(SELECT jsonb_array_elements_text(COALESCE(x->'metiers', '[]'::jsonb))), '{}')
     FROM jsonb_array_elements(COALESCE(p_lot->'marques', '[]'::jsonb)) x
-  ON CONFLICT (cle) DO UPDATE SET libelle = EXCLUDED.libelle, metiers = EXCLUDED.metiers, updated_at = now();
+  ON CONFLICT (cle) DO UPDATE SET libelle = EXCLUDED.libelle,
+    metiers = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'marques') y
+                                 WHERE y->>'cle' = ref_marques.cle AND y ? 'metiers')
+                   THEN EXCLUDED.metiers ELSE ref_marques.metiers END,
+    updated_at = now();
 
   -- modèles : d'abord sans famille (une famille peut venir après sa variante dans le lot), puis la famille
   INSERT INTO majordhome.ref_modeles (cle, marque, libelle, metier, est_famille, actif, annees, releve_cle, photo_path)
@@ -200,12 +214,18 @@ BEGIN
          COALESCE((x->>'est_famille')::boolean, false), COALESCE((x->>'actif')::boolean, true),
          NULLIF(x->>'annees', '')::int4range, NULLIF(x->>'releve_cle', ''), NULLIF(x->>'photo_path', '')
     FROM jsonb_array_elements(COALESCE(p_lot->'modeles', '[]'::jsonb)) x
-  ON CONFLICT (cle) DO UPDATE SET marque = EXCLUDED.marque, libelle = EXCLUDED.libelle, metier = EXCLUDED.metier,
-    est_famille = EXCLUDED.est_famille, actif = EXCLUDED.actif, annees = EXCLUDED.annees,
-    releve_cle = EXCLUDED.releve_cle, photo_path = EXCLUDED.photo_path, updated_at = now();
+  ON CONFLICT (cle) DO UPDATE SET libelle = EXCLUDED.libelle, metier = EXCLUDED.metier,
+    est_famille = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'modeles') y WHERE y->>'cle' = ref_modeles.cle AND y ? 'est_famille')
+                       THEN EXCLUDED.est_famille ELSE ref_modeles.est_famille END,
+    actif = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'modeles') y WHERE y->>'cle' = ref_modeles.cle AND y ? 'actif')
+                 THEN EXCLUDED.actif ELSE ref_modeles.actif END,
+    annees = COALESCE(EXCLUDED.annees, ref_modeles.annees),
+    releve_cle = COALESCE(EXCLUDED.releve_cle, ref_modeles.releve_cle),
+    photo_path = COALESCE(EXCLUDED.photo_path, ref_modeles.photo_path),
+    updated_at = now();
   UPDATE majordhome.ref_modeles m SET famille = NULLIF(x->>'famille', '')
     FROM jsonb_array_elements(COALESCE(p_lot->'modeles', '[]'::jsonb)) x
-   WHERE m.cle = x->>'cle' AND m.famille IS DISTINCT FROM NULLIF(x->>'famille', '');
+   WHERE m.cle = x->>'cle' AND x ? 'famille' AND m.famille IS DISTINCT FROM NULLIF(x->>'famille', '');
 
   INSERT INTO majordhome.ref_electroniques (cle, libelle, fabricant)
   SELECT x->>'cle', x->>'libelle', x->>'fabricant'
@@ -216,21 +236,25 @@ BEGIN
   SELECT x->>'cle', x->>'nature', x->>'libelle', NULLIF(x->>'fabricant', '')
     FROM jsonb_array_elements(COALESCE(p_lot->'composants', '[]'::jsonb)) x
   ON CONFLICT (cle) DO UPDATE SET nature = EXCLUDED.nature, libelle = EXCLUDED.libelle,
-    fabricant = EXCLUDED.fabricant, updated_at = now();
+    fabricant = COALESCE(EXCLUDED.fabricant, ref_composants.fabricant), updated_at = now();
 
   INSERT INTO majordhome.ref_modele_electroniques (modele, electronique, serie_min, serie_max, annee_min, annee_max, source)
   SELECT x->>'modele', x->>'electronique', (x->>'serie_min')::bigint, (x->>'serie_max')::bigint,
          (x->>'annee_min')::int, (x->>'annee_max')::int, x->>'source'
     FROM jsonb_array_elements(COALESCE(p_lot->'liens_electroniques', '[]'::jsonb)) x
   ON CONFLICT ON CONSTRAINT ref_modele_electroniques_unique DO UPDATE SET
-    annee_min = EXCLUDED.annee_min, annee_max = EXCLUDED.annee_max, source = EXCLUDED.source;
+    annee_min = COALESCE(EXCLUDED.annee_min, ref_modele_electroniques.annee_min),
+    annee_max = COALESCE(EXCLUDED.annee_max, ref_modele_electroniques.annee_max),
+    source = EXCLUDED.source;
 
   INSERT INTO majordhome.ref_modele_composants (modele, composant, serie_min, serie_max, annee_min, annee_max, source)
   SELECT x->>'modele', x->>'composant', (x->>'serie_min')::bigint, (x->>'serie_max')::bigint,
          (x->>'annee_min')::int, (x->>'annee_max')::int, x->>'source'
     FROM jsonb_array_elements(COALESCE(p_lot->'liens_composants', '[]'::jsonb)) x
   ON CONFLICT ON CONSTRAINT ref_modele_composants_unique DO UPDATE SET
-    annee_min = EXCLUDED.annee_min, annee_max = EXCLUDED.annee_max, source = EXCLUDED.source;
+    annee_min = COALESCE(EXCLUDED.annee_min, ref_modele_composants.annee_min),
+    annee_max = COALESCE(EXCLUDED.annee_max, ref_modele_composants.annee_max),
+    source = EXCLUDED.source;
 
   -- texte_cle est posé par le déclencheur ; la clé d'unicité porte dessus, on la calcule donc ici aussi
   INSERT INTO majordhome.ref_alias (nature, cible, texte, texte_cle)
@@ -241,7 +265,7 @@ BEGIN
   UPDATE majordhome.equipment_models em SET ref_modele = r.cle
     FROM majordhome.ref_modeles r
    WHERE em.ref_modele IS NULL AND em.origin = 'releve_fabricant'
-     AND r.releve_cle = em.brand_key || ':' || em.source_id;
+     AND r.releve_cle = majordhome.equipment_model_key(em.brand) || ':' || em.source_id;
 
   SELECT count(*) INTO v_rattaches FROM majordhome.equipment_models
    WHERE origin = 'releve_fabricant' AND ref_modele IS NOT NULL;

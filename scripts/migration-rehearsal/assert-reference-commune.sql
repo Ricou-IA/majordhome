@@ -10,7 +10,7 @@ DECLARE
   v_lot jsonb;
   v_r1 jsonb; v_r2 jsonb;
   v_n int;
-  v_m uuid; v_m2 uuid;
+  v_m uuid; v_m2 uuid; v_m3 uuid;
 BEGIN
   -- (1) RLS active sur les sept tables + alias
   FOREACH v_t IN ARRAY ARRAY['ref_marques','ref_modeles','ref_electroniques','ref_composants',
@@ -80,17 +80,56 @@ BEGIN
 
   -- (6) déclencheur : un equipment_models relevé inséré APRÈS reçoit son ref_modele
   INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name, origin)
-    VALUES (v_mayer, 'ASSERTREF', 'assertref', 'src-2', 'R2', 'r2', 'Modèle ref 2', 'Ref2', 'releve_fabricant') RETURNING id INTO v_m2;
+    VALUES (v_mayer, 'ASSERTREF', 'zz', 'src-2', 'R2', 'r2', 'Modèle ref 2', 'Ref2', 'releve_fabricant') RETURNING id INTO v_m2;
   IF (SELECT ref_modele FROM majordhome.equipment_models WHERE id = v_m2) IS NOT NULL THEN
     RAISE EXCEPTION '(6) rattachement sans releve_cle connu';
   END IF;
   UPDATE majordhome.ref_modeles SET releve_cle = 'assertref:src-2' WHERE cle = 'assertref_vyda';
   DELETE FROM majordhome.equipment_models WHERE id = v_m2;
   INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name, origin)
-    VALUES (v_mayer, 'ASSERTREF', 'assertref', 'src-2', 'R2', 'r2', 'Modèle ref 2', 'Ref2', 'releve_fabricant') RETURNING id INTO v_m2;
+    VALUES (v_mayer, 'ASSERTREF', 'zz', 'src-2', 'R2', 'r2', 'Modèle ref 2', 'Ref2', 'releve_fabricant') RETURNING id INTO v_m2;
   IF (SELECT ref_modele FROM majordhome.equipment_models WHERE id = v_m2) IS DISTINCT FROM 'assertref_vyda' THEN
     RAISE EXCEPTION '(6) le déclencheur n''a pas posé ref_modele';
   END IF;
+
+  -- (6b) un UPDATE de la marque seule relance le rattachement
+  UPDATE majordhome.ref_modeles SET releve_cle = 'assertref:src-3' WHERE cle = 'assertref_vyda';
+  INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name, origin)
+    VALUES (v_mayer, 'AUTRE', 'zz', 'src-3', 'R3', 'r3', 'M3', 'M3', 'releve_fabricant') RETURNING id INTO v_m3;
+  IF (SELECT ref_modele FROM majordhome.equipment_models WHERE id = v_m3) IS NOT NULL THEN RAISE EXCEPTION '(6b) rattaché à tort'; END IF;
+  UPDATE majordhome.equipment_models SET brand = 'AssertRef' WHERE id = v_m3;
+  IF (SELECT ref_modele FROM majordhome.equipment_models WHERE id = v_m3) IS DISTINCT FROM 'assertref_vyda' THEN
+    RAISE EXCEPTION '(6b) UPDATE de brand sans rattachement';
+  END IF;
+  DELETE FROM majordhome.equipment_models WHERE id = v_m3;
+  UPDATE majordhome.ref_modeles SET releve_cle = 'assertref:src-2' WHERE cle = 'assertref_vyda';
+
+  -- (8) format des clés refusé par la base
+  BEGIN
+    INSERT INTO majordhome.ref_marques (cle, libelle) VALUES ('Edilkamin Blade', 'X');
+    RAISE EXCEPTION '(8) clé invalide acceptée';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO majordhome.ref_modeles (cle, marque, libelle, metier) VALUES ('sansprefixe', 'assertref', 'X', 'poele');
+    RAISE EXCEPTION '(8) clé de modèle sans préfixe de marque acceptée';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- (9) lot partiel : rien n'est écrasé par NULL, la marque ne bouge pas
+  PERFORM public.ref_reference_charger(jsonb_build_object('modeles', jsonb_build_array(
+    jsonb_build_object('cle','assertref_vyda_12','marque','assertref','libelle','Vyda 12','metier','poele'))));
+  IF (SELECT famille FROM majordhome.ref_modeles WHERE cle = 'assertref_vyda_12') IS DISTINCT FROM 'assertref_vyda' THEN
+    RAISE EXCEPTION '(9) famille effacée par un lot partiel';
+  END IF;
+  IF (SELECT releve_cle FROM majordhome.ref_modeles WHERE cle = 'assertref_vyda_12') IS DISTINCT FROM 'assertref:src-1' THEN
+    RAISE EXCEPTION '(9) releve_cle effacée par un lot partiel';
+  END IF;
+  BEGIN
+    PERFORM public.ref_reference_charger(jsonb_build_object('marques', jsonb_build_array(jsonb_build_object('cle','autremarque','libelle','Autre')),
+      'modeles', jsonb_build_array(jsonb_build_object('cle','assertref_vyda_12','marque','autremarque','libelle','Vyda 12','metier','poele'))));
+    RAISE EXCEPTION '(9) changement de marque accepté';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'marque_modifiee' THEN RAISE EXCEPTION '(9) mauvais message : %', SQLERRM; END IF;
+  END;
 
   -- (7) lecture : membre actif d'une org Majord'home voit ; inconnu voit 0
   SELECT om.user_id INTO v_membre FROM core.organization_members om
@@ -123,6 +162,6 @@ BEGIN
   DELETE FROM majordhome.ref_electroniques WHERE cle LIKE 'assertref%';
   DELETE FROM majordhome.ref_modeles WHERE cle LIKE 'assertref%' AND famille IS NOT NULL;
   DELETE FROM majordhome.ref_modeles WHERE cle LIKE 'assertref%';
-  DELETE FROM majordhome.ref_marques WHERE cle = 'assertref';
+  DELETE FROM majordhome.ref_marques WHERE cle IN ('assertref','autremarque');
   RAISE NOTICE 'assert-reference-commune : OK';
 END $$;
