@@ -153,9 +153,11 @@ Un concept garde le métier qui le définit : une question sur un thermo-poêle 
 granulés. Le métier `thermo_poele` de la référence **se sépare en deux** (Eric, 2026-12-05 : « oui, séparer ») :
 `thermo_poele_granules` (les « H », Idropellbox) hérite de `poele_granules`, `thermo_poele_bois` (thermo-cheminées
 Acquatondo, H2Oceano, Widro) hérite de `poele_bois` ; chacun ajoute « hydraulique » (circulateur, pression du
-circuit, vase d'expansion, échangeur, soupape), brouillon **à valider avec Eric**. La séparation se fait dans la
-référence Edilkamin, par la session de l'étiquetage, et les deux clés s'ajoutent au catalogue des métiers
-(`metiers.js`). Les autres listes (poêle à bois, chaudière bois) se décideront avec leurs concepts.
+circuit, vase d'expansion, échangeur, soupape), brouillon **à valider avec Eric**. La séparation est faite dans la
+référence Edilkamin par la session de l'étiquetage (38 modèles à granulés, 10 à bois ; `thermo_poele` n'existe
+plus). Les clés de métier de `ref_concepts` et `ref_metier_heritages` ne sont pas contrôlées contre le catalogue
+`metiers.js`, comme `ref_modeles.metier` : y ajouter les deux métiers change l'écran Mon activité de toutes les
+entreprises, c'est une tâche à part, hors de cette tranche. Les autres listes (poêle à bois, chaudière bois) se décideront avec leurs concepts.
 
 Métier d'un passage, dans l'ordre : celui de la cible `modele` ou `famille` posée du document ; sinon, pour un
 document qui ne cible qu'une électronique (guide des alarmes), le métier des modèles liés à cette carte s'ils en
