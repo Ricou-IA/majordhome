@@ -8,10 +8,10 @@
 --     organisation de journal) ; le bail court jusqu'à son terme, le document n'est donc pas repris dans le même
 --     passage et ne finit jamais en échec pour cette raison.
 --   • majordhome.rag_identification_prenable(d) : seule définition de « document identifiable » (couche commune, à
---     faire ou bail expiré, texte commun prêt), lue par rag_identification_prendre (recréée) ET par le cron.
---   • majordhome.rag_identification_a_reveiller() : le cron réveille l'edge pour de l'identification seulement quand la
---     référence commune n'est pas vide ET qu'un document est identifiable (sans référence, chaque document serait
---     « identifié » sans cible et il faudrait tout relancer).
+--     faire ou bail expiré, référence commune NON VIDE, texte commun prêt), lue par rag_identification_prendre
+--     (recréée) ET par le cron : sans référence, rien n'est pris (chaque document serait « identifié » sans cible, avec
+--     des propositions et un type lus sans référence, et il faudrait tout relancer).
+--   • majordhome.rag_identification_a_reveiller() : le cron réveille l'edge quand un document est identifiable.
 --   • Cron documents-ingestion : commande de 20261203_2 reprise À L'IDENTIQUE, plus `OR rag_identification_a_reveiller()`.
 -- Spec : docs/superpowers/specs/2026-12-05-etiquetage-documents-reference-commune-design.md § 5.4.
 --
@@ -19,6 +19,8 @@
 --   Rejouer le § 7 de 20261203_2 (cron) et le § 8.1 de 20261207_2 (rag_identification_prendre), puis :
 --   DROP FUNCTION IF EXISTS majordhome.rag_identification_a_reveiller();
 --   DROP FUNCTION IF EXISTS majordhome.rag_identification_prenable(majordhome.rag_documents);
+--   DROP FUNCTION IF EXISTS majordhome.rag_identification_texte_pret(text);
+--   DROP FUNCTION IF EXISTS majordhome.rag_identification_etat_prenable(majordhome.rag_documents);
 --   DROP FUNCTION IF EXISTS public.rag_identification_rendre(uuid, uuid);
 --   DROP FUNCTION IF EXISTS public.ref_candidats(text);
 --
@@ -136,20 +138,50 @@ GRANT EXECUTE ON FUNCTION public.rag_identification_rendre(uuid, uuid) TO servic
 -- ---------------------------------------------------------------------------------------------------------------
 -- 3. « Document identifiable » : une seule définition (prise ET réveil du cron)
 -- ---------------------------------------------------------------------------------------------------------------
--- SQL simple, sans SET ni SECURITY DEFINER : le planificateur l'incorpore dans la requête appelante (l'index partiel
--- rag_documents_identification_idx reste utilisable). Noms entièrement qualifiés.
-CREATE OR REPLACE FUNCTION majordhome.rag_identification_prenable(d majordhome.rag_documents)
+-- Trois fonctions SQL, sans SET ni SECURITY DEFINER, noms qualifiés :
+--   • rag_identification_etat_prenable(d) : couche commune, à faire ou bail expiré. Aucune sous-requête : PostgreSQL
+--     l'INCORPORE dans la requête appelante (inline_function), ses conditions deviennent celles de la requête et
+--     l'index partiel rag_documents_identification_idx resserre les lignes lues.
+--   • rag_identification_texte_pret(empreinte) : référence commune non vide ET texte commun prêt. Ses sous-requêtes
+--     (EXISTS) empêchent l'incorporation : elle est appelée ligne à ligne, mais seulement sur les lignes que l'index a
+--     déjà retenues.
+--   • rag_identification_prenable(d) = les deux. Sans sous-requête elle-même : incorporée, elle laisse la première
+--     incorporée à son tour et la seconde en filtre. Vérifié par EXPLAIN sur le harnais (assert-ref-candidats.sql § 7).
+-- L'incorporation exige le droit EXECUTE de l'appelant : la prise (SECURITY DEFINER) et le cron tournent en propriétaire.
+CREATE OR REPLACE FUNCTION majordhome.rag_identification_etat_prenable(d majordhome.rag_documents)
 RETURNS boolean
 LANGUAGE sql
 STABLE
 AS $$
   SELECT d.couche = 'commune'
      AND (d.identification = 'a_faire'
-          OR (d.identification = 'en_cours' AND COALESCE(d.identification_bail, '-infinity'::timestamptz) <= now()))
-     AND EXISTS (SELECT 1 FROM majordhome.document_textes t
-                 WHERE t.empreinte = d.empreinte AND t.portee = 'commun' AND t.org_id IS NULL AND t.statut = 'pret');
+          OR (d.identification = 'en_cours' AND COALESCE(d.identification_bail, '-infinity'::timestamptz) <= now()));
 $$;
-COMMENT ON FUNCTION majordhome.rag_identification_prenable(majordhome.rag_documents) IS 'Étiquetage : le document est-il identifiable (couche commune, à faire ou bail expiré, texte commun prêt) ? Seule définition, lue par rag_identification_prendre et rag_identification_a_reveiller.';
+COMMENT ON FUNCTION majordhome.rag_identification_etat_prenable(majordhome.rag_documents) IS 'Étiquetage : état d''un document identifiable (couche commune, à faire ou bail expiré). Sans sous-requête : incorporée par le planificateur, l''index partiel rag_documents_identification_idx reste utilisable. Partie de rag_identification_prenable.';
+REVOKE EXECUTE ON FUNCTION majordhome.rag_identification_etat_prenable(majordhome.rag_documents) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION majordhome.rag_identification_etat_prenable(majordhome.rag_documents) TO service_role;
+
+CREATE OR REPLACE FUNCTION majordhome.rag_identification_texte_pret(p_empreinte text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT EXISTS (SELECT 1 FROM majordhome.ref_marques)
+     AND EXISTS (SELECT 1 FROM majordhome.document_textes t
+                 WHERE t.empreinte = p_empreinte AND t.portee = 'commun' AND t.org_id IS NULL AND t.statut = 'pret');
+$$;
+COMMENT ON FUNCTION majordhome.rag_identification_texte_pret(text) IS 'Étiquetage : la référence commune n''est pas vide et le texte commun du document est prêt. Partie de rag_identification_prenable.';
+REVOKE EXECUTE ON FUNCTION majordhome.rag_identification_texte_pret(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION majordhome.rag_identification_texte_pret(text) TO service_role;
+
+CREATE OR REPLACE FUNCTION majordhome.rag_identification_prenable(d majordhome.rag_documents)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT majordhome.rag_identification_etat_prenable(d) AND majordhome.rag_identification_texte_pret(d.empreinte);
+$$;
+COMMENT ON FUNCTION majordhome.rag_identification_prenable(majordhome.rag_documents) IS 'Étiquetage : le document est-il identifiable (couche commune, à faire ou bail expiré, référence commune non vide, texte commun prêt) ? Seule définition, lue par rag_identification_prendre et rag_identification_a_reveiller.';
 REVOKE EXECUTE ON FUNCTION majordhome.rag_identification_prenable(majordhome.rag_documents) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION majordhome.rag_identification_prenable(majordhome.rag_documents) TO service_role;
 
@@ -158,10 +190,9 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 AS $$
-  SELECT EXISTS (SELECT 1 FROM majordhome.ref_marques)
-     AND EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE majordhome.rag_identification_prenable(d));
+  SELECT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE majordhome.rag_identification_prenable(d));
 $$;
-COMMENT ON FUNCTION majordhome.rag_identification_a_reveiller() IS 'Étiquetage : vrai quand la référence commune n''est pas vide et qu''un document est identifiable. Lue par la commande du cron documents-ingestion.';
+COMMENT ON FUNCTION majordhome.rag_identification_a_reveiller() IS 'Étiquetage : vrai quand un document est identifiable (rag_identification_prenable : référence commune non vide comprise). Lue par la commande du cron documents-ingestion.';
 REVOKE EXECUTE ON FUNCTION majordhome.rag_identification_a_reveiller() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION majordhome.rag_identification_a_reveiller() TO service_role;
 

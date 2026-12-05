@@ -28,10 +28,18 @@ BEGIN
   v_d := (r->>'document_id')::uuid;
   IF majordhome.rag_identification_a_reveiller() THEN RAISE EXCEPTION '(0) sans texte prêt : pas de réveil'; END IF;
   INSERT INTO majordhome.document_textes (empreinte, portee, org_id, statut, pages) VALUES ('sha256:assertcand-rendre', 'commun', NULL, 'pret', '[]');
-  IF (SELECT majordhome.rag_identification_prenable(d) FROM majordhome.rag_documents d WHERE d.id = v_d) IS NOT TRUE THEN
-    RAISE EXCEPTION '(0) le document au texte prêt doit être identifiable';
+  IF (SELECT majordhome.rag_identification_etat_prenable(d) FROM majordhome.rag_documents d WHERE d.id = v_d) IS NOT TRUE THEN
+    RAISE EXCEPTION '(0) fixture : le document doit être à faire, en couche commune';
+  END IF;
+  IF (SELECT majordhome.rag_identification_prenable(d) FROM majordhome.rag_documents d WHERE d.id = v_d) IS NOT FALSE THEN
+    RAISE EXCEPTION '(0) référence vide : le document au texte prêt ne doit pas être identifiable';
   END IF;
   IF majordhome.rag_identification_a_reveiller() THEN RAISE EXCEPTION '(0) référence vide : aucun réveil pour l''identification'; END IF;
+  IF EXISTS (SELECT 1 FROM public.rag_identification_prendre(20)) THEN RAISE EXCEPTION '(0) référence vide : la prise ne doit rien rendre'; END IF;
+  IF (SELECT identification_essais FROM majordhome.rag_documents WHERE id = v_d) <> 0
+     OR (SELECT identification FROM majordhome.rag_documents WHERE id = v_d) <> 'a_faire' THEN
+    RAISE EXCEPTION '(0) référence vide : le document ne doit être ni pris ni compté';
+  END IF;
 
   -- fixtures : deux marques, une famille et sa variante, un modèle d'une autre marque, une électronique, un composant
   PERFORM public.ref_reference_charger(jsonb_build_object(
@@ -54,6 +62,9 @@ BEGIN
       jsonb_build_object('nature','electronique','cible','assertcand_e1','texte','E1 Carte'))));
 
   -- référence chargée + document identifiable : réveil
+  IF (SELECT majordhome.rag_identification_prenable(d) FROM majordhome.rag_documents d WHERE d.id = v_d) IS NOT TRUE THEN
+    RAISE EXCEPTION '(0) référence chargée : le document au texte prêt doit être identifiable';
+  END IF;
   IF (majordhome.rag_identification_a_reveiller()) IS NOT TRUE THEN RAISE EXCEPTION '(0) référence chargée et document identifiable : réveil attendu'; END IF;
 
   -- ── (2) forme et contenu pour une marque ────────────────────────────────────────────────────────────────────
@@ -145,6 +156,30 @@ BEGIN
     END IF;
   END IF;
 
-  RAISE NOTICE 'assert-ref-candidats : OK (0)-(6)';
+  -- ── (7) index partiel utilisé par la prise et par le réveil (critère incorporé, pas appelé ligne à ligne) ─────
+  -- Table minuscule sur le harnais : enable_seqscan = off force le choix si l'index est UTILISABLE ; s'il ne l'était
+  -- pas (fonction non incorporée), le plan resterait un Seq Scan malgré ce réglage.
+  PERFORM set_config('enable_seqscan', 'off', true);
+  v_txt := '';
+  FOR v_rec IN EXECUTE 'EXPLAIN SELECT d.id FROM majordhome.rag_documents d WHERE majordhome.rag_identification_prenable(d)
+                        ORDER BY d.priorite DESC, d.created_at LIMIT 5' LOOP
+    v_txt := v_txt || E'\n' || v_rec."QUERY PLAN";
+  END LOOP;
+  RAISE NOTICE '(7) plan de la prise :%', v_txt;
+  IF position('rag_documents_identification_idx' IN v_txt) = 0 OR position('rag_identification_prenable' IN v_txt) > 0
+     OR position('rag_identification_etat_prenable' IN v_txt) > 0 THEN
+    RAISE EXCEPTION '(7) la prise n''utilise pas l''index partiel (critère non incorporé) :%', v_txt;
+  END IF;
+  v_txt := '';
+  FOR v_rec IN EXECUTE 'EXPLAIN SELECT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE majordhome.rag_identification_prenable(d))' LOOP
+    v_txt := v_txt || E'\n' || v_rec."QUERY PLAN";
+  END LOOP;
+  RAISE NOTICE '(7) plan du réveil :%', v_txt;
+  IF position('rag_documents_identification_idx' IN v_txt) = 0 THEN
+    RAISE EXCEPTION '(7) le réveil n''utilise pas l''index partiel :%', v_txt;
+  END IF;
+  PERFORM set_config('enable_seqscan', 'on', true);
+
+  RAISE NOTICE 'assert-ref-candidats : OK (0)-(7)';
 END $$;
 ROLLBACK;
