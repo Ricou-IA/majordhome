@@ -248,3 +248,48 @@ test('recherche partagée : rend le vecteur de la question', () => {
   assert.match(s, /vecteur: number\[\] \| null/);
   assert.equal((s.match(/\bvecteur, /g) || []).length >= 2, true);
 });
+
+// ------------------------------------------------------------------------------- alarmes reconnues par leur message
+const MESSAGES = {
+  alarmes: [
+    { cle: 'invicta_granules_no_pellet', electronique: 'invicta_granules', code_cle: 'MSG:no pellet', alias: [] },
+    { cle: 'invicta_granules_thermostat', electronique: 'invicta_granules', code_cle: 'MSG:thermostat', alias: ['ALARME THERMOSTAT'] },
+    { cle: 'invicta_granules_pressostat', electronique: 'invicta_granules', code_cle: 'MSG:pressostat', alias: [] },
+    { cle: 'invicta_granules_allum_rate', electronique: 'invicta_granules', code_cle: 'MSG:allum rate', alias: [] },
+    { cle: 'invicta_granules_deblocage', electronique: 'invicta_granules', code_cle: 'MSG:deblocage', alias: [] },
+  ],
+  concepts: [],
+  composants: [{ cle: 'thermostat_securite', alias: ['thermostat'] }],
+};
+const msg = (q) => accrochesDeLaQuestion(q, MESSAGES).alarmes;
+
+test('message en MAJUSCULES comme à l\'afficheur : « mon poêle affiche NO PELLET »', () => {
+  assert.deepEqual(msg('mon poêle affiche NO PELLET'), ['invicta_granules_no_pellet']);
+  assert.deepEqual(msg('NO PELLET au démarrage'), ['invicta_granules_no_pellet']);
+  assert.deepEqual(msg('Que veut dire ALLUM. RATÉ ?'), ['invicta_granules_allum_rate']);
+  assert.deepEqual(msg('il marque ALLUM RATE depuis hier'), ['invicta_granules_allum_rate']);
+});
+
+test('message en minuscules : seulement près d\'un mot d\'alarme (trois mots au plus)', () => {
+  assert.deepEqual(msg('le thermostat est cassé'), []);
+  assert.deepEqual(msg('comment changer le pressostat'), []);
+  assert.deepEqual(msg('le poêle est en deblocage'), []);
+  assert.deepEqual(msg('mon poêle affiche no pellet'), ['invicta_granules_no_pellet']);
+  assert.deepEqual(msg('alarme pressostat au démarrage'), ['invicta_granules_pressostat']);
+  assert.deepEqual(msg('message deblocage à l’écran'), ['invicta_granules_deblocage']);
+  assert.deepEqual(msg('Le voyant clignote et il y a écrit allum raté'), []); // « écrit » n'est pas un mot d'alarme, voyant trop loin
+  assert.deepEqual(msg('erreur no pellet'), ['invicta_granules_no_pellet']);
+  assert.deepEqual(msg('le pressostat, il est sale, je pense, et la vis est bloquée'), []);
+});
+
+test('l\'écran affiche THERMOSTAT : l\'alarme ; « le thermostat est cassé » : rien (le composant seul)', () => {
+  assert.deepEqual(msg('l\'écran affiche THERMOSTAT'), ['invicta_granules_thermostat']);
+  assert.deepEqual(accrochesDeLaQuestion('le thermostat est cassé', MESSAGES), { alarmes: [], concepts: [], composants: ['thermostat_securite'] });
+  // l'alias « ALARME THERMOSTAT » reste un nom : il se lit en minuscules
+  assert.deepEqual(msg('j’ai une alarme thermostat'), ['invicta_granules_thermostat']);
+});
+
+test('un message en partie en majuscules n\'est pas « comme à l\'afficheur »', () => {
+  assert.deepEqual(msg('il y a No Pellet sur le poêle'), []);
+  assert.deepEqual(msg('NO pellet sur le poêle'), []);
+});

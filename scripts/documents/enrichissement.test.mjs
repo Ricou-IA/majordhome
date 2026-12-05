@@ -206,3 +206,53 @@ test('lireReponseEnrichissement : question de moins de 3 caractères écartée (
   const r = lireReponseEnrichissement({ passages: [{ ordre: 1, cibles: [], concepts: [], references: [], questions: ['A5', 'Ok', '<b>?</b>', 'Que veut dire AL5 ?'], justification: '' }] }, { ref, ordres: [1] });
   assert.deepEqual(r.parPassage.get(1).questions, ['Que veut dire AL5 ?']);
 });
+
+// ------------------------------------------------------------------------------- alarmes reconnues par leur message
+const refMessages = {
+  ...ref,
+  cibles_document: [{ nature: 'electronique', cible: 'invicta_granules', serie_min: null, serie_max: null }],
+  candidats: [
+    { nature: 'electronique', cle: 'invicta_granules', libelle: 'Carte des poêles à granulés Invicta', alias: [] },
+    { nature: 'alarme', cle: 'invicta_granules_no_pellet', libelle: 'Température des fumées sous le minimum', alias: [], electronique: 'invicta_granules', code_cle: 'MSG:no pellet' },
+    { nature: 'alarme', cle: 'invicta_granules_allum_rate', libelle: 'Allumage non réussi', alias: [], electronique: 'invicta_granules', code_cle: 'MSG:allum rate' },
+    { nature: 'alarme', cle: 'invicta_granules_kcc', libelle: 'Dépression insuffisante (KCC)', alias: [], electronique: 'invicta_granules', code_cle: 'MSG:kcc' },
+  ],
+  liens_cartes: [],
+};
+
+test('indicesDuPassage : alarme à message citée par son message (même comparaison qu\'un alias)', () => {
+  const r = indicesDuPassage('NO PELLET : en phase de travail la température de fumées a baissé. Puis ALLUM. RATÉ.', refMessages);
+  assert.deepEqual(r.indices.filter((i) => i.nature === 'alarme').map((i) => i.cible).sort(),
+    ['invicta_granules_allum_rate', 'invicta_granules_no_pellet']);
+  assert.ok(r.indices.every((i) => i.exact === true));
+  assert.deepEqual(r.ambigus, []);
+  // un mot du message seul ne suffit pas ; un message n'entre jamais dans `codes`
+  const p = indicesDuPassage('Vérifier le pellet utilisé, l’allumage est raté.', refMessages);
+  assert.deepEqual(p.indices.filter((i) => i.nature === 'alarme'), []);
+  assert.deepEqual(r.codes, []);
+});
+
+test('indicesDuPassage : un même message sur deux cartes → ambigu', () => {
+  const deux = {
+    ...refMessages,
+    candidats: [...refMessages.candidats,
+      { nature: 'alarme', cle: 'autre_no_pellet', libelle: 'No pellet', alias: [], electronique: 'autre', code_cle: 'MSG:no pellet' }],
+  };
+  const r = indicesDuPassage('Alarme NO PELLET au démarrage', deux);
+  assert.deepEqual(r.indices.filter((i) => i.nature === 'alarme').map((i) => i.cible).sort(), ['autre_no_pellet', 'invicta_granules_no_pellet']);
+  assert.ok(r.ambigus.some((a) => a.nature === 'alarme'));
+});
+
+test('accordPassage : alarme à message posée seulement avec une lecture haute (carte posée du document)', () => {
+  const { indices, ambigus } = indicesDuPassage('Alarme NO PELLET', refMessages);
+  const seul = accordPassage({ indices, ambigus, lecture: [], ref: refMessages });
+  assert.ok(!seul.some((l) => l.nature === 'alarme' && l.statut === 'posee'));
+  const avec = accordPassage({ indices, ambigus, lecture: [{ nature: 'alarme', cle: 'invicta_granules_no_pellet', confiance: 'haute' }], ref: refMessages });
+  assert.ok(avec.some((l) => l.cible === 'invicta_granules_no_pellet' && l.statut === 'posee'));
+});
+
+test('blocsEnrichissement : une alarme à message montre son message comme code', () => {
+  const b = blocsEnrichissement(refMessages, [{ ordre: 1, contenu: 'x' }]);
+  assert.ok(b[0].text.includes('invicta_granules_no_pellet : Température des fumées sous le minimum (carte : Carte des poêles à granulés Invicta, code : message « NO PELLET »)'), b[0].text);
+  assert.ok(!b[0].text.includes('MSG:'));
+});

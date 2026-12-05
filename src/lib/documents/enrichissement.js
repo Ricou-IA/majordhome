@@ -1,7 +1,7 @@
 // Règles pures de l'enrichissement des passages du RAG (tranche 3 de l'étiquetage des documents).
 // Spec : docs/superpowers/specs/2026-12-05-enrichissement-passages-maillage-design.md (§ 5.3 à 5.5).
 // Module PUR (aucun import React/Supabase/alias), copié pour Deno par `npm run sync:tournee-engine` : ne jamais éditer la copie.
-import { accorder, cleNom, cleCode, trouverCibles } from './identification.js';
+import { accorder, cleNom, cleCode, messageDeCleAlarme, trouverCibles } from './identification.js';
 
 /** Natures de cible reconnues. */
 const NATURES = Object.freeze(['marque', 'modele', 'famille', 'electronique', 'composant', 'alarme']);
@@ -73,8 +73,10 @@ function aliasDeRef(ref) {
 
 /**
  * Ce que le texte d'un passage dit tout seul : noms du référentiel qu'il cite (suite de mots entière, le plus long
- * l'emporte) et codes d'alarme (mot du texte dont `cleCode` est celui d'une alarme candidate). Un code lu mène à
- * l'alarme candidate qui le porte ; plusieurs alarmes pour un même code ou plusieurs cibles pour un même nom = ambigu.
+ * l'emporte), codes d'alarme (mot du texte dont `cleCode` est celui d'une alarme candidate) et messages d'alarme (alarme
+ * candidate de clé « MSG:… » dont le message est cité, suite de mots entière comparée par `cleNom`). Un code ou un
+ * message lu mène à l'alarme candidate qui le porte ; plusieurs alarmes pour un même code ou un même message, ou
+ * plusieurs cibles pour un même nom = ambigu. L'indice d'une alarme reste soumis à l'accord (lecture haute, carte).
  * @param {string} texte
  * @param {any} ref sortie de `ref_candidats_document`
  * @returns {{ indices: Array<{ nature: string, cible: string, exact: boolean, texte: string }>, ambigus: Array<{ nature: string, texte: string }>, codes: string[] }}
@@ -119,6 +121,21 @@ export function indicesDuPassage(texte, ref) {
       if (!indices.some((i) => i.nature === 'alarme' && i.cible === cle)) indices.push({ nature: 'alarme', cible: cle, exact: true, texte: code });
     }
     if (cles.length > 1) noterAmbigu('alarme', code);
+  }
+
+  // Alarmes à message (afficheur sans code, clé « MSG:… ») : le message cité dans le texte, suite de mots entière
+  // comparée par `cleNom` comme un alias. Un message ne va jamais dans `codes`.
+  const parMessage = new Map();
+  for (const a of alarmes) {
+    const m = messageDeCleAlarme(a.code_cle);
+    if (m) parMessage.set(m, [...(parMessage.get(m) ?? []), a.cle]);
+  }
+  for (const [m, cles] of parMessage) {
+    if (!enveloppe.includes(` ${m} `)) continue;
+    for (const cle of cles) {
+      if (!indices.some((i) => i.nature === 'alarme' && i.cible === cle)) indices.push({ nature: 'alarme', cible: cle, exact: true, texte: m });
+    }
+    if (cles.length > 1) noterAmbigu('alarme', m);
   }
   return { indices, ambigus, codes };
 }
@@ -193,8 +210,11 @@ const ALIAS_MONTRES = 6;
 export function blocsEnrichissement(ref, lot) {
   const candidats = (Array.isArray(ref?.candidats) ? ref.candidats : []).map((c) => {
     const alias = (Array.isArray(c.alias) ? c.alias : []).slice(0, ALIAS_MONTRES).join(', ');
+    const message = c.nature === 'alarme' ? messageDeCleAlarme(c.code_cle) : '';
+    // une alarme à message montre son message, en majuscules comme à l'afficheur, à la place d'un code
+    const code = message ? `message « ${message.toUpperCase()} »` : c.code_cle;
     const carte = c.nature === 'alarme' && c.electronique
-      ? ` (carte : ${(Array.isArray(ref?.candidats) ? ref.candidats : []).find((e) => e.nature === 'electronique' && e.cle === c.electronique)?.libelle || c.electronique}${c.code_cle ? `, code : ${c.code_cle}` : ''})`
+      ? ` (carte : ${(Array.isArray(ref?.candidats) ? ref.candidats : []).find((e) => e.nature === 'electronique' && e.cle === c.electronique)?.libelle || c.electronique}${code ? `, code : ${code}` : ''})`
       : '';
     return `- [${c.nature}] ${c.cle} : ${c.libelle}${carte}${alias ? ` (alias : ${alias})` : ''}`;
   });
