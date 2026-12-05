@@ -179,6 +179,10 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
 
 ## Anomalies et remarques
 
+- **R701. Bibliothèque : une marque seule ne se replie pas (2026-12-05, capture d'Eric).** Quand le tableau n'a
+  qu'une marque (ou qu'une recherche de modèle est saisie), `TableauCroise` force toutes les marques dépliées
+  (`toutOuvert`) et le clic sur la flèche ne fait rien. Correctif proposé : dépliée par défaut dans ce cas, mais le
+  clic la replie (règle pure dans `bibliotheque.js`, testée). En attente de l'accord d'Eric.
 - **A701. « Demander sur ce modèle » sur un modèle dont la documentation n'est pas préparée.** Le SIAM a un
   document en base, en attente de préparation : la Bibliothèque propose quand même de l'interroger et la réponse
   dit « rien dans la documentation », ce qui est faux (la notice existe, elle n'est pas lue). Pistes, à trancher par
