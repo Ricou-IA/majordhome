@@ -69,7 +69,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   Vérification : une ligne de plus dans `documents_questions` (sur_client vrai, sources ≥ 1, crédits ≥ 1) ; une ligne
   `question_documents` réglée et une ligne `recherche_documents` dans `ia_usages`.
 
-- [ ] **C703. La réponse se sert de la fiche du client.**
+- [x] **C703. La réponse se sert de la fiche du client.** 2026-12-05 : capture d'Eric. « Le dernier entretien enregistré dans la fiche du client a eu lieu le 26 octobre 2026 (entretien, facturé) » ; la réponse dit honnêtement que les passages ne donnent pas de liste propre à cet entretien et cite les opérations de la notice (nettoyage A au moins 2 fois par semaine, entretien B après 150 h / 200 kg, C en fin de saison ou 2 000 h avec contrôle des joints, ramonage annuel), sources p. 43, 47, 45 ; « D'après la fiche du client » affiché ; ni nom ni adresse. Vérifié : intervention racine de CLI-00398 = entretien, facturé, RDV du 2026-10-26 (facturé le 2026-11-02) ; question rangée, fiche = true, 3 sources, 1 crédit, 0,0013 $, 4,5 s.
   Où : même carte.
   Saisir : « Quand a eu lieu le dernier entretien et que faut-il vérifier la prochaine fois ? »
   Attendu : la date du dernier entretien est celle de l'onglet Interventions ; « D'après la fiche du client » est
