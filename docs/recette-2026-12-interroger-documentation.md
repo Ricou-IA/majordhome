@@ -123,7 +123,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   Attendu : champ et bouton l'un sous l'autre, en pleine largeur ; le champ ne fait pas zoomer la page ; la réponse et
   ses sources se lisent sans défilement horizontal ; rien n'est caché par la barre du bas ; une source s'ouvre.
 
-- [ ] **C710. Double envoi : une seule question payée.**
+- [x] **C710. Double envoi : une seule question payée.** 2026-12-05 : BOYER SYLVIE, « Quelle puissance a ce poêle ? » ; Eric : « je ne peux pas double cliquer c'est grisé » — le bouton passe inactif dès le premier envoi. Réponse : 9,5 kW nominale, 3,0 kW minimale (notice p. 8-9, 11, 13-14 ; texte du passage conforme). Vérifié : **une** question rangée (09:31:10 UTC, 1 crédit), **une** ligne `question_documents` réglée (1 crédit) et une `recherche_documents` (0 crédit).
   Où : fiche client.
   Saisir : une question, puis Entrée deux fois de suite très vite (ou double clic sur « Demander »).
   Attendu : une seule réponse ; le bouton est inactif pendant la recherche.
