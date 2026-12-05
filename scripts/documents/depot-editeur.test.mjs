@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { convertirEnPdf } from './conversion-office.mjs';
 import { retenir, lireInventaire, recapitulatif } from '../../src/lib/documents/depotEditeur.js';
 
 const PDF = 'application/pdf';
@@ -47,4 +50,29 @@ test('recapitulatif : invariant', () => {
   const ok = recapitulatif({ lus: 10, deposes: 4, dejaPresents: 1, ecartes: { photo: 3, tableur: 1 }, echecs: 1 });
   assert.equal(ok.invariant, true); assert.equal(ok.ecartes_total, 4);
   assert.equal(recapitulatif({ lus: 10, deposes: 4, dejaPresents: 0, ecartes: {}, echecs: 0 }).invariant, false);
+});
+
+test('conversion : deux fichiers de même nom de base ne partagent jamais un PDF, un échec ne reprend rien', () => {
+  const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'conv-test-'));
+  try {
+    const a = path.join(racine, 'A', 'Notice.docx');
+    const b = path.join(racine, 'B', 'Notice.docx');
+    for (const f of [a, b]) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, f); }
+    const dossiers = [];
+    // exécuteur factice : écrit « Notice.pdf » dans le dossier demandé, avec le contenu de la source
+    const ecrit = (source, dossier) => { dossiers.push(dossier); fs.writeFileSync(path.join(dossier, 'Notice.pdf'), `pdf de ${source}`); };
+    const pa = convertirEnPdf(a, racine, ecrit);
+    const pb = convertirEnPdf(b, racine, ecrit);
+    assert.ok(pa && pb);
+    assert.notEqual(pa, pb);
+    assert.notEqual(dossiers[0], dossiers[1]);
+    assert.equal(fs.readFileSync(pa, 'utf8'), `pdf de ${a}`);
+    assert.equal(fs.readFileSync(pb, 'utf8'), `pdf de ${b}`);
+    // un second « Notice.docx » dont la conversion ne produit rien n'hérite pas du PDF précédent
+    assert.equal(convertirEnPdf(b, racine, () => {}), null);
+    // une conversion qui échoue (soffice absent, délai) rend null
+    assert.equal(convertirEnPdf(a, racine, () => { throw new Error('soffice absent'); }), null);
+  } finally {
+    fs.rmSync(racine, { recursive: true, force: true });
+  }
 });

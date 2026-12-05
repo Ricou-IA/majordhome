@@ -262,3 +262,19 @@ test('aucun document : un seul appel, rien de fait', async () => {
   assert.deepEqual(await identifierDocuments(d), { faits: 0, a_valider: 0, echecs: 0, sans_organisation: 0, cibles_ecartees: 0 });
   assert.deepEqual(d.appels.prendre, [1]);
 });
+
+test('plafond de 200 lignes par liste avant l’écriture (la base refuserait toute l’écriture au-delà)', async () => {
+  const n = 250;
+  const candidats = Array.from({ length: n }, (_, i) => ({ nature: 'modele', cle: `edilkamin_m${i}`, libelle: `M${i}`, alias: [], est_famille: false }));
+  const reponse = {
+    type: 'notice',
+    cibles: candidats.map((c) => ({ nature: 'modele', cle: c.cle, confiance: 'haute', serie_min: 0, serie_max: 0 })),
+    noms_inconnus: Array.from({ length: n }, (_, i) => ({ nature: 'modele', texte: `Inconnu ${i}` })),
+  };
+  const d = deps({ reponse, candidats: async () => candidats, alias: async () => [] });
+  const bilan = await identifierDocuments(d);
+  assert.equal(bilan.faits, 1);
+  const [, , ecrit] = d.appels.ecrire[0];
+  assert.equal(ecrit.cibles.length, 200);
+  assert.equal(ecrit.noms_inconnus.length, 200);
+});

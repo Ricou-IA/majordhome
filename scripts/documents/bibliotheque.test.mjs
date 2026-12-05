@@ -39,7 +39,7 @@ const ligne = (t, cleMarque, cleLigne) => marque(t, cleMarque)?.lignes.find((l) 
 test('libellés des types, des états et des origines', () => {
   assert.deepEqual(LIBELLES_TYPE, { notice: 'Notice', fiche_technique: 'Fiche technique', procedure: 'Procédure', vue_eclatee: 'Vue éclatée', bulletin: 'Bulletin', autre: 'Autre', a_classer: 'À classer' });
   assert.deepEqual(LIBELLES_ETAT, { pret: 'Prêt', en_attente: 'En attente', en_cours: 'En cours', echec: 'En échec', non_indexe: 'Non indexé' });
-  assert.deepEqual(LIBELLES_ORIGINE, { releve: 'Fabricant', depot: 'Déposé', web: 'Trouvé sur le web' });
+  assert.deepEqual(LIBELLES_ORIGINE, { releve: 'Fabricant', depot: 'Déposé', web: 'Trouvé sur le web', editeur: 'Éditeur' });
 });
 
 test('un document qui sert trois modèles compte une fois dans sa marque et dans le total', () => {
@@ -225,4 +225,20 @@ test('marque repliée par défaut : le clic la déplie, et le repli forcé ne d�
   assert.equal(marqueOuverte(q, 'INVICTA', true), false);
   assert.equal(marqueOuverte(q, 'INVICTA', false), true);
   assert.equal(PLIAGE_VIDE.ouvertes.size + PLIAGE_VIDE.fermees.size, 0); // jamais modifié
+});
+
+test('document de l’éditeur : partagé, origine « Éditeur » filtrable, rangé sous le modèle que ses étiquettes désignent', () => {
+  const donnees = {
+    documents: [...DONNEES.documents,
+      { id: 'd6', partage: true, titre: 'VUE ECLATEE _ ALTEA', type: 'a_identifier', marque: 'invicta', etat: 'pret', origine: 'editeur', copie: 'md5_6.pdf', fichier: null }],
+    liens: [...DONNEES.liens, { document_id: 'd6', modele_id: 'm1', portee: 'modele' }],
+    modeles: DONNEES.modeles,
+  };
+  assert.ok(optionsDeFiltre(donnees).origines.includes('editeur'));
+  const t = construireTableau(donnees, { ...FILTRES_VIDES, origine: 'editeur' });
+  assert.equal(t.total, 1);
+  assert.equal(ligne(t, 'invicta', 'm1').total, 1);
+  // « à identifier » n'est pas une colonne : il compte sous « Autre » le temps d'être identifié
+  assert.equal(t.parType.autre, 1);
+  assert.deepEqual(sourceOuverture(donnees.documents.at(-1)), { bucket: 'documents-communs', chemin: 'md5_6.pdf' });
 });

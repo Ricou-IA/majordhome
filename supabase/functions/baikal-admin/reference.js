@@ -94,6 +94,9 @@ export function lireCharger(body) {
 
 /**
  * Traduit une erreur de la base en réponse. Seuls les codes connus sortent : jamais un message brut de la base.
+ * 23505 (clé déjà prise, `ajouter`) → 409 cle_existante ; 23503 (clé étrangère : marque, famille, modèle inconnus
+ * d'un lot) → 409 reference_inconnue ; 23514 (CHECK : format de clé, nature) → 400 valeur_refusee ; 22P02 (valeur
+ * illisible : nombre, booléen, intervalle d'années) → 400 invalid_body.
  * @param {{ code?: string, message?: string } | null | undefined} error
  * @returns {{ statut: number, corps: { error: string } }}
  */
@@ -101,7 +104,11 @@ export function reponseErreurReference(error) {
   const code = typeof error?.code === "string" ? error.code : "";
   const message = typeof error?.message === "string" ? error.message : "";
   if (code === "P0002") return { statut: 404, corps: { error: "introuvable" } };
-  if (code === "22023") return { statut: 400, corps: { error: "invalid_body" } };
+  if (code === "22023" || code === "22P02") return { statut: 400, corps: { error: "invalid_body" } };
+  // Contraintes de la référence : jamais le message brut (il cite la clé et la table).
+  if (code === "23505") return { statut: 409, corps: { error: "cle_existante" } };
+  if (code === "23503") return { statut: 409, corps: { error: "reference_inconnue" } };
+  if (code === "23514") return { statut: 400, corps: { error: "valeur_refusee" } };
   if (code === "P0001" && REFUS_CONNUS.has(message)) return { statut: 409, corps: { error: message } };
   return { statut: 500, corps: { error: "ecriture_impossible" } };
 }

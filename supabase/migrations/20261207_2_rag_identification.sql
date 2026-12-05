@@ -36,6 +36,15 @@
 --   DELETE FROM majordhome.rag_sources WHERE source_type = 'editeur';
 --   ALTER TABLE majordhome.rag_sources DROP CONSTRAINT rag_sources_editeur_sans_org, ALTER COLUMN org_id SET NOT NULL;
 --   (puis remettre les CHECK de 20261201_1 / 20261203_2 et DROP des colonnes identification*, indice)
+--   Fonctions EXISTANTES recréées ici : les remettre en rejouant leur dernière définition, telle quelle, AVANT les DROP
+--   ci-dessus (elles citent `bulletin`, rag_document_cibles ou ref_propositions) :
+--     • majordhome.equipment_documents_garde_type()                  → § 3 de 20261203_2_documents_classement.sql
+--     • majordhome.rag_enfiler_equipment_document(equipment_documents, int) → § 4 de 20261203_2_documents_classement.sql
+--     • public.equipment_document_classer(uuid, text, jsonb)          → § 5 de 20261203_2_documents_classement.sql
+--     • public.equipment_models_set_files(uuid, text, text, jsonb)    → 20261112_6_referentiel_appareils_correctifs.sql
+--     • public.ref_reference_charger(jsonb)                           → 20261207_1_reference_commune.sql (§ 11 ici)
+--     • public.bibliotheque_lire(uuid)                                → 20261203_3_bibliotheque.sql (§ 12 ici)
+--   puis DROP FUNCTION IF EXISTS majordhome.ref_proposition_couverte(text, text, text);
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 1. rag_documents : type fermé, origine « editeur », état de l'identification, indice de la source
@@ -138,7 +147,11 @@ CREATE POLICY rag_document_cibles_select ON majordhome.rag_document_cibles FOR S
                  WHERE d.id = rag_document_cibles.document_id
                    AND (majordhome.rag_peut_lire(d.couche, d.org_id, d.created_by)) IS TRUE));
 REVOKE ALL ON majordhome.rag_document_cibles FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON majordhome.rag_document_cibles TO authenticated, service_role;
+GRANT SELECT ON majordhome.rag_document_cibles TO service_role;
+-- Lecture PAR COLONNE : `decide_par` (nom de l'opérateur de l'éditeur) n'est lisible que du serveur. Ne jamais
+-- réémettre un GRANT SELECT de table entière à authenticated (il rouvrirait la colonne en silence).
+GRANT SELECT (id, document_id, nature, cible, serie_min, serie_max, origine, statut, confiance, raison,
+              created_at, updated_at, decide_at) ON majordhome.rag_document_cibles TO authenticated;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 5. Propositions d'ajout à la référence : un nom lu, jamais le document ni l'entreprise d'où il vient
@@ -159,6 +172,36 @@ COMMENT ON TABLE majordhome.ref_propositions IS 'Étiquetage : nom lu dans un do
 ALTER TABLE majordhome.ref_propositions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON majordhome.ref_propositions FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON majordhome.ref_propositions TO service_role;
+
+-- Une proposition est COUVERTE quand la référence connaît déjà ce nom : un alias de même nature (une famille se cherche
+-- dans les alias de nature « modele ») au même texte_cle ; pour un modèle ou une famille proposé sous une marque, l'alias
+-- doit viser un modèle DE CETTE MARQUE (marque reconnue par sa clé, son libellé ou un alias de marque, comme
+-- ref_candidats). Une électronique ou un composant n'a pas de marque : le nom suffit. Seule définition, lue par la file
+-- de validation (une proposition couverte n'est plus montrée) et par le chargeur (qui la clôt « rattachee »).
+CREATE OR REPLACE FUNCTION majordhome.ref_proposition_couverte(p_nature text, p_texte_cle text, p_marque text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = majordhome, public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM majordhome.ref_alias a
+    WHERE a.nature = CASE WHEN p_nature = 'famille' THEN 'modele' ELSE p_nature END
+      AND a.texte_cle = p_texte_cle
+      AND (p_nature NOT IN ('modele', 'famille') OR p_marque IS NULL
+           OR EXISTS (SELECT 1 FROM majordhome.ref_modeles mo
+                      JOIN majordhome.ref_marques m ON m.cle = mo.marque
+                      WHERE mo.cle = a.cible
+                        AND (m.cle = p_marque
+                             OR m.cle = replace(majordhome.ref_cle_nom(p_marque), ' ', '_')
+                             OR majordhome.ref_cle_nom(m.libelle) = majordhome.ref_cle_nom(p_marque)
+                             OR EXISTS (SELECT 1 FROM majordhome.ref_alias am
+                                        WHERE am.nature = 'marque' AND am.cible = m.cle
+                                          AND am.texte_cle = majordhome.ref_cle_nom(p_marque))))));
+$$;
+COMMENT ON FUNCTION majordhome.ref_proposition_couverte(text, text, text) IS 'Étiquetage : la référence connaît-elle déjà ce nom proposé (alias de même nature, et de la même marque pour un modèle ou une famille) ? Lue par reference_validation_lister et ref_reference_charger.';
+REVOKE EXECUTE ON FUNCTION majordhome.ref_proposition_couverte(text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION majordhome.ref_proposition_couverte(text, text, text) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 6. Journal des décisions de l'éditeur : ajout seul
@@ -228,13 +271,25 @@ BEGIN
   IF v_id IS NOT NULL THEN
     v_cree := true;
   ELSE
-    -- Déjà connu (dépôt rejoué, ou document relevé / déposé du même contenu) : il garde son origine et ses champs,
-    -- il reçoit seulement la source de l'éditeur.
+    -- Déjà connu (dépôt rejoué, ou document relevé / déposé du même contenu) : il garde son origine, son titre, son
+    -- type et son chemin ; il reçoit la source de l'éditeur.
     SELECT d.id INTO v_id FROM majordhome.rag_documents d
-    WHERE d.couche = 'commune' AND d.empreinte = p_empreinte AND d.org_id IS NULL AND d.client_id IS NULL;
+    WHERE d.couche = 'commune' AND d.empreinte = p_empreinte AND d.org_id IS NULL AND d.client_id IS NULL
+    FOR UPDATE;
     IF v_id IS NULL THEN
       RAISE EXCEPTION 'document_introuvable' USING ERRCODE = 'P0002';
     END IF;
+    -- L'indice de l'éditeur (chemin, marque) complète ce qui manque, sans rien remplacer ; quand il apporte quelque
+    -- chose, l'identification est refaite pour s'en servir (un bail en cours est perdu : son écriture sera refusée et
+    -- le document repris). Un dépôt rejoué qui n'apporte rien ne relance rien (pas d'appel payant pour rien).
+    UPDATE majordhome.rag_documents d
+    SET indice = COALESCE(d.indice, p_indice),
+        marque = COALESCE(d.marque, NULLIF(btrim(COALESCE(p_marque, '')), '')),
+        identification = 'a_faire', identification_jeton = NULL, identification_bail = NULL, identification_essais = 0,
+        updated_at = now()
+    WHERE d.id = v_id
+      AND ((d.indice IS NULL AND p_indice IS NOT NULL)
+           OR (d.marque IS NULL AND NULLIF(btrim(COALESCE(p_marque, '')), '') IS NOT NULL));
   END IF;
 
   INSERT INTO majordhome.rag_sources (rag_document_id, source_type, source_id, org_id)
@@ -244,7 +299,7 @@ BEGIN
   RETURN jsonb_build_object('document_id', v_id, 'cree', v_cree);
 END;
 $$;
-COMMENT ON FUNCTION public.rag_editeur_deposer(text, text, text, text, jsonb, text) IS 'Étiquetage : dépôt de l''éditeur (Baikal). Crée ou retrouve par empreinte le document commun (origine editeur, sans entreprise, compartiment documents-communs, priorité 1) et pose une source editeur (source_id = md5(empreinte)). Rend { document_id, cree }. service_role seul.';
+COMMENT ON FUNCTION public.rag_editeur_deposer(text, text, text, text, jsonb, text) IS 'Étiquetage : dépôt de l''éditeur (Baikal). Crée ou retrouve par empreinte le document commun (origine editeur, sans entreprise, compartiment documents-communs, priorité 1) et pose une source editeur (source_id = md5(empreinte)). Un document déjà connu garde son origine ; il reçoit l''indice et la marque qui lui manquent, et son identification est alors refaite. Rend { document_id, cree }. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_editeur_deposer(text, text, text, text, jsonb, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_editeur_deposer(text, text, text, text, jsonb, text) TO service_role;
 
@@ -453,11 +508,13 @@ AS $$
                  'id', p.id, 'nature', p.nature, 'texte', p.texte, 'marque', p.marque, 'nb_documents', p.nb_documents) AS o
         FROM majordhome.ref_propositions p
         WHERE p.statut = 'ouverte'
+          -- un nom que la référence connaît depuis (chargement par lots en cours) n'est plus à décider
+          AND (majordhome.ref_proposition_couverte(p.nature, p.texte_cle, p.marque)) IS NOT TRUE
         ORDER BY p.nb_documents DESC, p.texte, p.id
         LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 100), 500))
       ) y), '[]'::jsonb));
 $$;
-COMMENT ON FUNCTION public.reference_validation_lister(int, uuid) IS 'Étiquetage : file de validation de l''éditeur. Cibles à valider des documents de la couche commune seulement (pagination par id de cible), propositions ouvertes. Aucune organisation. service_role seul.';
+COMMENT ON FUNCTION public.reference_validation_lister(int, uuid) IS 'Étiquetage : file de validation de l''éditeur. Cibles à valider des documents de la couche commune seulement (pagination par id de cible), propositions ouvertes que la référence ne couvre pas encore (ref_proposition_couverte). Aucune organisation. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.reference_validation_lister(int, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reference_validation_lister(int, uuid) TO service_role;
 
@@ -897,3 +954,254 @@ REVOKE EXECUTE ON FUNCTION public.equipment_models_set_files(uuid, text, text, j
 GRANT EXECUTE ON FUNCTION public.equipment_models_set_files(uuid, text, text, jsonb) TO service_role;
 COMMENT ON FUNCTION public.equipment_models_set_files(uuid, text, text, jsonb) IS
   'Seul écrivain des fichiers d''un modèle d''appareil (service_role) : photo et vues éclatées posées si fournies, documents relevés remplacés par la liste (lignes seulement — les objets Storage, partagés par contenu, restent). Refuse un chemin hors du dossier de l''org.';
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 11. Chargeur de la référence (20261207_1) : corps repris À L'IDENTIQUE, plus la clôture des propositions que la
+--     référence couvre désormais (ref_proposition_couverte, § 5). La référence se charge par lots (Invicta, Edilkamin,
+--     2 000 éléments au plus par appel) : sans cela, une proposition née entre deux lots resterait ouverte alors que
+--     le lot suivant apporte le nom.
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.ref_reference_charger(p_lot jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+DECLARE
+  v_rattaches int;
+  v_propositions int;
+BEGIN
+  IF (p_lot IS NOT NULL AND jsonb_typeof(p_lot) = 'object') IS NOT TRUE THEN
+    RAISE EXCEPTION 'lot_invalide' USING ERRCODE = '22023';
+  END IF;
+
+  -- jamais de changement de marque d'un modèle existant
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(p_lot->'modeles', '[]'::jsonb)) x
+              JOIN majordhome.ref_modeles m ON m.cle = x->>'cle'
+             WHERE m.marque IS DISTINCT FROM x->>'marque') THEN
+    RAISE EXCEPTION 'marque_modifiee' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Champs facultatifs : une clé absente du lot garde la valeur actuelle (COALESCE), jamais un NULL écrit.
+  INSERT INTO majordhome.ref_marques (cle, libelle, metiers)
+  SELECT x->>'cle', x->>'libelle',
+         COALESCE(ARRAY(SELECT jsonb_array_elements_text(COALESCE(x->'metiers', '[]'::jsonb))), '{}')
+    FROM jsonb_array_elements(COALESCE(p_lot->'marques', '[]'::jsonb)) x
+  ON CONFLICT (cle) DO UPDATE SET libelle = EXCLUDED.libelle,
+    metiers = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'marques') y
+                                 WHERE y->>'cle' = ref_marques.cle AND y ? 'metiers')
+                   THEN EXCLUDED.metiers ELSE ref_marques.metiers END,
+    updated_at = now();
+
+  -- modèles : d'abord sans famille (une famille peut venir après sa variante dans le lot), puis la famille
+  INSERT INTO majordhome.ref_modeles (cle, marque, libelle, metier, est_famille, actif, annees, releve_cle, photo_path)
+  SELECT x->>'cle', x->>'marque', x->>'libelle', x->>'metier',
+         COALESCE((x->>'est_famille')::boolean, false), COALESCE((x->>'actif')::boolean, true),
+         NULLIF(x->>'annees', '')::int4range, NULLIF(x->>'releve_cle', ''), NULLIF(x->>'photo_path', '')
+    FROM jsonb_array_elements(COALESCE(p_lot->'modeles', '[]'::jsonb)) x
+  ON CONFLICT (cle) DO UPDATE SET libelle = EXCLUDED.libelle, metier = EXCLUDED.metier,
+    est_famille = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'modeles') y WHERE y->>'cle' = ref_modeles.cle AND y ? 'est_famille')
+                       THEN EXCLUDED.est_famille ELSE ref_modeles.est_famille END,
+    actif = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'modeles') y WHERE y->>'cle' = ref_modeles.cle AND y ? 'actif')
+                 THEN EXCLUDED.actif ELSE ref_modeles.actif END,
+    annees = COALESCE(EXCLUDED.annees, ref_modeles.annees),
+    releve_cle = COALESCE(EXCLUDED.releve_cle, ref_modeles.releve_cle),
+    photo_path = COALESCE(EXCLUDED.photo_path, ref_modeles.photo_path),
+    updated_at = now();
+  UPDATE majordhome.ref_modeles m SET famille = NULLIF(x->>'famille', '')
+    FROM jsonb_array_elements(COALESCE(p_lot->'modeles', '[]'::jsonb)) x
+   WHERE m.cle = x->>'cle' AND x ? 'famille' AND m.famille IS DISTINCT FROM NULLIF(x->>'famille', '');
+
+  INSERT INTO majordhome.ref_electroniques (cle, libelle, fabricant)
+  SELECT x->>'cle', x->>'libelle', x->>'fabricant'
+    FROM jsonb_array_elements(COALESCE(p_lot->'electroniques', '[]'::jsonb)) x
+  ON CONFLICT (cle) DO UPDATE SET libelle = EXCLUDED.libelle, fabricant = EXCLUDED.fabricant, updated_at = now();
+
+  INSERT INTO majordhome.ref_composants (cle, nature, libelle, fabricant)
+  SELECT x->>'cle', x->>'nature', x->>'libelle', NULLIF(x->>'fabricant', '')
+    FROM jsonb_array_elements(COALESCE(p_lot->'composants', '[]'::jsonb)) x
+  ON CONFLICT (cle) DO UPDATE SET nature = EXCLUDED.nature, libelle = EXCLUDED.libelle,
+    fabricant = COALESCE(EXCLUDED.fabricant, ref_composants.fabricant), updated_at = now();
+
+  INSERT INTO majordhome.ref_modele_electroniques (modele, electronique, serie_min, serie_max, annee_min, annee_max, source)
+  SELECT x->>'modele', x->>'electronique', (x->>'serie_min')::bigint, (x->>'serie_max')::bigint,
+         (x->>'annee_min')::int, (x->>'annee_max')::int, x->>'source'
+    FROM jsonb_array_elements(COALESCE(p_lot->'liens_electroniques', '[]'::jsonb)) x
+  ON CONFLICT ON CONSTRAINT ref_modele_electroniques_unique DO UPDATE SET
+    annee_min = COALESCE(EXCLUDED.annee_min, ref_modele_electroniques.annee_min),
+    annee_max = COALESCE(EXCLUDED.annee_max, ref_modele_electroniques.annee_max),
+    source = EXCLUDED.source;
+
+  INSERT INTO majordhome.ref_modele_composants (modele, composant, serie_min, serie_max, annee_min, annee_max, source)
+  SELECT x->>'modele', x->>'composant', (x->>'serie_min')::bigint, (x->>'serie_max')::bigint,
+         (x->>'annee_min')::int, (x->>'annee_max')::int, x->>'source'
+    FROM jsonb_array_elements(COALESCE(p_lot->'liens_composants', '[]'::jsonb)) x
+  ON CONFLICT ON CONSTRAINT ref_modele_composants_unique DO UPDATE SET
+    annee_min = COALESCE(EXCLUDED.annee_min, ref_modele_composants.annee_min),
+    annee_max = COALESCE(EXCLUDED.annee_max, ref_modele_composants.annee_max),
+    source = EXCLUDED.source;
+
+  -- texte_cle est posé par le déclencheur ; la clé d'unicité porte dessus, on la calcule donc ici aussi
+  INSERT INTO majordhome.ref_alias (nature, cible, texte, texte_cle)
+  SELECT x->>'nature', x->>'cible', x->>'texte', majordhome.ref_cle_nom(x->>'texte')
+    FROM jsonb_array_elements(COALESCE(p_lot->'alias', '[]'::jsonb)) x
+  ON CONFLICT ON CONSTRAINT ref_alias_unique DO UPDATE SET texte = EXCLUDED.texte;
+
+  -- Propositions que la référence couvre désormais (chargement par lots : un nom proposé sous un lot partiel peut être
+  -- apporté par le lot suivant) : closes « rattachee », journalisées sans auteur (geste du chargeur, pas de l'éditeur).
+  WITH closes AS (
+    UPDATE majordhome.ref_propositions p SET statut = 'rattachee', updated_at = now()
+    WHERE p.statut = 'ouverte' AND (majordhome.ref_proposition_couverte(p.nature, p.texte_cle, p.marque)) IS TRUE
+    RETURNING p.*
+  )
+  INSERT INTO majordhome.reference_journal (geste, objet, avant, apres, auteur)
+  SELECT 'rattachee_au_chargement', jsonb_build_object('type', 'proposition', 'id', c.id),
+         to_jsonb(c) || jsonb_build_object('statut', 'ouverte'), to_jsonb(c), NULL
+  FROM closes c;
+  GET DIAGNOSTICS v_propositions = ROW_COUNT;
+
+  UPDATE majordhome.equipment_models em SET ref_modele = r.cle
+    FROM majordhome.ref_modeles r
+   WHERE em.ref_modele IS NULL AND em.origin = 'releve_fabricant'
+     AND r.releve_cle = majordhome.equipment_model_key(em.brand) || ':' || em.source_id;
+
+  SELECT count(*) INTO v_rattaches FROM majordhome.equipment_models
+   WHERE origin = 'releve_fabricant' AND ref_modele IS NOT NULL;
+
+  RETURN jsonb_build_object(
+    'marques', jsonb_array_length(COALESCE(p_lot->'marques', '[]'::jsonb)),
+    'modeles', jsonb_array_length(COALESCE(p_lot->'modeles', '[]'::jsonb)),
+    'electroniques', jsonb_array_length(COALESCE(p_lot->'electroniques', '[]'::jsonb)),
+    'composants', jsonb_array_length(COALESCE(p_lot->'composants', '[]'::jsonb)),
+    'liens_electroniques', jsonb_array_length(COALESCE(p_lot->'liens_electroniques', '[]'::jsonb)),
+    'liens_composants', jsonb_array_length(COALESCE(p_lot->'liens_composants', '[]'::jsonb)),
+    'alias', jsonb_array_length(COALESCE(p_lot->'alias', '[]'::jsonb)),
+    'equipment_models_rattaches', v_rattaches,
+    'propositions_rattachees', v_propositions);
+END;
+$$;
+COMMENT ON FUNCTION public.ref_reference_charger(jsonb) IS 'Référence commune : charge un lot (marques, modèles, électroniques, composants, liens, alias) par upsert sur la clé, sans jamais rien effacer, puis rattache les equipment_models relevés et clôt « rattachee » les propositions que la référence couvre désormais (journalisé). service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.ref_reference_charger(jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ref_reference_charger(jsonb) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 12. Bibliothèque (20261203_3) : corps repris À L'IDENTIQUE, plus les liens tirés des étiquettes posées des documents
+--     partagés (CTE `etiquettes`). Un dépôt de l'éditeur (source sans entreprise) n'a aucune ligne d'entreprise : sans
+--     ces liens il tomberait toujours sous « Autres modèles ». La liste des documents partagés est inchangée (toute la
+--     couche commune, sans `apporte_par_org`) : aucune organisation n'est rendue.
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.bibliotheque_lire(p_org_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+DECLARE
+  v_resultat jsonb;
+BEGIN
+  -- Gardes en positif : un verdict NULL refuse.
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
+  END IF;
+  IF (p_org_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM core.organization_members om
+                  WHERE om.user_id = auth.uid() AND om.org_id = p_org_id AND om.status = 'active')
+      -- entreprise DE MAJORD'HOME : core.organization_members est partagée avec les autres applications de l'instance
+      AND EXISTS (SELECT 1 FROM majordhome.organizations mo WHERE mo.core_org_id = p_org_id)
+      AND majordhome.role_can(p_org_id, 'documents', 'view') IS TRUE) IS NOT TRUE THEN
+    RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
+  END IF;
+
+  WITH lignes AS (
+    -- documents de l'entreprise valables pour un modèle ou une marque, et le document partagé dont ils sont la source
+    -- `modele_ref` : le modèle du référentiel que la ligne sert. Une ligne relevée le porte ; un dépôt à la main
+    -- (« Tous les <modèle> », toujours sans equipment_model_id) est rattaché au modèle de même marque et de même nom
+    -- s'il est UNIQUE — sinon la ligne du modèle resterait vide alors qu'un document le sert. Deux modèles de même
+    -- nom : on ne devine pas, le dépôt reste sous le modèle tel que saisi.
+    SELECT ed.id, ed.scope, ed.brand, ed.model, ed.brand_key, ed.model_key, ed.document_type,
+           ed.label, ed.file_name, ed.storage_path, ed.source, c.id AS commun_id,
+           COALESCE(ed.equipment_model_id, ref.id) AS modele_ref
+    FROM majordhome.equipment_documents ed
+    LEFT JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = ed.id
+    LEFT JOIN majordhome.rag_documents c ON c.id = s.rag_document_id AND c.couche = 'commune'
+    LEFT JOIN LATERAL (
+      SELECT (array_agg(m.id))[1] AS id
+      FROM majordhome.equipment_models m
+      WHERE ed.scope = 'modele' AND ed.equipment_model_id IS NULL
+        AND ed.brand_key IS NOT NULL AND ed.model_key IS NOT NULL
+        AND m.org_id = p_org_id AND m.brand_key = ed.brand_key AND m.model_name_key = ed.model_key
+      HAVING count(*) = 1
+    ) ref ON true
+    WHERE ed.org_id = p_org_id AND ed.scope IN ('modele', 'marque')
+  ),
+  etiquettes AS (
+    -- documents partagés étiquetés (dépôt de l'éditeur compris, qui n'a aucune ligne d'entreprise) : une cible POSÉE de
+    -- modèle ou de famille de la référence commune désigne les modèles du référentiel DE CETTE ENTREPRISE rattachés à
+    -- la référence (equipment_models.ref_modele), une famille aussi ceux de ses variantes. Ni la cible ni le document
+    -- ne portent d'organisation ; seuls les modèles de l'appelant sont lus. Une cible à valider ne range rien.
+    SELECT DISTINCT c.document_id, m.id AS modele_id
+    FROM majordhome.rag_document_cibles c
+    JOIN majordhome.rag_documents d ON d.id = c.document_id AND d.couche = 'commune'
+    JOIN majordhome.ref_modeles r ON r.cle = c.cible OR (c.nature = 'famille' AND r.famille = c.cible)
+    JOIN majordhome.equipment_models m ON m.org_id = p_org_id AND m.ref_modele = r.cle
+    WHERE c.statut = 'posee' AND c.nature IN ('modele', 'famille')
+  ),
+  liens AS (
+    SELECT DISTINCT COALESCE(l.commun_id, l.id) AS document_id,
+           CASE WHEN l.scope = 'marque' THEN NULL
+                WHEN l.modele_ref IS NOT NULL THEN l.modele_ref::text
+                ELSE 'texte:' || COALESCE(l.brand_key, '') || '|' || COALESCE(l.model_key, '') END AS modele_id,
+           l.scope AS portee
+    FROM lignes l
+    UNION
+    SELECT e.document_id, e.modele_id::text, 'modele'
+    FROM etiquettes e
+  ),
+  documents AS (
+    -- partagés : toute la couche commune, y compris ce que l'entreprise n'a pas apporté
+    SELECT c.id, true AS partage, c.titre, c.document_type AS type, c.marque, c.statut AS etat, c.origine,
+           c.storage_path AS copie,
+           (SELECT min(l.storage_path) FROM lignes l WHERE l.commun_id = c.id) AS fichier
+    FROM majordhome.rag_documents c
+    WHERE c.couche = 'commune'
+    UNION ALL
+    -- propres à l'entreprise : ses lignes qui ne sont la source d'aucun document partagé
+    SELECT l.id, false, COALESCE(NULLIF(btrim(l.label), ''), NULLIF(btrim(l.file_name), ''), 'Document'), l.document_type,
+           NULLIF(btrim(l.brand), ''), 'non_indexe',
+           CASE WHEN l.source IS NULL THEN 'depot' WHEN l.storage_path LIKE '%/equipment-models/web/%' THEN 'web' ELSE 'releve' END,
+           NULL, l.storage_path
+    FROM lignes l
+    WHERE l.commun_id IS NULL
+  ),
+  modeles AS (
+    -- modèles du référentiel de l'entreprise : servis par un document, ou installés chez un client
+    SELECT m.id::text AS id, m.brand AS marque, COALESCE(NULLIF(btrim(m.model_name), ''), m.name) AS nom,
+           EXISTS (SELECT 1 FROM majordhome.equipments e WHERE e.equipment_model_id = m.id) AS installe
+    FROM majordhome.equipment_models m
+    WHERE m.org_id = p_org_id
+      AND (EXISTS (SELECT 1 FROM lignes l WHERE l.modele_ref = m.id)
+           OR EXISTS (SELECT 1 FROM etiquettes e WHERE e.modele_id = m.id)
+           OR EXISTS (SELECT 1 FROM majordhome.equipments e WHERE e.equipment_model_id = m.id))
+    UNION ALL
+    -- modèles saisis à la main sur un dépôt, absents du référentiel (ou ambigus) : marque et modèle tels que saisis
+    SELECT 'texte:' || COALESCE(l.brand_key, '') || '|' || COALESCE(l.model_key, ''), min(l.brand), min(l.model), false
+    FROM lignes l
+    WHERE l.scope = 'modele' AND l.modele_ref IS NULL
+    GROUP BY 1
+  )
+  SELECT jsonb_build_object(
+    'documents', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'id', d.id, 'partage', d.partage, 'titre', d.titre, 'type', d.type, 'marque', d.marque, 'etat', d.etat,
+        'origine', d.origine, 'copie', d.copie, 'fichier', d.fichier) ORDER BY d.titre, d.id) FROM documents d), '[]'::jsonb),
+    'liens', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'document_id', l.document_id, 'modele_id', l.modele_id, 'portee', l.portee)) FROM liens l), '[]'::jsonb),
+    'modeles', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'id', m.id, 'marque', m.marque, 'nom', m.nom, 'installe', m.installe) ORDER BY m.marque, m.nom, m.id) FROM modeles m), '[]'::jsonb)
+  ) INTO v_resultat;
+  RETURN v_resultat;
+END;
+$$;
+COMMENT ON FUNCTION public.bibliotheque_lire(uuid) IS 'Bibliothèque des documents d''une entreprise (droit documents.view) : documents partagés (dépôts de l''éditeur compris) et propres à l''entreprise, liens aux modèles (lignes de l''entreprise et étiquettes posées de la référence commune), modèles du référentiel. Ne rend jamais qui a apporté un document partagé, son erreur ni son coût.';
+REVOKE EXECUTE ON FUNCTION public.bibliotheque_lire(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.bibliotheque_lire(uuid) TO authenticated, service_role;

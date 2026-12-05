@@ -8,12 +8,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { retenir, lireInventaire, recapitulatif } from '../../src/lib/documents/depotEditeur.js';
 import { indicesDuChemin } from '../../src/lib/documents/identification.js';
 import { cheminCopieCommune } from '../../src/lib/documents/ingestion.js';
+import { convertirEnPdf } from './conversion-office.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -38,14 +38,8 @@ const compteurs = { lus: 0, deposes: 0, dejaPresents: 0, ecartes: {}, echecs: 0 
 const echecs = [];
 const ecarter = (raison) => { compteurs.ecartes[raison] = (compteurs.ecartes[raison] ?? 0) + 1; };
 
-/** @returns {string|null} chemin du PDF produit, null si `soffice` est absent ou échoue. */
-function convertir(source) {
-  try {
-    execFileSync('soffice', ['--headless', '--convert-to', 'pdf', '--outdir', tmp, source], { stdio: 'ignore', timeout: 180000 });
-    const sortie = path.join(tmp, `${path.basename(source, path.extname(source))}.pdf`);
-    return fs.existsSync(sortie) ? sortie : null;
-  } catch { return null; }
-}
+/** @returns {string|null} chemin du PDF produit (sous-dossier unique par fichier), null si `soffice` est absent ou échoue. */
+const convertir = (source) => convertirEnPdf(source, tmp);
 
 const dejaLa = (e) => /already exists|duplicate|409/i.test(`${e?.message ?? ''} ${e?.statusCode ?? ''} ${e?.error ?? ''}`);
 

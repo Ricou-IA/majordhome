@@ -70,6 +70,24 @@ function sansParasites(cle) {
   return t;
 }
 
+/** @param {unknown} n @returns {number|null} entier strictement positif et sûr (≤ Number.MAX_SAFE_INTEGER), sinon null (0 = « rien dit ») */
+const serieOuNull = (n) => (Number.isSafeInteger(n) && /** @type {number} */ (n) > 0 ? /** @type {number} */ (n) : null);
+
+/**
+ * Plage de série écrivable : chaque borne passe par `serieOuNull` ; une plage inversée (min > max) est abandonnée en
+ * entier (les deux à null). Sans ce filtre, la base refuserait l'écriture entière (CHECK serie_min <= serie_max, bigint)
+ * et le document perdrait toutes ses cibles.
+ * @param {unknown} min
+ * @param {unknown} max
+ * @returns {{ serie_min: number|null, serie_max: number|null }}
+ */
+export function plageValide(min, max) {
+  const a = serieOuNull(min);
+  const b = serieOuNull(max);
+  if (a != null && b != null && a > b) return { serie_min: null, serie_max: null };
+  return { serie_min: a, serie_max: b };
+}
+
 /**
  * Ce que dit le chemin d'un fichier du Drive : type du dossier, textes candidats (segments de dossier non génériques et
  * nom du fichier nettoyé), plage de numéros de série (« inf à N » = jusqu'à N − 1, « sup N » = à partir de N + 1).
@@ -102,7 +120,8 @@ export function indicesDuChemin(chemin) {
   const texteFichier = sansParasites(nom.replace(/ +/g, ' ').trim());
   ajouter(texteFichier);
 
-  const plage = serie_min == null && serie_max == null ? null : { serie_min, serie_max };
+  const p = plageValide(serie_min, serie_max);
+  const plage = p.serie_min == null && p.serie_max == null ? null : p;
   return { type, textes, texteFichier, plage };
 }
 
@@ -249,8 +268,6 @@ export function blocsIdentification(extrait, candidats) {
   return [{ type: 'text', text: `Candidats :\n${lignes.join('\n') || '(aucun)'}\n\nDébut du texte du document :\n\n${String(extrait ?? '')}` }];
 }
 
-/** @param {unknown} n @returns {number|null} entier strictement positif, sinon null (0 = « rien dit ») */
-const serieOuNull = (n) => (Number.isInteger(n) && /** @type {number} */ (n) > 0 ? /** @type {number} */ (n) : null);
 
 /**
  * Lit l'entrée de l'outil. Toute clé absente des candidats passe dans `noms_inconnus` et jamais dans `cibles` (la base
@@ -283,8 +300,7 @@ export function lireReponseIdentification(input, candidats) {
       nature: c.nature,
       cible: cle,
       confiance: CONFIANCES.includes(c.confiance) ? c.confiance : 'basse',
-      serie_min: serieOuNull(c.serie_min),
-      serie_max: serieOuNull(c.serie_max),
+      ...plageValide(c.serie_min, c.serie_max),
     });
   }
   for (const n of Array.isArray(e.noms_inconnus) ? e.noms_inconnus : []) {

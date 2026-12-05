@@ -65,3 +65,14 @@ test('une erreur inconnue ne laisse rien fuir', () => {
   assert.deepEqual(reponseErreurReference({ code: 'P0001', message: 'relation "x" does not exist' }), { statut: 500, corps: { error: 'ecriture_impossible' } });
   assert.deepEqual(reponseErreurReference(null), { statut: 500, corps: { error: 'ecriture_impossible' } });
 });
+
+test('contraintes de la base : codes stables, jamais le message brut', () => {
+  const brut = 'duplicate key value violates unique constraint "ref_marques_pkey" Key (cle)=(edilkamin)';
+  assert.deepEqual(reponseErreurReference({ code: '23505', message: brut }), { statut: 409, corps: { error: 'cle_existante' } });
+  assert.deepEqual(reponseErreurReference({ code: '23503', message: 'insert or update on table "ref_modeles" violates foreign key' }), { statut: 409, corps: { error: 'reference_inconnue' } });
+  assert.deepEqual(reponseErreurReference({ code: '23514', message: 'new row violates check constraint "ref_marques_cle_check"' }), { statut: 400, corps: { error: 'valeur_refusee' } });
+  assert.deepEqual(reponseErreurReference({ code: '22P02', message: 'invalid input syntax for type bigint: "abc"' }), { statut: 400, corps: { error: 'invalid_body' } });
+  for (const code of ['23505', '23503', '23514', '22P02']) {
+    assert.ok(!JSON.stringify(reponseErreurReference({ code, message: brut })).includes('ref_marques'));
+  }
+});

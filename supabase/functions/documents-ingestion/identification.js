@@ -27,6 +27,12 @@ import { accorder, blocsIdentification, extraitPourIdentification, indicesDuChem
 export const IDENTIFICATION = Object.freeze({ par_passage: 10, budget_ms: 20_000, modele: "claude-haiku-5-5", max_tokens: 2000 });
 
 /**
+ * Lignes au plus par liste écrite (cibles, noms inconnus) : la borne de rag_identification_ecrire, qui REFUSE toute
+ * l'écriture au-delà (le document perdrait toutes ses cibles). Seul plafond, posé ici juste avant l'écriture.
+ */
+export const MAX_LIGNES_ECRITURE = 200;
+
+/**
  * Temps encore disponible pour COMMENCER une identification, compté depuis le début de l'edge.
  * @param {number} debutEdge horodatage (ms) du début de l'edge
  * @param {number} maintenant horodatage (ms) actuel
@@ -168,7 +174,9 @@ export async function identifierDocuments(deps, { budgetMs = IDENTIFICATION.budg
       const type = doc.document_type === "a_identifier" ? (ind.type ?? lecture.type ?? "autre") : null;
       const noms_inconnus = lecture.noms_inconnus.map((n) => ({ nature: n.nature, texte: n.texte, marque }));
 
-      await deps.ecrire(doc.id, doc.jeton, { type, cibles, noms_inconnus });
+      await deps.ecrire(doc.id, doc.jeton, {
+        type, cibles: cibles.slice(0, MAX_LIGNES_ECRITURE), noms_inconnus: noms_inconnus.slice(0, MAX_LIGNES_ECRITURE),
+      });
       bilan.faits += 1;
       if (cibles.some((c) => c.statut === "a_valider")) bilan.a_valider += 1;
     } catch {

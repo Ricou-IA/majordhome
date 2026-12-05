@@ -3,7 +3,7 @@
 -- (bail, jeton, essais), file de validation de l'éditeur (documents communs seulement), propositions d'ajout sans
 -- document ni organisation, journal en ajout seul, rag_detacher_source face à une source « editeur ».
 -- Chaîne : 20261130_2, 20261130_3, 20261201_1, 20261201_3, 20261202_1, fixture-equipment-documents-prod.sql,
--- 20261203_1, 20261203_2, 20261203_3, 20261205_1, 20261207_1, 20261207_2. Les écarts lèvent une exception → run.mjs
+-- 20261203_1, 20261203_2, 20261203_3, 20261205_1, 20261207_1, 20261207_2 (et 20261207_3, sans effet ici). Les écarts lèvent une exception → run.mjs
 -- sort en ECHEC. Fixtures annulées (ROLLBACK : le journal refuse DELETE).
 BEGIN;
 DO $$
@@ -17,6 +17,8 @@ DECLARE
   v_p_evo uuid; v_p_linx uuid; v_p_tele uuid;
   v_jeton uuid; v_jeton_rel uuid;
   r jsonb; v_rec record; v_n int; v_txt text; ok boolean; f text;
+  v_d_bib uuid; v_em_tiny uuid; v_em_evo uuid; v_doc jsonb;
+  v_p1 uuid; v_p2 uuid; v_p3 uuid; v_p4 uuid; v_p5 uuid; v_d_conn uuid;
 BEGIN
   -- ── Fixtures ────────────────────────────────────────────────────────────────────────────────────────────────
   SELECT mo.core_org_id INTO v_org2 FROM majordhome.organizations mo WHERE mo.core_org_id <> v_mayer ORDER BY mo.core_org_id LIMIT 1;
@@ -79,7 +81,19 @@ BEGIN
     END IF;
     IF NOT has_table_privilege('service_role', 'majordhome.' || f, 'SELECT') THEN RAISE EXCEPTION '(1) service_role sans SELECT sur %', f; END IF;
   END LOOP;
-  IF NOT has_table_privilege('authenticated', 'majordhome.rag_document_cibles', 'SELECT') THEN RAISE EXCEPTION '(1) les cibles se lisent (RLS)'; END IF;
+  -- les cibles se lisent (RLS) par colonne : jamais `decide_par`, le nom de l'opérateur de l'éditeur
+  IF NOT has_column_privilege('authenticated', 'majordhome.rag_document_cibles', 'cible', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'majordhome.rag_document_cibles', 'decide_at', 'SELECT') THEN
+    RAISE EXCEPTION '(1) les cibles se lisent (RLS)';
+  END IF;
+  IF has_column_privilege('authenticated', 'majordhome.rag_document_cibles', 'decide_par', 'SELECT')
+     OR has_table_privilege('authenticated', 'majordhome.rag_document_cibles', 'SELECT') THEN
+    RAISE EXCEPTION '(1) decide_par (nom de l''opérateur) lisible par authenticated';
+  END IF;
+  IF has_function_privilege('anon', 'majordhome.ref_proposition_couverte(text, text, text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'majordhome.ref_proposition_couverte(text, text, text)', 'EXECUTE') THEN
+    RAISE EXCEPTION '(1) ref_proposition_couverte ouverte à anon ou authenticated';
+  END IF;
   IF has_table_privilege('authenticated', 'majordhome.ref_propositions', 'SELECT') OR has_table_privilege('authenticated', 'majordhome.reference_journal', 'SELECT') THEN
     RAISE EXCEPTION '(1) propositions et journal : éditeur seul (service_role)';
   END IF;
@@ -540,6 +554,145 @@ BEGIN
     RAISE EXCEPTION '(15) equipment_models_set_files doit accepter un bulletin relevé (mis en file en commune)';
   END IF;
 
-  RAISE NOTICE 'assert-rag-identification : OK (1)-(15)';
+  -- ── (16) decide_par : un membre ne le lit pas, même sur une cible qu'il voit ────────────────────────────────
+  PERFORM set_config('request.jwt.claim.sub', v_membre::text, true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_membre, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_n FROM majordhome.rag_document_cibles c WHERE c.id = v_c_linx AND c.decide_at IS NOT NULL;
+  ok := false;
+  BEGIN
+    SELECT c.decide_par INTO v_txt FROM majordhome.rag_document_cibles c WHERE c.id = v_c_linx;
+  EXCEPTION WHEN insufficient_privilege THEN ok := true;
+  END;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  PERFORM set_config('request.jwt.claims', '', true);
+  IF v_n <> 1 THEN RAISE EXCEPTION '(16) un membre lit les colonnes permises d''une cible décidée'; END IF;
+  IF NOT ok THEN RAISE EXCEPTION '(16) authenticated ne doit pas lire decide_par'; END IF;
+
+  -- ── (17) bibliothèque : un dépôt de l'éditeur paraît, rangé sous les modèles DE L'ENTREPRISE que ses cibles posées
+  --         désignent ; aucune organisation n'est rendue ─────────────────────────────────────────────────────────
+  r := public.rag_editeur_deposer('sha256:assertid-bib', 'NOTICE _ TINY', 'editeur/assertid-bib.pdf', 'notice',
+         '{"chemin":"NOTICES/NOTICE _ TINY.pdf","nom_fichier":"NOTICE _ TINY.pdf","marque":"assertid"}'::jsonb, 'assertid');
+  v_d_bib := (r->>'document_id')::uuid;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut, confiance)
+    VALUES (v_d_bib, 'modele', 'assertid_tiny', 'indice', 'posee', 'haute'),
+           (v_d_bib, 'famille', 'assertid_cherie', 'lecture', 'posee', 'haute'),
+           (v_d_bib, 'modele', 'assertid_blade', 'lecture', 'a_valider', 'basse');
+  INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name)
+    VALUES (v_mayer, 'ASSERTID', 'assertid', 'src-bib-tiny', 'RT', 'rt', 'Tiny', 'Tiny') RETURNING id INTO v_em_tiny;
+  INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name)
+    VALUES (v_mayer, 'ASSERTID', 'assertid', 'src-bib-evo', 'RE', 're', 'Blade Evo 2', 'Blade Evo 2') RETURNING id INTO v_em_evo;
+  UPDATE majordhome.equipment_models SET ref_modele = 'assertid_tiny' WHERE id = v_em_tiny;
+  UPDATE majordhome.equipment_models SET ref_modele = 'assertid_blade_evo_2' WHERE id = v_em_evo;  -- variante de la famille Cherie (11)
+  -- un modèle de l'AUTRE entreprise rattaché à la même référence ne doit jamais paraître
+  INSERT INTO majordhome.equipment_models (org_id, brand, brand_key, source_id, reference, reference_key, name, model_name, ref_modele)
+    VALUES (v_org2, 'ASSERTID', 'assertid', 'src-bib-autre', 'RX', 'rx', 'Tiny autre', 'Tiny autre', 'assertid_tiny');
+
+  PERFORM set_config('request.jwt.claim.sub', v_membre::text, true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_membre, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  r := public.bibliotheque_lire(v_mayer);
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  PERFORM set_config('request.jwt.claims', '', true);
+  SELECT d INTO v_doc FROM jsonb_array_elements(r->'documents') d WHERE (d->>'id')::uuid = v_d_bib;
+  IF v_doc IS NULL OR (v_doc->>'partage')::boolean IS NOT TRUE OR v_doc->>'origine' <> 'editeur' OR v_doc->>'copie' <> 'editeur/assertid-bib.pdf' THEN
+    RAISE EXCEPTION '(17) le dépôt de l''éditeur doit paraître, partagé, origine editeur : %', v_doc;
+  END IF;
+  IF (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(v_doc) k)
+     <> ARRAY['copie', 'etat', 'fichier', 'id', 'marque', 'origine', 'partage', 'titre', 'type'] THEN
+    RAISE EXCEPTION '(17) un document de la bibliothèque ne porte que ses champs d''affichage : %', v_doc;
+  END IF;
+  SELECT count(*) INTO v_n FROM jsonb_array_elements(r->'liens') l
+   WHERE (l->>'document_id')::uuid = v_d_bib AND l->>'portee' = 'modele' AND l->>'modele_id' IN (v_em_tiny::text, v_em_evo::text);
+  IF v_n <> 2 THEN RAISE EXCEPTION '(17) liens tirés des cibles posées (modèle et famille) : %', v_n; END IF;
+  SELECT count(*) INTO v_n FROM jsonb_array_elements(r->'liens') l WHERE (l->>'document_id')::uuid = v_d_bib;
+  IF v_n <> 2 THEN RAISE EXCEPTION '(17) une cible à valider ne range rien, un modèle d''une autre entreprise non plus : % liens', v_n; END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'modeles') m WHERE m->>'id' = v_em_tiny::text)
+     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'modeles') m WHERE m->>'id' = v_em_evo::text) THEN
+    RAISE EXCEPTION '(17) un modèle désigné par une étiquette a sa ligne';
+  END IF;
+  IF r::text LIKE '%' || v_org2::text || '%' OR r::text LIKE '%apporte%' THEN
+    RAISE EXCEPTION '(17) la bibliothèque ne doit nommer aucune autre organisation ni apporteur';
+  END IF;
+  -- un membre de l'autre entreprise voit le document partagé, rangé sous SES modèles seulement
+  PERFORM set_config('request.jwt.claim.sub', v_membre2::text, true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_membre2, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  BEGIN
+    r := public.bibliotheque_lire(v_org2);
+  EXCEPTION WHEN insufficient_privilege THEN r := NULL;  -- module ou droit fermé chez l'autre : rien à vérifier
+  END;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  PERFORM set_config('request.jwt.claims', '', true);
+  IF r IS NOT NULL AND (r::text LIKE '%' || v_mayer::text || '%' OR r::text LIKE '%' || v_em_tiny::text || '%') THEN
+    RAISE EXCEPTION '(17) la bibliothèque de l''autre entreprise ne montre rien de Mayer';
+  END IF;
+
+  -- ── (18) propositions couvertes par la référence : plus listées, closes « rattachee » au chargement suivant ────
+  INSERT INTO majordhome.ref_propositions (nature, texte, texte_cle, marque) VALUES
+    ('modele', 'Tiny Plus', 'tiny plus', 'assertid') RETURNING id INTO v_p1;
+  INSERT INTO majordhome.ref_propositions (nature, texte, texte_cle, marque) VALUES
+    ('modele', 'Tiny Plus', 'tiny plus', 'autremarque') RETURNING id INTO v_p2;
+  INSERT INTO majordhome.ref_propositions (nature, texte, texte_cle, marque) VALUES
+    ('electronique', 'Linx Mini', 'linx mini', 'assertid') RETURNING id INTO v_p3;
+  INSERT INTO majordhome.ref_propositions (nature, texte, texte_cle, marque) VALUES
+    ('famille', 'Cherie Line', 'cherie line', 'AssertId') RETURNING id INTO v_p4;
+  INSERT INTO majordhome.ref_propositions (nature, texte, texte_cle, marque) VALUES
+    ('modele', 'Tiny Max', 'tiny max', 'assertid') RETURNING id INTO v_p5;
+  -- un alias posé hors chargeur : la file ne montre plus la proposition, qui reste ouverte jusqu'au chargement
+  INSERT INTO majordhome.ref_alias (nature, cible, texte, texte_cle) VALUES ('modele', 'assertid_tiny', 'Tiny Max', 'tiny max');
+  r := public.reference_validation_lister(500, NULL);
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r->'propositions') p WHERE (p->>'id')::uuid = v_p5) THEN
+    RAISE EXCEPTION '(18) une proposition couverte par un alias ne doit plus être listée';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'propositions') p WHERE (p->>'id')::uuid = v_p1) THEN
+    RAISE EXCEPTION '(18) une proposition non couverte reste listée';
+  END IF;
+  SELECT count(*) INTO v_n FROM majordhome.reference_journal j WHERE j.geste = 'rattachee_au_chargement';
+  r := public.ref_reference_charger(jsonb_build_object('alias', jsonb_build_array(
+         jsonb_build_object('nature', 'modele', 'cible', 'assertid_tiny', 'texte', 'TINY-PLUS'),
+         jsonb_build_object('nature', 'electronique', 'cible', 'assertid_linx', 'texte', 'Linx Mini'),
+         jsonb_build_object('nature', 'modele', 'cible', 'assertid_cherie', 'texte', 'Cherie Line'))));
+  IF (r->>'propositions_rattachees')::int <> 4 THEN RAISE EXCEPTION '(18) quatre propositions closes attendues : %', r; END IF;
+  IF (SELECT statut FROM majordhome.ref_propositions WHERE id = v_p1) <> 'rattachee'
+     OR (SELECT statut FROM majordhome.ref_propositions WHERE id = v_p3) <> 'rattachee'
+     OR (SELECT statut FROM majordhome.ref_propositions WHERE id = v_p4) <> 'rattachee'
+     OR (SELECT statut FROM majordhome.ref_propositions WHERE id = v_p5) <> 'rattachee' THEN
+    RAISE EXCEPTION '(18) modèle de la même marque, électronique, famille par son libellé de marque, alias hors chargeur : closes';
+  END IF;
+  IF (SELECT statut FROM majordhome.ref_propositions WHERE id = v_p2) <> 'ouverte' THEN
+    RAISE EXCEPTION '(18) un modèle proposé sous une AUTRE marque reste ouvert';
+  END IF;
+  IF (SELECT count(*) FROM majordhome.reference_journal j WHERE j.geste = 'rattachee_au_chargement') <> v_n + 4 THEN
+    RAISE EXCEPTION '(18) chaque clôture du chargeur est journalisée';
+  END IF;
+
+  -- ── (19) dépôt de l'éditeur sur un contenu déjà connu : l'indice et la marque qui manquent sont posés et
+  --         l'identification est refaite ; un dépôt rejoué qui n'apporte rien ne relance rien ─────────────────────
+  INSERT INTO majordhome.rag_documents (couche, org_id, empreinte, source_path, titre, document_type, origine, apporte_par_org,
+                                        identification, identification_essais)
+    VALUES ('commune', NULL, 'md5:assertid-conn', v_mayer || '/x/conn.pdf', 'Notice connue', 'notice', 'depot', v_mayer, 'faite', 2)
+    RETURNING id INTO v_d_conn;
+  r := public.rag_editeur_deposer('md5:assertid-conn', 'NOTICE _ BLADE', 'editeur/conn.pdf', 'notice',
+         '{"chemin":"NOTICES/NOTICE _ BLADE.pdf","nom_fichier":"NOTICE _ BLADE.pdf","marque":"assertid"}'::jsonb, 'assertid');
+  IF (r->>'cree')::boolean IS DISTINCT FROM false OR (r->>'document_id')::uuid IS DISTINCT FROM v_d_conn THEN RAISE EXCEPTION '(19) %', r; END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d_conn
+                   AND d.indice->>'chemin' = 'NOTICES/NOTICE _ BLADE.pdf' AND d.marque = 'assertid'
+                   AND d.identification = 'a_faire' AND d.identification_essais = 0
+                   AND d.origine = 'depot' AND d.titre = 'Notice connue' AND d.source_path = v_mayer || '/x/conn.pdf') THEN
+    RAISE EXCEPTION '(19) indice et marque posés, identification refaite, le reste inchangé';
+  END IF;
+  UPDATE majordhome.rag_documents SET identification = 'faite' WHERE id = v_d_conn;
+  PERFORM public.rag_editeur_deposer('md5:assertid-conn', 'NOTICE _ BLADE', 'editeur/conn.pdf', 'notice',
+         '{"chemin":"AUTRE/NOTICE.pdf","nom_fichier":"NOTICE.pdf","marque":"autre"}'::jsonb, 'autre');
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d_conn
+                   AND d.indice->>'chemin' = 'NOTICES/NOTICE _ BLADE.pdf' AND d.marque = 'assertid' AND d.identification = 'faite') THEN
+    RAISE EXCEPTION '(19) un dépôt rejoué ne remplace rien et ne relance rien';
+  END IF;
+
+  RAISE NOTICE 'assert-rag-identification : OK (1)-(19)';
 END $$;
 ROLLBACK;

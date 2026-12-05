@@ -13,8 +13,8 @@ export const LIBELLES_TYPE = Object.freeze({
 export const LIBELLES_ETAT = Object.freeze({
   pret: 'Prêt', en_attente: 'En attente', en_cours: 'En cours', echec: 'En échec', non_indexe: 'Non indexé',
 });
-/** Libellés des origines. */
-export const LIBELLES_ORIGINE = Object.freeze({ releve: 'Fabricant', depot: 'Déposé', web: 'Trouvé sur le web' });
+/** Libellés des origines (« editeur » = déposé par l'éditeur de la plateforme pour toutes les entreprises). */
+export const LIBELLES_ORIGINE = Object.freeze({ releve: 'Fabricant', depot: 'Déposé', web: 'Trouvé sur le web', editeur: 'Éditeur' });
 
 /** Filtres par défaut : rien n'est filtré. `partage` ∈ tous | partage | entreprise. */
 export const FILTRES_VIDES = Object.freeze({ marque: '', type: '', etat: '', origine: '', partage: 'tous', q: '' });

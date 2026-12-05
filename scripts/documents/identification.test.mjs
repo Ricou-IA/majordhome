@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cleNom, TYPES_IDENTIFIES, DOSSIERS_TYPES, indicesDuChemin, trouverCibles, extraitPourIdentification,
-  OUTIL_IDENTIFICATION, SYSTEME_IDENTIFICATION, blocsIdentification, lireReponseIdentification, accorder,
+  OUTIL_IDENTIFICATION, SYSTEME_IDENTIFICATION, blocsIdentification, lireReponseIdentification, accorder, plageValide,
 } from '../../src/lib/documents/identification.js';
 
 test('cleNom : mêmes résultats que majordhome.ref_cle_nom', () => {
@@ -255,4 +255,18 @@ test('jamais d’origine « humain » ; la raison est toujours écrite ; web = d
   assert.ok(r.length >= 4);
   for (const x of r) { assert.ok(['indice', 'lecture'].includes(x.origine)); assert.ok(x.raison); assert.ok(['posee', 'a_valider'].includes(x.statut)); }
   assert.equal(accorder({ ...base, origine: 'web', indices: [ind('m1')] })[0].statut, 'a_valider');
+});
+
+test('plage de série : inversée ou hors des entiers sûrs, abandonnée (la base refuserait toute l’écriture)', () => {
+  const C = [{ nature: 'modele', cle: 'edilkamin_blade' }];
+  const lire = (serie_min, serie_max) => lireReponseIdentification({ type: 'notice', cibles: [{ nature: 'modele', cle: 'edilkamin_blade', confiance: 'haute', serie_min, serie_max }] }, C).cibles[0];
+  assert.deepEqual([lire(900, 100).serie_min, lire(900, 100).serie_max], [null, null]);
+  assert.deepEqual([lire(100, 900).serie_min, lire(100, 900).serie_max], [100, 900]);
+  assert.deepEqual([lire(2 ** 60, 0).serie_min, lire(2 ** 60, 0).serie_max], [null, null]);
+  assert.deepEqual([lire(5, Number.MAX_SAFE_INTEGER + 2).serie_min, lire(5, Number.MAX_SAFE_INTEGER + 2).serie_max], [5, null]);
+  assert.deepEqual(plageValide(7, 7), { serie_min: 7, serie_max: 7 });
+  // chemin : « inf » et « sup » contradictoires, ou nombre démesuré → pas de plage
+  assert.equal(indicesDuChemin('VUES ECLATEES/VUE ECLATEE _ TINY sup 5000 inf 1000.pdf').plage, null);
+  assert.equal(indicesDuChemin('VUES ECLATEES/VUE ECLATEE _ TINY sup 99999999999999999999.pdf').plage, null);
+  assert.equal(indicesDuChemin('VUES ECLATEES/VUE ECLATEE _ TINY inf 0000.pdf').plage, null);
 });

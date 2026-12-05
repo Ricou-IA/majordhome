@@ -16,7 +16,11 @@
 -- Spec : docs/superpowers/specs/2026-12-05-etiquetage-documents-reference-commune-design.md § 5.4.
 --
 -- RETOUR ARRIÈRE :
---   Rejouer le § 7 de 20261203_2 (cron) et le § 8.1 de 20261207_2 (rag_identification_prendre), puis :
+--   D'abord remettre ce que cette migration RECRÉE, en rejouant leur définition précédente telle quelle :
+--     • tâche cron « documents-ingestion »      → § 7 de 20261203_2_documents_classement.sql (unschedule puis schedule) ;
+--     • public.rag_identification_prendre(int)  → § 8.1 de 20261207_2_rag_identification.sql (critère sans la garde
+--       « référence non vide »).
+--   Ces deux-là ne citent plus les fonctions ci-dessous ; on peut alors :
 --   DROP FUNCTION IF EXISTS majordhome.rag_identification_a_reveiller();
 --   DROP FUNCTION IF EXISTS majordhome.rag_identification_prenable(majordhome.rag_documents);
 --   DROP FUNCTION IF EXISTS majordhome.rag_identification_texte_pret(text);
