@@ -2,15 +2,16 @@
 -- Étiquetage des documents, tranche 3 (préalables) : ce que l'enrichissement des passages exige avant d'être écrit.
 --   Section 1 : état de l'étape d'enrichissement sur rag_documents, cibles PAR PASSAGE (rag_passage_cibles) et leur
 --               écrivain, remise de l'enrichissement à « a_faire » quand ses données d'entrée changent.
---   Section 2 : (tâche 3) nature « alarme »
---   Section 3 : (tâche 4) concepts
+--   Section 2 : alarmes (sous leur carte), concepts, héritages de métiers dans la référence commune, nature « alarme »
+--               dans les CHECK, validation et chargeur de l'éditeur étendus (en-tête détaillé à la section)
+--   Section 3 : (tâche 4) candidats d'un document
 -- Ordre : après 20261207_2 (rag_identification_ecrire, rag_document_cibles), 20261207_3 et 20261209_1. Les sections 2 et 3
 -- s'ajoutent à ce fichier ; rien n'est appliqué en production sans l'accord d'Eric.
 --
 -- Règles :
 --   • Une cible de passage se lit avec la même règle que le passage (rag_peut_lire sur la couche du passage) ; aucune
 --     écriture hors RPC. Même vocabulaire de nature / statut / origine que rag_document_cibles (la nature « alarme » est
---     ajoutée aux DEUX tables par la section 2 : les CHECK portent un nom, pour être remplacés ensemble).
+--     ajoutée à ces deux tables, à ref_alias et à ref_propositions par la section 2 : les CHECK portent un nom).
 --   • L'étape d'enrichissement a son propre bail et son propre jeton (colonnes enrichissement_*), comme l'identification.
 --     enrichissement NULL = jamais tenté (vaut « a_faire »).
 --   • Remise à « a_faire » (majordhome.rag_enrichissement_remettre) : quand l'ensemble des cibles POSÉES d'un document
@@ -327,3 +328,665 @@ $$;
 COMMENT ON FUNCTION public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb) IS 'Étiquetage : écrit l''identification d''un document sous bail (55000 sinon) : remplace les cibles indice / lecture, garde les cibles humain, pose le type d''un document à identifier, compte les noms inconnus en propositions ; remet l''enrichissement des passages à a_faire quand l''ensemble des cibles posées a changé. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb) TO service_role;
+
+-- ===============================================================================================================
+-- SECTION 2 : alarmes, concepts, héritages de métiers dans la référence commune (tâche 3)
+--   • majordhome.ref_cle_code : clé de comparaison d'un code d'alarme (jumelle de cleCode, src/lib/documents/identification.js ;
+--     jeu partagé scripts/documents/data/codes-alarmes.json).
+--   • ref_alarmes (toujours SOUS une carte), ref_concepts (par métier), ref_metier_heritages (un métier hérite d'un ou
+--     plusieurs autres) : niveau application, sans org_id, mêmes droits et même RLS que les autres ref_*.
+--   • nature « alarme » dans les CHECK de ref_alias, rag_document_cibles, rag_passage_cibles et ref_propositions ;
+--     ref_propositions.electronique (la carte d'une proposition d'alarme) et son unicité à quatre colonnes.
+--   • Recréées (corps courant de 20261207_2, plus ce qui est dit) : ref_cible_existe, ref_proposition_couverte (forme à
+--     quatre arguments ; la forme à trois arguments la délègue), reference_validation_lister / _agir, ref_reference_charger.
+--   • Une cible POSÉE qui change par une validation de l'éditeur remet l'enrichissement du document à « a_faire ».
+--
+-- RETOUR ARRIÈRE (section 2), dans cet ordre :
+--   rétablir ref_reference_charger, reference_validation_agir, reference_validation_lister, ref_proposition_couverte (trois
+--   arguments) et ref_cible_existe en rejouant leurs définitions de 20261207_2_rag_identification.sql (§ 3, 5, 9, 11), puis
+--   DROP FUNCTION IF EXISTS majordhome.ref_proposition_couverte(text, text, text, text);
+--   ALTER TABLE majordhome.ref_propositions DROP CONSTRAINT IF EXISTS ref_propositions_alarme_carte,
+--     DROP CONSTRAINT IF EXISTS ref_propositions_unique, DROP COLUMN IF EXISTS electronique,
+--     ADD CONSTRAINT ref_propositions_unique UNIQUE NULLS NOT DISTINCT (nature, texte_cle, marque);
+--   (supprimer d'abord toute ligne de nature « alarme » des quatre tables, puis recréer leurs CHECK sans « alarme » :
+--   ref_alias_nature_check, rag_document_cibles_nature_check, rag_passage_cibles_nature_check, ref_propositions_nature_check)
+--   DROP TRIGGER IF EXISTS ref_alias_alarme_cible ON majordhome.ref_alias; DROP FUNCTION IF EXISTS majordhome.ref_alias_verifier_alarme();
+--   DROP TABLE IF EXISTS majordhome.ref_metier_heritages, majordhome.ref_concepts, majordhome.ref_alarmes;
+--   DROP FUNCTION IF EXISTS majordhome.ref_alarmes_poser_cle(); DROP FUNCTION IF EXISTS majordhome.ref_cle_code(text);
+-- ===============================================================================================================
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2.1 Clé de comparaison d'un code d'alarme. Même règle que cleCode : séparateurs retirés (espace, tabulation, espace
+--     insécable U+00A0, espace fine insécable U+202F, point, tiret — et eux seuls), majuscules sur l'ASCII seulement
+--     (jamais upper() : « ß » → « SS » selon la locale), lettres ASCII puis chiffres exigés (tout autre caractère rend
+--     '' : la clé est vide), zéros de tête de la partie chiffrée retirés (« A05 » → « A5 », « A00 » → « A0 »).
+--     Ne remplace jamais ref_cle_nom (qui garde les zéros) et n'en dérive pas.
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION majordhome.ref_cle_code(p_texte text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $$
+  SELECT CASE WHEN s.m IS NULL THEN ''
+              ELSE s.m[1] || COALESCE(NULLIF(ltrim(s.m[2], '0'), ''), '0') END
+  FROM (SELECT regexp_match(
+                 translate(regexp_replace(COALESCE(p_texte, ''), '[ ' || chr(9) || chr(160) || chr(8239) || '.-]+', '', 'g'),
+                           'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'),
+                 '^([A-Z]+)([0-9]+)$') AS m) s;
+$$;
+COMMENT ON FUNCTION majordhome.ref_cle_code(text) IS 'Clé de comparaison d''un code d''alarme : séparateurs (espace, tabulation, U+00A0, U+202F, point, tiret) retirés, majuscules ASCII, lettres puis chiffres exigés (sinon chaîne vide), zéros de tête des chiffres retirés (A05 → A5). Jumeau SQL de cleCode (jeu partagé scripts/documents/data/codes-alarmes.json).';
+REVOKE EXECUTE ON FUNCTION majordhome.ref_cle_code(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION majordhome.ref_cle_code(text) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2.2 Tables : alarmes (sous leur carte), concepts (par métier), héritages de métiers
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS majordhome.ref_alarmes (
+  cle          text PRIMARY KEY CHECK (cle ~ '^[a-z0-9_]+$'),
+  electronique text NOT NULL REFERENCES majordhome.ref_electroniques(cle),
+  code         text NOT NULL CHECK (btrim(code) <> ''),
+  code_cle     text NOT NULL CHECK (code_cle <> ''),
+  libelle      text NOT NULL,
+  actif        boolean NOT NULL DEFAULT true,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT ref_alarmes_unique UNIQUE (electronique, code_cle)
+);
+COMMENT ON TABLE majordhome.ref_alarmes IS 'Référence commune : une alarme n''existe que sous sa carte (electronique) ; code = tel qu''écrit sur l''appareil, code_cle = ref_cle_code(code), posé par la base ; unique par carte. Écriture : chargeur et validation (service_role).';
+
+CREATE TABLE IF NOT EXISTS majordhome.ref_concepts (
+  cle             text PRIMARY KEY CHECK (cle ~ '^[a-z0-9_]+$'),
+  metier          text NOT NULL CHECK (btrim(metier) <> ''),
+  famille_concept text NOT NULL CHECK (famille_concept IN ('sujet', 'geste', 'symptome')),
+  libelle         text NOT NULL,
+  parent          text NULL REFERENCES majordhome.ref_concepts(cle),
+  mots            text[] NOT NULL DEFAULT '{}',
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT ref_concepts_parent_pas_soi CHECK (parent IS NULL OR parent <> cle)
+);
+COMMENT ON TABLE majordhome.ref_concepts IS 'Référence commune : concepts d''un métier (sujet, geste, symptôme), arborescence par parent, mots = formes écrites reconnues. Écriture : chargeur (service_role).';
+CREATE INDEX IF NOT EXISTS ref_concepts_metier_idx ON majordhome.ref_concepts (metier);
+
+CREATE TABLE IF NOT EXISTS majordhome.ref_metier_heritages (
+  metier     text NOT NULL CHECK (btrim(metier) <> ''),
+  herite_de  text NOT NULL CHECK (btrim(herite_de) <> ''),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (metier, herite_de),
+  CONSTRAINT ref_metier_heritages_pas_soi CHECK (metier <> herite_de)
+);
+COMMENT ON TABLE majordhome.ref_metier_heritages IS 'Référence commune : un métier hérite des concepts d''un ou plusieurs autres. Aucun cycle : le chargeur refuse tout lot qui en produit un (heritage_cycle).';
+
+-- code_cle toujours posé par la base, jamais par l'appelant
+CREATE OR REPLACE FUNCTION majordhome.ref_alarmes_poser_cle()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = majordhome, public
+AS $$
+BEGIN
+  NEW.code_cle := majordhome.ref_cle_code(NEW.code);
+  RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION majordhome.ref_alarmes_poser_cle() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS ref_alarmes_poser_cle ON majordhome.ref_alarmes;
+CREATE TRIGGER ref_alarmes_poser_cle BEFORE INSERT OR UPDATE OF code ON majordhome.ref_alarmes
+  FOR EACH ROW EXECUTE FUNCTION majordhome.ref_alarmes_poser_cle();
+
+-- Un alias d'alarme vise une alarme qui existe (ref_alias.cible est polymorphe : pas de clé étrangère possible).
+CREATE OR REPLACE FUNCTION majordhome.ref_alias_verifier_alarme()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = majordhome, public
+AS $$
+BEGIN
+  IF NEW.nature = 'alarme' AND (EXISTS (SELECT 1 FROM majordhome.ref_alarmes a WHERE a.cle = NEW.cible)) IS NOT TRUE THEN
+    RAISE EXCEPTION 'alias_alarme_inconnue' USING ERRCODE = '23503';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION majordhome.ref_alias_verifier_alarme() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS ref_alias_alarme_cible ON majordhome.ref_alias;
+CREATE TRIGGER ref_alias_alarme_cible BEFORE INSERT OR UPDATE OF nature, cible ON majordhome.ref_alias
+  FOR EACH ROW EXECUTE FUNCTION majordhome.ref_alias_verifier_alarme();
+
+-- Droits et RLS : exactement ceux des autres ref_* (20261207_1) — lecture par un membre actif d'une entreprise de
+-- Majord'home, aucune écriture hors RPC service_role, aucun droit pour anon.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['ref_alarmes','ref_concepts','ref_metier_heritages'] LOOP
+    EXECUTE format('ALTER TABLE majordhome.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON majordhome.%I', t || '_select', t);
+    EXECUTE format($p$CREATE POLICY %I ON majordhome.%I FOR SELECT USING (
+        auth.uid() IS NOT NULL
+        AND EXISTS (SELECT 1 FROM core.organization_members om
+                    JOIN majordhome.organizations mo ON mo.core_org_id = om.org_id
+                    WHERE om.user_id = auth.uid() AND om.status = 'active'))$p$, t || '_select', t);
+    EXECUTE format('REVOKE ALL ON majordhome.%I FROM PUBLIC, anon, authenticated', t);
+    EXECUTE format('GRANT SELECT ON majordhome.%I TO authenticated, service_role', t);
+  END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2.3 La nature « alarme » dans les quatre CHECK. Le nom d'une contrainte écrite en ligne est généré : on retrouve
+--     par pg_constraint celle qui porte sur la colonne nature (une seule par table) avant de la remplacer par une
+--     contrainte nommée <table>_nature_check. Listes = l'existant + alarme (ref_alias n'a pas « famille » : une
+--     famille s'y cherche en « modele »).
+-- ---------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE
+  t text;
+  k record;
+  v_liste text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['ref_alias', 'rag_document_cibles', 'rag_passage_cibles', 'ref_propositions'] LOOP
+    FOR k IN SELECT c.conname FROM pg_constraint c
+              WHERE c.conrelid = ('majordhome.' || t)::regclass AND c.contype = 'c'
+                AND c.conkey = ARRAY[(SELECT a.attnum FROM pg_attribute a WHERE a.attrelid = c.conrelid AND a.attname = 'nature')]
+    LOOP
+      EXECUTE format('ALTER TABLE majordhome.%I DROP CONSTRAINT %I', t, k.conname);
+    END LOOP;
+    v_liste := CASE WHEN t = 'ref_alias' THEN '''marque'', ''modele'', ''electronique'', ''composant'', ''alarme'''
+                    ELSE '''marque'', ''modele'', ''famille'', ''electronique'', ''composant'', ''alarme''' END;
+    EXECUTE format('ALTER TABLE majordhome.%I ADD CONSTRAINT %I CHECK (nature IN (%s))', t, t || '_nature_check', v_liste);
+  END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2.4 Propositions : une proposition d'alarme porte sa carte, et elle seule. L'unicité garde son nom
+--     (rag_identification_ecrire s'y réfère par ON CONFLICT ON CONSTRAINT) et gagne la carte : le même texte peut être
+--     proposé sous deux cartes.
+-- ---------------------------------------------------------------------------------------------------------------
+ALTER TABLE majordhome.ref_propositions
+  ADD COLUMN IF NOT EXISTS electronique text NULL REFERENCES majordhome.ref_electroniques(cle);
+ALTER TABLE majordhome.ref_propositions DROP CONSTRAINT IF EXISTS ref_propositions_alarme_carte;
+ALTER TABLE majordhome.ref_propositions ADD CONSTRAINT ref_propositions_alarme_carte
+  CHECK ((nature = 'alarme') = (electronique IS NOT NULL));
+ALTER TABLE majordhome.ref_propositions DROP CONSTRAINT IF EXISTS ref_propositions_unique;
+ALTER TABLE majordhome.ref_propositions ADD CONSTRAINT ref_propositions_unique
+  UNIQUE NULLS NOT DISTINCT (nature, texte_cle, marque, electronique);
+COMMENT ON COLUMN majordhome.ref_propositions.electronique IS 'Carte d''une proposition d''alarme (obligatoire pour la nature alarme, NULL sinon) : une alarme n''existe que sous sa carte.';
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2.5 ref_cible_existe : une alarme existe dans ref_alarmes (corps de 20261207_2 § 3 + une branche)
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION majordhome.ref_cible_existe(p_nature text, p_cible text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+  SELECT CASE p_nature
+    WHEN 'marque'       THEN EXISTS (SELECT 1 FROM majordhome.ref_marques m WHERE m.cle = p_cible)
+    WHEN 'modele'       THEN EXISTS (SELECT 1 FROM majordhome.ref_modeles m WHERE m.cle = p_cible AND m.est_famille IS FALSE)
+    WHEN 'famille'      THEN EXISTS (SELECT 1 FROM majordhome.ref_modeles m WHERE m.cle = p_cible AND m.est_famille IS TRUE)
+    WHEN 'electronique' THEN EXISTS (SELECT 1 FROM majordhome.ref_electroniques e WHERE e.cle = p_cible)
+    WHEN 'composant'    THEN EXISTS (SELECT 1 FROM majordhome.ref_composants c WHERE c.cle = p_cible)
+    WHEN 'alarme'       THEN EXISTS (SELECT 1 FROM majordhome.ref_alarmes a WHERE a.cle = p_cible)
+    ELSE false
+  END;
+$$;
+COMMENT ON FUNCTION majordhome.ref_cible_existe(text, text) IS 'Étiquetage : la cible (nature, clé) existe-t-elle dans la référence commune ? modele = modèle qui n''est pas une famille ; famille = ref_modeles.est_famille ; alarme = ref_alarmes.';
+REVOKE EXECUTE ON FUNCTION majordhome.ref_cible_existe(text, text) FROM PUBLIC, anon, authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2.6 ref_proposition_couverte : une proposition d'alarme est couverte par un alias d'alarme d'une alarme de SA carte.
+--     Forme à quatre arguments (la carte) = seule définition ; la forme à trois arguments (inchangée pour ses appelants et
+--     ses droits) la délègue sans carte : une proposition d'alarme sans carte n'est jamais couverte. Corps de
+--     20261207_2 § 5 repris à l'identique pour les autres natures.
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION majordhome.ref_proposition_couverte(p_nature text, p_texte_cle text, p_marque text, p_electronique text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = majordhome, public
+AS $$
+  SELECT CASE WHEN p_nature = 'alarme' THEN
+    (p_electronique IS NOT NULL AND EXISTS (
+       SELECT 1 FROM majordhome.ref_alias a
+       JOIN majordhome.ref_alarmes al ON al.cle = a.cible
+       WHERE a.nature = 'alarme' AND a.texte_cle = p_texte_cle AND al.electronique = p_electronique))
+  ELSE
+  EXISTS (
+    SELECT 1 FROM majordhome.ref_alias a
+    WHERE a.nature = CASE WHEN p_nature = 'famille' THEN 'modele' ELSE p_nature END
+      AND a.texte_cle = p_texte_cle
+      AND (p_nature NOT IN ('modele', 'famille') OR p_marque IS NULL
+           OR EXISTS (SELECT 1 FROM majordhome.ref_modeles mo
+                      JOIN majordhome.ref_marques m ON m.cle = mo.marque
+                      WHERE mo.cle = a.cible
+                        AND (m.cle = p_marque
+                             OR m.cle = replace(majordhome.ref_cle_nom(p_marque), ' ', '_')
+                             OR majordhome.ref_cle_nom(m.libelle) = majordhome.ref_cle_nom(p_marque)
+                             OR EXISTS (SELECT 1 FROM majordhome.ref_alias am
+                                        WHERE am.nature = 'marque' AND am.cible = m.cle
+                                          AND am.texte_cle = majordhome.ref_cle_nom(p_marque))))))
+  END;
+$$;
+COMMENT ON FUNCTION majordhome.ref_proposition_couverte(text, text, text, text) IS 'Étiquetage : la référence connaît-elle déjà ce nom proposé ? Alias de même nature (et de la même marque pour un modèle ou une famille) ; pour une alarme, alias d''une alarme de la carte p_electronique (sans carte : jamais couverte). Lue par reference_validation_lister et ref_reference_charger.';
+REVOKE EXECUTE ON FUNCTION majordhome.ref_proposition_couverte(text, text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION majordhome.ref_proposition_couverte(text, text, text, text) TO service_role;
+
+CREATE OR REPLACE FUNCTION majordhome.ref_proposition_couverte(p_nature text, p_texte_cle text, p_marque text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = majordhome, public
+AS $$
+  SELECT majordhome.ref_proposition_couverte(p_nature, p_texte_cle, p_marque, NULL::text);
+$$;
+COMMENT ON FUNCTION majordhome.ref_proposition_couverte(text, text, text) IS 'Étiquetage : forme sans carte de ref_proposition_couverte (quatre arguments) ; pour une alarme, jamais couverte sans sa carte.';
+REVOKE EXECUTE ON FUNCTION majordhome.ref_proposition_couverte(text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION majordhome.ref_proposition_couverte(text, text, text) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2.7 File de validation de l'éditeur (corps de 20261207_2 § 9.1, plus la carte des propositions d'alarme et la
+--     couverture à quatre arguments)
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.reference_validation_lister(p_limite int DEFAULT 100, p_apres uuid DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+  SELECT jsonb_build_object(
+    'cibles', COALESCE((
+      SELECT jsonb_agg(x.o ORDER BY x.id) FROM (
+        SELECT c.id, jsonb_build_object(
+                 'id', c.id, 'document_id', d.id, 'titre', d.titre, 'type', d.document_type, 'marque', d.marque,
+                 'nature', c.nature, 'cible', c.cible, 'serie_min', c.serie_min, 'serie_max', c.serie_max,
+                 'origine', c.origine, 'confiance', c.confiance, 'raison', c.raison, 'chemin', d.storage_path) AS o
+        FROM majordhome.rag_document_cibles c
+        JOIN majordhome.rag_documents d ON d.id = c.document_id
+        WHERE c.statut = 'a_valider' AND d.couche = 'commune' AND (p_apres IS NULL OR c.id > p_apres)
+        ORDER BY c.id
+        LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 100), 500))
+      ) x), '[]'::jsonb),
+    'propositions', COALESCE((
+      SELECT jsonb_agg(y.o ORDER BY y.nb DESC, y.texte, y.id) FROM (
+        SELECT p.id, p.nb_documents AS nb, p.texte, jsonb_build_object(
+                 'id', p.id, 'nature', p.nature, 'texte', p.texte, 'marque', p.marque, 'nb_documents', p.nb_documents)
+                 -- une proposition d'alarme porte sa carte ; les autres natures gardent leur forme d'avant
+                 || CASE WHEN p.electronique IS NOT NULL THEN jsonb_build_object('electronique', p.electronique) ELSE '{}'::jsonb END AS o
+        FROM majordhome.ref_propositions p
+        WHERE p.statut = 'ouverte'
+          -- un nom que la référence connaît depuis (chargement par lots en cours) n'est plus à décider
+          AND (majordhome.ref_proposition_couverte(p.nature, p.texte_cle, p.marque, p.electronique)) IS NOT TRUE
+        ORDER BY p.nb_documents DESC, p.texte, p.id
+        LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 100), 500))
+      ) y), '[]'::jsonb));
+$$;
+COMMENT ON FUNCTION public.reference_validation_lister(int, uuid) IS 'Étiquetage : file de validation de l''éditeur. Cibles à valider des documents de la couche commune seulement (pagination par id de cible), propositions ouvertes que la référence ne couvre pas encore (ref_proposition_couverte ; une proposition d''alarme porte sa carte : electronique). Aucune organisation. service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.reference_validation_lister(int, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reference_validation_lister(int, uuid) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2.8 Gestes de l'éditeur (corps de 20261207_2 § 9.2, plus : la remise de l'enrichissement quand une cible posée change,
+--     l'ajout d'une proposition d'alarme sous sa carte, le rattachement d'une alarme à une alarme de sa carte)
+--     Gestes d'une proposition d'alarme : ajouter (p_correction : cle, code, libelle ; la carte est celle de la
+--     proposition) | rattacher (cible = alarme de la même carte) | ecarter. Refus ajoutés : correction_invalide (22023)
+--     si le code ne se lit pas (ref_cle_code vide) ; l'unicité (carte, code) lève 23505.
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.reference_validation_agir(p_geste text, p_id uuid, p_correction jsonb, p_auteur text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+DECLARE
+  v_auteur text := NULLIF(left(btrim(COALESCE(p_auteur, '')), 200), '');
+  v_corr jsonb := COALESCE(p_correction, '{}'::jsonb);
+  v_c majordhome.rag_document_cibles%ROWTYPE;
+  v_p majordhome.ref_propositions%ROWTYPE;
+  v_id uuid := p_id;
+  v_avant jsonb;
+  v_apres jsonb;
+  v_nature text;
+  v_cible text;
+  v_smin bigint;
+  v_smax bigint;
+  v_autre uuid;
+  v_cle text;
+  v_libelle text;
+  v_alias_nature text;
+  v_statut text;
+  v_posees_avant text;
+BEGIN
+  IF (p_geste IN ('accepter', 'rejeter', 'corriger', 'ajouter', 'rattacher', 'ecarter')) IS NOT TRUE THEN
+    RAISE EXCEPTION 'geste_inconnu' USING ERRCODE = 'P0001';
+  END IF;
+  IF (jsonb_typeof(v_corr) = 'object') IS NOT TRUE THEN
+    RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_geste IN ('accepter', 'rejeter', 'corriger') THEN
+    -- l'éditeur ne lit ni n'agit jamais sur un document d'entreprise : hors couche commune = introuvable
+    SELECT c.* INTO v_c
+    FROM majordhome.rag_document_cibles c
+    JOIN majordhome.rag_documents d ON d.id = c.document_id
+    WHERE c.id = p_id AND d.couche = 'commune'
+    FOR UPDATE OF c;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'cible_introuvable' USING ERRCODE = 'P0002';
+    END IF;
+    IF v_c.statut <> 'a_valider' THEN
+      RAISE EXCEPTION 'deja_traitee' USING ERRCODE = 'P0001';
+    END IF;
+    v_avant := to_jsonb(v_c) - 'document_id';
+    -- (ajout 20261209_3) l'ensemble des cibles posées du document avant le geste, pour le comparer à celui d'après
+    v_posees_avant := majordhome.rag_cibles_posees_empreinte(v_c.document_id);
+
+    IF p_geste = 'accepter' THEN
+      UPDATE majordhome.rag_document_cibles c
+      SET statut = 'posee', origine = 'humain', decide_par = v_auteur, decide_at = now(), updated_at = now()
+      WHERE c.id = v_c.id;
+    ELSIF p_geste = 'rejeter' THEN
+      UPDATE majordhome.rag_document_cibles c
+      SET statut = 'rejetee', origine = 'humain', decide_par = v_auteur, decide_at = now(), updated_at = now()
+      WHERE c.id = v_c.id;
+    ELSE
+      v_nature := COALESCE(NULLIF(btrim(v_corr->>'nature'), ''), v_c.nature);
+      v_cible := COALESCE(NULLIF(btrim(v_corr->>'cible'), ''), v_c.cible);
+      v_smin := CASE WHEN v_corr ? 'serie_min' THEN (v_corr->>'serie_min')::bigint ELSE v_c.serie_min END;
+      v_smax := CASE WHEN v_corr ? 'serie_max' THEN (v_corr->>'serie_max')::bigint ELSE v_c.serie_max END;
+      IF (majordhome.ref_cible_existe(v_nature, v_cible)) IS NOT TRUE THEN
+        RAISE EXCEPTION 'cible_inconnue' USING ERRCODE = 'P0001';
+      END IF;
+      -- la correction rejoint une cible déjà posée sur le document : celle-ci devient la décision, l'autre part
+      SELECT c.id INTO v_autre FROM majordhome.rag_document_cibles c
+      WHERE c.document_id = v_c.document_id AND c.id <> v_c.id AND c.nature = v_nature AND c.cible = v_cible
+        AND c.serie_min IS NOT DISTINCT FROM v_smin AND c.serie_max IS NOT DISTINCT FROM v_smax
+      FOR UPDATE;
+      IF v_autre IS NOT NULL THEN
+        DELETE FROM majordhome.rag_document_cibles c WHERE c.id = v_c.id;
+        v_id := v_autre;
+        UPDATE majordhome.rag_document_cibles c
+        SET statut = 'posee', origine = 'humain', decide_par = v_auteur, decide_at = now(), updated_at = now()
+        WHERE c.id = v_autre;
+      ELSE
+        UPDATE majordhome.rag_document_cibles c
+        SET nature = v_nature, cible = v_cible, serie_min = v_smin, serie_max = v_smax,
+            statut = 'posee', origine = 'humain', decide_par = v_auteur, decide_at = now(), updated_at = now()
+        WHERE c.id = v_c.id;
+      END IF;
+    END IF;
+    SELECT to_jsonb(c) - 'document_id' INTO v_apres FROM majordhome.rag_document_cibles c WHERE c.id = v_id;
+    -- (ajout 20261209_3) une cible posée de plus, de moins ou changée : l'enrichissement des passages est à refaire
+    -- (rejeter une cible à valider, ou corriger vers une cible déjà posée, ne change pas l'ensemble : rien)
+    IF v_posees_avant IS DISTINCT FROM majordhome.rag_cibles_posees_empreinte(v_c.document_id) THEN
+      PERFORM majordhome.rag_enrichissement_remettre(v_c.document_id, 'validation');
+    END IF;
+
+    INSERT INTO majordhome.reference_journal (geste, objet, avant, apres, auteur)
+    VALUES (p_geste, jsonb_build_object('type', 'cible', 'id', v_id), v_avant, v_apres, v_auteur);
+    RETURN jsonb_build_object('geste', p_geste, 'id', v_id, 'apres', v_apres);
+  END IF;
+
+  -- Proposition
+  SELECT p.* INTO v_p FROM majordhome.ref_propositions p WHERE p.id = p_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'proposition_introuvable' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_p.statut <> 'ouverte' THEN
+    RAISE EXCEPTION 'deja_traitee' USING ERRCODE = 'P0001';
+  END IF;
+  v_avant := to_jsonb(v_p);
+  v_alias_nature := CASE WHEN v_p.nature = 'famille' THEN 'modele' ELSE v_p.nature END;
+
+  IF p_geste = 'ajouter' THEN
+    v_cle := btrim(COALESCE(v_corr->>'cle', ''));
+    v_libelle := btrim(COALESCE(v_corr->>'libelle', ''));
+    IF (v_cle ~ '^[a-z0-9_]+$' AND v_libelle <> '') IS NOT TRUE THEN
+      RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';
+    END IF;
+    IF v_p.nature = 'marque' THEN
+      INSERT INTO majordhome.ref_marques (cle, libelle) VALUES (v_cle, v_libelle);
+    ELSIF v_p.nature IN ('modele', 'famille') THEN
+      IF (btrim(COALESCE(v_corr->>'marque', '')) <> '' AND btrim(COALESCE(v_corr->>'metier', '')) <> '') IS NOT TRUE THEN
+        RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';
+      END IF;
+      INSERT INTO majordhome.ref_modeles (cle, marque, libelle, metier, est_famille, famille)
+      VALUES (v_cle, btrim(v_corr->>'marque'), v_libelle, btrim(v_corr->>'metier'), v_p.nature = 'famille',
+              NULLIF(btrim(COALESCE(v_corr->>'famille', '')), ''));
+    ELSIF v_p.nature = 'alarme' THEN
+      -- (ajout 20261209_3) l'alarme naît sous la carte de la PROPOSITION (jamais celle d'une correction) ; son code doit se lire
+      IF (v_p.electronique IS NOT NULL AND majordhome.ref_cle_code(v_corr->>'code') <> '') IS NOT TRUE THEN
+        RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';
+      END IF;
+      INSERT INTO majordhome.ref_alarmes (cle, electronique, code, libelle)
+      VALUES (v_cle, v_p.electronique, btrim(v_corr->>'code'), v_libelle);
+    ELSIF v_p.nature = 'electronique' THEN
+      IF (btrim(COALESCE(v_corr->>'fabricant', '')) <> '') IS NOT TRUE THEN
+        RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';
+      END IF;
+      INSERT INTO majordhome.ref_electroniques (cle, libelle, fabricant) VALUES (v_cle, v_libelle, btrim(v_corr->>'fabricant'));
+    ELSE
+      INSERT INTO majordhome.ref_composants (cle, nature, libelle, fabricant)
+      VALUES (v_cle, COALESCE(NULLIF(btrim(COALESCE(v_corr->>'type', '')), ''), 'autre'), v_libelle,
+              NULLIF(btrim(COALESCE(v_corr->>'fabricant', '')), ''));
+    END IF;
+    v_cible := v_cle;
+    v_statut := 'ajoutee';
+  ELSIF p_geste = 'rattacher' THEN
+    v_cible := btrim(COALESCE(v_corr->>'cible', ''));
+    IF (majordhome.ref_cible_existe(v_p.nature, v_cible)) IS NOT TRUE THEN
+      RAISE EXCEPTION 'cible_inconnue' USING ERRCODE = 'P0001';
+    END IF;
+    -- (ajout 20261209_3) une alarme se rattache à une alarme de SA carte seulement
+    IF v_p.nature = 'alarme' AND (EXISTS (SELECT 1 FROM majordhome.ref_alarmes a
+                                          WHERE a.cle = v_cible AND a.electronique = v_p.electronique)) IS NOT TRUE THEN
+      RAISE EXCEPTION 'cible_inconnue' USING ERRCODE = 'P0001';
+    END IF;
+    v_statut := 'rattachee';
+  ELSIF p_geste = 'ecarter' THEN
+    v_statut := 'ecartee';
+  ELSE
+    -- geste de cible sur un id de proposition : déjà écarté plus haut, garde positive tout de même
+    RAISE EXCEPTION 'geste_inconnu' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF v_statut IN ('ajoutee', 'rattachee') THEN
+    INSERT INTO majordhome.ref_alias (nature, cible, texte, texte_cle)
+    VALUES (v_alias_nature, v_cible, v_p.texte, majordhome.ref_cle_nom(v_p.texte))
+    ON CONFLICT ON CONSTRAINT ref_alias_unique DO NOTHING;
+  END IF;
+
+  UPDATE majordhome.ref_propositions p SET statut = v_statut, updated_at = now() WHERE p.id = v_p.id;
+  SELECT to_jsonb(p) || jsonb_build_object('reference', v_cible) INTO v_apres FROM majordhome.ref_propositions p WHERE p.id = v_p.id;
+
+  INSERT INTO majordhome.reference_journal (geste, objet, avant, apres, auteur)
+  VALUES (p_geste, jsonb_build_object('type', 'proposition', 'id', v_p.id), v_avant, v_apres, v_auteur);
+  RETURN jsonb_build_object('geste', p_geste, 'id', v_p.id, 'apres', v_apres);
+END;
+$$;
+COMMENT ON FUNCTION public.reference_validation_agir(text, uuid, jsonb, text) IS 'Étiquetage : décision de l''éditeur (Baikal) sur une cible d''un document commun (accepter | rejeter | corriger) ou une proposition (ajouter | rattacher | ecarter). Journalisée dans reference_journal. Une cible posée de plus, de moins ou changée remet l''enrichissement du document à a_faire ; ajouter une proposition d''alarme crée l''alarme sous la carte de la proposition. service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.reference_validation_agir(text, uuid, jsonb, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reference_validation_agir(text, uuid, jsonb, text) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2.9 Chargeur de la référence (corps de 20261207_2 § 11, plus alarmes, concepts et héritages de métiers)
+--     Lot : { …, alarmes [{cle, electronique, code, libelle, actif?}], concepts [{cle, metier, famille_concept, libelle,
+--     parent?, mots?}], metier_heritages [{metier, herite_de}] }. Refus nommés (rien n'est écrit) : heritage_cycle,
+--     electronique_modifiee (en plus de lot_invalide et marque_modifiee d'avant).
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.ref_reference_charger(p_lot jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+DECLARE
+  v_rattaches int;
+  v_propositions int;
+BEGIN
+  IF (p_lot IS NOT NULL AND jsonb_typeof(p_lot) = 'object') IS NOT TRUE THEN
+    RAISE EXCEPTION 'lot_invalide' USING ERRCODE = '22023';
+  END IF;
+
+  -- jamais de changement de marque d'un modèle existant
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(p_lot->'modeles', '[]'::jsonb)) x
+              JOIN majordhome.ref_modeles m ON m.cle = x->>'cle'
+             WHERE m.marque IS DISTINCT FROM x->>'marque') THEN
+    RAISE EXCEPTION 'marque_modifiee' USING ERRCODE = 'P0001';
+  END IF;
+  -- (ajout 20261209_3) jamais de changement de carte d'une alarme existante (la carte fait partie de son identité)
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(p_lot->'alarmes', '[]'::jsonb)) x
+              JOIN majordhome.ref_alarmes a ON a.cle = x->>'cle'
+             WHERE a.electronique IS DISTINCT FROM x->>'electronique') THEN
+    RAISE EXCEPTION 'electronique_modifiee' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- Champs facultatifs : une clé absente du lot garde la valeur actuelle (COALESCE), jamais un NULL écrit.
+  INSERT INTO majordhome.ref_marques (cle, libelle, metiers)
+  SELECT x->>'cle', x->>'libelle',
+         COALESCE(ARRAY(SELECT jsonb_array_elements_text(COALESCE(x->'metiers', '[]'::jsonb))), '{}')
+    FROM jsonb_array_elements(COALESCE(p_lot->'marques', '[]'::jsonb)) x
+  ON CONFLICT (cle) DO UPDATE SET libelle = EXCLUDED.libelle,
+    metiers = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'marques') y
+                                 WHERE y->>'cle' = ref_marques.cle AND y ? 'metiers')
+                   THEN EXCLUDED.metiers ELSE ref_marques.metiers END,
+    updated_at = now();
+
+  -- modèles : d'abord sans famille (une famille peut venir après sa variante dans le lot), puis la famille
+  INSERT INTO majordhome.ref_modeles (cle, marque, libelle, metier, est_famille, actif, annees, releve_cle, photo_path)
+  SELECT x->>'cle', x->>'marque', x->>'libelle', x->>'metier',
+         COALESCE((x->>'est_famille')::boolean, false), COALESCE((x->>'actif')::boolean, true),
+         NULLIF(x->>'annees', '')::int4range, NULLIF(x->>'releve_cle', ''), NULLIF(x->>'photo_path', '')
+    FROM jsonb_array_elements(COALESCE(p_lot->'modeles', '[]'::jsonb)) x
+  ON CONFLICT (cle) DO UPDATE SET libelle = EXCLUDED.libelle, metier = EXCLUDED.metier,
+    est_famille = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'modeles') y WHERE y->>'cle' = ref_modeles.cle AND y ? 'est_famille')
+                       THEN EXCLUDED.est_famille ELSE ref_modeles.est_famille END,
+    actif = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'modeles') y WHERE y->>'cle' = ref_modeles.cle AND y ? 'actif')
+                 THEN EXCLUDED.actif ELSE ref_modeles.actif END,
+    annees = COALESCE(EXCLUDED.annees, ref_modeles.annees),
+    releve_cle = COALESCE(EXCLUDED.releve_cle, ref_modeles.releve_cle),
+    photo_path = COALESCE(EXCLUDED.photo_path, ref_modeles.photo_path),
+    updated_at = now();
+  UPDATE majordhome.ref_modeles m SET famille = NULLIF(x->>'famille', '')
+    FROM jsonb_array_elements(COALESCE(p_lot->'modeles', '[]'::jsonb)) x
+   WHERE m.cle = x->>'cle' AND x ? 'famille' AND m.famille IS DISTINCT FROM NULLIF(x->>'famille', '');
+
+  INSERT INTO majordhome.ref_electroniques (cle, libelle, fabricant)
+  SELECT x->>'cle', x->>'libelle', x->>'fabricant'
+    FROM jsonb_array_elements(COALESCE(p_lot->'electroniques', '[]'::jsonb)) x
+  ON CONFLICT (cle) DO UPDATE SET libelle = EXCLUDED.libelle, fabricant = EXCLUDED.fabricant, updated_at = now();
+
+  INSERT INTO majordhome.ref_composants (cle, nature, libelle, fabricant)
+  SELECT x->>'cle', x->>'nature', x->>'libelle', NULLIF(x->>'fabricant', '')
+    FROM jsonb_array_elements(COALESCE(p_lot->'composants', '[]'::jsonb)) x
+  ON CONFLICT (cle) DO UPDATE SET nature = EXCLUDED.nature, libelle = EXCLUDED.libelle,
+    fabricant = COALESCE(EXCLUDED.fabricant, ref_composants.fabricant), updated_at = now();
+
+  INSERT INTO majordhome.ref_modele_electroniques (modele, electronique, serie_min, serie_max, annee_min, annee_max, source)
+  SELECT x->>'modele', x->>'electronique', (x->>'serie_min')::bigint, (x->>'serie_max')::bigint,
+         (x->>'annee_min')::int, (x->>'annee_max')::int, x->>'source'
+    FROM jsonb_array_elements(COALESCE(p_lot->'liens_electroniques', '[]'::jsonb)) x
+  ON CONFLICT ON CONSTRAINT ref_modele_electroniques_unique DO UPDATE SET
+    annee_min = COALESCE(EXCLUDED.annee_min, ref_modele_electroniques.annee_min),
+    annee_max = COALESCE(EXCLUDED.annee_max, ref_modele_electroniques.annee_max),
+    source = EXCLUDED.source;
+
+  INSERT INTO majordhome.ref_modele_composants (modele, composant, serie_min, serie_max, annee_min, annee_max, source)
+  SELECT x->>'modele', x->>'composant', (x->>'serie_min')::bigint, (x->>'serie_max')::bigint,
+         (x->>'annee_min')::int, (x->>'annee_max')::int, x->>'source'
+    FROM jsonb_array_elements(COALESCE(p_lot->'liens_composants', '[]'::jsonb)) x
+  ON CONFLICT ON CONSTRAINT ref_modele_composants_unique DO UPDATE SET
+    annee_min = COALESCE(EXCLUDED.annee_min, ref_modele_composants.annee_min),
+    annee_max = COALESCE(EXCLUDED.annee_max, ref_modele_composants.annee_max),
+    source = EXCLUDED.source;
+
+  -- (ajout 20261209_3) alarmes (sous leur carte, déjà chargée ci-dessus ; code_cle posé par la base), AVANT les alias
+  -- (un alias d'alarme vise une alarme qui existe) ; la clé facultative `actif` absente garde la valeur actuelle.
+  INSERT INTO majordhome.ref_alarmes (cle, electronique, code, libelle, actif)
+  SELECT x->>'cle', x->>'electronique', x->>'code', x->>'libelle', COALESCE((x->>'actif')::boolean, true)
+    FROM jsonb_array_elements(COALESCE(p_lot->'alarmes', '[]'::jsonb)) x
+  ON CONFLICT (cle) DO UPDATE SET code = EXCLUDED.code, libelle = EXCLUDED.libelle,
+    actif = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'alarmes') y WHERE y->>'cle' = ref_alarmes.cle AND y ? 'actif')
+                 THEN EXCLUDED.actif ELSE ref_alarmes.actif END,
+    updated_at = now();
+
+  -- (ajout 20261209_3) concepts : d'abord sans parent (un parent peut venir après son enfant dans le lot), puis le parent ;
+  -- `mots` et `parent` absents du lot gardent la valeur actuelle.
+  INSERT INTO majordhome.ref_concepts (cle, metier, famille_concept, libelle, mots)
+  SELECT x->>'cle', x->>'metier', x->>'famille_concept', x->>'libelle',
+         COALESCE(ARRAY(SELECT jsonb_array_elements_text(COALESCE(x->'mots', '[]'::jsonb))), '{}')
+    FROM jsonb_array_elements(COALESCE(p_lot->'concepts', '[]'::jsonb)) x
+  ON CONFLICT (cle) DO UPDATE SET metier = EXCLUDED.metier, famille_concept = EXCLUDED.famille_concept, libelle = EXCLUDED.libelle,
+    mots = CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_lot->'concepts') y WHERE y->>'cle' = ref_concepts.cle AND y ? 'mots')
+                THEN EXCLUDED.mots ELSE ref_concepts.mots END,
+    updated_at = now();
+  UPDATE majordhome.ref_concepts c SET parent = NULLIF(x->>'parent', ''), updated_at = now()
+    FROM jsonb_array_elements(COALESCE(p_lot->'concepts', '[]'::jsonb)) x
+   WHERE c.cle = x->>'cle' AND x ? 'parent' AND c.parent IS DISTINCT FROM NULLIF(x->>'parent', '');
+
+  -- (ajout 20261209_3) héritages de métiers : soi-même = cycle ; puis, sur l'ÉTAT COMPLET de la table après le lot,
+  -- tout métier qui se retrouve parmi ses propres ancêtres refuse le lot entier (une seule transaction : rien n'est écrit).
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(p_lot->'metier_heritages', '[]'::jsonb)) x
+              WHERE x->>'metier' = x->>'herite_de') THEN
+    RAISE EXCEPTION 'heritage_cycle' USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO majordhome.ref_metier_heritages (metier, herite_de)
+  SELECT x->>'metier', x->>'herite_de'
+    FROM jsonb_array_elements(COALESCE(p_lot->'metier_heritages', '[]'::jsonb)) x
+  ON CONFLICT ON CONSTRAINT ref_metier_heritages_pkey DO NOTHING;
+  IF (WITH RECURSIVE parcours(origine, courant, chemin) AS (
+        SELECT h.metier, h.herite_de, ARRAY[h.herite_de] FROM majordhome.ref_metier_heritages h
+        UNION ALL
+        SELECT p.origine, h.herite_de, p.chemin || h.herite_de
+          FROM parcours p JOIN majordhome.ref_metier_heritages h ON h.metier = p.courant
+         WHERE NOT (h.herite_de = ANY (p.chemin))
+      ) SELECT EXISTS (SELECT 1 FROM parcours WHERE courant = origine)) THEN
+    RAISE EXCEPTION 'heritage_cycle' USING ERRCODE = 'P0001';
+  END IF;
+
+  -- texte_cle est posé par le déclencheur ; la clé d'unicité porte dessus, on la calcule donc ici aussi
+  INSERT INTO majordhome.ref_alias (nature, cible, texte, texte_cle)
+  SELECT x->>'nature', x->>'cible', x->>'texte', majordhome.ref_cle_nom(x->>'texte')
+    FROM jsonb_array_elements(COALESCE(p_lot->'alias', '[]'::jsonb)) x
+  ON CONFLICT ON CONSTRAINT ref_alias_unique DO UPDATE SET texte = EXCLUDED.texte;
+
+  -- Propositions que la référence couvre désormais (chargement par lots : un nom proposé sous un lot partiel peut être
+  -- apporté par le lot suivant) : closes « rattachee », journalisées sans auteur (geste du chargeur, pas de l'éditeur).
+  WITH closes AS (
+    UPDATE majordhome.ref_propositions p SET statut = 'rattachee', updated_at = now()
+    WHERE p.statut = 'ouverte' AND (majordhome.ref_proposition_couverte(p.nature, p.texte_cle, p.marque, p.electronique)) IS TRUE
+    RETURNING p.*
+  )
+  INSERT INTO majordhome.reference_journal (geste, objet, avant, apres, auteur)
+  SELECT 'rattachee_au_chargement', jsonb_build_object('type', 'proposition', 'id', c.id),
+         to_jsonb(c) || jsonb_build_object('statut', 'ouverte'), to_jsonb(c), NULL
+  FROM closes c;
+  GET DIAGNOSTICS v_propositions = ROW_COUNT;
+
+  UPDATE majordhome.equipment_models em SET ref_modele = r.cle
+    FROM majordhome.ref_modeles r
+   WHERE em.ref_modele IS NULL AND em.origin = 'releve_fabricant'
+     AND r.releve_cle = majordhome.equipment_model_key(em.brand) || ':' || em.source_id;
+
+  SELECT count(*) INTO v_rattaches FROM majordhome.equipment_models
+   WHERE origin = 'releve_fabricant' AND ref_modele IS NOT NULL;
+
+  RETURN jsonb_build_object(
+    'marques', jsonb_array_length(COALESCE(p_lot->'marques', '[]'::jsonb)),
+    'modeles', jsonb_array_length(COALESCE(p_lot->'modeles', '[]'::jsonb)),
+    'electroniques', jsonb_array_length(COALESCE(p_lot->'electroniques', '[]'::jsonb)),
+    'composants', jsonb_array_length(COALESCE(p_lot->'composants', '[]'::jsonb)),
+    'liens_electroniques', jsonb_array_length(COALESCE(p_lot->'liens_electroniques', '[]'::jsonb)),
+    'liens_composants', jsonb_array_length(COALESCE(p_lot->'liens_composants', '[]'::jsonb)),
+    'alias', jsonb_array_length(COALESCE(p_lot->'alias', '[]'::jsonb)),
+    'alarmes', jsonb_array_length(COALESCE(p_lot->'alarmes', '[]'::jsonb)),
+    'concepts', jsonb_array_length(COALESCE(p_lot->'concepts', '[]'::jsonb)),
+    'metier_heritages', jsonb_array_length(COALESCE(p_lot->'metier_heritages', '[]'::jsonb)),
+    'equipment_models_rattaches', v_rattaches,
+    'propositions_rattachees', v_propositions);
+END;
+$$;
+COMMENT ON FUNCTION public.ref_reference_charger(jsonb) IS 'Référence commune : charge un lot (marques, modèles, électroniques, composants, liens, alarmes sous leur carte, concepts, héritages de métiers, alias) par upsert sur la clé, sans jamais rien effacer, puis rattache les equipment_models relevés et clôt « rattachee » les propositions que la référence couvre désormais (journalisé). Refuse le lot entier avec heritage_cycle si l''état des héritages après chargement contient un cycle (soi-même compris), avec electronique_modifiee si une alarme change de carte. service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.ref_reference_charger(jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ref_reference_charger(jsonb) TO service_role;
+
