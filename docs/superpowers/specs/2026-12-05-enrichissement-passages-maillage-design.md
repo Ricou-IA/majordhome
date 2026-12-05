@@ -1,6 +1,6 @@
 # Enrichissement des passages et maillage des documents — conception
 
-Date : 2026-12-05. Statut : à relire par la session de l'étiquetage, puis à valider par Eric.
+Date : 2026-12-05. Statut : relue par la session de l'étiquetage, approuvée par Eric le 2026-12-05 (« Spec approuvée »).
 Place : **tranche 3 de l'étiquetage** (`2026-12-05-etiquetage-documents-reference-commune-design.md`, § 5.3 et § 7),
 élargie aux décisions du 2026-12-05. Elle suppose les tranches 1 et 2 de l'étiquetage livrées (§ 8).
 Décisions d'Eric citées entre guillemets.
