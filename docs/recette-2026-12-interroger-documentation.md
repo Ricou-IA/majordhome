@@ -76,7 +76,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   écrit, avec ou sans source de documentation. Ni le nom ni l'adresse du client ne sont demandés ou répétés à tort.
   Vérification : dernière question : `fiche` = true.
 
-- [ ] **C704. Un client sans documentation : la phrase le dit, la réponse vient de sa fiche.**
+- [x] **C704. Un client sans documentation : la phrase le dit, la réponse vient de sa fiche.** 2026-12-05 : capture d'Eric sur BENESCHI MME (CLI-00014) : sous le champ « Aucune documentation pour les appareils de ce client : la réponse ne s'appuiera que sur sa fiche. » ; réponse « Ce client a un poêle GRANULAUGIL PGL2, n° de série 241103915006290006, installé en 2015. », « D'après la fiche du client », aucune source, rien de technique. Vérifié : appareil en base = GRANULAUGIL PGL2, même n° de série, `installation_year` 2015 ; question rangée, fiche = true, 0 source, 1 crédit, 0,0003 $, 1,7 s.
   Où : fiche d'un client dont aucun appareil n'a de document prêt.
   Saisir : « Quel appareil a ce client et depuis quand ? »
   Attendu : sous le champ, « Aucune documentation pour les appareils de ce client : la réponse ne s'appuiera que sur
