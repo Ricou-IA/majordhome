@@ -405,7 +405,7 @@ passe couvre ainsi les nouveaux documents et le rattrapage.
 1. Essai annulé en production des migrations `20261207_1` puis `_2` avec leurs assertions
    (`scripts/documents/essai-en-prod.mjs --absent majordhome.ref_modeles,majordhome.rag_document_cibles …`), hors
    04:00 UTC et minute 20.
-2. Application des deux migrations et inscription au registre ; `node scripts/permissions-coherence.mjs --env .env.local`.
+2. Application des deux migrations et inscription au registre ; `node scripts/permissions-coherence.mjs --env .env.local`, puis ajouter à `FUNCTIONS` de `scripts/migration-rehearsal/snapshot.mjs` les fonctions créées par `20261207_1`, `_2` et `_3` (liste dans `task-8-report.md`) — pas avant : une fonction absente de la production ferait échouer toute photo du harnais.
 3. Secret `MDH_EDITEUR_ORG_ID` (organisation au nom de laquelle les dépôts de l'éditeur sont journalisés, à
    choisir par Eric), puis déploiement de `documents-ingestion` et `baikal-admin`.
 4. Relecture par Eric de `reference-edilkamin.json`, puis chargement Edilkamin et Invicta
