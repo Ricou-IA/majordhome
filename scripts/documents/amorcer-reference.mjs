@@ -49,7 +49,7 @@ async function lireInvicta(env) {
   let apres = null;
   for (;;) {
     let q = supabase.from('majordhome_equipment_models')
-      .select('id, brand, brand_key, source_id, model_name, model_name_key, category, lifecycle')
+      .select('id, brand, brand_key, source_id, reference, model_name, model_name_key, category, lifecycle')
       .eq('origin', 'releve_fabricant').eq('brand_key', 'invicta')
       .order('id', { ascending: true }).limit(PAGE);
     if (apres) q = q.gt('id', apres);
@@ -85,7 +85,7 @@ const compte = Object.fromEntries(Object.entries(envoi).map(([k, v]) => [k, v.le
 console.log(`Lot ${MARQUE} : ${JSON.stringify(compte)}`);
 if (rapport) {
   console.log(`Relevé : ${rapport.lignes} lignes, ${rapport.doublons_releve} doublon(s) entre entreprises, ${rapport.ecartees.length} écartée(s), ${rapport.collisions.length} nom(s) ambigu(s) devenus familles`);
-  for (const c of rapport.collisions) console.log(`  - ${c.cle} : ${c.source_ids.join(', ')}`);
+  for (const c of rapport.collisions) console.log(`  - ${c.cle} : ${c.variantes.map((v) => `${v.cle} (${v.reference || v.source_id})`).join(', ')}`);
   for (const e of rapport.ecartees) console.log(`  - écartée ${e.source_id} : ${e.raison}`);
 }
 

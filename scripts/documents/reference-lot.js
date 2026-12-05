@@ -109,9 +109,9 @@ const cleDeNom = (nom) => cleNom(nom).replace(/ /g, '_');
  * Lot Invicta depuis les modèles relevés sur le site du fabricant (`equipment_models`, origine `releve_fabricant`).
  * Un relevé vu par plusieurs entreprises ne compte qu'une fois (`releve_cle`). Quand deux identifiants du site donnent la
  * même clé, le nom est ambigu : il devient une FAMILLE (qui porte l'alias) et chaque appareil prend la clé suffixée de
- * son identifiant ; c'est rendu dans `_rapport.collisions`.
- * @param {Array<{ brand?: string, brand_key: string, source_id: string, model_name: string, model_name_key?: string, category?: string|null, lifecycle?: string|null }>} lignes
- * @returns {Record<string, any[]> & { _rapport: { lignes: number, doublons_releve: number, collisions: Array<{ cle: string, source_ids: string[] }>, ecartees: Array<{ source_id: string, raison: string }> } }}
+ * sa référence fabricant (identifiant du site si elle manque ou ne départage pas) ; rendu dans `_rapport.collisions`.
+ * @param {Array<{ brand?: string, brand_key: string, source_id: string, model_name: string, model_name_key?: string, reference?: string|null, category?: string|null, lifecycle?: string|null }>} lignes
+ * @returns {Record<string, any[]> & { _rapport: { lignes: number, doublons_releve: number, collisions: Array<{ cle: string, variantes: Array<{ source_id: string, reference: string|null, cle: string }> }>, ecartees: Array<{ source_id: string, raison: string }> } }}
  */
 export function construireLotInvicta(lignes) {
   const rapport = { lignes: 0, doublons_releve: 0, collisions: [], ecartees: [] };
@@ -124,7 +124,7 @@ export function construireLotInvicta(lignes) {
     if (!sid || !cle) { rapport.ecartees.push({ source_id: sid, raison: 'sans identifiant ou sans nom' }); continue; }
     const releve = `${l.brand_key}:${sid}`;
     if (parReleve.has(releve)) { rapport.doublons_releve += 1; continue; }
-    parReleve.set(releve, { sid, releve, cle, nom: texte(l.model_name), metier: metierInvicta(l.category), actif: l.lifecycle == null ? undefined : l.lifecycle !== 'arretee' });
+    parReleve.set(releve, { sid, releve, cle, nom: texte(l.model_name), ref: texte(l.reference), metier: metierInvicta(l.category), actif: l.lifecycle == null ? undefined : l.lifecycle !== 'arretee' });
   }
 
   const parCle = new Map();
@@ -147,12 +147,18 @@ export function construireLotInvicta(lignes) {
       ajouterAlias(base, r.nom);
       continue;
     }
-    rapport.collisions.push({ cle: base, source_ids: groupe.map((r) => r.sid) });
+    // Variante distinguée par la référence fabricant (« BALHAM (P601584) », clé …_p601584) ; l'identifiant du site
+    // seulement quand la référence manque ou ne départage pas le groupe (même référence sur deux appareils).
+    const suffixesRef = groupe.map((r) => cleDeNom(r.ref));
+    const suffixe = (r, i) => (suffixesRef[i] && suffixesRef.filter((s) => s === suffixesRef[i]).length === 1 ? suffixesRef[i] : cleDeNom(r.sid));
+    rapport.collisions.push({ cle: base, variantes: groupe.map((r, i) => ({ source_id: r.sid, reference: r.ref || null, cle: `${base}_${suffixe(r, i)}` })) });
     modeles.push({ cle: base, marque: 'invicta', libelle: groupe[0].nom, metier: groupe[0].metier, est_famille: true });
-    for (const r of groupe) {
-      modeles.push(avecActif({ cle: `${base}_${cleDeNom(r.sid)}`, marque: 'invicta', libelle: r.nom, metier: r.metier, famille: base, releve_cle: r.releve }, r.actif));
+    groupe.forEach((r, i) => {
+      const parRef = suffixe(r, i) === suffixesRef[i];
+      const libelle = parRef ? `${r.nom} (${r.ref})` : `${r.nom} (${r.ref ? `${r.ref}, ` : ''}${r.sid})`;
+      modeles.push(avecActif({ cle: `${base}_${suffixe(r, i)}`, marque: 'invicta', libelle, metier: r.metier, famille: base, releve_cle: r.releve }, r.actif));
       ajouterAlias(base, r.nom);
-    }
+    });
   }
 
   return {

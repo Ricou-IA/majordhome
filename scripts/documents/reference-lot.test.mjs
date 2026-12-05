@@ -86,6 +86,40 @@ test('fichier Edilkamin : tout est attesté par un chemin de l\'inventaire', () 
   }
 });
 
+/** Cibles que `trouverCibles` donne à un chemin de l'inventaire, avec tous les alias du fichier. */
+const ALIAS_FICHIER = aliasPourRecherche(lotDepuisFichier(FICHIER));
+function ciblesDuChemin(chemin) {
+  const { textes, texteFichier } = indicesDuChemin(chemin);
+  return trouverCibles(textes, ALIAS_FICHIER, texteFichier).map((c) => `${c.nature}|${c.cible}`);
+}
+
+test('fichier Edilkamin : chaque alias est prouvé par un fichier rattaché à SA cible (pas à une variante plus longue)', () => {
+  for (const a of FICHIER.alias) {
+    if (a.source === SOURCE_PARC) continue;
+    assert.ok(ciblesDuChemin(a.source).includes(`${a.nature}|${a.cible}`), `alias ${a.texte} : ${a.source} ne mène pas à ${a.cible}`);
+  }
+});
+
+test('fichier Edilkamin : chaque modèle est rattaché par au moins un document du Drive, cité dans ses sources', () => {
+  const documents = [...INVENTAIRE].filter((c) => !c.startsWith('PHOTOS HD/') && !c.includes('_FIRMWARES'));
+  const prouves = new Map();
+  for (const c of documents) for (const k of ciblesDuChemin(c)) { if (!prouves.has(k)) prouves.set(k, new Set()); prouves.get(k).add(c); }
+  for (const m of FICHIER.modeles.filter((x) => x.est_famille !== true)) {
+    const chemins = prouves.get(`modele|${m.cle}`);
+    assert.ok(chemins && chemins.size > 0, `${m.cle} : aucun document ne le rattache`);
+    assert.ok(m.sources.some((s) => chemins.has(s)), `${m.cle} : ses sources ne citent aucun document qui le rattache`);
+  }
+});
+
+test('fichier Edilkamin : deux modèles ne diffèrent jamais par un seul « _ » devant un chiffre (evia2 / evia_2)', () => {
+  const vues = new Map();
+  for (const m of FICHIER.modeles) {
+    const k = m.cle.replace(/_(?=\d)/g, '');
+    assert.ok(!vues.has(k), `${m.cle} et ${vues.get(k)}`);
+    vues.set(k, m.cle);
+  }
+});
+
 test('chaque nom saisi au parc Edilkamin de Mayer trouve sa cible', () => {
   const alias = aliasPourRecherche(lotDepuisFichier(FICHIER));
   const attendus = {
@@ -129,22 +163,39 @@ test('construireLotInvicta : un même relevé vu par deux entreprises ne compte 
   assert.equal(lot._rapport.doublons_releve, 1);
 });
 
-test('construireLotInvicta : deux identifiants de site pour un même nom → famille et suffixes, signalés', () => {
+test('construireLotInvicta : deux identifiants de site pour un même nom → famille, variantes nommées par leur référence', () => {
   const lot = construireLotInvicta([
-    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'o2piPSkofX', model_name: 'BALHAM', category: 'Poêles' },
-    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'y8JZbJWn7e', model_name: 'BALHAM', category: 'Poêles' },
-    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'p1', model_name: 'POW-WOW P', category: 'Poêles' },
-    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'p2', model_name: 'POW WOW P', category: 'Poêles' },
+    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'o2piPSkofX', reference: 'P601584', model_name: 'BALHAM', category: 'Poêles' },
+    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'y8JZbJWn7e', reference: 'P901584', model_name: 'BALHAM', category: 'Poêles' },
+    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'p1', reference: 'P615244', model_name: 'POW-WOW P', category: 'Poêles' },
+    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'p2', reference: 'P915244', model_name: 'POW WOW P', category: 'Poêles' },
   ]);
   assert.deepEqual(verifierLot(lot), []);
   const fam = lot.modeles.find((m) => m.cle === 'invicta_balham');
   assert.equal(fam.est_famille, true);
   assert.equal(fam.releve_cle, undefined);
-  assert.deepEqual(lot.modeles.filter((m) => m.famille === 'invicta_balham').map((m) => [m.cle, m.releve_cle]), [
-    ['invicta_balham_o2pipskofx', 'invicta:o2piPSkofX'], ['invicta_balham_y8jzbjwn7e', 'invicta:y8JZbJWn7e'],
+  assert.deepEqual(lot.modeles.filter((m) => m.famille === 'invicta_balham').map((m) => [m.cle, m.libelle, m.releve_cle]), [
+    ['invicta_balham_p601584', 'BALHAM (P601584)', 'invicta:o2piPSkofX'],
+    ['invicta_balham_p901584', 'BALHAM (P901584)', 'invicta:y8JZbJWn7e'],
   ]);
   assert.deepEqual(lot.alias.filter((a) => a.cible === 'invicta_pow_wow_p').map((a) => a.texte), ['POW-WOW P']);
   assert.equal(lot._rapport.collisions.length, 2);
+});
+
+test('construireLotInvicta : référence absente ou partagée dans le groupe → identifiant du site', () => {
+  const lot = construireLotInvicta([
+    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'rNJqZigZfi', reference: 'P628544', model_name: '800 PANO INVICTA', category: 'Foyers' },
+    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'TrDYIVfAwf', reference: 'P628544', model_name: '800 PANO INVICTA', category: 'Foyers' },
+    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'a1', reference: 'P600632', model_name: '700 ECO', category: 'Foyers' },
+    { brand: 'INVICTA', brand_key: 'invicta', source_id: 'B2', reference: '', model_name: '700 ECO', category: 'Foyers' },
+  ]);
+  assert.deepEqual(verifierLot(lot), []);
+  assert.deepEqual(lot.modeles.filter((m) => m.famille).map((m) => [m.cle, m.libelle]), [
+    ['invicta_800_pano_invicta_rnjqzigzfi', '800 PANO INVICTA (P628544, rNJqZigZfi)'],
+    ['invicta_800_pano_invicta_trdyivfawf', '800 PANO INVICTA (P628544, TrDYIVfAwf)'],
+    ['invicta_700_eco_p600632', '700 ECO (P600632)'],
+    ['invicta_700_eco_b2', '700 ECO (B2)'],
+  ]);
 });
 
 test('construireLotInvicta : une ligne d\'une autre marque ou sans nom est écartée et comptée', () => {
