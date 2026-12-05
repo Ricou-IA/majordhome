@@ -6,7 +6,7 @@
 
 /** Libellés des types (colonnes du tableau, dans cet ordre ; « À classer » n'est affichée que s'il y en a). */
 export const LIBELLES_TYPE = Object.freeze({
-  notice: 'Notice', fiche_technique: 'Fiche technique', procedure: 'Procédure', vue_eclatee: 'Vue éclatée', autre: 'Autre',
+  notice: 'Notice', fiche_technique: 'Fiche technique', procedure: 'Procédure', vue_eclatee: 'Vue éclatée', bulletin: 'Bulletin', autre: 'Autre',
   a_classer: 'À classer',
 });
 /** Libellés des états d'un document (« Non indexé » = propre à l'entreprise, hors recherche partagée). */
@@ -19,7 +19,7 @@ export const LIBELLES_ORIGINE = Object.freeze({ releve: 'Fabricant', depot: 'Dé
 /** Filtres par défaut : rien n'est filtré. `partage` ∈ tous | partage | entreprise. */
 export const FILTRES_VIDES = Object.freeze({ marque: '', type: '', etat: '', origine: '', partage: 'tous', q: '' });
 
-const TYPES_FIXES = ['notice', 'fiche_technique', 'procedure', 'vue_eclatee', 'autre'];
+const TYPES_FIXES = ['notice', 'fiche_technique', 'procedure', 'vue_eclatee', 'bulletin', 'autre'];
 const PARTAGES = ['tous', 'partage', 'entreprise'];
 const LIGNE_MARQUE = '@marque';
 const LIGNE_AUTRES = '@autres';

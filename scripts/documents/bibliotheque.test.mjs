@@ -37,7 +37,7 @@ const marque = (t, cle) => t.marques.find((m) => m.cle === cle);
 const ligne = (t, cleMarque, cleLigne) => marque(t, cleMarque)?.lignes.find((l) => l.cle === cleLigne);
 
 test('libellés des types, des états et des origines', () => {
-  assert.deepEqual(LIBELLES_TYPE, { notice: 'Notice', fiche_technique: 'Fiche technique', procedure: 'Procédure', vue_eclatee: 'Vue éclatée', autre: 'Autre', a_classer: 'À classer' });
+  assert.deepEqual(LIBELLES_TYPE, { notice: 'Notice', fiche_technique: 'Fiche technique', procedure: 'Procédure', vue_eclatee: 'Vue éclatée', bulletin: 'Bulletin', autre: 'Autre', a_classer: 'À classer' });
   assert.deepEqual(LIBELLES_ETAT, { pret: 'Prêt', en_attente: 'En attente', en_cours: 'En cours', echec: 'En échec', non_indexe: 'Non indexé' });
   assert.deepEqual(LIBELLES_ORIGINE, { releve: 'Fabricant', depot: 'Déposé', web: 'Trouvé sur le web' });
 });
@@ -104,7 +104,7 @@ test('la colonne « À classer » n’existe que s’il y a un document à class
   assert.ok(!construireTableau({ ...DONNEES, documents: DONNEES.documents.filter((d) => d.type !== 'a_classer') }, FILTRES_VIDES).colonnes.includes('a_classer'));
 });
 test('ordre des colonnes', () => {
-  assert.deepEqual(construireTableau(DONNEES, FILTRES_VIDES).colonnes, ['notice', 'fiche_technique', 'procedure', 'vue_eclatee', 'autre', 'a_classer']);
+  assert.deepEqual(construireTableau(DONNEES, FILTRES_VIDES).colonnes, ['notice', 'fiche_technique', 'procedure', 'vue_eclatee', 'bulletin', 'autre', 'a_classer']);
 });
 test('un type inconnu compte sous « Autre »', () => {
   const d = { ...DONNEES, documents: [...DONNEES.documents, { id: 'd8', partage: true, titre: 'X', type: 'devis', marque: 'Deville', etat: 'pret', origine: 'depot' }] };

@@ -271,6 +271,27 @@ const FUNCTIONS = [
   'public.pennylane_quote_lines_replace(uuid, jsonb)',
   'public.pennylane_quote_lines_mark_error(uuid, bigint, text)',
   'public.pennylane_quotes_lines_due(uuid, integer)',
+  // 20261207_1..3 : étiquetage des documents et référence commune. ⚠️ Ces fonctions n'existent en production qu'APRÈS
+  // l'application des trois migrations : une photo prise avant échouerait (cast ::regprocedure). Ne pas lancer snapshot.mjs
+  // avant la mise en service.
+  'majordhome.ref_cle_nom(text)',
+  'majordhome.ref_alias_poser_cle()',
+  'majordhome.equipment_models_poser_ref_modele()',
+  'public.ref_reference_charger(jsonb)',
+  'majordhome.ref_cible_existe(text, text)',
+  'majordhome.reference_journal_ajout_seul()',
+  'public.rag_editeur_deposer(text, text, text, text, jsonb, text)',
+  'public.rag_identification_prendre(integer)',
+  'public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb)',
+  'public.rag_identification_relancer(integer)',
+  'public.rag_identification_rendre(uuid, uuid)',
+  'public.reference_validation_lister(integer, uuid)',
+  'public.reference_validation_agir(text, uuid, jsonb, text)',
+  'public.ref_candidats(text)',
+  'majordhome.rag_identification_etat_prenable(majordhome.rag_documents)',
+  'majordhome.rag_identification_texte_pret(text)',
+  'majordhome.rag_identification_prenable(majordhome.rag_documents)',
+  'majordhome.rag_identification_a_reveiller()',
 ];
 
 // Triggers utilisateur à reproduire (ceux qui interagissent avec la migration).
