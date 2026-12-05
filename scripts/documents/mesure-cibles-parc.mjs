@@ -1,7 +1,8 @@
 // scripts/documents/mesure-cibles-parc.mjs — mesure, en LECTURE SEULE, de ce que la recherche par cibles ferait du parc
 // installé d'une organisation : pour chaque couple marque / modèle saisi sur les appareils des clients, le nombre
 // d'appareils, la référence commune résolue (ou « non reconnu ») et le nombre de documents communs portant une cible
-// POSÉE de cette référence (statut « posee », ensemble des cibles de `rag_cibles_appareil`, sans plage de série).
+// POSÉE, comptés par la VRAIE fonction `majordhome.rag_documents_par_cibles` (niveau le plus précis, série, fiche modèle
+// d'abord) appelée côté base sur un client représentatif : aucun identifiant n'en sort.
 //
 //   node scripts/documents/mesure-cibles-parc.mjs --help
 //   node scripts/documents/mesure-cibles-parc.mjs --env .env.local [--org <org CORE>] [--marque edilkamin] [--out <dossier>]
@@ -14,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sqlCouples } from './mesure-cibles-regles.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -109,15 +111,8 @@ const liste = [...couples.values()].sort((a, b) => b.appareils - a.appareils || 
 const resultats = [];
 for (let i = 0; i < liste.length; i += LOT_COUPLES) {
   const lot = liste.slice(i, i + LOT_COUPLES);
-  const valeurs = lot.map((c, n) => `(${n}, ${texte(c.marque)}, ${texte(c.modele)})`).join(', ');
-  const lignes = await sql(`WITH v(n, marque, modele) AS (VALUES ${valeurs}),
-  r AS (SELECT v.n, majordhome.ref_modele_de_texte(v.marque, v.modele) AS ref FROM v)
-SELECT r.n, r.ref,
-  (SELECT count(DISTINCT d.id) FROM majordhome.rag_cibles_appareil(r.ref, NULL) x
-     JOIN majordhome.rag_document_cibles c ON c.nature = x.nature AND c.cible = x.cible AND c.statut = 'posee'
-     JOIN majordhome.rag_documents d ON d.id = c.document_id AND d.couche = 'commune') AS documents
-FROM r ORDER BY r.n`);
-  for (const l of lignes) resultats.push({ ...lot[l.n], ref: l.ref ?? null, documents: l.ref ? Number(l.documents) : 0 });
+  const lignes = await sql(sqlCouples({ orgId: ORG, couples: lot }));
+  for (const l of lignes) resultats.push({ ...lot[l.n], ref: l.ref ?? null, isole: l.isole === true, documents: l.ref ? Number(l.documents ?? 0) : 0 });
 }
 
 // -------------------------------------------------------------------------------------------------------- le rapport
@@ -135,11 +130,11 @@ const rapport = [
   `- Appareils lus : ${appareilsLus}, en ${resultats.length} couple(s) marque / modèle.`,
   `- Référence reconnue : ${sommeAppareils(reconnus)} appareil(s) sur ${appareilsLus} (${reconnus.length} couple(s) sur ${resultats.length}).`,
   `- Reconnus mais sans aucun document par cibles posées : ${sommeAppareils(reconnus.filter((r) => r.documents === 0))} appareil(s).`,
-  '- « Documents » = documents communs portant une cible posée de la référence (ensemble de `rag_cibles_appareil`, sans plage de série ni niveau le plus précis) : un majorant de ce que `rag_rechercher` ajoute.',
+  '- « Documents » = résultat de `rag_documents_par_cibles` (statut posee) pour un client représentatif du couple, calculé côté base. Si le client a plusieurs appareils, la fonction les évalue aussi : le nombre est alors un majorant (colonne « Client isolé » = non).',
   '',
-  '| Marque saisie | Modèle saisi | Appareils | Référence résolue | Documents par cibles posées |',
-  '|---|---|---|---|---|',
-  ...resultats.map((r) => `| ${cellule(r.marque)} | ${cellule(r.modele)} | ${r.appareils} | ${r.ref ? cellule(r.ref) : 'non reconnu'} | ${r.ref ? r.documents : '—'} |`),
+  '| Marque saisie | Modèle saisi | Appareils | Référence résolue | Documents (rag_documents_par_cibles) | Client isolé |',
+  '|---|---|---|---|---|---|',
+  ...resultats.map((r) => `| ${cellule(r.marque)} | ${cellule(r.modele)} | ${r.appareils} | ${r.ref ? cellule(r.ref) : 'non reconnu'} | ${r.ref ? r.documents : '—'} | ${r.isole ? 'oui' : 'non'} |`),
   '',
 ].join('\n');
 
