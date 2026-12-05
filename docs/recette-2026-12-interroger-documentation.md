@@ -52,7 +52,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
 
 ## Tests
 
-- [ ] **C701. La barre est sur la fiche d'un client, avec ce sur quoi elle s'appuie.**
+- [x] **C701. La barre est sur la fiche d'un client, avec ce sur quoi elle s'appuie.** 2026-12-05 : capture d'Eric sur BOYER SYLVIE (CLI-00398, un appareil INVICTA Lodi 10 Wifi) : carte en tête du Résumé, bouton « Demander » pâle, « Documentation : 1 appareil sur 1. Environ 1 crédit par question. » Vérifié : 6 questions et 10 usages, inchangés.
   Où : Clients → BOYER SYLVIE → onglet Résumé.
   Saisir : rien.
   Attendu : en tête de la colonne large, la carte « Demander à la documentation » (« Notices et fiches techniques des
