@@ -57,14 +57,19 @@ export function cleNom(texte) {
 
 /**
  * Clé de comparaison d'un code d'alarme, jumelle exacte de `majordhome.ref_cle_code` (jeu partagé
- * `scripts/documents/data/codes-alarmes.json`) : majuscules, espaces, points et tirets retirés, motif lettres puis
- * chiffres exigé, zéros de tête de la partie chiffrée retirés (« A05 » → « A5 », « A00 » → « A0 »). `''` sinon.
- * Ne remplace jamais `cleNom` (qui garde les zéros) et n'en dérive pas.
+ * `scripts/documents/data/codes-alarmes.json`) : séparateurs retirés (espace, tabulation, espace insécable U+00A0,
+ * espace fine insécable U+202F, point, tiret — et eux seuls), majuscules sur l'ASCII seulement, puis motif lettres
+ * ASCII puis chiffres exigé (tout autre caractère rend la clé vide : `toUpperCase` et `\s` de JS ne se comportent pas
+ * comme `upper()` et `\s` de PostgreSQL au-delà de l'ASCII, « ß » → « SS » en JS), zéros de tête de la partie chiffrée
+ * retirés (« A05 » → « A5 », « A00 » → « A0 »). `''` sinon. Ne remplace jamais `cleNom` (qui garde les zéros) et n'en
+ * dérive pas.
  * @param {unknown} texte
  * @returns {string}
  */
 export function cleCode(texte) {
-  const t = (typeof texte === 'string' ? texte : '').toUpperCase().replace(/[\s.-]+/g, '');
+  const t = (typeof texte === 'string' ? texte : '')
+    .replace(/[ \t\u00a0\u202f.-]+/g, '')
+    .replace(/[a-z]/g, (c) => c.toUpperCase());
   const m = /^([A-Z]+)([0-9]+)$/.exec(t);
   if (!m) return '';
   return m[1] + (m[2].replace(/^0+/, '') || '0');

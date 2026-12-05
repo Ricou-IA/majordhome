@@ -1,5 +1,5 @@
 {
-  "_lisezmoi": "Jeu partagé JS et SQL : cleCode (src/lib/documents/identification.js) et majordhome.ref_cle_code rendent la même clé sur chaque texte. Clé vide = texte refusé (lettres puis chiffres exigés).",
+  "_lisezmoi": "Jeu partagé JS et SQL : cleCode (src/lib/documents/identification.js) et majordhome.ref_cle_code rendent la même clé sur chaque texte. Clé vide = texte refusé (lettres puis chiffres exigés). Séparateurs reconnus : espace, tabulation, espace insécable U+00A0, espace fine insécable U+202F, point et tiret ; majuscules sur l'ASCII seulement ; tout autre caractère que [A-Za-z0-9] après retrait des séparateurs rend la clé vide.",
   "cas": [
     { "texte": "A05", "cle": "A5" },
     { "texte": "a 05", "cle": "A5" },
@@ -12,6 +12,12 @@
     { "texte": "A", "cle": "" },
     { "texte": "05", "cle": "" },
     { "texte": "", "cle": "" },
-    { "texte": "AB12C", "cle": "" }
+    { "texte": "AB12C", "cle": "" },
+    { "texte": "ß05", "cle": "" },
+    { "texte": "ﬁ1", "cle": "" },
+    { "texte": "ı5", "cle": "" },
+    { "texte": "A 05", "cle": "A5" },
+    { "texte": "A 05", "cle": "A5" },
+    { "texte": "Ä5", "cle": "" }
   ]
 }
