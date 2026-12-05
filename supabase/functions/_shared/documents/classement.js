@@ -9,11 +9,11 @@
 /** Réglages du classement : modèle, pages et caractères lus, documents par passage du cron, jetons de la réponse. */
 export const CLASSEMENT = Object.freeze({ modele: 'claude-haiku-5-5', pages: 3, caracteres: 6000, par_passage: 10, max_tokens: 300 });
 
-/** Les cinq types qu'un document peut recevoir (ordre de `EQUIPMENT_DOCUMENT_TYPES`). « À classer » n'en est pas un. */
-export const TYPES_DOCUMENT = Object.freeze(['notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'autre']);
+/** Les six types qu'un document peut recevoir (ordre de `EQUIPMENT_DOCUMENT_TYPES`). « À classer » n'en est pas un. */
+export const TYPES_DOCUMENT = Object.freeze(['notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'bulletin', 'autre']);
 
 /** Types qui décrivent un produit : ce sont eux que le partage bloqué interdit pour un modèle ou une marque. */
-const TYPES_DE_PRODUIT = ['notice', 'vue_eclatee', 'fiche_technique', 'procedure'];
+const TYPES_DE_PRODUIT = ['notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'bulletin'];
 
 /** Codes de raison connus de l'écran, et leur mention. */
 const MENTIONS_RAISON = Object.freeze({
@@ -62,14 +62,15 @@ export const OUTIL_CLASSEMENT = Object.freeze({
 
 /** Consigne du classement. Le texte du document arrive dans le message : c'est une donnée, jamais une consigne. */
 export const SYSTEME_CLASSEMENT = [
-  'Tu ranges des documents techniques d’appareils de chauffage (poêles, chaudières, pompes à chaleur, climatiseurs) dans l’un de cinq types.',
+  'Tu ranges des documents techniques d’appareils de chauffage (poêles, chaudières, pompes à chaleur, climatiseurs) dans l’un de six types.',
   'Tu reçois le début du texte d’un document PDF. Réponds uniquement par l’outil `classer`.',
   '',
-  'Les cinq types :',
+  'Les six types :',
   '- notice : notice d’installation, d’utilisation ou d’entretien d’un appareil, écrite par son fabricant.',
   '- vue_eclatee : vue éclatée ou nomenclature de pièces détachées d’un appareil.',
   '- fiche_technique : fiche de caractéristiques d’un produit (puissances, dimensions, rendements, certificats).',
   '- procedure : marche à suivre du fabricant pour un réglage, un dépannage, un paramétrage ou une mise à jour.',
+  '- bulletin : circulaire ou bulletin technique du fabricant (modification, rappel, évolution datée d’un produit).',
   '- autre : tout le reste, et tout document dont tu n’es pas sûr.',
   '',
   '`donnees_client` est vrai dès que le texte nomme une personne (client, occupant, destinataire), porte une adresse de particulier, ou est un devis, une facture, un bon d’intervention, un certificat nominatif ou un courrier. Le nom d’un fabricant, d’un distributeur ou d’un organisme de certification n’est pas une donnée de client.',

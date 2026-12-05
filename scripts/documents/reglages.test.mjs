@@ -11,7 +11,7 @@ test('réglages du cadrage (valeurs d’Arpet pour la recherche)', () => {
 });
 
 test('coucheDuDocument : « ce client seulement » l’emporte, sinon la nature du document décide', () => {
-  assert.deepEqual([...TYPES_MUTUALISES], ['notice', 'fiche_technique', 'procedure', 'vue_eclatee']);
+  assert.deepEqual([...TYPES_MUTUALISES], ['notice', 'fiche_technique', 'procedure', 'vue_eclatee', 'bulletin']);
   for (const t of TYPES_MUTUALISES) for (const s of ['modele', 'marque']) assert.equal(coucheDuDocument(t, s), 'commune');
   // recette 2026-12-01, R403 : un document déposé pour UN appareil ne rejoint jamais la couche commune, quel que soit son type
   for (const t of [...TYPES_MUTUALISES, 'autre', 'inconnu', null]) assert.equal(coucheDuDocument(t, 'appareil'), 'dossier');

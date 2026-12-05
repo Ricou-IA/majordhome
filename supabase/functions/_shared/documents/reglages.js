@@ -8,7 +8,7 @@
 export const COUCHES = Object.freeze(['commune', 'entreprise', 'dossier', 'personnel']);
 
 /** Types de document mutualisés entre toutes les entreprises : ils décrivent un produit. */
-export const TYPES_MUTUALISES = Object.freeze(['notice', 'fiche_technique', 'procedure', 'vue_eclatee']);
+export const TYPES_MUTUALISES = Object.freeze(['notice', 'fiche_technique', 'procedure', 'vue_eclatee', 'bulletin']);
 
 /**
  * Modèle de vecteurs actif. En changer : ajouter l'index du nouveau modèle par migration, calculer ses vecteurs à

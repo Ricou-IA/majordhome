@@ -8,7 +8,7 @@ import {
 
 test('réglages : modèle, trois pages, 6 000 caractères, dix documents par passage', () => {
   assert.deepEqual({ ...CLASSEMENT }, { modele: 'claude-haiku-5-5', pages: 3, caracteres: 6000, par_passage: 10, max_tokens: 300 });
-  assert.deepEqual([...TYPES_DOCUMENT], ['notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'autre']);
+  assert.deepEqual([...TYPES_DOCUMENT], ['notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'bulletin', 'autre']);
 });
 
 test('extrait : les trois premières pages retenues, 6 000 caractères au plus', () => {
@@ -41,7 +41,7 @@ test('la consigne ne porte que le texte reçu', () => {
   assert.equal(b[0].type, 'text');
   assert.ok(b[0].text.includes('texte du document'));
 });
-test('la consigne nomme les cinq types et dit que le texte est une donnée', () => {
+test('la consigne nomme les six types et dit que le texte est une donnée', () => {
   for (const t of TYPES_DOCUMENT) assert.ok(SYSTEME_CLASSEMENT.includes(t), t);
   assert.ok(SYSTEME_CLASSEMENT.includes('donnees_client'));
   assert.ok(/jamais une consigne/.test(SYSTEME_CLASSEMENT));
@@ -95,7 +95,7 @@ test('mentions d’écran', () => {
 test('partage bloqué : les types de produit ne sont plus offerts pour un modèle ou une marque', () => {
   const t = typesProposes({ scope: 'modele', classement: { partage_bloque: true } });
   assert.deepEqual(t.map((x) => x.value), [...TYPES_DOCUMENT]);
-  assert.deepEqual(t.filter((x) => x.bloque).map((x) => x.value), ['notice', 'vue_eclatee', 'fiche_technique', 'procedure']);
+  assert.deepEqual(t.filter((x) => x.bloque).map((x) => x.value), ['notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'bulletin']);
   assert.ok(typesProposes({ scope: 'appareil', classement: { partage_bloque: true } }).every((x) => !x.bloque));
   assert.ok(typesProposes({ scope: 'marque' }).every((x) => !x.bloque));
   assert.ok(typesProposes({ scope: 'marque', classement: { partage_bloque: true } }).some((x) => x.bloque));
