@@ -84,7 +84,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   fiche du client », aucune source de documentation, aucune affirmation technique.
   Vérification : dernière question : sources = 0, `fiche` = true.
 
-- [ ] **C705. Une question hors sujet : « Rien dans la documentation », sans crédit.**
+- [ ] **C705. Une question hors sujet : « Rien dans la documentation », sans crédit.** _Partiel, 2026-12-05_ : posée depuis la fiche de BENESCHI MME (client sans documentation) et non depuis la Bibliothèque : « Rien dans la documentation. », aucune source, pas de pastille. Vérifié : `rien_trouve` vrai, mais le modèle a été appelé (la fiche du client avait de quoi lire) et a refusé : 1 crédit débité pour 0,0002 $ (arrondi au crédit supérieur), 2,8 s. Reste : la même question depuis la Bibliothèque, où rien ne devrait partir au modèle.
   Où : Bibliothèque → carte « Demander à la documentation » (question libre).
   Saisir : « Quelle est la recette de la pâte à crêpes ? »
   Attendu : « Rien dans la documentation sur cette question. » (ou un refus du modèle : « Rien dans la
