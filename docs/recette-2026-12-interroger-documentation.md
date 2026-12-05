@@ -84,7 +84,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   fiche du client », aucune source de documentation, aucune affirmation technique.
   Vérification : dernière question : sources = 0, `fiche` = true.
 
-- [ ] **C705. Une question hors sujet : « Rien dans la documentation », sans crédit.** _Partiel, 2026-12-05_ : posée depuis la fiche de BENESCHI MME (client sans documentation) et non depuis la Bibliothèque : « Rien dans la documentation. », aucune source, pas de pastille. Vérifié : `rien_trouve` vrai, mais le modèle a été appelé (la fiche du client avait de quoi lire) et a refusé : 1 crédit débité pour 0,0002 $ (arrondi au crédit supérieur), 2,8 s. Reste : la même question depuis la Bibliothèque, où rien ne devrait partir au modèle.
+- [x] **C705. Une question hors sujet : « Rien dans la documentation », sans crédit.** 2026-12-05. D'abord posée depuis la fiche de BENESCHI MME (client sans documentation) et non depuis la Bibliothèque : « Rien dans la documentation. », aucune source, pas de pastille. Vérifié : `rien_trouve` vrai, mais le modèle a été appelé (la fiche du client avait de quoi lire) et a refusé : 1 crédit débité pour 0,0002 $ (arrondi au crédit supérieur), 2,8 s. Puis depuis la Bibliothèque (question libre) : « Rien dans la documentation. », aucune source, pas de pastille. Vérifié : `rien_trouve` vrai, ni client ni modèle, mais là aussi **le modèle a été appelé** (la recherche a rendu des passages, sans rapport) et a refusé : 1 crédit, 0,0010 $, 3,2 s. Conforme au cas « le modèle a refusé » du test ; voir A703.
   Où : Bibliothèque → carte « Demander à la documentation » (question libre).
   Saisir : « Quelle est la recette de la pâte à crêpes ? »
   Attendu : « Rien dans la documentation sur cette question. » (ou un refus du modèle : « Rien dans la
@@ -188,6 +188,10 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
   `d_apres_la_fiche = true` alors que la fiche n'a servi qu'à savoir quel poêle a le client. Pas faux, mais le
   repère laisse croire qu'une information vient de la fiche. Piste : préciser dans la consigne de ne le poser que si la
   réponse REPREND une donnée de la fiche (date, contrat, intervention, devis).
+- **A703. Un refus du modèle coûte 1 crédit (C705).** La recherche rend presque toujours des passages (le seuil de
+  similarité laisse passer des passages sans rapport), donc une question hors sujet part au modèle, qui refuse ;
+  le refus est réglé au coût réel arrondi au crédit supérieur (0,0002 à 0,0010 $ → 1 crédit). À trancher par Eric :
+  ne pas débiter une réponse « rien dans la documentation » (la plateforme paie), ou le laisser tel quel.
 
 ## Résumé
 
