@@ -252,8 +252,13 @@ Pour chaque passage :
 
 ### 5.6 Le maillage dans « Demander à la documentation »
 
-S'ajoute à la recherche par cibles de la tranche 2 (appareil → `ref_modele` → famille, électroniques,
-composants, documents posés), dans `documents-repondre` :
+S'ajoute à la recherche par cibles de la tranche 2 (plan `2026-12-05-etiquetage-documents-tranche-2-recherche-par-cibles.md`),
+dans `documents-repondre`. Les cibles d'un appareil (référence, famille ou modèles, marque, cartes et composants
+filtrés par la série) viennent de `majordhome.rag_cibles_appareil(p_ref, p_serie)` ; le pont appareil → référence
+se lit sur la fiche modèle si elle existe, sinon sur le texte marque + modèle de l'appareil, par les alias, à la
+lecture, sans rien stocker (aucun des 36 appareils Edilkamin de Mayer n'a de fiche modèle). Les « électroniques
+de l'appareil » ci-dessous sont celles que rend cette fonction. Migrations de cette tranche : `20261210_x` et
+suivantes.
 
 1. **Accroches de la question**, sans appel payant (`src/lib/documents/accrochesQuestion.js`, pur) : alarmes des
    électroniques de l'appareil reconnues par leur `code_cle` ou leurs alias (« A05 », « alarme 5 ») ; concepts
