@@ -53,6 +53,11 @@ test('classement d’un document : Haiku, payé par la plateforme (aucune réser
   assert.equal(USAGES.classement_document.estimation, 0);
 });
 
+test('identification d’un document : Haiku, payé par la plateforme (aucune réserve)', () => {
+  assert.equal(USAGES.identification_document.modele, 'claude-haiku-5-5');
+  assert.equal(USAGES.identification_document.estimation, 0);
+});
+
 test('chaque usage à modèle a son tarif', () => {
   for (const [cle, u] of Object.entries(USAGES)) {
     if (u.modele !== null) assert.ok(TARIFS_MODELES[u.modele], cle);

@@ -11,6 +11,10 @@
 //   - mesurer (MDH_CRON_SECRET ou MDH_IMPORT_SECRET) : compte, SANS appel payant, les pages à lire par l'image des
 //     documents en attente et range l'estimation ; `etat` rend la file et le total estimé.
 //   - vectoriser_question (idem) : vecteur et termes d'une question, pour le banc de recherche.
+//   - identifier_relancer (idem, corps `{ limite }`) : remet en file d'identification des documents déjà identifiés ou
+//     en échec (après un chargement de la référence commune) — rag_identification_relancer.
+// Après les documents, `traiter` IDENTIFIE les documents communs au texte prêt (passe « identifier », identification.js) :
+// de quel appareil parle chacun, d'après le chemin du fichier, la référence commune et une lecture par le modèle.
 // Seule la couche commune est traitée (les autres attendent une décision). La plateforme paie : rien n'est réservé,
 // chaque appel est journalisé (ia_usages, 0 crédit) au nom de l'entreprise qui a apporté le document.
 // Les règles sont dans src/lib/documents/*.js (copiées dans _shared/documents/) : cette edge ne décide rien.
@@ -29,7 +33,9 @@ import { extraireTermes, requeteMots } from "../_shared/documents/motsCles.js";
 import { DECOUPAGE, MODELE_VECTEURS_ACTIF } from "../_shared/documents/reglages.js";
 import { ErreurVecteurs, vectoriser } from "../_shared/documents/vecteurs.ts";
 import { CLASSEMENT, OUTIL_CLASSEMENT, SYSTEME_CLASSEMENT, blocsClassement } from "../_shared/documents/classement.js";
+import { OUTIL_IDENTIFICATION, SYSTEME_IDENTIFICATION } from "../_shared/documents/identification.js";
 import { classerDocuments } from "./classement.js";
+import { IDENTIFICATION, identifierDocuments } from "./identification.js";
 
 /** Aucune étape sans modèle n'est commencée au-delà (l'edge est coupée à 150 s). */
 const BUDGET_MS = 90_000;
@@ -44,6 +50,11 @@ const BUDGET_LECTURE_MS = 15_000;
  * et l'edge est coupée à 150 s (20 + 120 = 140 s). Un classement dure d'ordinaire une à trois secondes.
  */
 const BUDGET_CLASSEMENT_MS = 20_000;
+/**
+ * Aucune identification n'est commencée plus de 20 s après le début de sa passe (qui suit la boucle des documents),
+ * ni une fois BUDGET_MS épuisé. Une identification dure d'ordinaire une à trois secondes.
+ */
+const BUDGET_IDENTIFICATION_MS = IDENTIFICATION.budget_ms;
 /** Compartiment des fichiers déposés par les entreprises (documents d'appareil). */
 const BUCKET_DEPOTS = "product-documents";
 /** Documents vus par passage, au plus (mémoire : chaque PDF est chargé en entier). */
@@ -62,6 +73,15 @@ type Issue = "pret" | "echec" | "rendu" | "bail_perdu";
 const codeDe = (e: unknown): string | null =>
   e && typeof e === "object" && typeof (e as { code?: unknown }).code === "string" ? (e as { code: string }).code : null;
 const bailPerdu = (e: unknown): boolean => codeDe(e) === "55000";
+
+/**
+ * Organisation de lecture des textes et du journal d'un document : celle qui l'a apporté (jamais une org prise au
+ * hasard, core.organizations est partagée avec d'autres applications) ; un dépôt de l'éditeur n'en a pas : secret
+ * MDH_EDITEUR_ORG_ID. Null = ni l'un ni l'autre (le document n'est pas lu).
+ */
+function orgDeJournal(doc: { apporte_par_org: string | null }): string | null {
+  return doc.apporte_par_org ?? (Deno.env.get("MDH_EDITEUR_ORG_ID") || null);
+}
 
 function secretValide(req: Request, noms: string[]): Response | null {
   let refus: Response | null = null;
@@ -115,9 +135,8 @@ async function traiterDocument(
 
   try {
     if (etapeSuivante({ couche: doc.couche, copieCommune: true, texte: "absent" }) === "ignorer") return await rendre("couche_non_traitee");
-    // Org de lecture des textes et du journal : celle qui a apporté le document (jamais une org prise au hasard,
-    // core.organizations est partagée avec d'autres applications).
-    const org = doc.apporte_par_org;
+    // Org de lecture des textes et du journal (orgDeJournal) : un dépôt de l'éditeur passe par MDH_EDITEUR_ORG_ID.
+    const org = orgDeJournal(doc);
     if (!org) return await echec("sans_organisation");
 
     // ── Copie dans l'espace commun (une fois) : c'est elle qu'on lit, qu'on cite et qu'on ouvre.
@@ -309,6 +328,91 @@ async function classerLesDepots(
   }
 }
 
+type BilanIdentification = { faits: number; a_valider: number; echecs: number; sans_organisation: number; cibles_ecartees: number };
+
+/**
+ * Passe « identifier » : branche les accès réels (RPC du serveur, modèle) sur `identifierDocuments`. Le modèle ne reçoit
+ * que le début du texte vérifié et la liste des candidats de la référence. La plateforme paie : chaque appel est
+ * journalisé à 0 crédit au nom de l'organisation de journal du document. Ne lève jamais.
+ */
+async function identifierLesDocuments(
+  admin: SupabaseClient, budgetMs: number,
+): Promise<(BilanIdentification & { message?: string }) | { erreur: string }> {
+  type Reference = { alias: Array<{ nature: string; cible: string; texte_cle: string }>; candidats: Array<{ nature: string; cle: string; libelle: string; alias: string[]; est_famille?: boolean }> };
+  const cache = new Map<string, Reference>();
+  const reference = async (marque: string | null): Promise<Reference> => {
+    const cle = marque ?? "";
+    const deja = cache.get(cle);
+    if (deja) return deja;
+    const { data, error } = await admin.rpc("ref_candidats", { p_marque: marque });
+    if (error) throw error;
+    const r = (data ?? {}) as { alias?: unknown; candidats?: unknown; tronque?: boolean };
+    if (r.tronque === true) console.error(`[documents-ingestion] identification : candidats tronqués à 2 000 (marque ${marque ?? "aucune"})`);
+    const v: Reference = {
+      alias: (Array.isArray(r.alias) ? r.alias : []) as Reference["alias"],
+      candidats: (Array.isArray(r.candidats) ? r.candidats : []) as Reference["candidats"],
+    };
+    cache.set(cle, v);
+    return v;
+  };
+  try {
+    const bilan: BilanIdentification = await identifierDocuments({
+      prendre: async (limite: number) => {
+        const { data, error } = await admin.rpc("rag_identification_prendre", { p_limite: limite });
+        if (error) throw error;
+        return (Array.isArray(data) ? data : []) as Array<{
+          id: string; empreinte: string; couche: string; apporte_par_org: string | null; titre: string; document_type: string;
+          marque: string | null; indice: { chemin?: string; marque?: string } | null; origine: string; jeton: string; rattachements: string[];
+        }>;
+      },
+      lireTexte: async (empreinte: string, org: string) => {
+        const { data, error } = await admin.rpc("document_textes_lire", { p_empreintes: [empreinte], p_org_id: org });
+        if (error) throw error;
+        const ligne = (Array.isArray(data) ? data : []).find((l: { empreinte?: string; portee?: string; statut?: string }) =>
+          l.empreinte === empreinte && l.portee === "commun" && l.statut === "pret") as { pages?: Array<{ page: number; texte: string }> } | undefined;
+        return ligne ? [...(ligne.pages ?? [])].sort((a, b) => a.page - b.page) : null;
+      },
+      alias: async (marque: string | null) => (await reference(marque)).alias,
+      candidats: async (marque: string | null) => (await reference(marque)).candidats,
+      appeler: (blocs: Array<{ type: "text"; text: string }>) => appelerClaude({
+        modele: IDENTIFICATION.modele, system: SYSTEME_IDENTIFICATION, blocs, outil: OUTIL_IDENTIFICATION, maxTokens: IDENTIFICATION.max_tokens,
+      }),
+      ecrire: async (id: string, jeton: string, r: { type: string | null; cibles: unknown[]; noms_inconnus: unknown[] }) => {
+        const { data, error } = await admin.rpc("rag_identification_ecrire", {
+          p_document_id: id, p_jeton: jeton, p_type: r.type, p_cibles: r.cibles, p_noms_inconnus: r.noms_inconnus,
+        });
+        if (error) {
+          console.error(`[documents-ingestion] identification ${id} : écriture refusée (code ${error.code ?? "inconnu"}${error.message ? `, ${error.message}` : ""})`);
+          throw error;
+        }
+        return data;
+      },
+      rendre: async (id: string, jeton: string) => {
+        const { data, error } = await admin.rpc("rag_identification_rendre", { p_document_id: id, p_jeton: jeton });
+        if (error) throw error;
+        return data;
+      },
+      journaliser: async (org: string, resultat: unknown) => {
+        const r = resultat as ResultatClaude;
+        const details = detailsAppel(IDENTIFICATION.modele, r.usage, r.dureeMs, r.ok ? null : "ia_indisponible");
+        const { error } = await admin.rpc("ia_usage_journaliser", { p_org_id: org, p_user_id: null, p_usage: "identification_document", p_details: details });
+        if (error) console.error(`[documents-ingestion] journal d'identification impossible (code ${error.code ?? "inconnu"})`);
+      },
+      orgDeJournal,
+    }, { budgetMs });
+    if (bilan.sans_organisation > 0) {
+      // Un seul message par passage (le document n'est ni lu ni mis en échec : son essai est rendu).
+      const message = `MDH_EDITEUR_ORG_ID absent : ${bilan.sans_organisation} document(s) de l'éditeur non identifié(s)`;
+      console.error(`[documents-ingestion] ${message}`);
+      return { ...bilan, message };
+    }
+    return bilan;
+  } catch (e) {
+    console.error(`[documents-ingestion] identification : ${sanitizeError(e, "erreur inattendue")}`);
+    return { erreur: codeDe(e) ?? "inattendue" };
+  }
+}
+
 async function actionTraiter(admin: SupabaseClient) {
   const debut = Date.now();
   const tempsRestant = () => BUDGET_MS - (Date.now() - debut);
@@ -360,13 +464,24 @@ async function actionTraiter(admin: SupabaseClient) {
     }
   }
 
+  // Identification des documents communs au texte prêt : après les documents, 20 s au plus, jamais au-delà de
+  // BUDGET_MS. Une panne de la passe entière est notée et n'efface rien de ce qui précède.
+  const identification = await identifierLesDocuments(admin, Math.max(0, Math.min(BUDGET_IDENTIFICATION_MS, tempsRestant())));
+
   const traites = detail.filter((d) => d.issue === "pret").length;
   const { error: errJournal } = await admin.rpc("rag_ingestion_noter", {
     p_debut: new Date(debut).toISOString(), p_traites: traites, p_erreurs: erreurs,
-    p_detail: { documents: detail, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, duree_ms: Date.now() - debut },
+    p_detail: { documents: detail, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, identification, duree_ms: Date.now() - debut },
   });
   if (errJournal) console.error(`[documents-ingestion] journal du passage impossible (code ${errJournal.code ?? "inconnu"})`);
-  return { traites, erreurs, vus: detail.length, purges: chemins.length, rattrapes: rattrapes ?? 0, classement };
+  return { traites, erreurs, vus: detail.length, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, identification };
+}
+
+async function actionIdentifierRelancer(admin: SupabaseClient, limite: unknown) {
+  const n = Number.isInteger(limite) && (limite as number) > 0 ? (limite as number) : 200;
+  const { data, error } = await admin.rpc("rag_identification_relancer", { p_limite: n });
+  if (error) throw error;
+  return { relances: Number(data ?? 0) };
 }
 
 async function actionMesurer(admin: SupabaseClient) {
@@ -429,6 +544,7 @@ Deno.serve(async (req) => {
     if (action === "traiter") return jsonResponse(await actionTraiter(admin), 200);
     if (action === "mesurer") return jsonResponse(await actionMesurer(admin), 200);
     if (action === "etat") return jsonResponse(await actionEtat(admin), 200);
+    if (action === "identifier_relancer") return jsonResponse(await actionIdentifierRelancer(admin, body.limite), 200);
     if (action === "vectoriser_question") {
       const question = typeof body.question === "string" ? body.question.trim().slice(0, 500) : "";
       if (!question) return jsonResponse({ error: "question requise" }, 400);

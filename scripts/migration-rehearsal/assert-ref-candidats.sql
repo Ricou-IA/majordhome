@@ -1,0 +1,121 @@
+-- assert-ref-candidats.sql — vérifie 20261207_3_ref_candidats.sql (après 20261207_1 et 20261207_2).
+-- ref_candidats : droits, forme, famille et variante rendues toutes deux en nature « modele » (famille marquée),
+-- aucun modèle sans marque reconnue (NULL, inconnue, ambiguë), marque reconnue par clé, libellé ou alias.
+-- rag_identification_rendre : droits, essai rendu au porteur du jeton seulement, bail gardé (pas de reprise).
+-- Chaîne : 20261130_2, 20261130_3, 20261201_1, 20261201_3, 20261202_1, fixture-equipment-documents-prod.sql,
+-- 20261203_1, 20261203_2, 20261203_3, 20261205_1, 20261207_1, 20261207_2, 20261207_3. Fixtures annulées (ROLLBACK).
+BEGIN;
+DO $$
+DECLARE
+  r jsonb; f text; v_d uuid; v_jeton uuid; v_rec record;
+BEGIN
+  -- ── (1) droits ──────────────────────────────────────────────────────────────────────────────────────────────
+  FOREACH f IN ARRAY ARRAY['public.ref_candidats(text)', 'public.rag_identification_rendre(uuid, uuid)'] LOOP
+    IF has_function_privilege('anon', f, 'EXECUTE') OR has_function_privilege('authenticated', f, 'EXECUTE')
+       OR has_function_privilege('public', f, 'EXECUTE') THEN
+      RAISE EXCEPTION '(1) % ouverte à public, anon ou authenticated', f;
+    END IF;
+    IF NOT has_function_privilege('service_role', f, 'EXECUTE') THEN RAISE EXCEPTION '(1) % fermée à service_role', f; END IF;
+  END LOOP;
+
+  -- fixtures : deux marques, une famille et sa variante, un modèle d'une autre marque, une électronique, un composant
+  PERFORM public.ref_reference_charger(jsonb_build_object(
+    'marques', jsonb_build_array(
+      jsonb_build_object('cle','assertcand','libelle','Assert Cand','metiers',jsonb_build_array('poele')),
+      jsonb_build_object('cle','assertautre','libelle','Assert Autre','metiers',jsonb_build_array('poele'))),
+    'modeles', jsonb_build_array(
+      jsonb_build_object('cle','assertcand_vyda','marque','assertcand','libelle','Vyda','metier','poele','est_famille',true),
+      jsonb_build_object('cle','assertcand_vyda_12','marque','assertcand','libelle','Vyda 12','metier','poele','famille','assertcand_vyda'),
+      jsonb_build_object('cle','assertautre_x','marque','assertautre','libelle','X','metier','poele')),
+    'electroniques', jsonb_build_array(jsonb_build_object('cle','assertcand_e1','libelle','Carte E1','fabricant','Micronova')),
+    'composants', jsonb_build_array(jsonb_build_object('cle','assertcand_c1','nature','radiocommande','libelle','Radio C1')),
+    'alias', jsonb_build_array(
+      jsonb_build_object('nature','modele','cible','assertcand_vyda','texte','Vyda'),
+      jsonb_build_object('nature','modele','cible','assertcand_vyda_12','texte','Vyda+ 12'),
+      jsonb_build_object('nature','modele','cible','assertautre_x','texte','X Autre'),
+      jsonb_build_object('nature','marque','cible','assertcand','texte','AC Poêles'),
+      jsonb_build_object('nature','marque','cible','assertcand','texte','Ambigu Brand'),
+      jsonb_build_object('nature','marque','cible','assertautre','texte','Ambigu Brand'),
+      jsonb_build_object('nature','electronique','cible','assertcand_e1','texte','E1 Carte'))));
+
+  -- ── (2) forme et contenu pour une marque ────────────────────────────────────────────────────────────────────
+  r := public.ref_candidats('assertcand');
+  IF r->>'marque' IS DISTINCT FROM 'assertcand' THEN RAISE EXCEPTION '(2) marque reconnue : %', r->>'marque'; END IF;
+  IF jsonb_typeof(r->'alias') <> 'array' OR jsonb_typeof(r->'candidats') <> 'array' OR (r->>'tronque')::boolean IS DISTINCT FROM false THEN
+    RAISE EXCEPTION '(2) forme : %', jsonb_build_object('alias', jsonb_typeof(r->'alias'), 'candidats', jsonb_typeof(r->'candidats'), 'tronque', r->'tronque');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') c
+                 WHERE c->>'nature' = 'modele' AND c->>'cle' = 'assertcand_vyda' AND (c->>'est_famille')::boolean
+                   AND c->>'libelle' = 'Vyda' AND c->'alias' @> '["Vyda"]'::jsonb) THEN
+    RAISE EXCEPTION '(2) la famille doit être rendue en nature modele, marquée famille';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') c
+                 WHERE c->>'nature' = 'modele' AND c->>'cle' = 'assertcand_vyda_12' AND NOT (c->>'est_famille')::boolean) THEN
+    RAISE EXCEPTION '(2) la variante doit être rendue en nature modele';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') c WHERE c->>'cle' = 'assertautre_x') THEN
+    RAISE EXCEPTION '(2) un modèle d''une autre marque ne doit pas être candidat';
+  END IF;
+  IF NOT (EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') c WHERE c->>'nature' = 'marque' AND c->>'cle' = 'assertautre')
+          AND EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') c WHERE c->>'nature' = 'electronique' AND c->>'cle' = 'assertcand_e1')
+          AND EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') c WHERE c->>'nature' = 'composant' AND c->>'cle' = 'assertcand_c1')) THEN
+    RAISE EXCEPTION '(2) marques, électroniques et composants attendus';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'alias') a
+                 WHERE a->>'nature' = 'modele' AND a->>'cible' = 'assertcand_vyda_12' AND a->>'texte_cle' = 'vyda plus 12') THEN
+    RAISE EXCEPTION '(2) alias de la variante attendu (texte_cle)';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r->'alias') a WHERE a->>'cible' = 'assertautre_x') THEN
+    RAISE EXCEPTION '(2) alias d''un modèle d''une autre marque';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r->'alias') a WHERE NOT (a ?& ARRAY['nature','cible','texte_cle'])) THEN
+    RAISE EXCEPTION '(2) forme d''un alias';
+  END IF;
+
+  -- ── (3) marque reconnue par son libellé ou un alias ─────────────────────────────────────────────────────────
+  IF public.ref_candidats('ASSERT CAND')->>'marque' IS DISTINCT FROM 'assertcand' THEN RAISE EXCEPTION '(3) par le libellé'; END IF;
+  IF public.ref_candidats('ac poeles')->>'marque' IS DISTINCT FROM 'assertcand' THEN RAISE EXCEPTION '(3) par un alias de marque'; END IF;
+
+  -- ── (4) sans marque reconnue : aucun modèle ─────────────────────────────────────────────────────────────────
+  FOREACH f IN ARRAY ARRAY[NULL, '', 'marque-inconnue-zz', 'Ambigu Brand'] LOOP
+    r := public.ref_candidats(f);
+    IF r->>'marque' IS NOT NULL THEN RAISE EXCEPTION '(4) % : marque reconnue à tort (%)', COALESCE(f, 'NULL'), r->>'marque'; END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') c WHERE c->>'nature' = 'modele') THEN
+      RAISE EXCEPTION '(4) % : un modèle rendu sans marque', COALESCE(f, 'NULL');
+    END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(r->'alias') a WHERE a->>'nature' = 'modele') THEN
+      RAISE EXCEPTION '(4) % : un alias de modèle rendu sans marque', COALESCE(f, 'NULL');
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') c WHERE c->>'nature' = 'marque' AND c->>'cle' = 'assertcand')
+       OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'alias') a WHERE a->>'nature' = 'electronique' AND a->>'cible' = 'assertcand_e1') THEN
+      RAISE EXCEPTION '(4) % : marques et électroniques attendues', COALESCE(f, 'NULL');
+    END IF;
+  END LOOP;
+
+  -- ── (5) rendre l'essai d'un document pris ───────────────────────────────────────────────────────────────────
+  r := public.rag_editeur_deposer('sha256:assertcand-rendre', 'Notice', 'editeur/assertcand-rendre.pdf', 'a_identifier', NULL, NULL);
+  v_d := (r->>'document_id')::uuid;
+  INSERT INTO majordhome.document_textes (empreinte, portee, org_id, statut, pages) VALUES ('sha256:assertcand-rendre', 'commun', NULL, 'pret', '[]');
+  FOR v_rec IN SELECT * FROM public.rag_identification_prendre(20) p WHERE p.id = v_d LOOP v_jeton := v_rec.jeton; END LOOP;
+  IF v_jeton IS NULL THEN RAISE EXCEPTION '(5) fixture : document non pris'; END IF;
+  IF (SELECT identification_essais FROM majordhome.rag_documents WHERE id = v_d) <> 1 THEN RAISE EXCEPTION '(5) un essai attendu après la prise'; END IF;
+  IF public.rag_identification_rendre(v_d, gen_random_uuid()) THEN RAISE EXCEPTION '(5) un autre jeton ne rend rien'; END IF;
+  IF public.rag_identification_rendre(v_d, NULL) THEN RAISE EXCEPTION '(5) un jeton nul ne rend rien'; END IF;
+  IF (public.rag_identification_rendre(v_d, v_jeton)) IS NOT TRUE THEN RAISE EXCEPTION '(5) le porteur du jeton rend l''essai'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents d WHERE d.id = v_d AND d.identification_essais = 0
+                   AND d.identification = 'en_cours' AND d.identification_jeton = v_jeton AND d.identification_bail > now()) THEN
+    RAISE EXCEPTION '(5) essai rendu, bail et jeton gardés';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.rag_identification_prendre(20) p WHERE p.id = v_d) THEN
+    RAISE EXCEPTION '(5) un document au bail gardé ne doit pas être repris';
+  END IF;
+  -- rendu deux fois : jamais sous zéro
+  PERFORM public.rag_identification_rendre(v_d, v_jeton);
+  IF (SELECT identification_essais FROM majordhome.rag_documents WHERE id = v_d) <> 0 THEN RAISE EXCEPTION '(5) essais sous zéro'; END IF;
+  -- bail expiré : plus rien à rendre
+  UPDATE majordhome.rag_documents SET identification_bail = now() - interval '1 second', identification_essais = 2 WHERE id = v_d;
+  IF public.rag_identification_rendre(v_d, v_jeton) THEN RAISE EXCEPTION '(5) bail expiré : rien à rendre'; END IF;
+
+  RAISE NOTICE 'assert-ref-candidats : OK (1)-(5)';
+END $$;
+ROLLBACK;
