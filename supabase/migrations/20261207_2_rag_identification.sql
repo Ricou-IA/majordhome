@@ -1,0 +1,624 @@
+-- 20261207_2_rag_identification.sql
+-- Étiquetage des documents, tranche 1 : fiche d'identité d'un document du RAG (cibles prises dans la référence
+-- commune de 20261207_1), dépôt de l'éditeur (source sans entreprise), file d'identification (bail, jeton, essais),
+-- file de validation de l'éditeur (Baikal), propositions d'ajout à la référence, journal des décisions.
+-- Spec : docs/superpowers/specs/2026-12-05-etiquetage-documents-reference-commune-design.md § 5.2, 5.4, 5.6, 5.9, 6.
+--
+-- Mesure préalable en production (2026-12-05, lecture agrégée) : rag_documents.document_type ∈ {notice, procedure,
+-- fiche_technique} ; origine ∈ {releve, depot} ; couche ∈ {commune, dossier}. Les CHECK ci-dessous les contiennent.
+--
+-- Règles :
+--   • `rag_sources.org_id` devient facultatif, pour le seul genre `editeur` (CHECK). Tout ce qui lit rag_sources joint
+--     sur `org_id = <org>` (rag_rechercher, rag_document_prioriser, documents_question_etat_client,
+--     rag_documents_appareils, règle de lecture rag_sources_select) : une source de l'éditeur n'y paraît jamais.
+--     rag_detacher_source ne supprime un document que s'il ne lui reste AUCUNE source : une source `editeur` le garde.
+--   • Un document commun déposé par l'éditeur n'a ni entreprise ni apporteur (`apporte_par_org` NULL).
+--   • Les cibles d'un document se lisent avec la même règle que le document (rag_peut_lire) ; aucune écriture hors RPC.
+--   • La machine (rag_identification_ecrire) ne remplace que ses propres cibles (`indice`, `lecture`) : une cible
+--     `humain` (acceptée, corrigée ou rejetée par l'éditeur) survit à toute nouvelle identification.
+--   • La file de validation ne montre QUE les documents de la couche commune : l'éditeur ne lit jamais un document
+--     d'entreprise. Une proposition d'ajout et le journal ne portent ni organisation ni document.
+--
+-- Toutes les RPC : SECURITY DEFINER, service_role seul (REVOKE FROM PUBLIC, anon, authenticated).
+-- Répétition : scripts/migration-rehearsal/assert-rag-identification.sql (chaîne dans son en-tête).
+--
+-- RETOUR ARRIÈRE (avant toute écriture de l'éditeur ; une source `editeur` empêche le NOT NULL) :
+--   DROP FUNCTION IF EXISTS public.reference_validation_agir(text, uuid, jsonb, text);
+--   DROP FUNCTION IF EXISTS public.reference_validation_lister(int, uuid);
+--   DROP FUNCTION IF EXISTS public.rag_identification_relancer(int);
+--   DROP FUNCTION IF EXISTS public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb);
+--   DROP FUNCTION IF EXISTS public.rag_identification_prendre(int);
+--   DROP FUNCTION IF EXISTS public.rag_editeur_deposer(text, text, text, text, jsonb, text);
+--   DROP TABLE IF EXISTS majordhome.reference_journal, majordhome.ref_propositions, majordhome.rag_document_cibles;
+--   DROP FUNCTION IF EXISTS majordhome.reference_journal_ajout_seul();
+--   DROP FUNCTION IF EXISTS majordhome.ref_cible_existe(text, text);
+--   DELETE FROM majordhome.rag_documents WHERE origine = 'editeur';  -- emporte leurs sources
+--   DELETE FROM majordhome.rag_sources WHERE source_type = 'editeur';
+--   ALTER TABLE majordhome.rag_sources DROP CONSTRAINT rag_sources_editeur_sans_org, ALTER COLUMN org_id SET NOT NULL;
+--   (puis remettre les CHECK de 20261201_1 / 20261203_2 et DROP des colonnes identification*, indice)
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 1. rag_documents : type fermé, origine « editeur », état de l'identification, indice de la source
+-- ---------------------------------------------------------------------------------------------------------------
+ALTER TABLE majordhome.rag_documents DROP CONSTRAINT IF EXISTS rag_documents_document_type_check;
+ALTER TABLE majordhome.rag_documents ADD CONSTRAINT rag_documents_document_type_check
+  CHECK (document_type IN ('notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'bulletin', 'autre', 'a_classer', 'a_identifier'));
+ALTER TABLE majordhome.rag_documents DROP CONSTRAINT IF EXISTS rag_documents_origine_check;
+ALTER TABLE majordhome.rag_documents ADD CONSTRAINT rag_documents_origine_check
+  CHECK (origine IN ('releve', 'web', 'depot', 'editeur'));
+
+ALTER TABLE majordhome.rag_documents
+  ADD COLUMN IF NOT EXISTS identification text NOT NULL DEFAULT 'a_faire',
+  ADD COLUMN IF NOT EXISTS identification_jeton uuid NULL,
+  ADD COLUMN IF NOT EXISTS identification_bail timestamptz NULL,
+  ADD COLUMN IF NOT EXISTS identification_essais int NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS indice jsonb NULL;
+ALTER TABLE majordhome.rag_documents DROP CONSTRAINT IF EXISTS rag_documents_identification_check;
+ALTER TABLE majordhome.rag_documents ADD CONSTRAINT rag_documents_identification_check
+  CHECK (identification IN ('a_faire', 'en_cours', 'faite', 'echec'));
+ALTER TABLE majordhome.rag_documents DROP CONSTRAINT IF EXISTS rag_documents_indice_objet;
+ALTER TABLE majordhome.rag_documents ADD CONSTRAINT rag_documents_indice_objet
+  CHECK (indice IS NULL OR jsonb_typeof(indice) = 'object');
+COMMENT ON COLUMN majordhome.rag_documents.identification IS 'Étiquetage : a_faire → en_cours (bail de 3 min, jeton) → faite ; echec au 3ᵉ essai sans issue. Écrit par rag_identification_prendre / _ecrire / _relancer (service_role) seulement.';
+COMMENT ON COLUMN majordhome.rag_documents.indice IS 'Indice de la source pour l''identification, sans appel payant : { chemin, nom_fichier, marque } d''un dépôt de l''éditeur. Jamais lisible par authenticated.';
+-- Aucun GRANT de colonne : authenticated garde sa liste de colonnes de 20261201_1 (ni jeton, ni indice).
+CREATE INDEX IF NOT EXISTS rag_documents_identification_idx ON majordhome.rag_documents (priorite DESC, created_at)
+  WHERE couche = 'commune' AND identification IN ('a_faire', 'en_cours');
+
+-- `bulletin` (circulaire du fabricant) est un type de produit ; la mise en file (rag_enfiler_equipment_document) ne le
+-- range pas encore en couche commune : il reste dans la couche de l'entreprise tant que la règle n'est pas étendue.
+ALTER TABLE majordhome.equipment_documents DROP CONSTRAINT IF EXISTS equipment_documents_document_type_check;
+ALTER TABLE majordhome.equipment_documents ADD CONSTRAINT equipment_documents_document_type_check
+  CHECK (document_type = ANY (ARRAY['notice'::text, 'vue_eclatee'::text, 'fiche_technique'::text, 'procedure'::text,
+                                    'bulletin'::text, 'autre'::text, 'a_classer'::text]));
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2. rag_sources : nouveau genre « editeur », sans entreprise
+-- ---------------------------------------------------------------------------------------------------------------
+ALTER TABLE majordhome.rag_sources DROP CONSTRAINT IF EXISTS rag_sources_source_type_check;
+ALTER TABLE majordhome.rag_sources ADD CONSTRAINT rag_sources_source_type_check
+  CHECK (source_type IN ('equipment_document', 'editeur'));
+ALTER TABLE majordhome.rag_sources ALTER COLUMN org_id DROP NOT NULL;
+ALTER TABLE majordhome.rag_sources DROP CONSTRAINT IF EXISTS rag_sources_editeur_sans_org;
+ALTER TABLE majordhome.rag_sources ADD CONSTRAINT rag_sources_editeur_sans_org
+  CHECK ((source_type = 'editeur') = (org_id IS NULL));
+COMMENT ON TABLE majordhome.rag_sources IS 'Outil Documents : ligne d''origine → document indexé. equipment_document : org_id = entreprise de la ligne d''origine. editeur : dépôt de la plateforme, org_id NULL (jamais visible d''une entreprise : la règle de lecture compare org_id). Un document qui garde une source editeur n''est jamais supprimé par rag_detacher_source.';
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 3. Une cible existe-t-elle dans la référence commune ? (seule définition, lue par l'écriture et la validation)
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION majordhome.ref_cible_existe(p_nature text, p_cible text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+  SELECT CASE p_nature
+    WHEN 'marque'       THEN EXISTS (SELECT 1 FROM majordhome.ref_marques m WHERE m.cle = p_cible)
+    WHEN 'modele'       THEN EXISTS (SELECT 1 FROM majordhome.ref_modeles m WHERE m.cle = p_cible AND m.est_famille IS FALSE)
+    WHEN 'famille'      THEN EXISTS (SELECT 1 FROM majordhome.ref_modeles m WHERE m.cle = p_cible AND m.est_famille IS TRUE)
+    WHEN 'electronique' THEN EXISTS (SELECT 1 FROM majordhome.ref_electroniques e WHERE e.cle = p_cible)
+    WHEN 'composant'    THEN EXISTS (SELECT 1 FROM majordhome.ref_composants c WHERE c.cle = p_cible)
+    ELSE false
+  END;
+$$;
+COMMENT ON FUNCTION majordhome.ref_cible_existe(text, text) IS 'Étiquetage : la cible (nature, clé) existe-t-elle dans la référence commune ? modele = modèle qui n''est pas une famille ; famille = ref_modeles.est_famille.';
+REVOKE EXECUTE ON FUNCTION majordhome.ref_cible_existe(text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION majordhome.ref_cible_existe(text, text) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 4. Cibles d'un document (sa fiche d'identité)
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS majordhome.rag_document_cibles (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_id uuid NOT NULL REFERENCES majordhome.rag_documents(id) ON DELETE CASCADE,
+  nature      text NOT NULL CHECK (nature IN ('marque', 'modele', 'famille', 'electronique', 'composant')),
+  cible       text NOT NULL,
+  serie_min   bigint NULL,
+  serie_max   bigint NULL,
+  origine     text NOT NULL CHECK (origine IN ('indice', 'lecture', 'humain')),
+  statut      text NOT NULL CHECK (statut IN ('posee', 'a_valider', 'rejetee')),
+  confiance   text NULL CHECK (confiance IN ('haute', 'basse')),
+  raison      text NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  decide_par  text NULL,
+  decide_at   timestamptz NULL,
+  CONSTRAINT rag_document_cibles_serie CHECK (serie_min IS NULL OR serie_max IS NULL OR serie_min <= serie_max),
+  CONSTRAINT rag_document_cibles_unique UNIQUE NULLS NOT DISTINCT (document_id, nature, cible, serie_min, serie_max)
+);
+COMMENT ON TABLE majordhome.rag_document_cibles IS 'Étiquetage : cibles d''un document du RAG (marque, modèle, famille, électronique, composant de la référence commune, plage de série facultative). origine indice | lecture = machine (remplacées à chaque identification) ; humain = décision de l''éditeur (jamais touchée par la machine). Lecture : même règle que le document (rag_peut_lire). Écriture : RPC service_role seulement.';
+CREATE INDEX IF NOT EXISTS rag_document_cibles_a_valider_idx ON majordhome.rag_document_cibles (id) WHERE statut = 'a_valider';
+CREATE INDEX IF NOT EXISTS rag_document_cibles_cible_idx ON majordhome.rag_document_cibles (nature, cible);
+
+ALTER TABLE majordhome.rag_document_cibles ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rag_document_cibles_select ON majordhome.rag_document_cibles;
+CREATE POLICY rag_document_cibles_select ON majordhome.rag_document_cibles FOR SELECT
+  USING (EXISTS (SELECT 1 FROM majordhome.rag_documents d
+                 WHERE d.id = rag_document_cibles.document_id
+                   AND (majordhome.rag_peut_lire(d.couche, d.org_id, d.created_by)) IS TRUE));
+REVOKE ALL ON majordhome.rag_document_cibles FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON majordhome.rag_document_cibles TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 5. Propositions d'ajout à la référence : un nom lu, jamais le document ni l'entreprise d'où il vient
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS majordhome.ref_propositions (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nature       text NOT NULL CHECK (nature IN ('marque', 'modele', 'famille', 'electronique', 'composant')),
+  texte        text NOT NULL,
+  texte_cle    text NOT NULL CHECK (texte_cle <> ''),
+  marque       text NULL,
+  nb_documents int NOT NULL DEFAULT 1,
+  statut       text NOT NULL DEFAULT 'ouverte' CHECK (statut IN ('ouverte', 'ajoutee', 'rattachee', 'ecartee')),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT ref_propositions_unique UNIQUE NULLS NOT DISTINCT (nature, texte_cle, marque)
+);
+COMMENT ON TABLE majordhome.ref_propositions IS 'Étiquetage : nom lu dans un document et absent de la référence commune (noms_inconnus de l''identification). nb_documents = nombre d''identifications qui l''ont rencontré. Ne porte JAMAIS d''id de document ni d''organisation. Éditeur seul (service_role).';
+ALTER TABLE majordhome.ref_propositions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON majordhome.ref_propositions FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON majordhome.ref_propositions TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 6. Journal des décisions de l'éditeur : ajout seul
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS majordhome.reference_journal (
+  id     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  geste  text NOT NULL,
+  objet  jsonb NOT NULL,
+  avant  jsonb NULL,
+  apres  jsonb NULL,
+  auteur text NULL,
+  at     timestamptz NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE majordhome.reference_journal IS 'Étiquetage : journal des décisions de l''éditeur sur les cibles et les propositions (avant / après). Ajout seul (déclencheur), sans id de document ni d''organisation. Écrit par reference_validation_agir.';
+ALTER TABLE majordhome.reference_journal ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON majordhome.reference_journal FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON majordhome.reference_journal TO service_role;
+
+CREATE OR REPLACE FUNCTION majordhome.reference_journal_ajout_seul()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = majordhome, public
+AS $$
+BEGIN
+  RAISE EXCEPTION 'journal_ajout_seul' USING ERRCODE = '42501';
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION majordhome.reference_journal_ajout_seul() FROM PUBLIC, anon, authenticated;
+-- Niveau instruction : refuse même un UPDATE / DELETE qui ne toucherait aucune ligne, et TRUNCATE.
+DROP TRIGGER IF EXISTS reference_journal_ajout_seul ON majordhome.reference_journal;
+CREATE TRIGGER reference_journal_ajout_seul BEFORE UPDATE OR DELETE OR TRUNCATE ON majordhome.reference_journal
+  FOR EACH STATEMENT EXECUTE FUNCTION majordhome.reference_journal_ajout_seul();
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 7. Dépôt de l'éditeur : document commun sans entreprise, source « editeur »
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.rag_editeur_deposer(p_empreinte text, p_titre text, p_storage_path text,
+                                                      p_document_type text, p_indice jsonb, p_marque text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+DECLARE
+  v_id uuid;
+  v_cree boolean := false;
+BEGIN
+  IF (char_length(COALESCE(p_empreinte, '')) BETWEEN 1 AND 700
+      AND btrim(COALESCE(p_titre, '')) <> ''
+      AND btrim(COALESCE(p_storage_path, '')) <> ''
+      AND p_document_type IN ('notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'bulletin', 'autre', 'a_identifier')
+      AND (p_indice IS NULL OR jsonb_typeof(p_indice) = 'object')) IS NOT TRUE THEN
+    RAISE EXCEPTION 'parametres_invalides' USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO majordhome.rag_documents AS d
+    (couche, org_id, client_id, created_by, origine, apporte_par_org, empreinte, source_bucket, source_path, storage_path,
+     titre, document_type, marque, priorite, indice)
+  VALUES
+    ('commune', NULL, NULL, NULL, 'editeur', NULL, p_empreinte, 'documents-communs', p_storage_path, p_storage_path,
+     left(btrim(p_titre), 300), p_document_type, NULLIF(btrim(COALESCE(p_marque, '')), ''), 1, p_indice)
+  ON CONFLICT (couche, empreinte, (COALESCE(org_id, '00000000-0000-0000-0000-000000000000'::uuid)),
+               (COALESCE(client_id, '00000000-0000-0000-0000-000000000000'::uuid)))
+  DO NOTHING
+  RETURNING d.id INTO v_id;
+
+  IF v_id IS NOT NULL THEN
+    v_cree := true;
+  ELSE
+    -- Déjà connu (dépôt rejoué, ou document relevé / déposé du même contenu) : il garde son origine et ses champs,
+    -- il reçoit seulement la source de l'éditeur.
+    SELECT d.id INTO v_id FROM majordhome.rag_documents d
+    WHERE d.couche = 'commune' AND d.empreinte = p_empreinte AND d.org_id IS NULL AND d.client_id IS NULL;
+    IF v_id IS NULL THEN
+      RAISE EXCEPTION 'document_introuvable' USING ERRCODE = 'P0002';
+    END IF;
+  END IF;
+
+  INSERT INTO majordhome.rag_sources (rag_document_id, source_type, source_id, org_id)
+  VALUES (v_id, 'editeur', md5(p_empreinte)::uuid, NULL)
+  ON CONFLICT (source_type, source_id) DO NOTHING;
+
+  RETURN jsonb_build_object('document_id', v_id, 'cree', v_cree);
+END;
+$$;
+COMMENT ON FUNCTION public.rag_editeur_deposer(text, text, text, text, jsonb, text) IS 'Étiquetage : dépôt de l''éditeur (Baikal). Crée ou retrouve par empreinte le document commun (origine editeur, sans entreprise, compartiment documents-communs, priorité 1) et pose une source editeur (source_id = md5(empreinte)). Rend { document_id, cree }. service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.rag_editeur_deposer(text, text, text, text, jsonb, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.rag_editeur_deposer(text, text, text, text, jsonb, text) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 8. File d'identification
+-- ---------------------------------------------------------------------------------------------------------------
+-- 8.1 Prendre : documents communs dont le texte commun est prêt ; bail de 3 minutes et jeton ; un essai de plus.
+--     Un bail expiré au 3ᵉ essai = trois prises sans issue : le document passe en échec au lieu d'être repris.
+--     `rattachements` : modèles de la référence que servent les lignes equipment_documents sources (relevé
+--     fabricant rattaché), sans aucune organisation.
+CREATE OR REPLACE FUNCTION public.rag_identification_prendre(p_limite int DEFAULT 5)
+RETURNS TABLE (id uuid, empreinte text, couche text, apporte_par_org uuid, titre text, document_type text, marque text,
+               indice jsonb, origine text, jeton uuid, rattachements jsonb)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+BEGIN
+  UPDATE majordhome.rag_documents d
+  SET identification = 'echec', identification_jeton = NULL, identification_bail = NULL, updated_at = now()
+  WHERE d.couche = 'commune' AND d.identification = 'en_cours'
+    AND COALESCE(d.identification_bail, '-infinity'::timestamptz) <= now() AND d.identification_essais >= 3;
+
+  RETURN QUERY
+  WITH choisis AS (
+    SELECT d.id
+    FROM majordhome.rag_documents d
+    WHERE d.couche = 'commune'
+      AND (d.identification = 'a_faire'
+           OR (d.identification = 'en_cours' AND COALESCE(d.identification_bail, '-infinity'::timestamptz) <= now()))
+      AND EXISTS (SELECT 1 FROM majordhome.document_textes t
+                  WHERE t.empreinte = d.empreinte AND t.portee = 'commun' AND t.org_id IS NULL AND t.statut = 'pret')
+    ORDER BY d.priorite DESC, d.created_at
+    LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 5), 20))
+    FOR UPDATE SKIP LOCKED
+  ), pris AS (
+    UPDATE majordhome.rag_documents d
+    SET identification = 'en_cours',
+        identification_jeton = gen_random_uuid(),
+        identification_bail = now() + interval '3 minutes',
+        identification_essais = d.identification_essais + 1,
+        updated_at = now()
+    FROM choisis c
+    WHERE d.id = c.id
+    RETURNING d.*
+  )
+  SELECT p.id, p.empreinte, p.couche, p.apporte_par_org, p.titre, p.document_type, p.marque, p.indice, p.origine,
+         p.identification_jeton,
+         COALESCE((SELECT jsonb_agg(DISTINCT em.ref_modele ORDER BY em.ref_modele)
+                   FROM majordhome.rag_sources s
+                   JOIN majordhome.equipment_documents ed ON ed.id = s.source_id
+                   JOIN majordhome.equipment_models em ON em.id = ed.equipment_model_id
+                   WHERE s.rag_document_id = p.id AND s.source_type = 'equipment_document' AND em.ref_modele IS NOT NULL),
+                  '[]'::jsonb)
+  FROM pris p;
+END;
+$$;
+COMMENT ON FUNCTION public.rag_identification_prendre(int) IS 'Étiquetage : prend des documents communs à identifier (texte commun prêt), bail de 3 min et jeton ; échec au 3ᵉ essai sans issue. Rend aussi les modèles de la référence rattachés par les sources (sans organisation). service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.rag_identification_prendre(int) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.rag_identification_prendre(int) TO service_role;
+
+-- 8.2 Écrire (porteur du jeton, bail non expiré) : remplace les cibles de la machine, garde celles de l'éditeur ;
+--     pose le type d'un document « à identifier » ; compte les noms inconnus en propositions (une fois par document).
+--     p_cibles = [{ nature, cible, serie_min?, serie_max?, origine: indice|lecture, statut: posee|a_valider,
+--                   confiance?: haute|basse, raison? }] ; p_noms_inconnus = [{ nature, texte, marque? }].
+CREATE OR REPLACE FUNCTION public.rag_identification_ecrire(p_document_id uuid, p_jeton uuid, p_type text,
+                                                            p_cibles jsonb, p_noms_inconnus jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+DECLARE
+  v_doc majordhome.rag_documents%ROWTYPE;
+  v_cibles jsonb := COALESCE(p_cibles, '[]'::jsonb);
+  v_noms jsonb := COALESCE(p_noms_inconnus, '[]'::jsonb);
+  v_x jsonb;
+  v_n_cibles int;
+  v_n_prop int;
+  v_type text;
+BEGIN
+  IF (jsonb_typeof(v_cibles) = 'array' AND jsonb_typeof(v_noms) = 'array'
+      AND jsonb_array_length(v_cibles) <= 200 AND jsonb_array_length(v_noms) <= 200
+      AND (p_type IS NULL OR p_type IN ('notice', 'vue_eclatee', 'fiche_technique', 'procedure', 'bulletin', 'autre'))) IS NOT TRUE THEN
+    RAISE EXCEPTION 'parametres_invalides' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_doc FROM majordhome.rag_documents d WHERE d.id = p_document_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'document_introuvable' USING ERRCODE = 'P0002';
+  END IF;
+  IF (v_doc.identification = 'en_cours' AND p_jeton IS NOT NULL AND v_doc.identification_jeton = p_jeton
+      AND v_doc.identification_bail > now()) IS NOT TRUE THEN
+    RAISE EXCEPTION 'bail_perdu' USING ERRCODE = '55000';
+  END IF;
+
+  FOR v_x IN SELECT e FROM jsonb_array_elements(v_cibles) e LOOP
+    IF (jsonb_typeof(v_x) = 'object'
+        AND v_x->>'origine' IN ('indice', 'lecture')
+        AND v_x->>'statut' IN ('posee', 'a_valider')
+        AND (v_x->>'confiance' IS NULL OR v_x->>'confiance' IN ('haute', 'basse'))) IS NOT TRUE THEN
+      RAISE EXCEPTION 'cible_invalide' USING ERRCODE = '22023';
+    END IF;
+    IF (majordhome.ref_cible_existe(v_x->>'nature', v_x->>'cible')) IS NOT TRUE THEN
+      RAISE EXCEPTION 'cible_inconnue' USING ERRCODE = '22023';
+    END IF;
+  END LOOP;
+
+  DELETE FROM majordhome.rag_document_cibles c
+  WHERE c.document_id = p_document_id AND c.origine IN ('indice', 'lecture');
+
+  -- Une cible de l'éditeur sur la même clé l'emporte (DO NOTHING) : un rejet reste un rejet.
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, serie_min, serie_max, origine, statut, confiance, raison)
+  SELECT p_document_id, x->>'nature', x->>'cible', (x->>'serie_min')::bigint, (x->>'serie_max')::bigint,
+         x->>'origine', x->>'statut', x->>'confiance', NULLIF(left(btrim(COALESCE(x->>'raison', '')), 500), '')
+  FROM jsonb_array_elements(v_cibles) x
+  ON CONFLICT ON CONSTRAINT rag_document_cibles_unique DO NOTHING;
+  GET DIAGNOSTICS v_n_cibles = ROW_COUNT;
+
+  INSERT INTO majordhome.ref_propositions AS p (nature, texte, texte_cle, marque)
+  SELECT DISTINCT ON (y.nature, y.texte_cle, y.marque) y.nature, y.texte, y.texte_cle, y.marque
+  FROM (SELECT x->>'nature' AS nature, left(btrim(x->>'texte'), 200) AS texte,
+               majordhome.ref_cle_nom(x->>'texte') AS texte_cle,
+               NULLIF(lower(btrim(COALESCE(x->>'marque', ''))), '') AS marque
+        FROM jsonb_array_elements(v_noms) x
+        WHERE jsonb_typeof(x) = 'object') y
+  WHERE y.texte_cle <> ''
+  ORDER BY y.nature, y.texte_cle, y.marque
+  ON CONFLICT ON CONSTRAINT ref_propositions_unique
+  DO UPDATE SET nb_documents = p.nb_documents + 1, updated_at = now();
+  GET DIAGNOSTICS v_n_prop = ROW_COUNT;
+
+  UPDATE majordhome.rag_documents d
+  SET document_type = CASE WHEN d.document_type = 'a_identifier' AND p_type IS NOT NULL THEN p_type ELSE d.document_type END,
+      identification = 'faite', identification_jeton = NULL, identification_bail = NULL, identification_essais = 0,
+      updated_at = now()
+  WHERE d.id = p_document_id
+  RETURNING d.document_type INTO v_type;
+
+  RETURN jsonb_build_object('document_id', p_document_id, 'cibles', v_n_cibles, 'propositions', v_n_prop, 'document_type', v_type);
+END;
+$$;
+COMMENT ON FUNCTION public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb) IS 'Étiquetage : écrit l''identification d''un document sous bail (55000 sinon) : remplace les cibles indice / lecture, garde les cibles humain, pose le type d''un document à identifier, compte les noms inconnus en propositions. service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb) TO service_role;
+
+-- 8.3 Relancer (rattrapage après un chargement de la référence) : faite / echec → a_faire, les moins récemment
+--     touchés d'abord. Rend le nombre de documents remis en file.
+CREATE OR REPLACE FUNCTION public.rag_identification_relancer(p_limite int DEFAULT 200)
+RETURNS int
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+DECLARE
+  v_n int;
+BEGIN
+  WITH choisis AS (
+    SELECT d.id FROM majordhome.rag_documents d
+    WHERE d.identification IN ('faite', 'echec')
+    ORDER BY d.updated_at, d.created_at
+    LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 200), 5000))
+    FOR UPDATE SKIP LOCKED
+  )
+  UPDATE majordhome.rag_documents d
+  SET identification = 'a_faire', identification_essais = 0, identification_jeton = NULL, identification_bail = NULL,
+      updated_at = now()
+  FROM choisis c
+  WHERE d.id = c.id;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  RETURN v_n;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.rag_identification_relancer(int) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.rag_identification_relancer(int) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 9. Validation par l'éditeur (Baikal)
+-- ---------------------------------------------------------------------------------------------------------------
+-- 9.1 Lister : cibles à valider des documents COMMUNS seulement (jamais un document d'entreprise ni de dossier),
+--     page par page après p_apres (id de cible) ; propositions ouvertes, les plus rencontrées d'abord.
+--     `chemin` = copie dans documents-communs (jamais source_path, qui porte l'identifiant d'une entreprise).
+CREATE OR REPLACE FUNCTION public.reference_validation_lister(p_limite int DEFAULT 100, p_apres uuid DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+  SELECT jsonb_build_object(
+    'cibles', COALESCE((
+      SELECT jsonb_agg(x.o ORDER BY x.id) FROM (
+        SELECT c.id, jsonb_build_object(
+                 'id', c.id, 'document_id', d.id, 'titre', d.titre, 'type', d.document_type, 'marque', d.marque,
+                 'nature', c.nature, 'cible', c.cible, 'serie_min', c.serie_min, 'serie_max', c.serie_max,
+                 'origine', c.origine, 'confiance', c.confiance, 'raison', c.raison, 'chemin', d.storage_path) AS o
+        FROM majordhome.rag_document_cibles c
+        JOIN majordhome.rag_documents d ON d.id = c.document_id
+        WHERE c.statut = 'a_valider' AND d.couche = 'commune' AND (p_apres IS NULL OR c.id > p_apres)
+        ORDER BY c.id
+        LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 100), 500))
+      ) x), '[]'::jsonb),
+    'propositions', COALESCE((
+      SELECT jsonb_agg(y.o ORDER BY y.nb DESC, y.texte, y.id) FROM (
+        SELECT p.id, p.nb_documents AS nb, p.texte, jsonb_build_object(
+                 'id', p.id, 'nature', p.nature, 'texte', p.texte, 'marque', p.marque, 'nb_documents', p.nb_documents) AS o
+        FROM majordhome.ref_propositions p
+        WHERE p.statut = 'ouverte'
+        ORDER BY p.nb_documents DESC, p.texte, p.id
+        LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 100), 500))
+      ) y), '[]'::jsonb));
+$$;
+COMMENT ON FUNCTION public.reference_validation_lister(int, uuid) IS 'Étiquetage : file de validation de l''éditeur. Cibles à valider des documents de la couche commune seulement (pagination par id de cible), propositions ouvertes. Aucune organisation. service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.reference_validation_lister(int, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reference_validation_lister(int, uuid) TO service_role;
+
+-- 9.2 Agir. Cible (document commun seulement) : accepter | rejeter | corriger → origine humain (accepter / corriger :
+--     posée ; rejeter : rejetée). Proposition : ajouter (élément de référence + alias, depuis p_correction) |
+--     rattacher (alias vers p_correction.cible) | ecarter. Journal avant / après, sans id de document.
+--     Refus : geste_inconnu, deja_traitee, cible_inconnue (P0001) ; cible_introuvable, proposition_introuvable (P0002) ;
+--     correction_invalide (22023). Une clé déjà prise par la référence (ajouter) lève l'unicité (23505).
+CREATE OR REPLACE FUNCTION public.reference_validation_agir(p_geste text, p_id uuid, p_correction jsonb, p_auteur text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+DECLARE
+  v_auteur text := NULLIF(left(btrim(COALESCE(p_auteur, '')), 200), '');
+  v_corr jsonb := COALESCE(p_correction, '{}'::jsonb);
+  v_c majordhome.rag_document_cibles%ROWTYPE;
+  v_p majordhome.ref_propositions%ROWTYPE;
+  v_id uuid := p_id;
+  v_avant jsonb;
+  v_apres jsonb;
+  v_nature text;
+  v_cible text;
+  v_smin bigint;
+  v_smax bigint;
+  v_autre uuid;
+  v_cle text;
+  v_libelle text;
+  v_alias_nature text;
+  v_statut text;
+BEGIN
+  IF (p_geste IN ('accepter', 'rejeter', 'corriger', 'ajouter', 'rattacher', 'ecarter')) IS NOT TRUE THEN
+    RAISE EXCEPTION 'geste_inconnu' USING ERRCODE = 'P0001';
+  END IF;
+  IF (jsonb_typeof(v_corr) = 'object') IS NOT TRUE THEN
+    RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_geste IN ('accepter', 'rejeter', 'corriger') THEN
+    -- l'éditeur ne lit ni n'agit jamais sur un document d'entreprise : hors couche commune = introuvable
+    SELECT c.* INTO v_c
+    FROM majordhome.rag_document_cibles c
+    JOIN majordhome.rag_documents d ON d.id = c.document_id
+    WHERE c.id = p_id AND d.couche = 'commune'
+    FOR UPDATE OF c;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'cible_introuvable' USING ERRCODE = 'P0002';
+    END IF;
+    IF v_c.statut <> 'a_valider' THEN
+      RAISE EXCEPTION 'deja_traitee' USING ERRCODE = 'P0001';
+    END IF;
+    v_avant := to_jsonb(v_c) - 'document_id';
+
+    IF p_geste = 'accepter' THEN
+      UPDATE majordhome.rag_document_cibles c
+      SET statut = 'posee', origine = 'humain', decide_par = v_auteur, decide_at = now(), updated_at = now()
+      WHERE c.id = v_c.id;
+    ELSIF p_geste = 'rejeter' THEN
+      UPDATE majordhome.rag_document_cibles c
+      SET statut = 'rejetee', origine = 'humain', decide_par = v_auteur, decide_at = now(), updated_at = now()
+      WHERE c.id = v_c.id;
+    ELSE
+      v_nature := COALESCE(NULLIF(btrim(v_corr->>'nature'), ''), v_c.nature);
+      v_cible := COALESCE(NULLIF(btrim(v_corr->>'cible'), ''), v_c.cible);
+      v_smin := CASE WHEN v_corr ? 'serie_min' THEN (v_corr->>'serie_min')::bigint ELSE v_c.serie_min END;
+      v_smax := CASE WHEN v_corr ? 'serie_max' THEN (v_corr->>'serie_max')::bigint ELSE v_c.serie_max END;
+      IF (majordhome.ref_cible_existe(v_nature, v_cible)) IS NOT TRUE THEN
+        RAISE EXCEPTION 'cible_inconnue' USING ERRCODE = 'P0001';
+      END IF;
+      -- la correction rejoint une cible déjà posée sur le document : celle-ci devient la décision, l'autre part
+      SELECT c.id INTO v_autre FROM majordhome.rag_document_cibles c
+      WHERE c.document_id = v_c.document_id AND c.id <> v_c.id AND c.nature = v_nature AND c.cible = v_cible
+        AND c.serie_min IS NOT DISTINCT FROM v_smin AND c.serie_max IS NOT DISTINCT FROM v_smax
+      FOR UPDATE;
+      IF v_autre IS NOT NULL THEN
+        DELETE FROM majordhome.rag_document_cibles c WHERE c.id = v_c.id;
+        v_id := v_autre;
+        UPDATE majordhome.rag_document_cibles c
+        SET statut = 'posee', origine = 'humain', decide_par = v_auteur, decide_at = now(), updated_at = now()
+        WHERE c.id = v_autre;
+      ELSE
+        UPDATE majordhome.rag_document_cibles c
+        SET nature = v_nature, cible = v_cible, serie_min = v_smin, serie_max = v_smax,
+            statut = 'posee', origine = 'humain', decide_par = v_auteur, decide_at = now(), updated_at = now()
+        WHERE c.id = v_c.id;
+      END IF;
+    END IF;
+    SELECT to_jsonb(c) - 'document_id' INTO v_apres FROM majordhome.rag_document_cibles c WHERE c.id = v_id;
+
+    INSERT INTO majordhome.reference_journal (geste, objet, avant, apres, auteur)
+    VALUES (p_geste, jsonb_build_object('type', 'cible', 'id', v_id), v_avant, v_apres, v_auteur);
+    RETURN jsonb_build_object('geste', p_geste, 'id', v_id, 'apres', v_apres);
+  END IF;
+
+  -- Proposition
+  SELECT p.* INTO v_p FROM majordhome.ref_propositions p WHERE p.id = p_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'proposition_introuvable' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_p.statut <> 'ouverte' THEN
+    RAISE EXCEPTION 'deja_traitee' USING ERRCODE = 'P0001';
+  END IF;
+  v_avant := to_jsonb(v_p);
+  v_alias_nature := CASE WHEN v_p.nature = 'famille' THEN 'modele' ELSE v_p.nature END;
+
+  IF p_geste = 'ajouter' THEN
+    v_cle := btrim(COALESCE(v_corr->>'cle', ''));
+    v_libelle := btrim(COALESCE(v_corr->>'libelle', ''));
+    IF (v_cle ~ '^[a-z0-9_]+$' AND v_libelle <> '') IS NOT TRUE THEN
+      RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';
+    END IF;
+    IF v_p.nature = 'marque' THEN
+      INSERT INTO majordhome.ref_marques (cle, libelle) VALUES (v_cle, v_libelle);
+    ELSIF v_p.nature IN ('modele', 'famille') THEN
+      IF (btrim(COALESCE(v_corr->>'marque', '')) <> '' AND btrim(COALESCE(v_corr->>'metier', '')) <> '') IS NOT TRUE THEN
+        RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';
+      END IF;
+      INSERT INTO majordhome.ref_modeles (cle, marque, libelle, metier, est_famille, famille)
+      VALUES (v_cle, btrim(v_corr->>'marque'), v_libelle, btrim(v_corr->>'metier'), v_p.nature = 'famille',
+              NULLIF(btrim(COALESCE(v_corr->>'famille', '')), ''));
+    ELSIF v_p.nature = 'electronique' THEN
+      IF (btrim(COALESCE(v_corr->>'fabricant', '')) <> '') IS NOT TRUE THEN
+        RAISE EXCEPTION 'correction_invalide' USING ERRCODE = '22023';
+      END IF;
+      INSERT INTO majordhome.ref_electroniques (cle, libelle, fabricant) VALUES (v_cle, v_libelle, btrim(v_corr->>'fabricant'));
+    ELSE
+      INSERT INTO majordhome.ref_composants (cle, nature, libelle, fabricant)
+      VALUES (v_cle, COALESCE(NULLIF(btrim(COALESCE(v_corr->>'type', '')), ''), 'autre'), v_libelle,
+              NULLIF(btrim(COALESCE(v_corr->>'fabricant', '')), ''));
+    END IF;
+    v_cible := v_cle;
+    v_statut := 'ajoutee';
+  ELSIF p_geste = 'rattacher' THEN
+    v_cible := btrim(COALESCE(v_corr->>'cible', ''));
+    IF (majordhome.ref_cible_existe(v_p.nature, v_cible)) IS NOT TRUE THEN
+      RAISE EXCEPTION 'cible_inconnue' USING ERRCODE = 'P0001';
+    END IF;
+    v_statut := 'rattachee';
+  ELSIF p_geste = 'ecarter' THEN
+    v_statut := 'ecartee';
+  ELSE
+    -- geste de cible sur un id de proposition : déjà écarté plus haut, garde positive tout de même
+    RAISE EXCEPTION 'geste_inconnu' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF v_statut IN ('ajoutee', 'rattachee') THEN
+    INSERT INTO majordhome.ref_alias (nature, cible, texte, texte_cle)
+    VALUES (v_alias_nature, v_cible, v_p.texte, majordhome.ref_cle_nom(v_p.texte))
+    ON CONFLICT ON CONSTRAINT ref_alias_unique DO NOTHING;
+  END IF;
+
+  UPDATE majordhome.ref_propositions p SET statut = v_statut, updated_at = now() WHERE p.id = v_p.id;
+  SELECT to_jsonb(p) || jsonb_build_object('reference', v_cible) INTO v_apres FROM majordhome.ref_propositions p WHERE p.id = v_p.id;
+
+  INSERT INTO majordhome.reference_journal (geste, objet, avant, apres, auteur)
+  VALUES (p_geste, jsonb_build_object('type', 'proposition', 'id', v_p.id), v_avant, v_apres, v_auteur);
+  RETURN jsonb_build_object('geste', p_geste, 'id', v_p.id, 'apres', v_apres);
+END;
+$$;
+COMMENT ON FUNCTION public.reference_validation_agir(text, uuid, jsonb, text) IS 'Étiquetage : décision de l''éditeur (Baikal) sur une cible d''un document commun (accepter | rejeter | corriger) ou une proposition (ajouter | rattacher | ecarter). Journalisée dans reference_journal. service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.reference_validation_agir(text, uuid, jsonb, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reference_validation_agir(text, uuid, jsonb, text) TO service_role;
