@@ -202,7 +202,7 @@ Ce plan **consomme** ces objets sans les écrire (spec § 8, frontière convenue
   - `enrichirDocuments(dep, { debutEdge, maintenant }) → Promise<BilanEnrichissement>`, avec des dépendances injectées :
     - `prendre(1)`, `candidats(documentId)`, `passages(documentId, jeton)`, `appeler(blocs)` ;
     - `vectoriser(textes)`, `ecrireLot(...)`, `ecrireCibles(...)`, `ecrireVecteursQuestions(...)` ;
-    - `terminer(id, jeton, issue, raison)`, `rendre(id, jeton)`, `journaliser(usage)` ;
+    - `terminer(id, jeton, issue, raison, version)` (version = `ENRICHISSEMENT.version`), `rendre(id, jeton)`, `journaliser(usage)` ;
   - `BilanEnrichissement = { documents, lots, passages, cout_usd, posees: Record<nature, n>, a_valider: Record<raison, n>, echecs, rendus }` (le comptage que la spec § 5.4 demande dans `rag_ingestion_runs`) ;
   - action `enrichir_relancer` de l'edge : corps `{ limite, marque? }` → `rag_enrichissement_relancer`, secrets de `identifier_relancer`.
 
