@@ -200,3 +200,29 @@ test('identifiant d’une case : marque, ligne et type, vides quand absents', as
   assert.equal(idDeCase({ marque: '', type: 'autre' }), '||autre');
   assert.equal(idDeCase(null), '||');
 });
+
+// R701 (recette du 2026-12-05) : une marque dépliée d'office (une seule marque, ou une recherche) se replie au clic.
+test('marque dépliée d’office : elle se replie au clic, puis se redéplie', async () => {
+  const { marqueOuverte, basculerMarque, PLIAGE_VIDE } = await import('../../src/lib/documents/bibliotheque.js');
+  let p = PLIAGE_VIDE;
+  assert.equal(marqueOuverte(p, 'INVICTA', true), true);
+  p = basculerMarque(p, 'INVICTA', true);
+  assert.equal(marqueOuverte(p, 'INVICTA', true), false);
+  p = basculerMarque(p, 'INVICTA', true);
+  assert.equal(marqueOuverte(p, 'INVICTA', true), true);
+});
+
+test('marque repliée par défaut : le clic la déplie, et le repli forcé ne déborde pas sur l’autre mode', async () => {
+  const { marqueOuverte, basculerMarque, PLIAGE_VIDE } = await import('../../src/lib/documents/bibliotheque.js');
+  let p = PLIAGE_VIDE;
+  assert.equal(marqueOuverte(p, 'INVICTA', false), false);
+  p = basculerMarque(p, 'INVICTA', false);
+  assert.equal(marqueOuverte(p, 'INVICTA', false), true);
+  assert.equal(marqueOuverte(p, 'DEVILLE', false), false);
+  // Replier pendant une recherche ne referme pas la marque quand la recherche est effacée.
+  let q = basculerMarque(PLIAGE_VIDE, 'INVICTA', false);
+  q = basculerMarque(q, 'INVICTA', true);
+  assert.equal(marqueOuverte(q, 'INVICTA', true), false);
+  assert.equal(marqueOuverte(q, 'INVICTA', false), true);
+  assert.equal(PLIAGE_VIDE.ouvertes.size + PLIAGE_VIDE.fermees.size, 0); // jamais modifié
+});

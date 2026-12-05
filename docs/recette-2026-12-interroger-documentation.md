@@ -182,7 +182,9 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
 - **R701. Bibliothèque : une marque seule ne se replie pas (2026-12-05, capture d'Eric).** Quand le tableau n'a
   qu'une marque (ou qu'une recherche de modèle est saisie), `TableauCroise` force toutes les marques dépliées
   (`toutOuvert`) et le clic sur la flèche ne fait rien. Correctif proposé : dépliée par défaut dans ce cas, mais le
-  clic la replie (règle pure dans `bibliotheque.js`, testée). En attente de l'accord d'Eric.
+  clic la replie. **Corrigé** (accord d'Eric) : le bouton de la marque était en plus désactivé dans ce cas ; règle pure
+  `marqueOuverte` / `basculerMarque` (`bibliotheque.js`, deux tests vus en échec puis verts), bouton toujours actif.
+  À retester après le push (section « Retest des corrections »).
 - **A701. « Demander sur ce modèle » sur un modèle dont la documentation n'est pas préparée.** Le SIAM a un
   document en base, en attente de préparation : la Bibliothèque propose quand même de l'interroger et la réponse
   dit « rien dans la documentation », ce qui est faux (la notice existe, elle n'est pas lue). Pistes, à trancher par
@@ -199,6 +201,12 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
 - **A704. Libellé d'une source trop long (C706).** Un document partagé par plusieurs modèles affiche tous les
   appareils qu'il sert (« Invicta LODI 10 NOIR, Invicta ADRANO 7 ETANCHE GRIS, … ») : la ligne déborde. Piste :
   le modèle borné (ou celui du client) puis « + N autres ».
+
+## Retest des corrections
+
+- [ ] **C714. Retest de R701.** Où : Bibliothèque d'un compte qui n'a qu'une marque (Cimaj), ou une recherche de
+  modèle saisie. Saisir : clic sur la flèche de la marque, puis à nouveau. Attendu : la marque se replie, puis se
+  redéplie ; effacer la recherche ne la referme pas d'office. Vérification : rien (affichage seul).
 
 ## Résumé
 

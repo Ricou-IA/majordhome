@@ -259,3 +259,35 @@ export function compterDocuments(donnees) {
   for (const d of documents.values()) if (d.partage === true) partages += 1;
   return { total: documents.size, partages };
 }
+
+/**
+ * Pliage des marques du tableau croisé. Deux souvenirs séparés : les marques dépliées à la main (mode normal, tout replié
+ * par défaut) et les marques repliées à la main (mode « tout ouvert » : une seule marque ou une recherche de modèle).
+ * Dans les deux modes, un clic bascule la marque (R701 : avant, une marque dépliée d'office ne se repliait pas).
+ * @typedef {{ ouvertes: ReadonlySet<string>, fermees: ReadonlySet<string> }} Pliage
+ */
+/** @type {Pliage} */
+export const PLIAGE_VIDE = Object.freeze({ ouvertes: new Set(), fermees: new Set() });
+
+/**
+ * @param {Pliage} pliage
+ * @param {string} cle - clé de la marque
+ * @param {boolean} toutOuvert - marques dépliées d'office
+ * @returns {boolean}
+ */
+export function marqueOuverte(pliage, cle, toutOuvert) {
+  return toutOuvert ? !pliage.fermees.has(cle) : pliage.ouvertes.has(cle);
+}
+
+/**
+ * @param {Pliage} pliage
+ * @param {string} cle
+ * @param {boolean} toutOuvert
+ * @returns {Pliage} un nouveau pliage (l'ancien n'est jamais modifié)
+ */
+export function basculerMarque(pliage, cle, toutOuvert) {
+  const champ = toutOuvert ? 'fermees' : 'ouvertes';
+  const suivant = new Set(pliage[champ]);
+  if (suivant.has(cle)) suivant.delete(cle); else suivant.add(cle);
+  return { ...pliage, [champ]: suivant };
+}

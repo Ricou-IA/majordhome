@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Tag } from '@/components/ui/tag';
-import { LIBELLES_TYPE, idDeCase } from '@/lib/documents/bibliotheque';
+import { LIBELLES_TYPE, idDeCase, PLIAGE_VIDE, marqueOuverte, basculerMarque } from '@/lib/documents/bibliotheque';
 import { modelePourQuestion } from '@/lib/documents/questionEcran';
 
 const pluriel = (n) => `${n} document${n > 1 ? 's' : ''}`;
@@ -36,13 +36,13 @@ function Case({ nombre, cellule, description, onCase, gras = false }) {
  * @param {Object} props
  * @param {ReturnType<typeof import('@/lib/documents/bibliotheque').construireTableau>} props.tableau
  * @param {(cellule: { marque: string, ligne?: string, type?: string }) => void} props.onCase
- * @param {boolean} [props.toutOuvert] - toutes les marques dépliées (recherche d'un modèle, une seule marque)
+ * @param {boolean} [props.toutOuvert] - marques dépliées d'office (recherche d'un modèle, une seule marque) ; le clic les replie
  * @param {(modele: { id: string, libelle: string }) => void} [props.onDemanderSurModele] - « Demander sur ce modèle »
  *   (seulement sur une ligne qui a une fiche de modèle) ; absent : pas de bouton
  */
 export function TableauCroise({ tableau, onCase, toutOuvert = false, onDemanderSurModele = null }) {
-  const [ouvertes, setOuvertes] = useState(() => new Set());
-  const basculer = (cle) => setOuvertes((s) => { const n = new Set(s); if (n.has(cle)) n.delete(cle); else n.add(cle); return n; });
+  const [pliage, setPliage] = useState(PLIAGE_VIDE);
+  const basculer = (cle) => setPliage((p) => basculerMarque(p, cle, toutOuvert));
   const { colonnes } = tableau;
 
   return (
@@ -57,7 +57,7 @@ export function TableauCroise({ tableau, onCase, toutOuvert = false, onDemanderS
         </thead>
         <tbody>
           {tableau.marques.map((m) => {
-            const ouverte = toutOuvert || ouvertes.has(m.cle);
+            const ouverte = marqueOuverte(pliage, m.cle, toutOuvert);
             return [
               <tr key={m.cle || '@sans'} className="border-b border-secondary-100">
                 <th scope="row" className="px-1 py-1 text-left font-medium text-secondary-900">
@@ -65,8 +65,7 @@ export function TableauCroise({ tableau, onCase, toutOuvert = false, onDemanderS
                     type="button"
                     onClick={() => basculer(m.cle)}
                     aria-expanded={ouverte}
-                    disabled={toutOuvert}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 hover:bg-secondary-50 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 hover:bg-secondary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                   >
                     {ouverte ? <ChevronDown className="h-4 w-4 text-secondary-400" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 text-secondary-400" aria-hidden="true" />}
                     {m.marque}
