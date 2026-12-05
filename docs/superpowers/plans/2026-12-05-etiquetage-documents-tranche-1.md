@@ -402,14 +402,55 @@ passe couvre ainsi les nouveaux documents et le rattrapage.
 
 ## Mise en service (gestes d'Eric, un oui par geste — hors exécution du plan)
 
-1. Essai annulé en production des migrations `20261207_1` puis `_2` avec leurs assertions
-   (`scripts/documents/essai-en-prod.mjs --absent majordhome.ref_modeles,majordhome.rag_document_cibles …`), hors
-   04:00 UTC et minute 20.
-2. Application des deux migrations et inscription au registre ; `node scripts/permissions-coherence.mjs --env .env.local`, puis ajouter à `FUNCTIONS` de `scripts/migration-rehearsal/snapshot.mjs` les fonctions créées par `20261207_1`, `_2` et `_3` (liste dans `task-8-report.md`) — pas avant : une fonction absente de la production ferait échouer toute photo du harnais.
-3. Secret `MDH_EDITEUR_ORG_ID` (organisation au nom de laquelle les dépôts de l'éditeur sont journalisés, à
-   choisir par Eric), puis déploiement de `documents-ingestion` et `baikal-admin`.
-4. Relecture par Eric de `reference-edilkamin.json`, puis chargement Edilkamin et Invicta
-   (`amorcer-reference.mjs --envoyer`), puis `identifier_relancer` pour les documents déjà prêts.
-5. Téléchargement du Drive par l'éditeur, essai de dépôt (`--essai`), dépôt d'un échantillon de 20 documents,
+**Ordre imposé** : migrations → `baikal-admin` → chargement COMPLET de la référence → `documents-ingestion`. La garde
+« référence non vide » de l'identification est globale (`EXISTS ref_marques`, `rag_identification_texte_pret`) : si
+l'edge d'identification tournait pendant le chargement par lots, des documents seraient identifiés contre une
+référence à moitié chargée (cibles manquées, propositions de noms que le lot suivant apporte). L'identification
+n'existe que dans la NOUVELLE `documents-ingestion` : tant qu'elle n'est pas déployée, rien n'est identifié.
+
+1. **Essai annulé en production des trois migrations**, dans l'ordre `20261207_1_reference_commune.sql`,
+   `20261207_2_rag_identification.sql`, `20261207_3_ref_candidats.sql`, suivies de leurs assertions
+   `assert-reference-commune.sql`, `assert-rag-identification.sql` et `assert-ref-candidats.sql` (versions sans
+   `BEGIN` / `ROLLBACK`, la dernière terminée par `RAISE EXCEPTION 'ESSAI_OK …'`, à la manière de
+   `scripts/documents/essai-20261203-documents.sql`) :
+   `node scripts/documents/essai-en-prod.mjs --absent majordhome.ref_modeles,majordhome.rag_document_cibles,public.ref_candidats <les 3 migrations> <les assertions>`,
+   hors 04:00 UTC et minute 20. Rejouer d'abord la chaîne complète sur le harnais local (même chaîne que
+   `assert-rag-identification.sql`, `--migration … 20261207_3_ref_candidats.sql`, assertions `assert-reference-commune`,
+   `assert-rag-identification`, `assert-ref-candidats`, `assert-bibliotheque`, `assert-documents-classement`).
+2. **Application des trois migrations** (`_1`, `_2`, `_3`, dans cet ordre) et inscription au registre ;
+   `node scripts/permissions-coherence.mjs --env .env.local`. La migration `_3` recrée la tâche cron
+   `documents-ingestion` : elle réveille désormais l'edge aussi quand un document est identifiable, ce qui ne sera
+   vrai qu'après le chargement de la référence (étape 4). Puis, **pas avant** (une fonction absente de la production
+   fait échouer toute photo du harnais, cast `::regprocedure`), ajouter à `FUNCTIONS` de
+   `scripts/migration-rehearsal/snapshot.mjs` :
+   ```
+   'majordhome.ref_cle_nom(text)', 'majordhome.ref_alias_poser_cle()', 'majordhome.equipment_models_poser_ref_modele()',
+   'public.ref_reference_charger(jsonb)', 'majordhome.ref_cible_existe(text, text)', 'majordhome.reference_journal_ajout_seul()',
+   'public.rag_editeur_deposer(text, text, text, text, jsonb, text)', 'public.rag_identification_prendre(integer)',
+   'public.rag_identification_ecrire(uuid, uuid, text, jsonb, jsonb)', 'public.rag_identification_relancer(integer)',
+   'public.rag_identification_rendre(uuid, uuid)', 'public.reference_validation_lister(integer, uuid)',
+   'public.reference_validation_agir(text, uuid, jsonb, text)', 'public.ref_candidats(text)',
+   'majordhome.rag_identification_etat_prenable(majordhome.rag_documents)', 'majordhome.rag_identification_texte_pret(text)',
+   'majordhome.rag_identification_prenable(majordhome.rag_documents)', 'majordhome.rag_identification_a_reveiller()',
+   'majordhome.ref_proposition_couverte(text, text, text)'
+   ```
+   (liste de la tâche 8, plus `ref_proposition_couverte` ajoutée par la vague de correction). **À vérifier à la
+   première photo** : `equipment_models` (photographiée) porte désormais `ref_modele` avec une clé étrangère vers
+   `ref_modeles`, et le déclencheur `equipment_models_ref_modele` ; les tables `ref_*` et `rag_*` ne sont pas dans
+   `TABLES`, et une fonction `LANGUAGE sql` ou typée `majordhome.rag_documents` ne se crée pas sans ses tables. Si le
+   chargement de la photo échoue, ajouter les tables `ref_*` à `TABLES` ou retirer de la liste les fonctions `rag_*`
+   (la chaîne de migrations du RAG les recrée, comme aujourd'hui) — jamais contourner.
+3. **Secret `MDH_EDITEUR_ORG_ID`** (organisation au nom de laquelle les dépôts de l'éditeur sont journalisés, à
+   choisir par Eric), puis **déploiement de `baikal-admin` seul** (actions `reference-a-valider`, `reference-agir`,
+   `reference-charger`). Ne PAS déployer `documents-ingestion` à cette étape.
+4. **Chargement de la référence**, après relecture par Eric de `reference-edilkamin.json` (clés permanentes) :
+   Invicta puis Edilkamin, **tous les lots** (`amorcer-reference.mjs --envoyer`), compteurs relus à chaque lot. Le
+   chargeur clôt de lui-même (`rattachee`, journal `rattachee_au_chargement`) toute proposition qu'un lot couvre ; la
+   file de validation ne montre jamais une proposition couverte. Entre la fin de cette étape et l'étape 5, le cron
+   réveille l'ancienne edge chaque minute sans effet (elle ne connaît pas l'identification) : enchaîner.
+5. **Déploiement de `documents-ingestion`** (passe « identifier ») — seulement maintenant que la référence est
+   complète. Les documents existants sont `a_faire` depuis la migration `_2` et seront pris d'eux-mêmes ;
+   `identifier_relancer` ne sert qu'après un nouveau chargement de la référence (documents déjà `faite` / `echec`).
+6. Téléchargement du Drive par l'éditeur, essai de dépôt (`--essai`), dépôt d'un échantillon de 20 documents,
    mesure du coût réel de lecture et d'identification, puis le lot.
-6. Écran de validation dans le dépôt de Baikal (hors de ce dépôt).
+7. Écran de validation dans le dépôt de Baikal (hors de ce dépôt).
