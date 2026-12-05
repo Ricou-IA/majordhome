@@ -24,6 +24,7 @@ const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const passage = (n, contenu = `Passage ${n} : nettoyage du brasero.`) => ({ id: uuid(n), ordre: n, contenu });
 const SEPT = Array.from({ length: 7 }, (_, i) => passage(i + 1));
 
+const DOC2 = { id: 'doc-2', jeton: 'j-2', generation: 1, empreinte: 'etag:2', marque: 'Edilkamin', essais: 1, apporte_par_org: ORG };
 const DOC = { id: 'doc-lodi', jeton: 'j-lodi', generation: 2, empreinte: 'etag:lodi', marque: 'Edilkamin', essais: 1, apporte_par_org: ORG };
 
 /** Réponse du modèle pour un lot : deux questions par passage, rien d'autre. */
@@ -64,10 +65,11 @@ function deps({ docs = [DOC], passages = SEPT, horloge = { t: 0 }, ...surcharges
     journaliser: async () => {},
     orgDeJournal: (doc) => doc.apporte_par_org ?? null,
   };
-  const d = { appels, ordre, maintenant: () => horloge.t };
+  const d = { appels, ordre, maintenant: () => horloge.t, editeurConfigure: surcharges.editeurConfigure ?? true };
   for (const nom of Object.keys(base)) {
     const f = surcharges[nom] ?? base[nom];
     if (nom === 'orgDeJournal' || nom === 'cout') { d[nom] = f; continue; }
+    if (nom === 'editeurConfigure') continue;
     d[nom] = async (...args) => {
       appels[nom].push(args);
       if (['ecrireCibles', 'ecrireLot', 'ecrireVecteursQuestions', 'terminer', 'rendre'].includes(nom)) ordre.push(nom);
@@ -183,17 +185,121 @@ test('panne du service de vecteurs : lot écrit, questions comptées sans vecteu
   assert.deepEqual(d.appels.terminer.map((a) => a[2]), ['faite']);
 });
 
-test('plus le temps de vectoriser (appel long) : lot écrit, questions sans vecteur, document terminé', async () => {
+test('vectorisation lancée à 139 s : délai de 6 s au plus ; à 143 s : aucun appel', async () => {
   const horloge = { t: 90_000 };
   const d = deps({
     horloge, passages: SEPT.slice(0, 2),
-    appeler: async (blocs) => { horloge.t += ENRICHISSEMENT.delai_appel_ms + 10_000; return reponsePour(blocs); },
+    appeler: async (blocs) => { horloge.t = 139_000; return reponsePour(blocs); },
+  });
+  await enrichirDocuments(d, { debutEdge: 0 });
+  assert.equal(d.appels.vectoriser.length, 1);
+  const delai = d.appels.vectoriser[0][2];
+  assert.ok(typeof delai === 'number' && delai > 0 && delai <= 6_000, `délai ${delai}`);
+
+  const h2 = { t: 90_000 };
+  const d2 = deps({
+    horloge: h2, passages: SEPT.slice(0, 2),
+    appeler: async (blocs) => { h2.t = 143_000; return reponsePour(blocs); },
+  });
+  const b2 = await enrichirDocuments(d2, { debutEdge: 0 });
+  assert.equal(d2.appels.ecrireLot.length, 1);
+  assert.equal(d2.appels.vectoriser.length, 0);
+  assert.equal(b2.questions_sans_vecteur, 4);
+  assert.deepEqual(d2.appels.terminer.map((a) => a[2]), ['faite']);
+});
+
+test('passage absent de la réponse : seuls les passages rendus sont écrits, document rendu (rendre(false)) à la fin', async () => {
+  const d = deps({
+    passages: SEPT.slice(0, 3),
+    appeler: async (blocs) => {
+      const r = reponsePour(blocs);
+      r.entree.passages = r.entree.passages.filter((p) => p.ordre !== 2);
+      return r;
+    },
   });
   const b = await enrichirDocuments(d, { debutEdge: 0 });
-  assert.equal(d.appels.ecrireLot.length, 1);
-  assert.equal(d.appels.vectoriser.length, 0);
-  assert.equal(b.questions_sans_vecteur, 4);
-  assert.deepEqual(d.appels.terminer.map((a) => a[2]), ['faite']);
+  assert.deepEqual(d.appels.ecrireCibles[0][3].map((l) => l.passage_id), [uuid(1), uuid(3)]);
+  assert.deepEqual(d.appels.ecrireLot[0][3].map((l) => l.passage_id), [uuid(1), uuid(3)]);
+  assert.equal(d.appels.terminer.length, 0);
+  assert.deepEqual(d.appels.rendre, [[DOC.id, DOC.jeton, false]]);
+  assert.equal(b.passages, 2);
+  assert.equal(b.passages_sans_reponse, 1);
+  assert.equal(b.rendus, 1);
+});
+
+test('réponse coupée (max_tokens) : réponse illisible, essai compté, rien d’écrit', async () => {
+  const d = deps({ appeler: async (blocs) => ({ ...reponsePour(blocs), stopReason: 'max_tokens' }) });
+  await enrichirDocuments(d, { debutEdge: 0 });
+  assert.deepEqual(d.appels.rendre, [[DOC.id, DOC.jeton, true]]);
+  assert.equal(d.appels.ecrireCibles.length + d.appels.ecrireLot.length, 0);
+});
+
+test('appel sans coût connu (délai atteint) : coût maximal compté dans le plafond', async () => {
+  const d = deps({
+    docs: [DOC, DOC2],
+    appeler: async () => ({ ok: false, code: 'ia_indisponible', transitoire: true, delaiSansTexte: true, usage: null, dureeMs: 40_000 }),
+    cout: () => null,
+  });
+  const b = await enrichirDocuments(d, { debutEdge: 0 });
+  // au moins le prix des jetons maximaux de sortie de claude-haiku-5-5 (3 000 × 0,50 $ / M)
+  assert.ok(b.cout_usd >= ENRICHISSEMENT.max_tokens * 0.5 / 1e6, String(b.cout_usd));
+});
+
+test('noms inconnus au-delà de 200 par lot : écartés et comptés', async () => {
+  const cibles = Array.from({ length: 205 }, (_, i) => ({ nature: 'composant', cle: `piece_inconnue_${i}`, confiance: 'haute' }));
+  const d = deps({
+    passages: [passage(1)],
+    appeler: async () => ({ ok: true, usage: null, dureeMs: 5, entree: { passages: [{ ordre: 1, cibles, concepts: [], references: [], questions: [], justification: '' }] } }),
+  });
+  const b = await enrichirDocuments(d, { debutEdge: 0 });
+  assert.equal(d.appels.ecrireLot[0][4].length, 200);
+  assert.equal(b.noms_ecartes, 5);
+});
+
+test('sans MDH_EDITEUR_ORG_ID : aucune prise, le bilan le dit', async () => {
+  const d = deps({ editeurConfigure: false });
+  const b = await enrichirDocuments(d, { debutEdge: 0 });
+  assert.equal(d.appels.prendre.length, 0);
+  assert.equal(d.appels.rendre.length, 0);
+  assert.equal(b.sans_org_editeur, true);
+  assert.equal(b.documents, 0);
+});
+
+test('marge de prise : aucun document pris à moins de 5 s de la fin du budget de départ', async () => {
+  const d = deps({ horloge: { t: ENRICHISSEMENT.budget_depart_ms - 4_000 } });
+  await enrichirDocuments(d, { debutEdge: 0 });
+  assert.equal(d.appels.prendre.length, 0);
+  const d2 = deps({ horloge: { t: ENRICHISSEMENT.budget_depart_ms - 6_000 } });
+  await enrichirDocuments(d2, { debutEdge: 0 });
+  assert.equal(d2.appels.prendre.length >= 1, true);
+});
+
+test('panne sur le premier document : le suivant est traité', async () => {
+  let n = 0;
+  const d = deps({
+    docs: [DOC, DOC2], passages: SEPT.slice(0, 2),
+    appeler: async (blocs) => { n += 1; return n === 1 ? { ok: false, code: 'ia_indisponible', transitoire: true, usage: null, dureeMs: 5 } : reponsePour(blocs); },
+  });
+  const b = await enrichirDocuments(d, { debutEdge: 0 });
+  assert.deepEqual(d.appels.rendre, [[DOC.id, DOC.jeton, true]]);
+  assert.deepEqual(d.appels.terminer, [[DOC2.id, DOC2.jeton, 'faite', null, ENRICHISSEMENT.version]]);
+  assert.equal(b.documents, 2);
+  assert.equal(b.faites, 1);
+  assert.equal(b.rendus, 1);
+});
+
+test('vecteurs des questions refusés pour bail perdu : document lâché, bilan cohérent', async () => {
+  const d = deps({
+    docs: [DOC, DOC2],
+    ecrireVecteursQuestions: async (id) => { if (id === DOC.id) throw Object.assign(new Error('bail_expire'), { code: '55000' }); return 1; },
+  });
+  const b = await enrichirDocuments(d, { debutEdge: 0 });
+  assert.equal(d.appels.ecrireLot.filter((a) => a[0] === DOC.id).length, 1, 'aucun lot suivant pour le document lâché');
+  assert.equal(d.appels.terminer.filter((a) => a[0] === DOC.id).length, 0);
+  assert.equal(d.appels.rendre.filter((a) => a[0] === DOC.id).length, 0);
+  assert.equal(b.bail_perdu, 1);
+  assert.equal(b.questions_sans_vecteur, 0);
+  assert.deepEqual(d.appels.terminer.map((a) => a[0]), [DOC2.id]);
 });
 
 test('bilan : posées par nature, à valider par raison, propositions et alarmes sans carte', async () => {
@@ -258,14 +364,6 @@ test('natureErreur : bail perdu, donnée refusée, panne', () => {
   assert.deepEqual(r, { nature: 'donnee_refusee', code: 'passage_etranger' });
   assert.equal(natureErreur({ code: 'P0002', message: 'document_introuvable' }).nature, 'donnee_refusee');
   assert.equal(natureErreur(new Error('fetch failed')).nature, 'panne');
-});
-
-test('sans organisation de journal : ni lecture ni appel, essai gardé (rendre(true))', async () => {
-  const d = deps({ docs: [{ ...DOC, apporte_par_org: null }] });
-  const b = await enrichirDocuments(d, { debutEdge: 0 });
-  assert.equal(d.appels.appeler.length, 0);
-  assert.deepEqual(d.appels.rendre, [[DOC.id, DOC.jeton, true]]);
-  assert.equal(b.sans_organisation, 1);
 });
 
 test('aucun passage à relire (reprise déjà au bout) : terminé « faite » sans appel', async () => {

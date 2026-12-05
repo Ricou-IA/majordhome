@@ -453,11 +453,11 @@ async function enrichirLesDocuments(admin: SupabaseClient, debutEdge: number): P
         const r = resultat as ResultatClaude;
         return detailsAppel(ENRICHISSEMENT.modele, r?.usage ?? null, r?.dureeMs ?? 0).cout_usd;
       },
-      vectoriser: async (textes: string[], org: string) => {
+      vectoriser: async (textes: string[], org: string, delaiMs: number) => {
         const debut = performance.now();
         let calcul: { vecteurs: number[][]; jetons: number; coutUsd: number | null };
         try {
-          calcul = await vectoriser(textes, MODELE_VECTEURS_ACTIF);
+          calcul = await vectoriser(textes, MODELE_VECTEURS_ACTIF, { delaiMs });
         } catch (e) {
           if (e instanceof ErreurVecteurs) console.error(`[documents-ingestion] enrichissement : ${e.message}`);
           throw e;
@@ -494,9 +494,10 @@ async function enrichirLesDocuments(admin: SupabaseClient, debutEdge: number): P
         if (error) console.error(`[documents-ingestion] journal d'enrichissement impossible (code ${error.code ?? "inconnu"})`);
       },
       orgDeJournal,
+      editeurConfigure: Boolean(Deno.env.get("MDH_EDITEUR_ORG_ID")),
     }, { debutEdge });
-    if (bilan.sans_organisation > 0) {
-      console.error(`[documents-ingestion] MDH_EDITEUR_ORG_ID absent : ${bilan.sans_organisation} document(s) de l'éditeur non enrichi(s)`);
+    if (bilan.sans_org_editeur) {
+      console.error("[documents-ingestion] MDH_EDITEUR_ORG_ID absent : enrichissement suspendu (aucun document pris)");
     }
     return bilan;
   } catch (e) {

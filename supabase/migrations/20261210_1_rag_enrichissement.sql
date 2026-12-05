@@ -227,7 +227,10 @@ GRANT EXECUTE ON FUNCTION majordhome.rag_enrichissement_a_reveiller() TO service
 -- ---------------------------------------------------------------------------------------------------------------
 -- 3. Prendre : bail de 3 minutes, jeton, un essai de plus ; la génération active est rendue
 -- ---------------------------------------------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.rag_enrichissement_prendre(p_limite int DEFAULT 1)
+-- Le type de retour a changé (apporte_par_org ajouté) : CREATE OR REPLACE ne sait pas le changer, la fonction est
+-- supprimée d'abord (REVOKE / GRANT reposés après sa création).
+DROP FUNCTION IF EXISTS public.rag_enrichissement_prendre(int);
+CREATE FUNCTION public.rag_enrichissement_prendre(p_limite int DEFAULT 1)
 RETURNS TABLE (id uuid, jeton uuid, generation int, empreinte text, marque text, essais int, apporte_par_org uuid)
 LANGUAGE plpgsql
 SECURITY DEFINER
