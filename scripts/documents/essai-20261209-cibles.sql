@@ -380,7 +380,7 @@ BEGIN
   RAISE NOTICE 'assert-recherche-par-cibles : (9) OK';
 END $$;
 
--- ── (10) marque seule : ni notice ni vue éclatée ; une procédure ou un bulletin répondent ────────────────────────
+-- ── (10) marque seule : liste d'admission (procédure, bulletin, fiche technique) ; rien d'autre ne répond ────────
 DO $$
 DECLARE
   v_mayer uuid := pg_temp.fx('mayer'); v_client uuid := pg_temp.fx('client'); v_eq uuid := pg_temp.fx('eq');
@@ -390,6 +390,15 @@ BEGIN
   VALUES ('commune', 'assert-cibles:D3u', 'assert-cibles/D3u.pdf', 'Assert cibles D3u', 'bulletin') RETURNING id INTO v_d;
   INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut) VALUES (v_d, 'marque', 'tm', 'humain', 'posee');
   INSERT INTO cibles_fx VALUES ('D3u', v_d);
+  -- D3a (« autre ») et D3i (« à identifier ») de marque seule : hors de la liste d'admission, ils ne répondent jamais
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type)
+  VALUES ('commune', 'assert-cibles:D3a', 'assert-cibles/D3a.pdf', 'Assert cibles D3a', 'autre') RETURNING id INTO v_d;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut) VALUES (v_d, 'marque', 'tm', 'humain', 'posee');
+  INSERT INTO cibles_fx VALUES ('D3a', v_d);
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type)
+  VALUES ('commune', 'assert-cibles:D3i', 'assert-cibles/D3i.pdf', 'Assert cibles D3i', 'a_identifier') RETURNING id INTO v_d;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut) VALUES (v_d, 'marque', 'tm', 'humain', 'posee');
+  INSERT INTO cibles_fx VALUES ('D3i', v_d);
   -- Bild AT sans série : la procédure (D3) et le bulletin (D3u) de marque seule répondent ; la notice (D3n) et la vue
   -- éclatée (D3v) de marque seule jamais, même avec les cibles à valider
   PERFORM pg_temp.appareil(v_eq, 'TM', 'Bild AT', NULL);

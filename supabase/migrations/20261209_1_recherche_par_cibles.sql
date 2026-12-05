@@ -29,7 +29,7 @@
 --     connue et hors de la plage. Série inconnue ou illisible : toutes les cartes possibles.
 --   • Seule la couche commune porte des cibles ; toute lecture d'appareil ou de client est bornée à p_org_id.
 --   • Une cible rejetée ne compte jamais, même demandée.
---   • Au niveau « marque seule », une notice ou une vue éclatée ne répond jamais (propres à un modèle).
+--   • Au niveau « marque seule », seuls une procédure, un bulletin ou une fiche technique répondent (liste d'admission).
 -- Répétition : scripts/migration-rehearsal/assert-recherche-par-cibles.sql (chaîne dans son en-tête) ; essai annulé en
 -- production : scripts/documents/essai-20261209-cibles.sql.
 --
@@ -173,9 +173,10 @@ GRANT EXECUTE ON FUNCTION majordhome.rag_cible_niveau(text) TO service_role;
 -- p_statuts (posee, a_valider ; jamais rejetee) dit seulement quelles cibles de CE niveau peuvent répondre : pour chaque
 -- appareil, le document répond quand l'une d'elles est dans l'ensemble de l'appareil, et que sa plage de série (s'il en
 -- a une) contient la série de l'appareil ou que celle-ci est inconnue.
--- Au niveau « marque seule », une notice ou une vue éclatée ne répond JAMAIS (Eric, 2026-12-05) : ces documents sont
--- toujours propres à un modèle ; s'ils n'ont que la marque, c'est que leur modèle manque à la référence, et ils
--- sortiraient pour tous les appareils de la marque. Une procédure, un bulletin, une fiche technique de marque répondent.
+-- Au niveau « marque seule », LISTE D'ADMISSION (Eric, 2026-12-05) : seuls une procédure, un bulletin ou une fiche
+-- technique répondent. Une notice ou une vue éclatée est propre à un modèle (s'il n'a que la marque, c'est que son
+-- modèle manque à la référence, et il sortirait pour tous les appareils de la marque) ; un document « autre », « à
+-- identifier », « à classer » ou sans type ne répond pas non plus : on autorise en positif, on n'énumère pas les refus.
 -- Ils restent trouvables par la recherche sans filtre et, une fois leur modèle connu de la référence, par leur modèle.
 CREATE OR REPLACE FUNCTION majordhome.rag_documents_cibles_par_appareil(p_org_id uuid, p_client_id uuid, p_equipment_model_id uuid, p_statuts text[])
 RETURNS TABLE (equipment_id uuid, document_id uuid)
@@ -224,12 +225,12 @@ AS $$
   JOIN niveau_doc nd ON nd.document_id = cd.document_id AND nd.niveau = cd.niveau
   JOIN ensemble e ON e.nature = cd.nature AND e.cible = cd.cible
   WHERE cd.repond
-    -- marque seule : ni notice ni vue éclatée (voir l'en-tête)
-    AND NOT (nd.niveau = 3 AND cd.document_type IN ('notice', 'vue_eclatee'))
+    -- marque seule : liste d'admission (voir l'en-tête) ; un type NULL ne répond pas
+    AND (nd.niveau <> 3 OR cd.document_type IN ('procedure', 'bulletin', 'fiche_technique'))
     AND (e.serie IS NULL
      OR ((cd.serie_min IS NULL OR e.serie >= cd.serie_min) AND (cd.serie_max IS NULL OR e.serie <= cd.serie_max)));
 $$;
-COMMENT ON FUNCTION majordhome.rag_documents_cibles_par_appareil(uuid, uuid, uuid, text[]) IS 'Étiquetage : seule définition des documents de la couche commune qui répondent, par leurs cibles, à la fiche modèle (equipment_id NULL) ou à chaque appareil du client, lus dans p_org_id seulement. Niveau le plus précis porté (modèle/famille, puis carte/composant, puis marque) calculé sur toutes les cibles non rejetées ; seules les cibles de statut p_statuts (posee, a_valider ; jamais rejetee) répondent ; au niveau marque seule, ni notice ni vue éclatée. Interne.';
+COMMENT ON FUNCTION majordhome.rag_documents_cibles_par_appareil(uuid, uuid, uuid, text[]) IS 'Étiquetage : seule définition des documents de la couche commune qui répondent, par leurs cibles, à la fiche modèle (equipment_id NULL) ou à chaque appareil du client, lus dans p_org_id seulement. Niveau le plus précis porté (modèle/famille, puis carte/composant, puis marque) calculé sur toutes les cibles non rejetées ; seules les cibles de statut p_statuts (posee, a_valider ; jamais rejetee) répondent ; au niveau marque seule, seuls procédure, bulletin et fiche technique (liste d''admission). Interne.';
 REVOKE EXECUTE ON FUNCTION majordhome.rag_documents_cibles_par_appareil(uuid, uuid, uuid, text[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION majordhome.rag_documents_cibles_par_appareil(uuid, uuid, uuid, text[]) TO service_role;
 
