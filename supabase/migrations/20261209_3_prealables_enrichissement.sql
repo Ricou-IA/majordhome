@@ -1019,11 +1019,14 @@ GRANT EXECUTE ON FUNCTION public.ref_reference_charger(jsonb) TO service_role;
 --   • candidats : [{ nature, cle, libelle, alias[], electronique?, code_cle? }] dédoublonnés par (nature, cle). Natures :
 --     marque, modele, famille (un modèle `est_famille`, comme dans rag_document_cibles), electronique, composant, alarme
 --     (seule à porter `electronique` et `code_cle`). Contenu : les cibles posées existantes ; pour une famille posée ses
---     modèles, pour un modèle posé sa famille (modèles ACTIFS seulement — une cible posée reste toujours proposée) ; les
---     cartes et composants liés aux modèles et familles posés, plus les cartes posées (et celle d'une alarme posée) ; les
---     alarmes ACTIVES de ces cartes (une alarme posée reste proposée même inactive). Alias : ceux de ref_alias, ordre de
+--     modèles, pour un modèle posé sa famille (sans filtre `actif` : un modèle arrêté reste installé chez des clients) ;
+--     les cartes et composants liés à l'ENSEMBLE ÉTENDU (modèles et familles posés + famille de chaque modèle posé +
+--     modèles d'une famille posée : la carte d'une famille vaut pour ses modèles), plus les cartes posées (et celle d'une
+--     alarme posée) ; les alarmes ACTIVES de ces cartes (une alarme posée reste proposée même inactive). `candidats` n'est
+--     PAS borné (contrairement à ref_candidats(text)) : sa taille est celle d'une famille, de ses cartes et de leurs alarmes. Alias : ceux de ref_alias, ordre de
 --     texte_cle ; une famille s'appelle par les alias de nature « modele » (la table n'a pas de nature famille).
---   • liens_cartes : [{ modele, electronique, serie_min, serie_max }] des modèles et familles posés.
+--   • liens_cartes : [{ modele, electronique, serie_min, serie_max }] de tous les modèles et familles de l'ensemble étendu
+--     (les deux sens), chacun une fois, avec leurs plages : liste déjà pertinente, à prendre ENTIÈRE par le consommateur.
 --   • metier, premier qui tranche : (1) métier unique des modèles / familles posés ; (2) sinon métier unique des modèles
 --     reliés aux cartes posées ; (3) sinon métier unique des marques posées (`ref_marques.metiers` pris ensemble) ; (4) NULL.
 --     « Unique » : plusieurs métiers différents à un rang ne tranchent pas, on passe au rang suivant.
@@ -1040,6 +1043,7 @@ SET search_path = majordhome, core, public
 AS $$
 DECLARE
   v_modeles text[];     -- modèles et familles posés (existants)
+  v_etendus text[];     -- posés + famille de chaque modèle posé + modèles d'une famille posée
   v_cartes text[];      -- cartes posées, plus celles des alarmes posées
   v_composants text[];
   v_marques text[];
@@ -1073,6 +1077,11 @@ BEGIN
   v_alarmes := ARRAY(SELECT DISTINCT a.cle FROM majordhome.ref_alarmes a
                       JOIN majordhome.rag_document_cibles c ON c.document_id = p_document_id AND c.statut = 'posee'
                        AND c.nature = 'alarme' AND c.cible = a.cle);
+  v_etendus := ARRAY(SELECT x FROM unnest(v_modeles) x
+                     UNION
+                     SELECT m.famille FROM majordhome.ref_modeles m WHERE m.cle = ANY (v_modeles) AND m.famille IS NOT NULL
+                     UNION
+                     SELECT c.cle FROM majordhome.ref_modeles c WHERE c.famille = ANY (v_modeles));
   v_cartes := ARRAY(SELECT e.cle FROM majordhome.ref_electroniques e
                      JOIN majordhome.rag_document_cibles c ON c.document_id = p_document_id AND c.statut = 'posee'
                       AND c.nature = 'electronique' AND c.cible = e.cle
@@ -1100,18 +1109,15 @@ BEGIN
 
   -- candidats : cibles posées, voisins (famille ↔ modèles), cartes, composants, alarmes ; dédoublonnés, posés d'abord
   WITH voisins AS (
-    SELECT c.cle FROM majordhome.ref_modeles c WHERE c.actif AND c.famille = ANY (v_modeles)
-    UNION
-    SELECT f.cle FROM majordhome.ref_modeles f
-     WHERE f.actif AND f.cle IN (SELECT m.famille FROM majordhome.ref_modeles m WHERE m.cle = ANY (v_modeles) AND m.famille IS NOT NULL)
+    SELECT cle FROM unnest(v_etendus) AS cle
   ), cartes_liees AS (
     SELECT cle FROM unnest(v_cartes) AS cle
     UNION
-    SELECT l.electronique FROM majordhome.ref_modele_electroniques l WHERE l.modele = ANY (v_modeles)
+    SELECT l.electronique FROM majordhome.ref_modele_electroniques l WHERE l.modele = ANY (v_etendus)
   ), composants_lies AS (
     SELECT cle FROM unnest(v_composants) AS cle
     UNION
-    SELECT l.composant FROM majordhome.ref_modele_composants l WHERE l.modele = ANY (v_modeles)
+    SELECT l.composant FROM majordhome.ref_modele_composants l WHERE l.modele = ANY (v_etendus)
   ), tous AS (
     SELECT 1 AS rang, 'marque'::text AS nature, m.cle, m.libelle, NULL::text AS electronique, NULL::text AS code_cle
       FROM majordhome.ref_marques m WHERE m.cle = ANY (v_marques)
@@ -1156,7 +1162,7 @@ BEGIN
                                                'serie_min', l.serie_min, 'serie_max', l.serie_max)
                             ORDER BY l.modele, l.electronique, l.serie_min NULLS FIRST, l.serie_max NULLS FIRST), '[]'::jsonb)
     INTO v_liens
-    FROM majordhome.ref_modele_electroniques l WHERE l.modele = ANY (v_modeles);
+    FROM majordhome.ref_modele_electroniques l WHERE l.modele = ANY (v_etendus);
 
   -- concepts du métier et de sa chaîne d'héritage ; UNION (pas UNION ALL) : un cycle ne reboucle jamais
   IF v_metier IS NOT NULL THEN
@@ -1177,6 +1183,6 @@ BEGIN
                             'liens_cartes', v_liens, 'concepts', v_concepts);
 END;
 $$;
-COMMENT ON FUNCTION public.ref_candidats_document(uuid) IS 'Étiquetage tranche 3 : ce que l''enrichissement propose au modèle pour un document — métier (modèle posé, sinon carte, sinon marque), cibles posées, candidats (posées + famille/modèles + cartes, composants, alarmes actives liés, avec alias), liens modèle-carte et leurs plages, concepts du métier et de ses héritages. Seules les cibles posées servent ; document inconnu ou sans cible posée = forme vide. service_role seul.';
+COMMENT ON FUNCTION public.ref_candidats_document(uuid) IS 'Étiquetage tranche 3 : ce que l''enrichissement propose au modèle pour un document — métier (modèle posé, sinon carte, sinon marque), cibles posées, candidats (posées + famille/modèles + cartes, composants, alarmes actives liés à l''ensemble étendu, avec alias), liens modèle-carte de cet ensemble et leurs plages, concepts du métier et de ses héritages. Seules les cibles posées servent ; document inconnu ou sans cible posée = forme vide. service_role seul.';
 REVOKE EXECUTE ON FUNCTION public.ref_candidats_document(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ref_candidats_document(uuid) TO service_role;
