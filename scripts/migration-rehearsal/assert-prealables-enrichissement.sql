@@ -970,4 +970,196 @@ BEGIN
 
   RAISE NOTICE 'assert-prealables-enrichissement : OK (7)-(16) (section 2)';
 END $$;
+
+-- ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
+-- Section 3 : public.ref_candidats_document(p_document_id)
+-- ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
+DO $$
+DECLARE
+  v_vide constant jsonb := '{"metier": null, "cibles_document": [], "candidats": [], "liens_cartes": [], "concepts": []}'::jsonb;
+  v_a uuid; v_b uuid; v_c uuid; v_d uuid; v_e uuid; v_f uuid; v_g uuid;
+  r jsonb; r2 jsonb; v_n int; f text; v_el jsonb;
+BEGIN
+  PERFORM public.ref_reference_charger(jsonb_build_object(
+    'marques', jsonb_build_array(jsonb_build_object('cle','cdmarq','libelle','CdMarq','metiers', jsonb_build_array('cdtest_thermo'))),
+    'modeles', jsonb_build_array(
+      jsonb_build_object('cle','cdmarq_bild','marque','cdmarq','libelle','Bild','metier','cdtest_thermo','est_famille',true),
+      jsonb_build_object('cle','cdmarq_bild_at','marque','cdmarq','libelle','Bild AT','metier','cdtest_thermo','famille','cdmarq_bild'),
+      jsonb_build_object('cle','cdmarq_bild_bt','marque','cdmarq','libelle','Bild BT','metier','cdtest_thermo','famille','cdmarq_bild'),
+      jsonb_build_object('cle','cdmarq_bild_ancien','marque','cdmarq','libelle','Bild ancien','metier','cdtest_thermo','famille','cdmarq_bild','actif',false),
+      jsonb_build_object('cle','cdmarq_autre','marque','cdmarq','libelle','Autre','metier','cdtest_bois'),
+      jsonb_build_object('cle','cdmarq_autre2','marque','cdmarq','libelle','Autre 2','metier','cdtest_froid')),
+    'electroniques', jsonb_build_array(
+      jsonb_build_object('cle','cd_mind','libelle','Mind','fabricant','Cd'),
+      jsonb_build_object('cle','cd_phoenix','libelle','Phoenix','fabricant','Cd'),
+      jsonb_build_object('cle','cd_autre_carte','libelle','Carte autre','fabricant','Cd'),
+      jsonb_build_object('cle','cd_mixte','libelle','Carte mixte','fabricant','Cd')),
+    'composants', jsonb_build_array(
+      jsonb_build_object('cle','cd_radio','nature','radiocommande','libelle','Radio'),
+      jsonb_build_object('cle','cd_radio2','nature','radiocommande','libelle','Radio 2')),
+    'liens_electroniques', jsonb_build_array(
+      jsonb_build_object('modele','cdmarq_bild_at','electronique','cd_mind','serie_min',100,'serie_max',200,'source','assert'),
+      jsonb_build_object('modele','cdmarq_bild_at','electronique','cd_phoenix','serie_min',201,'source','assert'),
+      jsonb_build_object('modele','cdmarq_autre','electronique','cd_autre_carte','source','assert'),
+      jsonb_build_object('modele','cdmarq_autre','electronique','cd_mixte','source','assert'),
+      jsonb_build_object('modele','cdmarq_autre2','electronique','cd_mixte','source','assert')),
+    'liens_composants', jsonb_build_array(
+      jsonb_build_object('modele','cdmarq_bild_at','composant','cd_radio','source','assert')),
+    'alarmes', jsonb_build_array(
+      jsonb_build_object('cle','cd_mind_a05','electronique','cd_mind','code','A05','libelle','Défaut sonde'),
+      jsonb_build_object('cle','cd_mind_a06','electronique','cd_mind','code','A06','libelle','Défaut vis'),
+      jsonb_build_object('cle','cd_mind_a99','electronique','cd_mind','code','A99','libelle','Ancienne alarme','actif',false),
+      jsonb_build_object('cle','cd_phoenix_e108','electronique','cd_phoenix','code','E108','libelle','Défaut allumage'),
+      jsonb_build_object('cle','cd_autre_z1','electronique','cd_autre_carte','code','Z1','libelle','Alarme Z')),
+    'alias', jsonb_build_array(
+      jsonb_build_object('nature','modele','cible','cdmarq_bild_at','texte','Bild A.T.'),
+      jsonb_build_object('nature','alarme','cible','cd_mind_a05','texte','Al 5'),
+      jsonb_build_object('nature','electronique','cible','cd_mind','texte','Carte Mind')),
+    'concepts', jsonb_build_array(
+      jsonb_build_object('cle','cd_th_1','metier','cdtest_thermo','famille_concept','sujet','libelle','Sonde','mots',jsonb_build_array('sonde','thermocouple')),
+      jsonb_build_object('cle','cd_th_2','metier','cdtest_thermo','famille_concept','geste','libelle','Régler','parent','cd_th_1'),
+      jsonb_build_object('cle','cd_pg_1','metier','cdtest_poele','famille_concept','symptome','libelle','Ne s''allume pas'),
+      jsonb_build_object('cle','cd_base_1','metier','cdtest_base','famille_concept','sujet','libelle','Ramonage'),
+      jsonb_build_object('cle','cd_bois_1','metier','cdtest_bois','famille_concept','sujet','libelle','Bûches')),
+    'metier_heritages', jsonb_build_array(
+      jsonb_build_object('metier','cdtest_thermo','herite_de','cdtest_poele'),
+      jsonb_build_object('metier','cdtest_thermo','herite_de','cdtest_base'),
+      jsonb_build_object('metier','cdtest_poele','herite_de','cdtest_base'))));
+
+  -- documents (couche commune) et leurs cibles, insérées à la main
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type, generation_active, statut)
+    VALUES ('commune', 'x:cd-a', 'cd/a.pdf', 'Notice Bild AT', 'notice', 1, 'pret') RETURNING id INTO v_a;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, serie_min, serie_max, origine, statut, confiance) VALUES
+    (v_a, 'modele', 'cdmarq_bild_at', NULL, NULL, 'lecture', 'posee', 'haute'),
+    (v_a, 'electronique', 'cd_mind', 100, 200, 'lecture', 'posee', 'haute'),
+    (v_a, 'electronique', 'cd_phoenix', 201, NULL, 'lecture', 'posee', 'haute'),
+    (v_a, 'marque', 'cdmarq', NULL, NULL, 'lecture', 'a_valider', 'basse'),
+    (v_a, 'composant', 'cd_radio2', NULL, NULL, 'lecture', 'a_valider', 'basse'),
+    (v_a, 'composant', 'cd_radio2', 5, 6, 'lecture', 'rejetee', 'basse');
+
+  -- (17) forme complète du document « Bild AT »
+  r := public.ref_candidats_document(v_a);
+  IF jsonb_typeof(r) <> 'object' OR (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(r) k)
+       IS DISTINCT FROM ARRAY['candidats', 'cibles_document', 'concepts', 'liens_cartes', 'metier'] THEN
+    RAISE EXCEPTION '(17) clés de la réponse : %', r;
+  END IF;
+  IF r->>'metier' IS DISTINCT FROM 'cdtest_thermo' THEN RAISE EXCEPTION '(17) métier du modèle posé : %', r->'metier'; END IF;
+  -- cibles du document : posées seulement, avec leurs plages
+  IF jsonb_array_length(r->'cibles_document') <> 3
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(r->'cibles_document') x WHERE x->>'cible' IN ('cdmarq', 'cd_radio2')) THEN
+    RAISE EXCEPTION '(17) cibles du document : posées seulement : %', r->'cibles_document';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'cibles_document') x
+                 WHERE x = '{"nature":"electronique","cible":"cd_mind","serie_min":100,"serie_max":200}'::jsonb)
+     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'cibles_document') x
+                    WHERE x = '{"nature":"electronique","cible":"cd_phoenix","serie_min":201,"serie_max":null}'::jsonb) THEN
+    RAISE EXCEPTION '(17) cibles du document : forme des éléments : %', r->'cibles_document';
+  END IF;
+  -- candidats : posés + sa famille + cartes et composants liés + alarmes actives de ces cartes ; rien d'autre
+  IF (SELECT array_agg(x->>'nature' || ':' || (x->>'cle') ORDER BY x->>'nature', x->>'cle') FROM jsonb_array_elements(r->'candidats') x)
+       IS DISTINCT FROM ARRAY['alarme:cd_mind_a05', 'alarme:cd_mind_a06', 'alarme:cd_phoenix_e108', 'composant:cd_radio',
+                              'electronique:cd_mind', 'electronique:cd_phoenix', 'famille:cdmarq_bild', 'modele:cdmarq_bild_at'] THEN
+    RAISE EXCEPTION '(17) candidats : %', (SELECT array_agg(x->>'nature' || ':' || (x->>'cle') ORDER BY x->>'nature', x->>'cle') FROM jsonb_array_elements(r->'candidats') x);
+  END IF;
+  -- chaque candidat : nature, cle, libelle, alias[] ; une alarme porte sa carte et son code_cle, les autres non
+  FOR v_el IN SELECT x FROM jsonb_array_elements(r->'candidats') x LOOP
+    IF jsonb_typeof(v_el->'alias') <> 'array' OR v_el->>'libelle' IS NULL THEN RAISE EXCEPTION '(17) candidat sans alias[] ou libellé : %', v_el; END IF;
+    IF (v_el->>'nature' = 'alarme') <> (v_el ? 'electronique' AND v_el ? 'code_cle') THEN RAISE EXCEPTION '(17) electronique / code_cle d''une alarme seulement : %', v_el; END IF;
+    IF v_el->>'nature' <> 'alarme' AND (v_el ? 'electronique' OR v_el ? 'code_cle') THEN RAISE EXCEPTION '(17) clé en trop : %', v_el; END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') x
+                 WHERE x->>'cle' = 'cd_mind_a05' AND x->>'electronique' = 'cd_mind' AND x->>'code_cle' = 'A5' AND x->'alias' = '["Al 5"]'::jsonb) THEN
+    RAISE EXCEPTION '(17) alarme A05 : carte, code_cle et alias : %', r->'candidats';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') x WHERE x->>'cle' = 'cdmarq_bild_at' AND x->'alias' = '["Bild A.T."]'::jsonb)
+     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'candidats') x WHERE x->>'cle' = 'cd_mind' AND x->'alias' = '["Carte Mind"]'::jsonb) THEN
+    RAISE EXCEPTION '(17) alias du modèle et de la carte : %', r->'candidats';
+  END IF;
+  -- liens modèle ↔ carte avec leurs plages
+  IF jsonb_array_length(r->'liens_cartes') <> 2
+     OR NOT (r->'liens_cartes' @> '[{"modele":"cdmarq_bild_at","electronique":"cd_mind","serie_min":100,"serie_max":200}]'::jsonb)
+     OR NOT (r->'liens_cartes' @> '[{"modele":"cdmarq_bild_at","electronique":"cd_phoenix","serie_min":201,"serie_max":null}]'::jsonb) THEN
+    RAISE EXCEPTION '(17) liens_cartes : %', r->'liens_cartes';
+  END IF;
+  -- concepts : ceux du métier et de toute sa chaîne d'héritage (thermo, poele, base), chacun une fois
+  IF (SELECT array_agg(x->>'cle' ORDER BY x->>'cle') FROM jsonb_array_elements(r->'concepts') x)
+       IS DISTINCT FROM ARRAY['cd_base_1', 'cd_pg_1', 'cd_th_1', 'cd_th_2'] THEN
+    RAISE EXCEPTION '(17) concepts : %', r->'concepts';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'concepts') x
+                 WHERE x = '{"cle":"cd_th_1","famille_concept":"sujet","libelle":"Sonde","mots":["sonde","thermocouple"]}'::jsonb) THEN
+    RAISE EXCEPTION '(17) forme d''un concept : %', r->'concepts';
+  END IF;
+
+  -- (18) une cible a_valider ne sert pas : un document sans cible posée rend la forme vide ; un document inconnu aussi
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type, generation_active, statut)
+    VALUES ('commune', 'x:cd-b', 'cd/b.pdf', 'Notice à valider', 'notice', 1, 'pret') RETURNING id INTO v_b;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut, confiance) VALUES
+    (v_b, 'modele', 'cdmarq_bild_at', 'lecture', 'a_valider', 'basse'),
+    (v_b, 'electronique', 'cd_mind', 'lecture', 'rejetee', 'basse');
+  IF public.ref_candidats_document(v_b) IS DISTINCT FROM v_vide THEN RAISE EXCEPTION '(18) sans cible posée : %', public.ref_candidats_document(v_b); END IF;
+  IF public.ref_candidats_document(gen_random_uuid()) IS DISTINCT FROM v_vide THEN RAISE EXCEPTION '(18) document inconnu'; END IF;
+  IF public.ref_candidats_document(NULL) IS DISTINCT FROM v_vide THEN RAISE EXCEPTION '(18) identifiant NULL'; END IF;
+
+  -- (19) une famille posée : ses modèles actifs (pas l'inactif), son métier ; jamais ses cousins
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type, generation_active, statut)
+    VALUES ('commune', 'x:cd-c', 'cd/c.pdf', 'Notice famille Bild', 'notice', 1, 'pret') RETURNING id INTO v_c;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut, confiance) VALUES
+    (v_c, 'famille', 'cdmarq_bild', 'lecture', 'posee', 'haute');
+  r := public.ref_candidats_document(v_c);
+  IF r->>'metier' IS DISTINCT FROM 'cdtest_thermo' THEN RAISE EXCEPTION '(19) métier de la famille : %', r->'metier'; END IF;
+  IF (SELECT array_agg(x->>'nature' || ':' || (x->>'cle') ORDER BY x->>'nature', x->>'cle') FROM jsonb_array_elements(r->'candidats') x)
+       IS DISTINCT FROM ARRAY['famille:cdmarq_bild', 'modele:cdmarq_bild_at', 'modele:cdmarq_bild_bt'] THEN
+    RAISE EXCEPTION '(19) candidats d''une famille : %', (SELECT array_agg(x->>'nature' || ':' || (x->>'cle') ORDER BY x->>'nature', x->>'cle') FROM jsonb_array_elements(r->'candidats') x);
+  END IF;
+  IF jsonb_array_length(r->'liens_cartes') <> 0 THEN RAISE EXCEPTION '(19) liens_cartes d''une famille sans lien propre : %', r->'liens_cartes'; END IF;
+
+  -- (20) métier : un document dont seule une carte est posée prend le métier UNIQUE de ses modèles
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type, generation_active, statut)
+    VALUES ('commune', 'x:cd-d', 'cd/d.pdf', 'Fiche carte autre', 'fiche_technique', 1, 'pret') RETURNING id INTO v_d;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut, confiance) VALUES
+    (v_d, 'electronique', 'cd_autre_carte', 'lecture', 'posee', 'haute');
+  r := public.ref_candidats_document(v_d);
+  IF r->>'metier' IS DISTINCT FROM 'cdtest_bois' THEN RAISE EXCEPTION '(20) métier unique des modèles de la carte : %', r->'metier'; END IF;
+  IF (SELECT array_agg(x->>'cle' ORDER BY x->>'cle') FROM jsonb_array_elements(r->'candidats') x) IS DISTINCT FROM ARRAY['cd_autre_carte', 'cd_autre_z1'] THEN
+    RAISE EXCEPTION '(20) candidats d''une carte posée seule : %', r->'candidats';
+  END IF;
+  IF (SELECT array_agg(x->>'cle') FROM jsonb_array_elements(r->'concepts') x) IS DISTINCT FROM ARRAY['cd_bois_1'] THEN
+    RAISE EXCEPTION '(20) concepts du métier du bois : %', r->'concepts';
+  END IF;
+  -- carte reliée à deux métiers : rien à ce rang ; sans autre indice, NULL ; avec une marque posée à métier unique, celui de la marque
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type, generation_active, statut)
+    VALUES ('commune', 'x:cd-e', 'cd/e.pdf', 'Fiche carte mixte', 'fiche_technique', 1, 'pret') RETURNING id INTO v_e;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut, confiance) VALUES
+    (v_e, 'electronique', 'cd_mixte', 'lecture', 'posee', 'haute');
+  r := public.ref_candidats_document(v_e);
+  IF r->'metier' <> 'null'::jsonb OR jsonb_array_length(r->'concepts') <> 0 THEN RAISE EXCEPTION '(20) carte à deux métiers : métier NULL, aucun concept : %', r; END IF;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut, confiance) VALUES
+    (v_e, 'marque', 'cdmarq', 'lecture', 'posee', 'haute');
+  r := public.ref_candidats_document(v_e);
+  IF r->>'metier' IS DISTINCT FROM 'cdtest_thermo' THEN RAISE EXCEPTION '(20) métier unique de la marque posée : %', r->'metier'; END IF;
+  -- le métier du modèle prime sur celui de la marque
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut, confiance) VALUES
+    (v_e, 'modele', 'cdmarq_autre', 'lecture', 'posee', 'haute');
+  IF public.ref_candidats_document(v_e)->>'metier' IS DISTINCT FROM 'cdtest_bois' THEN RAISE EXCEPTION '(20) le modèle posé prime sur la marque'; END IF;
+
+  -- (21) cycle d'héritage écrit en contournant le chargeur : la fonction rend, chaque concept une fois
+  --      (le chargeur le refuserait ; ici une insertion directe, comme l'écrirait deux chargements simultanés)
+  INSERT INTO majordhome.ref_metier_heritages (metier, herite_de) VALUES ('cdtest_base', 'cdtest_thermo');
+  UPDATE majordhome.ref_concepts SET parent = 'cd_th_2' WHERE cle = 'cd_th_1';   -- et un cycle de parents : sans effet ici
+  r2 := public.ref_candidats_document(v_a);
+  IF jsonb_array_length(r2->'concepts') <> 4
+     OR (SELECT count(DISTINCT x->>'cle') FROM jsonb_array_elements(r2->'concepts') x) <> 4 THEN
+    RAISE EXCEPTION '(21) cycle d''héritage : chaque concept une fois : %', r2->'concepts';
+  END IF;
+
+  -- (22) droits : service_role seul
+  f := 'public.ref_candidats_document(uuid)';
+  IF has_function_privilege('anon', f, 'EXECUTE') OR has_function_privilege('authenticated', f, 'EXECUTE') OR has_function_privilege('public', f, 'EXECUTE') THEN
+    RAISE EXCEPTION '(22) % exécutable par PUBLIC, anon ou authenticated', f;
+  END IF;
+  IF NOT has_function_privilege('service_role', f, 'EXECUTE') THEN RAISE EXCEPTION '(22) % fermée à service_role', f; END IF;
+
+  RAISE NOTICE 'assert-prealables-enrichissement : OK (17)-(22) (section 3)';
+END $$;
 ROLLBACK;

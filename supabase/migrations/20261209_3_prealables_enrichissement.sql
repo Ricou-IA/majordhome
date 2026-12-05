@@ -1008,3 +1008,175 @@ COMMENT ON FUNCTION public.ref_reference_charger(jsonb) IS 'Référence commune 
 REVOKE EXECUTE ON FUNCTION public.ref_reference_charger(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ref_reference_charger(jsonb) TO service_role;
 
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 3. public.ref_candidats_document(p_document_id) : ce que l'étape d'enrichissement propose au modèle pour UN document
+-- ---------------------------------------------------------------------------------------------------------------
+-- Rend { metier, cibles_document, candidats, liens_cartes, concepts } ; un document inconnu, NULL ou sans cible POSÉE
+-- rend la forme vide { metier: null, cibles_document: [], candidats: [], liens_cartes: [], concepts: [] }, jamais une erreur.
+--   • Seules les cibles `posee` servent (ni a_valider ni rejetee) : candidats et liens ne s'étendent qu'à partir d'elles.
+--   • cibles_document : [{ nature, cible, serie_min, serie_max }].
+--   • candidats : [{ nature, cle, libelle, alias[], electronique?, code_cle? }] dédoublonnés par (nature, cle). Natures :
+--     marque, modele, famille (un modèle `est_famille`, comme dans rag_document_cibles), electronique, composant, alarme
+--     (seule à porter `electronique` et `code_cle`). Contenu : les cibles posées existantes ; pour une famille posée ses
+--     modèles, pour un modèle posé sa famille (modèles ACTIFS seulement — une cible posée reste toujours proposée) ; les
+--     cartes et composants liés aux modèles et familles posés, plus les cartes posées (et celle d'une alarme posée) ; les
+--     alarmes ACTIVES de ces cartes (une alarme posée reste proposée même inactive). Alias : ceux de ref_alias, ordre de
+--     texte_cle ; une famille s'appelle par les alias de nature « modele » (la table n'a pas de nature famille).
+--   • liens_cartes : [{ modele, electronique, serie_min, serie_max }] des modèles et familles posés.
+--   • metier, premier qui tranche : (1) métier unique des modèles / familles posés ; (2) sinon métier unique des modèles
+--     reliés aux cartes posées ; (3) sinon métier unique des marques posées (`ref_marques.metiers` pris ensemble) ; (4) NULL.
+--     « Unique » : plusieurs métiers différents à un rang ne tranchent pas, on passe au rang suivant.
+--   • concepts : [{ cle, famille_concept, libelle, mots[] }] du métier ET de toute sa chaîne d'héritage
+--     (ref_metier_heritages), chacun une fois. La chaîne se parcourt en UNION (jeu de métiers) : un cycle, que seule une
+--     écriture hors chargeur peut produire, ne boucle donc jamais.
+-- Aucune donnée de client, aucune organisation. SECURITY DEFINER, service_role seul (lue par l'edge documents-ingestion).
+CREATE OR REPLACE FUNCTION public.ref_candidats_document(p_document_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = majordhome, core, public
+AS $$
+DECLARE
+  v_modeles text[];     -- modèles et familles posés (existants)
+  v_cartes text[];      -- cartes posées, plus celles des alarmes posées
+  v_composants text[];
+  v_marques text[];
+  v_alarmes text[];
+  v_metier text;
+  v_chaine text[];
+  v_cibles jsonb;
+  v_candidats jsonb;
+  v_liens jsonb;
+  v_concepts jsonb;
+BEGIN
+  IF p_document_id IS NULL THEN
+    RETURN jsonb_build_object('metier', NULL, 'cibles_document', '[]'::jsonb, 'candidats', '[]'::jsonb,
+                              'liens_cartes', '[]'::jsonb, 'concepts', '[]'::jsonb);
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('nature', c.nature, 'cible', c.cible, 'serie_min', c.serie_min, 'serie_max', c.serie_max)
+                            ORDER BY c.nature, c.cible, c.serie_min NULLS FIRST, c.serie_max NULLS FIRST), '[]'::jsonb)
+    INTO v_cibles
+    FROM majordhome.rag_document_cibles c
+   WHERE c.document_id = p_document_id AND c.statut = 'posee';
+
+  IF jsonb_array_length(v_cibles) = 0 THEN
+    RETURN jsonb_build_object('metier', NULL, 'cibles_document', '[]'::jsonb, 'candidats', '[]'::jsonb,
+                              'liens_cartes', '[]'::jsonb, 'concepts', '[]'::jsonb);
+  END IF;
+
+  v_modeles := ARRAY(SELECT DISTINCT m.cle FROM majordhome.ref_modeles m
+                      JOIN majordhome.rag_document_cibles c ON c.document_id = p_document_id AND c.statut = 'posee'
+                       AND c.nature IN ('modele', 'famille') AND c.cible = m.cle);
+  v_alarmes := ARRAY(SELECT DISTINCT a.cle FROM majordhome.ref_alarmes a
+                      JOIN majordhome.rag_document_cibles c ON c.document_id = p_document_id AND c.statut = 'posee'
+                       AND c.nature = 'alarme' AND c.cible = a.cle);
+  v_cartes := ARRAY(SELECT e.cle FROM majordhome.ref_electroniques e
+                     JOIN majordhome.rag_document_cibles c ON c.document_id = p_document_id AND c.statut = 'posee'
+                      AND c.nature = 'electronique' AND c.cible = e.cle
+                    UNION
+                    SELECT a.electronique FROM majordhome.ref_alarmes a WHERE a.cle = ANY (v_alarmes));
+  v_composants := ARRAY(SELECT DISTINCT k.cle FROM majordhome.ref_composants k
+                         JOIN majordhome.rag_document_cibles c ON c.document_id = p_document_id AND c.statut = 'posee'
+                          AND c.nature = 'composant' AND c.cible = k.cle);
+  v_marques := ARRAY(SELECT DISTINCT m.cle FROM majordhome.ref_marques m
+                      JOIN majordhome.rag_document_cibles c ON c.document_id = p_document_id AND c.statut = 'posee'
+                       AND c.nature = 'marque' AND c.cible = m.cle);
+
+  -- métier : (1) modèles / familles posés, (2) modèles reliés aux cartes posées, (3) marques posées, (4) NULL
+  SELECT CASE WHEN count(DISTINCT m.metier) = 1 THEN min(m.metier) END INTO v_metier
+    FROM majordhome.ref_modeles m WHERE m.cle = ANY (v_modeles);
+  IF v_metier IS NULL THEN
+    SELECT CASE WHEN count(DISTINCT m.metier) = 1 THEN min(m.metier) END INTO v_metier
+      FROM majordhome.ref_modeles m
+     WHERE m.cle IN (SELECT l.modele FROM majordhome.ref_modele_electroniques l WHERE l.electronique = ANY (v_cartes));
+  END IF;
+  IF v_metier IS NULL THEN
+    SELECT CASE WHEN count(DISTINCT u.metier) = 1 THEN min(u.metier) END INTO v_metier
+      FROM (SELECT unnest(m.metiers) AS metier FROM majordhome.ref_marques m WHERE m.cle = ANY (v_marques)) u;
+  END IF;
+
+  -- candidats : cibles posées, voisins (famille ↔ modèles), cartes, composants, alarmes ; dédoublonnés, posés d'abord
+  WITH voisins AS (
+    SELECT c.cle FROM majordhome.ref_modeles c WHERE c.actif AND c.famille = ANY (v_modeles)
+    UNION
+    SELECT f.cle FROM majordhome.ref_modeles f
+     WHERE f.actif AND f.cle IN (SELECT m.famille FROM majordhome.ref_modeles m WHERE m.cle = ANY (v_modeles) AND m.famille IS NOT NULL)
+  ), cartes_liees AS (
+    SELECT cle FROM unnest(v_cartes) AS cle
+    UNION
+    SELECT l.electronique FROM majordhome.ref_modele_electroniques l WHERE l.modele = ANY (v_modeles)
+  ), composants_lies AS (
+    SELECT cle FROM unnest(v_composants) AS cle
+    UNION
+    SELECT l.composant FROM majordhome.ref_modele_composants l WHERE l.modele = ANY (v_modeles)
+  ), tous AS (
+    SELECT 1 AS rang, 'marque'::text AS nature, m.cle, m.libelle, NULL::text AS electronique, NULL::text AS code_cle
+      FROM majordhome.ref_marques m WHERE m.cle = ANY (v_marques)
+    UNION ALL
+    SELECT 1, CASE WHEN m.est_famille THEN 'famille' ELSE 'modele' END, m.cle, m.libelle, NULL, NULL
+      FROM majordhome.ref_modeles m WHERE m.cle = ANY (v_modeles)
+    UNION ALL
+    SELECT 1, 'electronique', e.cle, e.libelle, NULL, NULL
+      FROM majordhome.ref_electroniques e WHERE e.cle = ANY (v_cartes)
+    UNION ALL
+    SELECT 1, 'composant', k.cle, k.libelle, NULL, NULL
+      FROM majordhome.ref_composants k WHERE k.cle = ANY (v_composants)
+    UNION ALL
+    SELECT 1, 'alarme', a.cle, a.libelle, a.electronique, a.code_cle
+      FROM majordhome.ref_alarmes a WHERE a.cle = ANY (v_alarmes)
+    UNION ALL
+    SELECT 2, CASE WHEN m.est_famille THEN 'famille' ELSE 'modele' END, m.cle, m.libelle, NULL, NULL
+      FROM majordhome.ref_modeles m WHERE m.cle IN (SELECT cle FROM voisins)
+    UNION ALL
+    SELECT 2, 'electronique', e.cle, e.libelle, NULL, NULL
+      FROM majordhome.ref_electroniques e WHERE e.cle IN (SELECT cle FROM cartes_liees)
+    UNION ALL
+    SELECT 2, 'composant', k.cle, k.libelle, NULL, NULL
+      FROM majordhome.ref_composants k WHERE k.cle IN (SELECT cle FROM composants_lies)
+    UNION ALL
+    SELECT 2, 'alarme', a.cle, a.libelle, a.electronique, a.code_cle
+      FROM majordhome.ref_alarmes a WHERE a.actif AND a.electronique IN (SELECT cle FROM cartes_liees)
+  ), uniques AS (
+    SELECT DISTINCT ON (t.nature, t.cle) t.* FROM tous t ORDER BY t.nature, t.cle, t.rang
+  )
+  SELECT COALESCE(jsonb_agg(
+           jsonb_build_object('nature', u.nature, 'cle', u.cle, 'libelle', u.libelle,
+             'alias', COALESCE((SELECT jsonb_agg(a.texte ORDER BY a.texte_cle, a.texte) FROM majordhome.ref_alias a
+                                 WHERE a.cible = u.cle
+                                   AND a.nature = CASE WHEN u.nature = 'famille' THEN 'modele' ELSE u.nature END), '[]'::jsonb))
+           || CASE WHEN u.nature = 'alarme' THEN jsonb_build_object('electronique', u.electronique, 'code_cle', u.code_cle) ELSE '{}'::jsonb END
+           ORDER BY u.rang, u.nature, u.cle), '[]'::jsonb)
+    INTO v_candidats
+    FROM uniques u;
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('modele', l.modele, 'electronique', l.electronique,
+                                               'serie_min', l.serie_min, 'serie_max', l.serie_max)
+                            ORDER BY l.modele, l.electronique, l.serie_min NULLS FIRST, l.serie_max NULLS FIRST), '[]'::jsonb)
+    INTO v_liens
+    FROM majordhome.ref_modele_electroniques l WHERE l.modele = ANY (v_modeles);
+
+  -- concepts du métier et de sa chaîne d'héritage ; UNION (pas UNION ALL) : un cycle ne reboucle jamais
+  IF v_metier IS NOT NULL THEN
+    v_chaine := ARRAY(WITH RECURSIVE chaine(metier) AS (
+                        SELECT v_metier
+                        UNION
+                        SELECT h.herite_de FROM chaine c JOIN majordhome.ref_metier_heritages h ON h.metier = c.metier
+                      ) SELECT metier FROM chaine);
+    SELECT COALESCE(jsonb_agg(jsonb_build_object('cle', c.cle, 'famille_concept', c.famille_concept, 'libelle', c.libelle,
+                                                 'mots', to_jsonb(c.mots)) ORDER BY c.famille_concept, c.cle), '[]'::jsonb)
+      INTO v_concepts
+      FROM majordhome.ref_concepts c WHERE c.metier = ANY (v_chaine);
+  ELSE
+    v_concepts := '[]'::jsonb;
+  END IF;
+
+  RETURN jsonb_build_object('metier', v_metier, 'cibles_document', v_cibles, 'candidats', v_candidats,
+                            'liens_cartes', v_liens, 'concepts', v_concepts);
+END;
+$$;
+COMMENT ON FUNCTION public.ref_candidats_document(uuid) IS 'Étiquetage tranche 3 : ce que l''enrichissement propose au modèle pour un document — métier (modèle posé, sinon carte, sinon marque), cibles posées, candidats (posées + famille/modèles + cartes, composants, alarmes actives liés, avec alias), liens modèle-carte et leurs plages, concepts du métier et de ses héritages. Seules les cibles posées servent ; document inconnu ou sans cible posée = forme vide. service_role seul.';
+REVOKE EXECUTE ON FUNCTION public.ref_candidats_document(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ref_candidats_document(uuid) TO service_role;
