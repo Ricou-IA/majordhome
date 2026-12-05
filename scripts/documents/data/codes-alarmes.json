@@ -1,0 +1,17 @@
+{
+  "_lisezmoi": "Jeu partagé JS et SQL : cleCode (src/lib/documents/identification.js) et majordhome.ref_cle_code rendent la même clé sur chaque texte. Clé vide = texte refusé (lettres puis chiffres exigés).",
+  "cas": [
+    { "texte": "A05", "cle": "A5" },
+    { "texte": "a 05", "cle": "A5" },
+    { "texte": "A.5", "cle": "A5" },
+    { "texte": "AL 04", "cle": "AL4" },
+    { "texte": "E108", "cle": "E108" },
+    { "texte": "E-108", "cle": "E108" },
+    { "texte": "A00", "cle": "A0" },
+    { "texte": "5.A5", "cle": "" },
+    { "texte": "A", "cle": "" },
+    { "texte": "05", "cle": "" },
+    { "texte": "", "cle": "" },
+    { "texte": "AB12C", "cle": "" }
+  ]
+}

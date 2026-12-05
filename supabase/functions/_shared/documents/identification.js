@@ -55,6 +55,21 @@ export function cleNom(texte) {
     .trim();
 }
 
+/**
+ * Clé de comparaison d'un code d'alarme, jumelle exacte de `majordhome.ref_cle_code` (jeu partagé
+ * `scripts/documents/data/codes-alarmes.json`) : majuscules, espaces, points et tirets retirés, motif lettres puis
+ * chiffres exigé, zéros de tête de la partie chiffrée retirés (« A05 » → « A5 », « A00 » → « A0 »). `''` sinon.
+ * Ne remplace jamais `cleNom` (qui garde les zéros) et n'en dérive pas.
+ * @param {unknown} texte
+ * @returns {string}
+ */
+export function cleCode(texte) {
+  const t = (typeof texte === 'string' ? texte : '').toUpperCase().replace(/[\s.-]+/g, '');
+  const m = /^([A-Z]+)([0-9]+)$/.exec(t);
+  if (!m) return '';
+  return m[1] + (m[2].replace(/^0+/, '') || '0');
+}
+
 const DOSSIERS_PAR_CLE = new Map(Object.entries(DOSSIERS_TYPES).map(([nom, type]) => [cleNom(nom), type]));
 
 /** Préfixes et suffixes de fichier sans valeur d'identification (déjà passés par `cleNom`). */
@@ -327,9 +342,13 @@ export function lireReponseIdentification(input, candidats) {
  *   lecture?: { cibles: Array<{ nature: string, cible: string, confiance: string, serie_min?: number|null, serie_max?: number|null }> },
  *   ambigus?: Array<{ nature: string, texte: string }>,
  * }} p
+ * @param {{ pluralite?: boolean }} [options] `pluralite` : un passage peut porter plusieurs cibles d'une nature (alarmes,
+ *   modèles). Une nature n'est alors ambiguë que si UN MÊME texte mène à deux cibles (`p.ambigus`), et une lecture seule
+ *   d'une nature déjà posée passe « a_valider » avec la raison « lecture » (et non « contradiction »).
  * @returns {Array<{ nature: string, cible: string, serie_min: number|null, serie_max: number|null, origine: 'indice'|'lecture', statut: 'posee'|'a_valider', confiance: string, raison: string }>}
  */
-export function accorder(p) {
+export function accorder(p, options) {
+  const pluralite = options?.pluralite === true;
   const editeur = p?.origine === 'editeur';
   const indices = Array.isArray(p?.indices) ? p.indices : [];
   const lecture = Array.isArray(p?.lecture?.cibles) ? p.lecture.cibles : [];
@@ -356,7 +375,7 @@ export function accorder(p) {
     s.add(i.cible);
     cibleParNature.set(i.nature, s);
   }
-  for (const [nature, s] of cibleParNature) if (s.size > 1) ambigues.add(nature);
+  if (!pluralite) for (const [nature, s] of cibleParNature) if (s.size > 1) ambigues.add(nature);
 
   // Indices.
   for (const i of indices) {
@@ -382,7 +401,7 @@ export function accorder(p) {
     const confiance = l.confiance === 'haute' ? 'haute' : 'basse';
     let raison;
     if (ambigues.has(l.nature)) raison = 'ambigu';
-    else if (poseeParNature.has(l.nature)) raison = 'contradiction';
+    else if (poseeParNature.has(l.nature)) raison = pluralite ? 'lecture' : 'contradiction';
     else raison = confiance === 'haute' ? 'lecture' : 'lecture_basse';
     poser({ nature: l.nature, cible: l.cible, ...serieLecture(l), origine: 'lecture', statut: 'a_valider', confiance, raison });
   }

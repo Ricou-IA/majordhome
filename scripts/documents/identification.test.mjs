@@ -2,9 +2,10 @@
 // Règles d'identification d'un document (src/lib/documents/identification.js) — valeurs du Drive Edilkamin.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   cleNom, TYPES_IDENTIFIES, DOSSIERS_TYPES, indicesDuChemin, trouverCibles, extraitPourIdentification,
-  OUTIL_IDENTIFICATION, SYSTEME_IDENTIFICATION, blocsIdentification, lireReponseIdentification, accorder, plageValide,
+  OUTIL_IDENTIFICATION, SYSTEME_IDENTIFICATION, blocsIdentification, lireReponseIdentification, accorder, plageValide, cleCode,
 } from '../../src/lib/documents/identification.js';
 
 test('cleNom : mêmes résultats que majordhome.ref_cle_nom', () => {
@@ -269,4 +270,50 @@ test('plage de série : inversée ou hors des entiers sûrs, abandonnée (la bas
   assert.equal(indicesDuChemin('VUES ECLATEES/VUE ECLATEE _ TINY sup 5000 inf 1000.pdf').plage, null);
   assert.equal(indicesDuChemin('VUES ECLATEES/VUE ECLATEE _ TINY sup 99999999999999999999.pdf').plage, null);
   assert.equal(indicesDuChemin('VUES ECLATEES/VUE ECLATEE _ TINY inf 0000.pdf').plage, null);
+});
+
+test('cleCode : jeu partagé avec majordhome.ref_cle_code', () => {
+  const { cas } = JSON.parse(readFileSync(new URL('./data/codes-alarmes.json', import.meta.url), 'utf8'));
+  assert.ok(cas.length >= 12);
+  for (const c of cas) assert.equal(cleCode(c.texte), c.cle, JSON.stringify(c.texte));
+  assert.equal(cleCode(null), '');
+  assert.equal(cleCode(undefined), '');
+});
+
+test('accorder en pluralité : trois alarmes nommées chacune par son texte sont posées', () => {
+  const ind = (cible) => ({ nature: 'alarme', cible, exact: true });
+  const lec = (cible) => ({ nature: 'alarme', cible, confiance: 'haute' });
+  const cibles = ['A5', 'A6', 'A7'];
+  const r = accorder({ origine: 'depot', indices: cibles.map(ind), lecture: { cibles: cibles.map(lec) } }, { pluralite: true });
+  assert.equal(r.length, 3);
+  for (const x of r) { assert.equal(x.statut, 'posee'); assert.equal(x.raison, 'accord'); }
+  // sans l'option, trois cibles de même nature = ambigu (comportement inchangé)
+  const sans = accorder({ origine: 'depot', indices: cibles.map(ind), lecture: { cibles: cibles.map(lec) } });
+  assert.ok(sans.every((x) => x.statut === 'a_valider' && x.raison === 'ambigu'));
+});
+
+test('accorder en pluralité : un texte vers deux modèles reste ambigu', () => {
+  const r = accorder({
+    origine: 'depot',
+    indices: [{ nature: 'modele', cible: 'm1', exact: true }, { nature: 'modele', cible: 'm2', exact: true }],
+    lecture: { cibles: [{ nature: 'modele', cible: 'm1', confiance: 'haute' }] },
+    ambigus: [{ nature: 'modele', texte: 'Bild' }],
+  }, { pluralite: true });
+  assert.equal(r.length, 2);
+  assert.ok(r.every((x) => x.statut === 'a_valider' && x.raison === 'ambigu'));
+});
+
+test('accorder en pluralité : une lecture seule d’une nature déjà posée = a_valider « lecture »', () => {
+  const p = {
+    origine: 'depot',
+    indices: [{ nature: 'alarme', cible: 'A5', exact: true }],
+    lecture: { cibles: [{ nature: 'alarme', cible: 'A5', confiance: 'haute' }, { nature: 'alarme', cible: 'A9', confiance: 'haute' }] },
+  };
+  const r = accorder(p, { pluralite: true });
+  assert.equal(r.find((x) => x.cible === 'A5').statut, 'posee');
+  const a9 = r.find((x) => x.cible === 'A9');
+  assert.equal(a9.statut, 'a_valider');
+  assert.equal(a9.raison, 'lecture');
+  // sans option : contradiction, inchangé
+  assert.equal(accorder(p).find((x) => x.cible === 'A9').raison, 'contradiction');
 });
