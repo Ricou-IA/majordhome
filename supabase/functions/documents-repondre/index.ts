@@ -285,6 +285,11 @@ Deno.serve(async (req) => {
           for (const [id, noms] of appareilsParDocument) {
             if (noms.includes(nom)) appareilsParDocument.set(id, [nom, ...noms.filter((n) => n !== nom)]);
           }
+          // La recherche bornée à ce modèle ne rend que des documents de ce modèle : un document sans libellé (trouvé par
+          // ses cibles dans la référence commune, sans ligne de l'organisation) est nommé par ce modèle.
+          if (!p.clientId) {
+            for (const id of idsDocuments) if (!appareilsParDocument.get(id)?.length) appareilsParDocument.set(id, [nom]);
+          }
         }
       }
     }

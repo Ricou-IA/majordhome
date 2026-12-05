@@ -39,3 +39,60 @@ SELECT rep.n, rep.ref, rep.isole,
             ELSE cardinality(majordhome.rag_documents_par_cibles(${org}, rep.client_id, NULL, ARRAY['posee'])) END AS documents
 FROM rep ORDER BY rep.n`;
 }
+
+/** Limite de lignes de la requête des documents de marque seule (une ligne par marque et par type). */
+export const LIGNES_MARQUE_SEULE_MAX = 500;
+
+/**
+ * Documents communs dont le niveau le plus précis est la marque seule (niveau 3 de `majordhome.rag_cible_niveau`, sur
+ * toutes leurs cibles non rejetées, comme `rag_documents_cibles_par_appareil`), comptés par marque et par type de
+ * document. Une notice ou une vue éclatée listée ici est un document dont le modèle manque à la référence : elle ne
+ * répond à aucun appareil par sa marque, il faut un alias ou un modèle de plus dans la référence. Agrégats seulement
+ * (marque, type, nombres) : aucun identifiant de document ni de client n'en sort. `posees` = documents dont la marque est
+ * posée (les autres ne l'ont qu'à valider).
+ * @param {{marque?: string|null}} [p] marque saisie (comparée à la clé de marque de la référence, espaces → _)
+ * @returns {string}
+ */
+export function sqlMarqueSeule(p = {}) {
+  const marque = p.marque == null ? null : String(p.marque);
+  if (marque !== null && !marque.trim()) throw new Error('marque vide');
+  const filtre = marque === null ? '' : `\n  AND m.cible = replace(majordhome.ref_cle_nom(${texte(marque)}), ' ', '_')`;
+  return `WITH niv AS (
+  SELECT c.document_id, min(majordhome.rag_cible_niveau(c.nature)) AS niveau
+  FROM majordhome.rag_document_cibles c
+  JOIN majordhome.rag_documents d ON d.id = c.document_id AND d.couche = 'commune'
+  WHERE c.statut <> 'rejetee'
+  GROUP BY c.document_id
+)
+SELECT m.cible AS marque, d.document_type AS type,
+       count(DISTINCT d.id)::int AS documents,
+       (count(DISTINCT d.id) FILTER (WHERE m.statut = 'posee'))::int AS posees
+FROM niv
+JOIN majordhome.rag_documents d ON d.id = niv.document_id
+JOIN majordhome.rag_document_cibles m ON m.document_id = d.id AND m.nature = 'marque' AND m.statut <> 'rejetee'
+WHERE niv.niveau = 3${filtre}
+GROUP BY m.cible, d.document_type
+ORDER BY m.cible, d.document_type
+LIMIT ${LIGNES_MARQUE_SEULE_MAX}`;
+}
+
+/**
+ * Lignes de rapport des documents de marque seule : une ligne par marque, les types et leurs nombres, et l'alerte quand
+ * une notice ou une vue éclatée y figure (elles ne répondent jamais par la marque : 20261209_1).
+ * @param {Array<{marque: string, type: string, documents: number, posees: number}>} lignes
+ * @returns {{ marques: Array<{marque: string, documents: number, types: string, aRevoir: number}>, aRevoir: number }}
+ */
+export function resumeMarqueSeule(lignes) {
+  const TYPES_PROPRES_A_UN_MODELE = new Set(['notice', 'vue_eclatee']);
+  const parMarque = new Map();
+  for (const l of Array.isArray(lignes) ? lignes : []) {
+    const m = parMarque.get(l.marque) ?? { marque: l.marque, documents: 0, types: [], aRevoir: 0 };
+    const n = Number(l.documents ?? 0);
+    m.documents += n;
+    m.types.push(`${l.type} ${n}`);
+    if (TYPES_PROPRES_A_UN_MODELE.has(l.type)) m.aRevoir += n;
+    parMarque.set(l.marque, m);
+  }
+  const marques = [...parMarque.values()].map((m) => ({ ...m, types: m.types.join(', ') }));
+  return { marques, aRevoir: marques.reduce((s, m) => s + m.aRevoir, 0) };
+}

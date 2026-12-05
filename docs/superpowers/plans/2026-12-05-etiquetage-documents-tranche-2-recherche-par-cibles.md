@@ -230,12 +230,13 @@ Règles :
 
 Préalable : la tranche 1 en production (migrations `20261207_1` à `_3`, edges, référence Invicta puis Edilkamin chargée, documents identifiés).
 
+0. **Avant les deux essais**, noter `md5(prosrc)` de `public.documents_question_etat_client` et `public.rag_documents_appareils` (et de `public.rag_rechercher`) : `20261209_1` recrée les deux premières dans la transaction de l'essai ; après chaque essai, les mêmes empreintes prouvent l'annulation.
 1. **Essai annulé de `20261209_1` en production** :
    `node scripts/documents/essai-en-prod.mjs --absent majordhome.rag_documents_par_cibles,public.rag_cibles_question supabase/migrations/20261209_1_recherche_par_cibles.sql scripts/documents/essai-20261209-cibles.sql`.
 2. **Essai annulé de `20261209_2`**, avec `_1` dans la même requête :
    `node scripts/documents/essai-en-prod.mjs --absent majordhome.rag_documents_par_cibles supabase/migrations/20261209_1_recherche_par_cibles.sql supabase/migrations/20261209_2_rag_rechercher_par_cibles.sql scripts/documents/assert-rag-recherche-cibles.sql`.
-3. **Appliquer `20261209_1` puis `_2`** et les inscrire au registre. Ajouter ensuite `serie_numerique`, `ref_modele_de_texte`, `rag_cibles_appareil`, `rag_documents_par_cibles` et `rag_cibles_question` à `FUNCTIONS` de `snapshot.mjs`, avec les mêmes réserves que la tranche 1 (section « Reporté » de son plan).
+3. **Appliquer `20261209_1` puis `_2`** et les inscrire au registre. Ajouter ensuite `serie_numerique`, `ref_modele_de_texte`, `rag_cibles_appareil`, `rag_cible_niveau`, `rag_documents_cibles_par_appareil`, `rag_documents_par_cibles` et `rag_cibles_question` à `FUNCTIONS` de `snapshot.mjs`, avec les mêmes réserves que la tranche 1 (section « Reporté » de son plan).
 4. **Déployer `documents-repondre`** (`documents-rechercher` n'a rien à redéployer).
-5. **Lancer `mesure-cibles-parc.mjs`** sur Mayer, puis relire avec Eric les appareils « non reconnus » : chacun devient un alias à ajouter à la référence, rechargée par Baikal.
+5. **Lancer `mesure-cibles-parc.mjs`** sur Mayer, puis relire avec Eric les appareils « non reconnus » : chacun devient un alias à ajouter à la référence, rechargée par Baikal. **Lire d'abord la section « Documents communs de marque seule » du rapport, avant d'aller plus loin** : toute notice ou vue éclatée qui y figure ne répond à aucun appareil par sa marque (règle de `20261209_1`) ; c'est que son modèle manque à la référence, il faut des alias (ou le modèle) avant le banc et la recette.
 6. **Banc** : Eric pose les attendus des nouvelles questions. Le banc complet (`banc-recherche.mjs`, avec et sans `--sans-filtre`) doit faire au moins 18 / 20 avec filtre, comme le 2026-11-30, et mieux sur les questions d'électronique.
 7. **Recette dans le navigateur** (skill `recette-navigateur`) : « Demander à la documentation » sur la fiche d'un client Edilkamin de Mayer.

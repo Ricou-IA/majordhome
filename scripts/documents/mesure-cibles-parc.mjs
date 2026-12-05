@@ -3,6 +3,9 @@
 // d'appareils, la référence commune résolue (ou « non reconnu ») et le nombre de documents communs portant une cible
 // POSÉE, comptés par la VRAIE fonction `majordhome.rag_documents_par_cibles` (niveau le plus précis, série, fiche modèle
 // d'abord) appelée côté base sur un client représentatif : aucun identifiant n'en sort.
+// Mesure aussi, par marque, les documents communs dont le niveau le plus précis est la MARQUE SEULE, et leurs types : une
+// notice ou une vue éclatée listée là ne répond jamais par sa marque (20261209_1) ; son modèle manque à la référence, il
+// faut un alias ou un modèle de plus avant d'aller plus loin (mise en service, étape 5).
 //
 //   node scripts/documents/mesure-cibles-parc.mjs --help
 //   node scripts/documents/mesure-cibles-parc.mjs --env .env.local [--org <org CORE>] [--marque edilkamin] [--out <dossier>]
@@ -15,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sqlCouples } from './mesure-cibles-regles.mjs';
+import { sqlCouples, sqlMarqueSeule, resumeMarqueSeule } from './mesure-cibles-regles.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -115,6 +118,9 @@ for (let i = 0; i < liste.length; i += LOT_COUPLES) {
   for (const l of lignes) resultats.push({ ...lot[l.n], ref: l.ref ?? null, isole: l.isole === true, documents: l.ref ? Number(l.documents ?? 0) : 0 });
 }
 
+// --------------------------------------------- 3. documents communs de marque seule, par marque et par type (agrégats)
+const marqueSeule = resumeMarqueSeule(await sql(sqlMarqueSeule({ marque: MARQUE })));
+
 // -------------------------------------------------------------------------------------------------------- le rapport
 const cellule = (s) => String(s ?? '').replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
 const reconnus = resultats.filter((r) => r.ref);
@@ -136,10 +142,21 @@ const rapport = [
   '|---|---|---|---|---|---|',
   ...resultats.map((r) => `| ${cellule(r.marque)} | ${cellule(r.modele)} | ${r.appareils} | ${r.ref ? cellule(r.ref) : 'non reconnu'} | ${r.ref ? r.documents : '—'} | ${r.isole ? 'oui' : 'non'} |`),
   '',
+  '## Documents communs de marque seule',
+  '',
+  'Documents de la couche commune dont la cible la plus précise (non rejetée) est la marque. Une procédure, un bulletin ou une fiche technique répondent à tout appareil de la marque ; une notice ou une vue éclatée ne répondent jamais par la marque : leur modèle manque à la référence (alias ou modèle à ajouter).',
+  '',
+  `- Notices et vues éclatées à rattacher à un modèle : ${marqueSeule.aRevoir}.`,
+  '',
+  '| Marque (référence) | Documents | Types | Notices et vues éclatées |',
+  '|---|---|---|---|',
+  ...marqueSeule.marques.map((m) => `| ${cellule(m.marque)} | ${m.documents} | ${cellule(m.types)} | ${m.aRevoir} |`),
+  '',
 ].join('\n');
 
 fs.mkdirSync(SORTIE, { recursive: true });
 const fichier = path.join(SORTIE, `mesure-cibles-parc-${horodatage}.md`);
 fs.writeFileSync(fichier, rapport, 'utf8');
 console.log(`${appareilsLus} appareil(s), ${resultats.length} couple(s), ${reconnus.length} reconnu(s).`);
+console.log(`Marque seule : ${marqueSeule.marques.length} marque(s), ${marqueSeule.aRevoir} notice(s) ou vue(s) éclatée(s) à rattacher à un modèle.`);
 console.log(`Rapport : ${path.relative(RACINE, fichier)}`);

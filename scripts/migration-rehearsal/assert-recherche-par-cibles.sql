@@ -1,7 +1,9 @@
 -- assert-recherche-par-cibles.sql — vérifie 20261209_1_recherche_par_cibles.sql (étiquetage, tranche 2, tâche 1).
 -- Résolution d'un appareil vers la référence commune (fiche modèle, sinon texte marque + modèle), ensemble de ses
 -- cibles, documents communs dont le niveau le plus précis répond à l'appareil, état des appareils pour la question.
--- Points tenus (Review Focus du plan) : document de marque seule rendu seulement s'il n'a rien de plus précis ; notice
+-- Points tenus (Review Focus du plan) : document de marque seule rendu seulement s'il n'a rien de plus précis, et
+-- jamais une notice ni une vue éclatée à ce niveau ; carte liée à la famille ; état et libellés de la documentation
+-- d'un client comptant les documents trouvés par cibles (documents_question_etat_client, rag_documents_appareils) ; notice
 -- d'un autre modèle qui partage une carte jamais rendue ; série lisible = les plages filtrent, inconnue = toutes les
 -- cartes ; texte libre non reconnu = rien ; une autre organisation ne rend rien et ne révèle rien.
 -- Chaîne : 20261130_2, 20261130_3, 20261201_1, 20261201_3, 20261202_1, fixture-equipment-documents-prod.sql,
@@ -72,12 +74,14 @@ BEGIN
   WHERE om.org_id = v_org2 AND om.role = 'org_admin' AND om.status = 'active'
     AND NOT EXISTS (SELECT 1 FROM core.organization_members o2 WHERE o2.user_id = om.user_id AND o2.org_id <> v_org2)
   ORDER BY om.user_id LIMIT 1;
-  -- un client de chaque organisation, sans appareil (lecture bornée par la clé du projet)
+  -- un client de chaque organisation, avec un projet et sans appareil (lecture bornée par la clé du projet)
   SELECT c.id, c.project_id INTO v_client, v_projet FROM majordhome.clients c
-  WHERE c.org_id = v_mayer AND NOT EXISTS (SELECT 1 FROM majordhome.equipments e WHERE e.project_id = c.project_id)
+  WHERE c.org_id = v_mayer AND c.project_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM majordhome.equipments e WHERE e.project_id = c.project_id)
   ORDER BY c.id LIMIT 1;
   SELECT c.id, c.project_id INTO v_client2, v_projet2 FROM majordhome.clients c
-  WHERE c.org_id = v_org2 AND NOT EXISTS (SELECT 1 FROM majordhome.equipments e WHERE e.project_id = c.project_id)
+  WHERE c.org_id = v_org2 AND c.project_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM majordhome.equipments e WHERE e.project_id = c.project_id)
   ORDER BY c.id LIMIT 1;
   IF v_org2 IS NULL OR v_admin IS NULL OR v_autre IS NULL OR v_client IS NULL OR v_client2 IS NULL THEN
     RAISE EXCEPTION 'fixtures : org2 %, admin Mayer %, membre org2 %, client Mayer %, client org2 %',
@@ -102,21 +106,25 @@ BEGIN
     ('modele', 'tm_bild_phx', 'Ambigu', majordhome.ref_cle_nom('Ambigu'));
 
   -- documents communs et leurs cibles ; D7 : plage de série sur la cible du document ; D8 : cible rejetée seulement ;
-  -- D9 : document d'entreprise (jamais rendu : seule la couche commune porte des cibles)
+  -- D9 : document d'entreprise (jamais rendu : seule la couche commune porte des cibles). D3 (marque seule) est une
+  -- procédure : elle répond par la marque. D3n et D3v, notice et vue éclatée de marque seule, ne répondent jamais (le
+  -- modèle de ces documents manque à la référence : ils sortiraient pour tous les appareils de la marque).
   FOR d IN SELECT * FROM (VALUES
-      ('D1', 'commune', 'modele', 'tm_bild_at', 'posee', NULL::bigint, NULL::bigint),
-      ('D2', 'commune', 'electronique', 'tm_mind', 'posee', NULL, NULL),
-      ('D3', 'commune', 'marque', 'tm', 'posee', NULL, NULL),
-      ('D4', 'commune', 'modele', 'tm_lodi', 'posee', NULL, NULL),
-      ('D5', 'commune', 'famille', 'tm_bild', 'posee', NULL, NULL),
-      ('D6', 'commune', 'electronique', 'tm_phx', 'a_valider', NULL, NULL),
-      ('D7', 'commune', 'modele', 'tm_bild_at', 'posee', 2000, 3000),
-      ('D8', 'commune', 'modele', 'tm_bild_at', 'rejetee', NULL, NULL),
-      ('D9', 'entreprise', 'modele', 'tm_bild_at', 'posee', NULL, NULL)) AS t(nom, couche, nature, cible, statut, smin, smax)
+      ('D1', 'commune', 'modele', 'tm_bild_at', 'posee', NULL::bigint, NULL::bigint, 'notice'),
+      ('D2', 'commune', 'electronique', 'tm_mind', 'posee', NULL, NULL, 'notice'),
+      ('D3', 'commune', 'marque', 'tm', 'posee', NULL, NULL, 'procedure'),
+      ('D3n', 'commune', 'marque', 'tm', 'posee', NULL, NULL, 'notice'),
+      ('D3v', 'commune', 'marque', 'tm', 'posee', NULL, NULL, 'vue_eclatee'),
+      ('D4', 'commune', 'modele', 'tm_lodi', 'posee', NULL, NULL, 'notice'),
+      ('D5', 'commune', 'famille', 'tm_bild', 'posee', NULL, NULL, 'notice'),
+      ('D6', 'commune', 'electronique', 'tm_phx', 'a_valider', NULL, NULL, 'notice'),
+      ('D7', 'commune', 'modele', 'tm_bild_at', 'posee', 2000, 3000, 'notice'),
+      ('D8', 'commune', 'modele', 'tm_bild_at', 'rejetee', NULL, NULL, 'notice'),
+      ('D9', 'entreprise', 'modele', 'tm_bild_at', 'posee', NULL, NULL, 'notice')) AS t(nom, couche, nature, cible, statut, smin, smax, typ)
   LOOP
     INSERT INTO majordhome.rag_documents (couche, org_id, empreinte, source_path, titre, document_type)
     VALUES (d.couche, CASE WHEN d.couche = 'commune' THEN NULL ELSE v_mayer END, 'assert-cibles:' || d.nom,
-            'assert-cibles/' || d.nom || '.pdf', 'Assert cibles ' || d.nom, 'notice')
+            'assert-cibles/' || d.nom || '.pdf', 'Assert cibles ' || d.nom, d.typ)
     RETURNING id INTO v_d;
     INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, serie_min, serie_max, origine, statut)
     VALUES (v_d, d.nature, d.cible, d.smin, d.smax, 'humain', d.statut);
@@ -167,6 +175,11 @@ BEGIN
   IF majordhome.serie_numerique('SN') IS NOT NULL THEN RAISE EXCEPTION '(1) lettres sans chiffre'; END IF;
   IF majordhome.serie_numerique('A12B34') IS NOT NULL THEN RAISE EXCEPTION '(1) chiffres coupés par des lettres'; END IF;
   IF majordhome.serie_numerique('1234567890123456789') IS NOT NULL THEN RAISE EXCEPTION '(1) plus de 18 chiffres'; END IF;
+  IF majordhome.rag_cible_niveau('modele') <> 1 OR majordhome.rag_cible_niveau('famille') <> 1
+     OR majordhome.rag_cible_niveau('electronique') <> 2 OR majordhome.rag_cible_niveau('composant') <> 2
+     OR majordhome.rag_cible_niveau('marque') <> 3 THEN
+    RAISE EXCEPTION '(1) niveaux des cibles : 1 modèle ou famille, 2 carte ou composant, 3 marque';
+  END IF;
   RAISE NOTICE 'assert-recherche-par-cibles : (1) OK';
 END $$;
 
@@ -336,28 +349,150 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['majordhome.serie_numerique(text)', 'majordhome.ref_modele_de_texte(text, text)',
-                           'majordhome.rag_cibles_appareil(text, bigint)',
+                           'majordhome.rag_cibles_appareil(text, bigint)', 'majordhome.rag_cible_niveau(text)',
+                           'majordhome.rag_documents_cibles_par_appareil(uuid, uuid, uuid, text[])',
                            'majordhome.rag_documents_par_cibles(uuid, uuid, uuid, text[])',
-                           'public.rag_cibles_question(uuid, uuid, uuid)'] LOOP
+                           'public.rag_cibles_question(uuid, uuid, uuid)',
+                           'public.documents_question_etat_client(uuid, uuid)',
+                           'public.rag_documents_appareils(uuid, uuid[], uuid)'] LOOP
     IF has_function_privilege('anon', f, 'EXECUTE') THEN RAISE EXCEPTION '(9) % ouverte à anon', f; END IF;
     IF NOT has_function_privilege('service_role', f, 'EXECUTE') THEN RAISE EXCEPTION '(9) % fermée à service_role', f; END IF;
   END LOOP;
   FOREACH f IN ARRAY ARRAY['majordhome.serie_numerique(text)', 'majordhome.ref_modele_de_texte(text, text)',
-                           'majordhome.rag_cibles_appareil(text, bigint)',
-                           'majordhome.rag_documents_par_cibles(uuid, uuid, uuid, text[])'] LOOP
-    IF has_function_privilege('authenticated', f, 'EXECUTE') THEN RAISE EXCEPTION '(9) fonction interne % ouverte à authenticated', f; END IF;
+                           'majordhome.rag_cibles_appareil(text, bigint)', 'majordhome.rag_cible_niveau(text)',
+                           'majordhome.rag_documents_cibles_par_appareil(uuid, uuid, uuid, text[])',
+                           'majordhome.rag_documents_par_cibles(uuid, uuid, uuid, text[])',
+                           'public.documents_question_etat_client(uuid, uuid)',
+                           'public.rag_documents_appareils(uuid, uuid[], uuid)'] LOOP
+    IF has_function_privilege('authenticated', f, 'EXECUTE') THEN RAISE EXCEPTION '(9) fonction de service % ouverte à authenticated', f; END IF;
   END LOOP;
   IF NOT has_function_privilege('authenticated', 'public.rag_cibles_question(uuid, uuid, uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION '(9) rag_cibles_question fermée à authenticated';
   END IF;
   IF (SELECT prosecdef FROM pg_proc WHERE oid = 'majordhome.rag_documents_par_cibles(uuid, uuid, uuid, text[])'::regprocedure) IS NOT TRUE
+     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'majordhome.rag_documents_cibles_par_appareil(uuid, uuid, uuid, text[])'::regprocedure) IS NOT TRUE
      OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.rag_cibles_question(uuid, uuid, uuid)'::regprocedure) IS NOT TRUE THEN
-    RAISE EXCEPTION '(9) rag_documents_par_cibles et rag_cibles_question doivent être SECURITY DEFINER';
+    RAISE EXCEPTION '(9) rag_documents_par_cibles, rag_documents_cibles_par_appareil et rag_cibles_question doivent être SECURITY DEFINER';
   END IF;
-  IF (SELECT provolatile FROM pg_proc WHERE oid = 'majordhome.serie_numerique(text)'::regprocedure) <> 'i' THEN
-    RAISE EXCEPTION '(9) serie_numerique doit être IMMUTABLE';
+  IF (SELECT provolatile FROM pg_proc WHERE oid = 'majordhome.serie_numerique(text)'::regprocedure) <> 'i'
+     OR (SELECT provolatile FROM pg_proc WHERE oid = 'majordhome.rag_cible_niveau(text)'::regprocedure) <> 'i' THEN
+    RAISE EXCEPTION '(9) serie_numerique et rag_cible_niveau doivent être IMMUTABLE';
   END IF;
   RAISE NOTICE 'assert-recherche-par-cibles : (9) OK';
+END $$;
+
+-- ── (10) marque seule : ni notice ni vue éclatée ; une procédure ou un bulletin répondent ────────────────────────
+DO $$
+DECLARE
+  v_mayer uuid := pg_temp.fx('mayer'); v_client uuid := pg_temp.fx('client'); v_eq uuid := pg_temp.fx('eq');
+  v_d uuid; v text;
+BEGIN
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type)
+  VALUES ('commune', 'assert-cibles:D3u', 'assert-cibles/D3u.pdf', 'Assert cibles D3u', 'bulletin') RETURNING id INTO v_d;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut) VALUES (v_d, 'marque', 'tm', 'humain', 'posee');
+  INSERT INTO cibles_fx VALUES ('D3u', v_d);
+  -- Bild AT sans série : la procédure (D3) et le bulletin (D3u) de marque seule répondent ; la notice (D3n) et la vue
+  -- éclatée (D3v) de marque seule jamais, même avec les cibles à valider
+  PERFORM pg_temp.appareil(v_eq, 'TM', 'Bild AT', NULL);
+  v := pg_temp.noms(majordhome.rag_documents_par_cibles(v_mayer, v_client, NULL, ARRAY['posee']));
+  IF v IS DISTINCT FROM 'D1,D2,D3,D3u,D5,D7' THEN RAISE EXCEPTION '(10) marque seule, Bild AT : % au lieu de D1,D2,D3,D3u,D5,D7', v; END IF;
+  v := pg_temp.noms(majordhome.rag_documents_par_cibles(v_mayer, v_client, NULL, ARRAY['posee', 'a_valider']));
+  IF v IS DISTINCT FROM 'D1,D2,D3,D3u,D5,D6,D7' THEN RAISE EXCEPTION '(10) marque seule, avec à valider : % au lieu de D1,D2,D3,D3u,D5,D6,D7', v; END IF;
+  -- par la fiche modèle Lodi
+  v := pg_temp.noms(majordhome.rag_documents_par_cibles(v_mayer, NULL, pg_temp.fx('fiche'), ARRAY['posee']));
+  IF v IS DISTINCT FROM 'D3,D3b,D3u,D4,D4b' THEN RAISE EXCEPTION '(10) marque seule, fiche Lodi : % au lieu de D3,D3b,D3u,D4,D4b', v; END IF;
+  RAISE NOTICE 'assert-recherche-par-cibles : (10) OK';
+END $$;
+
+-- ── (11) une carte liée à la FAMILLE vaut pour chacun de ses modèles ─────────────────────────────────────────────
+DO $$
+DECLARE
+  v_mayer uuid := pg_temp.fx('mayer'); v_client uuid := pg_temp.fx('client'); v_eq uuid := pg_temp.fx('eq');
+  v_d uuid; v text; a jsonb;
+BEGIN
+  INSERT INTO majordhome.ref_electroniques (cle, libelle, fabricant) VALUES ('tm_fam', 'Carte Famille', 'TM');
+  INSERT INTO majordhome.ref_modele_electroniques (modele, electronique, source) VALUES ('tm_bild', 'tm_fam', 'assert');
+  INSERT INTO majordhome.rag_documents (couche, empreinte, source_path, titre, document_type)
+  VALUES ('commune', 'assert-cibles:D2f', 'assert-cibles/D2f.pdf', 'Assert cibles D2f', 'notice') RETURNING id INTO v_d;
+  INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut) VALUES (v_d, 'electronique', 'tm_fam', 'humain', 'posee');
+  INSERT INTO cibles_fx VALUES ('D2f', v_d);
+
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_cibles_appareil('tm_bild_at', 500) x WHERE x.nature = 'electronique' AND x.cible = 'tm_fam') THEN
+    RAISE EXCEPTION '(11) la carte de la famille Bild manque aux cibles de Bild AT';
+  END IF;
+  -- Bild AT série 500 : la carte de sa famille en plus de la sienne
+  PERFORM pg_temp.appareil(v_eq, 'TM', 'Bild AT', 'SN 500');
+  v := pg_temp.noms(majordhome.rag_documents_par_cibles(v_mayer, v_client, NULL, ARRAY['posee']));
+  IF v IS DISTINCT FROM 'D1,D2,D2f,D3,D3u,D5' THEN RAISE EXCEPTION '(11) Bild AT série 500 : % au lieu de D1,D2,D2f,D3,D3u,D5', v; END IF;
+  a := pg_temp.question(pg_temp.fx('admin'), v_mayer, v_client, NULL)->'appareils'->0;
+  IF a->'cartes' IS DISTINCT FROM '["Carte Famille", "Carte Mind"]'::jsonb OR (a->>'cartes_incertaines')::boolean IS NOT TRUE THEN
+    RAISE EXCEPTION '(11) cartes de Bild AT série 500 : %', a->'cartes';
+  END IF;
+  -- Lodi, hors de la famille : pas cette carte
+  v := pg_temp.noms(majordhome.rag_documents_par_cibles(v_mayer, NULL, pg_temp.fx('fiche'), ARRAY['posee']));
+  IF v IS DISTINCT FROM 'D3,D3b,D3u,D4,D4b' THEN RAISE EXCEPTION '(11) fiche Lodi : % au lieu de D3,D3b,D3u,D4,D4b', v; END IF;
+  RAISE NOTICE 'assert-recherche-par-cibles : (11) OK';
+END $$;
+
+-- ── (12) l'état de la documentation d'un client et les libellés des sources comptent les documents trouvés par cibles
+-- Appareil « TM Bild AT » en texte, sans fiche : documents_question_etat_client compte ses documents par cibles (posee
+-- et a_valider : D1, D2, D2f, D3, D3u, D5, D6, D7), rag_documents_appareils les rattache à son libellé. Un client
+-- d'une autre organisation ne rend rien, dans les deux sens. Les documents de la vue (documents de l'organisation)
+-- comptent comme avant : oracle = la jointure de 20261205_1, recopiée (les documents de fixture n'ont aucune source).
+DO $$
+DECLARE
+  v_mayer uuid := pg_temp.fx('mayer'); v_org2 uuid := pg_temp.fx('org2');
+  v_client uuid := pg_temp.fx('client'); v_client2 uuid := pg_temp.fx('client2'); v_eq uuid := pg_temp.fx('eq');
+  v_vue_docs int; v_vue_prets int; n int; v text;
+  r record;
+BEGIN
+  PERFORM pg_temp.appareil(v_eq, 'TM', 'Bild AT', NULL);
+  UPDATE majordhome.rag_documents SET statut = 'pret' WHERE id = pg_temp.fx('D1');
+  SELECT (count(DISTINCT rd.id) FILTER (WHERE rd.statut IN ('en_attente', 'en_cours', 'pret')))::int,
+         (count(DISTINCT rd.id) FILTER (WHERE rd.statut = 'pret'))::int
+    INTO v_vue_docs, v_vue_prets
+  FROM public.majordhome_equipment_model_documents vd
+  JOIN majordhome.rag_sources s ON s.source_type = 'equipment_document' AND s.source_id = vd.id AND s.org_id = v_mayer
+  JOIN majordhome.rag_documents rd ON rd.id = s.rag_document_id
+  WHERE vd.equipment_id = v_eq AND vd.org_id = v_mayer;
+
+  SELECT count(*) INTO n FROM public.documents_question_etat_client(v_mayer, v_client);
+  IF n <> 1 THEN RAISE EXCEPTION '(12) état du client : % ligne(s) au lieu d''une', n; END IF;
+  SELECT * INTO r FROM public.documents_question_etat_client(v_mayer, v_client);
+  IF r.equipment_id IS DISTINCT FROM v_eq OR r.equipment_model_id IS NOT NULL
+     OR r.documents IS DISTINCT FROM v_vue_docs + 8 OR r.prets IS DISTINCT FROM v_vue_prets + 1 THEN
+    RAISE EXCEPTION '(12) état du client : documents % (attendu %), prêts % (attendu %), appareil de fixture %',
+      r.documents, v_vue_docs + 8, r.prets, v_vue_prets + 1, r.equipment_id IS NOT DISTINCT FROM v_eq;
+  END IF;
+  IF r.sources_en_attente IS NULL OR EXISTS (SELECT 1 FROM cibles_fx f WHERE f.id = ANY (r.sources_en_attente)) THEN
+    RAISE EXCEPTION '(12) un document trouvé par cibles n''a pas de ligne equipment_documents à mettre en tête de file';
+  END IF;
+
+  -- libellés : D1 et D2f répondent à l'appareil ; D4 (Lodi), D3n (notice de marque seule), D9 (entreprise) non
+  SELECT COALESCE(string_agg(f.cle || '=' || x.appareil, ',' ORDER BY f.cle), '') INTO v
+  FROM public.rag_documents_appareils(v_mayer, ARRAY[pg_temp.fx('D1'), pg_temp.fx('D2f'), pg_temp.fx('D4'),
+                                                      pg_temp.fx('D3n'), pg_temp.fx('D9')], v_client) x
+  LEFT JOIN cibles_fx f ON f.id = x.document_id;
+  IF v IS DISTINCT FROM 'D1=TM Bild AT,D2f=TM Bild AT' THEN RAISE EXCEPTION '(12) libellés : % au lieu de D1=TM Bild AT,D2f=TM Bild AT', v; END IF;
+  -- sans client : inchangé (lignes de l'organisation seulement ; les documents de fixture n'en ont pas)
+  SELECT count(*) INTO n FROM public.rag_documents_appareils(v_mayer, ARRAY[pg_temp.fx('D1')], NULL);
+  IF n <> 0 THEN RAISE EXCEPTION '(12) sans client : % libellé(s) au lieu d''aucun', n; END IF;
+
+  -- étanchéité : un client de l'autre organisation lu au nom de Mayer, et l'inverse, ne rendent rien
+  SELECT count(*) INTO n FROM public.documents_question_etat_client(v_mayer, v_client2);
+  IF n <> 0 THEN RAISE EXCEPTION '(12) état d''un client de l''autre organisation au nom de Mayer : % ligne(s)', n; END IF;
+  SELECT count(*) INTO n FROM public.documents_question_etat_client(v_org2, v_client);
+  IF n <> 0 THEN RAISE EXCEPTION '(12) état d''un client de Mayer au nom de l''autre organisation : % ligne(s)', n; END IF;
+  SELECT count(*) INTO n FROM public.rag_documents_appareils(v_mayer, ARRAY[pg_temp.fx('D1')], v_client2);
+  IF n <> 0 THEN RAISE EXCEPTION '(12) libellés d''un client de l''autre organisation au nom de Mayer : % ligne(s)', n; END IF;
+  SELECT count(*) INTO n FROM public.rag_documents_appareils(v_org2, ARRAY[pg_temp.fx('D1')], v_client);
+  IF n <> 0 THEN RAISE EXCEPTION '(12) libellés d''un client de Mayer au nom de l''autre organisation : % ligne(s)', n; END IF;
+  -- témoin : le client de l'autre organisation, lu avec la sienne, a ses documents par cibles et leur libellé
+  SELECT COALESCE(sum(e.documents), 0) INTO n FROM public.documents_question_etat_client(v_org2, v_client2) e;
+  IF n < 8 THEN RAISE EXCEPTION '(12) témoin : % document(s) pour le client de l''autre organisation, 8 au moins attendus', n; END IF;
+  SELECT count(*) INTO n FROM public.rag_documents_appareils(v_org2, ARRAY[pg_temp.fx('D1')], v_client2) x WHERE x.appareil = 'TM Bild AT';
+  IF n <> 1 THEN RAISE EXCEPTION '(12) témoin : libellé du client de l''autre organisation (% ligne(s))', n; END IF;
+  RAISE NOTICE 'assert-recherche-par-cibles : (12) OK';
 END $$;
 
 ROLLBACK;

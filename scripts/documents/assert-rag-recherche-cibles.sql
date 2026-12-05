@@ -98,6 +98,17 @@ $f$;
 CREATE FUNCTION pg_temp.nb(p_res jsonb) RETURNS int LANGUAGE sql AS $f$
   SELECT CASE WHEN jsonb_typeof(p_res) = 'array' THEN jsonb_array_length(p_res) ELSE -1 END
 $f$;
+-- Ce qu'un message d'échec peut imprimer d'un résultat : le code d'un refus, ou le nombre de passages et les
+-- identifiants des documents rendus. Jamais le contenu d'un passage (couches entreprise et dossier demandées) ni le
+-- message d'erreur, qui peut citer des valeurs.
+CREATE FUNCTION pg_temp.resume(p_res jsonb) RETURNS text LANGUAGE sql AS $f$
+  SELECT CASE
+    WHEN jsonb_typeof(p_res) = 'array' THEN
+      jsonb_array_length(p_res) || ' passage(s), documents ['
+      || COALESCE((SELECT string_agg(DISTINCT e->>'document_id', ', ') FROM jsonb_array_elements(p_res) e), '') || ']'
+    WHEN p_res ? 'erreur' THEN 'refus ' || (p_res->>'erreur')
+    ELSE 'résultat illisible' END
+$f$;
 
 -- ── (a) (b) (c) (e) : fixtures et recherches ──────────────────────────────────────────────────────────────────
 DO $$
@@ -193,7 +204,7 @@ BEGIN
   -- témoin : sans filtre, les trois documents sont trouvables (leur absence plus bas tient donc au filtre)
   v_res := pg_temp.chercher(v_admin, v_mayer, v_va, '"zzrcmot"', c_commune, NULL, NULL);
   IF v_res ? 'erreur' OR NOT (pg_temp.a_doc(v_res, v_da) AND pg_temp.a_doc(v_res, v_db) AND pg_temp.a_doc(v_res, v_dv)) THEN
-    RAISE EXCEPTION 'témoin : DA, DB et DV attendus sans filtre : %', v_res;
+    RAISE EXCEPTION 'témoin : DA, DB et DV attendus sans filtre : %', pg_temp.resume(v_res);
   END IF;
 
   -- ── (a) le document visé par cible sort pour l'appareil, et seulement par lui ───────────────────────────────
@@ -202,39 +213,39 @@ BEGIN
   END IF;
   v_res := pg_temp.chercher(v_admin, v_mayer, v_vb, '"zzrcmot"', c_commune, v_client, NULL);
   IF v_res ? 'erreur' OR NOT pg_temp.a_doc(v_res, v_da) THEN
-    RAISE EXCEPTION '(a) client : DA attendu : %', v_res;
+    RAISE EXCEPTION '(a) client : DA attendu : %', pg_temp.resume(v_res);
   END IF;
   IF (SELECT e->>'provenance' FROM jsonb_array_elements(v_res) e WHERE e->>'document_id' = v_da::text) IS DISTINCT FROM 'intersection' THEN
-    RAISE EXCEPTION '(a) client : DA trouvé par les vecteurs ET les mots attendu : %', v_res;
+    RAISE EXCEPTION '(a) client : DA trouvé par les vecteurs ET les mots attendu : %', pg_temp.resume(v_res);
   END IF;
   -- ── (b) la notice de Beta, qui partage la carte, ne sort pas ; DV (à valider) non plus : le passage a trouvé ─
-  IF pg_temp.a_doc(v_res, v_db) THEN RAISE EXCEPTION '(b) client : la notice d''un autre modèle (DB) est sortie : %', v_res; END IF;
-  IF pg_temp.a_doc(v_res, v_dv) THEN RAISE EXCEPTION '(c) client : DV (à valider) sorti alors que le premier passage a trouvé : %', v_res; END IF;
+  IF pg_temp.a_doc(v_res, v_db) THEN RAISE EXCEPTION '(b) client : la notice d''un autre modèle (DB) est sortie : %', pg_temp.resume(v_res); END IF;
+  IF pg_temp.a_doc(v_res, v_dv) THEN RAISE EXCEPTION '(c) client : DV (à valider) sorti alors que le premier passage a trouvé : %', pg_temp.resume(v_res); END IF;
   -- par la fiche modèle
   v_res := pg_temp.chercher(v_admin, v_mayer, v_vb, '"zzrcmot"', c_commune, NULL, v_fiche);
   IF v_res ? 'erreur' OR NOT pg_temp.a_doc(v_res, v_da) OR pg_temp.a_doc(v_res, v_db) OR pg_temp.a_doc(v_res, v_dv) THEN
-    RAISE EXCEPTION '(a)(b) fiche modèle : DA seul attendu : %', v_res;
+    RAISE EXCEPTION '(a)(b) fiche modèle : DA seul attendu : %', pg_temp.resume(v_res);
   END IF;
 
   -- ── (c) premier passage non vide : DV absent même s'il porte un mot demandé ; vide : DV sort ─────────────────
   v_res := pg_temp.chercher(v_admin, v_mayer, NULL, '"zzrcmot" OR "zzrcvalider"', c_commune, v_client, NULL);
   IF v_res ? 'erreur' OR NOT pg_temp.a_doc(v_res, v_da) OR pg_temp.a_doc(v_res, v_dv) OR pg_temp.a_doc(v_res, v_db) THEN
-    RAISE EXCEPTION '(c) premier passage non vide : DA seul attendu : %', v_res;
+    RAISE EXCEPTION '(c) premier passage non vide : DA seul attendu : %', pg_temp.resume(v_res);
   END IF;
   v_res := pg_temp.chercher(v_admin, v_mayer, NULL, '"zzrcvalider"', c_commune, v_client, NULL);
   IF v_res ? 'erreur' OR pg_temp.nb(v_res) <> 1 OR NOT pg_temp.a_doc(v_res, v_dv) THEN
-    RAISE EXCEPTION '(c) client, premier passage vide : DV seul attendu (second passage) : %', v_res;
+    RAISE EXCEPTION '(c) client, premier passage vide : DV seul attendu (second passage) : %', pg_temp.resume(v_res);
   END IF;
   v_res := pg_temp.chercher(v_admin, v_mayer, NULL, '"zzrcvalider"', c_commune, NULL, v_fiche);
   IF v_res ? 'erreur' OR pg_temp.nb(v_res) <> 1 OR NOT pg_temp.a_doc(v_res, v_dv) THEN
-    RAISE EXCEPTION '(c) fiche modèle, premier passage vide : DV seul attendu (second passage) : %', v_res;
+    RAISE EXCEPTION '(c) fiche modèle, premier passage vide : DV seul attendu (second passage) : %', pg_temp.resume(v_res);
   END IF;
 
   -- ── (a) suite : l'appareil n'est plus reconnu → plus rien, ni au premier passage ni au second ──────────────
   UPDATE majordhome.equipments SET model = 'KELLY 9kW' WHERE id = v_eq;
   v_res := pg_temp.chercher(v_admin, v_mayer, v_vb, '"zzrcmot" OR "zzrcvalider"', c_commune, v_client, NULL);
   IF v_res ? 'erreur' OR pg_temp.nb(v_res) <> 0 THEN
-    RAISE EXCEPTION '(a) appareil non reconnu : aucun résultat attendu : %', v_res;
+    RAISE EXCEPTION '(a) appareil non reconnu : aucun résultat attendu : %', pg_temp.resume(v_res);
   END IF;
   UPDATE majordhome.equipments SET model = 'Alpha' WHERE id = v_eq;
 
@@ -242,22 +253,22 @@ BEGIN
   -- témoin : la couche commune lui est visible sans filtre
   v_res := pg_temp.chercher(v_autre, v_org2, NULL, '"zzrcmot"', c_commune, NULL, NULL);
   IF v_res ? 'erreur' OR NOT pg_temp.a_doc(v_res, v_da) THEN
-    RAISE EXCEPTION '(e) témoin : la couche commune est visible de toute entreprise : %', v_res;
+    RAISE EXCEPTION '(e) témoin : la couche commune est visible de toute entreprise : %', pg_temp.resume(v_res);
   END IF;
   -- le client et la fiche de Mayer, nommés depuis sa propre organisation : rien, à aucun des deux passages
   v_res := pg_temp.chercher(v_autre, v_org2, v_vb, '"zzrcmot" OR "zzrcvalider"', ARRAY['commune', 'entreprise', 'dossier'], v_client, NULL);
   IF v_res ? 'erreur' OR pg_temp.nb(v_res) <> 0 THEN
-    RAISE EXCEPTION '(e) client de Mayer depuis l''autre organisation : aucun résultat attendu : %', v_res;
+    RAISE EXCEPTION '(e) client de Mayer depuis l''autre organisation : aucun résultat attendu : %', pg_temp.resume(v_res);
   END IF;
   v_res := pg_temp.chercher(v_autre, v_org2, v_vb, '"zzrcmot" OR "zzrcvalider"', ARRAY['commune', 'entreprise', 'dossier'], NULL, v_fiche);
   IF v_res ? 'erreur' OR pg_temp.nb(v_res) <> 0 THEN
-    RAISE EXCEPTION '(e) fiche de Mayer depuis l''autre organisation : aucun résultat attendu : %', v_res;
+    RAISE EXCEPTION '(e) fiche de Mayer depuis l''autre organisation : aucun résultat attendu : %', pg_temp.resume(v_res);
   END IF;
   -- au nom de Mayer : refus ; sans utilisateur : refus
   v_res := pg_temp.chercher(v_autre, v_mayer, v_vb, '"zzrcmot"', c_commune, v_client, NULL);
-  IF v_res->>'erreur' IS DISTINCT FROM '42501' THEN RAISE EXCEPTION '(e) membre de l''autre organisation au nom de Mayer : refus 42501 attendu : %', v_res; END IF;
+  IF v_res->>'erreur' IS DISTINCT FROM '42501' THEN RAISE EXCEPTION '(e) membre de l''autre organisation au nom de Mayer : refus 42501 attendu : %', pg_temp.resume(v_res); END IF;
   v_res := pg_temp.chercher(NULL, v_mayer, v_vb, '"zzrcmot"', c_commune, v_client, NULL);
-  IF v_res->>'erreur' IS DISTINCT FROM '42501' THEN RAISE EXCEPTION '(e) sans utilisateur : refus 42501 attendu : %', v_res; END IF;
+  IF v_res->>'erreur' IS DISTINCT FROM '42501' THEN RAISE EXCEPTION '(e) sans utilisateur : refus 42501 attendu : %', pg_temp.resume(v_res); END IF;
   -- droits et réglages de la fonction inchangés
   IF has_function_privilege('anon', f, 'EXECUTE') THEN RAISE EXCEPTION '(e) rag_rechercher ouverte à anon'; END IF;
   IF NOT has_function_privilege('authenticated', f, 'EXECUTE') OR NOT has_function_privilege('service_role', f, 'EXECUTE') THEN
@@ -321,7 +332,7 @@ BEGIN
     END IF;
     v_res := pg_temp.chercher(v_admin, v_mayer, v_vec, NULL, ARRAY['commune', 'entreprise', 'dossier'], v_client, NULL);
     IF v_res ? 'erreur' OR NOT pg_temp.a_doc(v_res, v_doc) THEN
-      RAISE EXCEPTION '(d) régression : le document % de l''ancien filtre n''est plus rendu pour le client % : %', v_doc, v_client, v_res;
+      RAISE EXCEPTION '(d) régression : le document % de l''ancien filtre n''est plus rendu pour le client réel : %', v_doc, pg_temp.resume(v_res);
     END IF;
     v_verifies := v_verifies + 1;
   END LOOP;
