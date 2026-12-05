@@ -1,16 +1,35 @@
 # Recette — Interroger la documentation (POC sur l'Invicta, 2026-12)
 
-- **Adresse testée** : https://majordhome.vercel.app (commit et déploiement à noter le jour de la recette).
+- **Adresse testée** : https://majordhome.vercel.app — commit `a3dca7e5`, déploiement de production `dpl_aiTvDbAoGNjqstp2xsV4heBjjchT` prêt (2026-12-05).
 - **Compte** : celui d'Eric, administrateur de Mayer Énergie (`ia_service` et `questions_documents` ouverts).
   Un compte technicien de Mayer pour C707.
 - **Clients de test** (à confirmer le jour de la recette, après la préparation des documents) :
   - **BOYER SYLVIE (CLI-00398)**, poêle **LODI 10 NOIR** : appareil rattaché à sa fiche de modèle, notices prêtes.
   - un client **sans documentation** : un client dont aucun appareil n'a de document prêt (à choisir avec la requête
     « couverture » ci-dessous).
-- **Légende** : `[x]` validé · `[!]` anomalie · `[-]` non testable ou écarté (raison donnée).
+- **Légende** : `[x]` validé · `[!]` anomalie · `[-]` non testable ou écarté (raison donnée). Numérotation : `R7xx` anomalie, `A7xx` remarque ou amélioration.
 - Cadrage : `docs/superpowers/specs/2026-12-04-recyclage-arpet-ged-design.md` ; mise en service :
   `docs/superpowers/plans/2026-12-04-interroger-documentation-mise-en-service.md`.
 - **Rien de cette recette n'est testable avant les gestes 1 à 8 de la mise en service.**
+
+## Déjà fait, vérifié le 2026-12-05
+
+- Migration `20261205_1` appliquée et inscrite au registre (2026-12-04).
+- Edges : `documents-repondre` version 7 (`verify_jwt = true`, Haiku 5.5, 1 crédit), `documents-rechercher`,
+  `documents-ingestion`, `baikal-admin` déployées.
+- 41 documents prêts dans la file, dont les 32 des appareils Invicta installés de Mayer.
+- Module `questions_documents` ouvert pour Mayer seule (journal des modules, lignes 19 et 20) ; `ia_service` ouvert.
+- État de départ (2026-12-05, 08:30 UTC) : 6 questions gardées, 4 usages `question_documents`, 6 usages
+  `recherche_documents`.
+
+## Questions posées avant la recette (2026-12-04 20:24 → 2026-12-05 08:11 UTC, compte d'Eric)
+
+Six questions, toutes de l'administrateur :
+- deux bornées au modèle **Invicta SIAM** depuis la Bibliothèque (« Est ce que ce poele est canalisable ? »,
+  « ou se trouve la sortie des fumées sur ce poele ») : **« rien dans la documentation », modèle non appelé, 0 crédit**.
+  Cause lue en base : le seul document du SIAM est encore **en attente** (priorité 0, jamais préparé) — voir A701 ;
+- quatre sur la fiche d'un client (alarme de dépression, liste des codes erreurs ×3) : Haiku 5.5, 1 crédit chacune,
+  1 puis 4 sources, 0,0006 à 0,0010 $, 3,1 à 7,1 s. Aucune signalée.
 
 ## À relever avant tout test (lecture seule)
 
@@ -160,7 +179,11 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
 
 ## Anomalies et remarques
 
-(à remplir pendant la recette : `A7xx` pour une anomalie, `R7xx` pour un retest.)
+- **A701. « Demander sur ce modèle » sur un modèle dont la documentation n'est pas préparée.** Le SIAM a un
+  document en base, en attente de préparation : la Bibliothèque propose quand même de l'interroger et la réponse
+  dit « rien dans la documentation », ce qui est faux (la notice existe, elle n'est pas lue). Pistes, à trancher par
+  Eric : mettre ses documents en préparation à l'ouverture de la question (comme la fenêtre « Trouver la pièce ou la
+  panne »), ou dire « documentation pas encore préparée » au lieu de « rien ».
 
 ## Résumé
 
