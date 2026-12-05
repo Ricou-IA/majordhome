@@ -6,77 +6,12 @@
     "Métier : photo HD classée bois / granulés par le Drive, carte électronique ou radiocommande, ou nom en « pell » ; sinon poele_granules par défaut, listé dans _a_verifier."
   ],
   "_a_verifier": [
-    "métier : edilkamin_aris (Aris) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_aris_plus (Aris Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_aris_up (Aris Up) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_aris_up_plus (Aris Up Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_aris_up2 (Aris Up2) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_atlanta (Atlanta) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_basic (Basic) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_basic_plus (Basic Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_bering (Bering) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_bering_plus (Bering Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_bijoux (Bijoux) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_blues (Blues) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_chic (Chic) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_elite (Elite) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_vanity (Vanity) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_classica2 (Classica2) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_cristal (Cristal) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_cristal_76 (Cristal 76) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_cristal_90 (Cristal 90) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_dallas (Dallas) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_danubio (Danubio) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_deluxe_diamond (Deluxe Diamond) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_elle (Elle) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_esprit (Esprit) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_fantasy (Fantasy) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_fata (Fata) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_flat (Flat) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_flat_100 (Flat 100) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_flat_120 (Flat 120) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_flexa (Flexa) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_forte_up2 (Forte Up2) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_funny (Funny) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_iris (Iris) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_iris_plus (Iris Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_kelly (Kelly) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_lilia_plus (Lilia Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_logo (Logo) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_maxima (Maxima) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_meg (Meg) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_meg_piu (Meg Più) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_nancy (Nancy) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_nova_3 (Nova 3) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_orlando (Orlando) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_ottawa (Ottawa) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_point (Point) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_polaris (Polaris) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_polaris_plus (Polaris Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_prestige (Prestige) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_prima2 (Prima2) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_roller (Roller) — aucun indice, poele_granules par défaut",
     "métier : edilkamin_rolly_e (Rolly E) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_rose (Rose) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_sally_plus (Sally Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_seven (Seven) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_side (Side) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_side_2 (Side 2) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_side_3 (Side 3) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_sirena (Sirena) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_soleil (Soleil) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_soleil_plus (Soleil Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_space (Space) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_status_up2 (Status Up2) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_story (Story) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_strass (Strass) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_tania (Tania) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_tania_plus (Tania Plus) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_termika_12 (Termika 12) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_titano_up2 (Titano Up2) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_toronto (Toronto) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_vip (VIP) — aucun indice, poele_granules par défaut",
-    "métier : edilkamin_vogue (Vogue) — aucun indice, poele_granules par défaut",
     "lien : cherie_9_evo ↔ the_mind — « CHERIE EVO-THE MIND » lu comme Cherie 9 Evo ET 11 Evo (les deux modèles « Evo » du Drive) ; les variantes AT / ATC ne sont pas liées.",
     "lien : cherie_11_evo ↔ the_mind — idem Cherie 9 Evo.",
     "lien : pellkamin_8_evo ↔ the_mind — « INSERT 8-10 PELLKAMIN EVO THE MIND » lu comme Pellkamin 8 Evo et Pellkamin 10 Evo Plus (seuls 8 / 10 « Evo » du Drive).",
@@ -110,7 +45,36 @@
     "alias retiré : edilkamin_milla : « MILLA » (aucun fichier ne le rattache à cette cible)",
     "alias retiré : edilkamin_side : « SIDE » (aucun fichier ne le rattache à cette cible)",
     "alias retiré : edilkamin_tera : « TERA » (aucun fichier ne le rattache à cette cible)",
-    "alias retiré : edilkamin_windo : « WINDO » (aucun fichier ne le rattache à cette cible)"
+    "alias retiré : edilkamin_windo : « WINDO » (aucun fichier ne le rattache à cette cible)",
+    "métier : edilkamin_atlanta (Atlanta) — thermo_poele, confiance moyenne : Manuel Extra Series : termostufa à pellets avec chaudière de 80 L (33 kW) ; certains revendeurs la vendent comme chaudière.",
+    "métier : edilkamin_bering (Bering) — chaudiere_bois, confiance moyenne : Gamme chaudières à granulés Bering ; fiche détaillée trouvée pour Bering Plus.",
+    "métier : edilkamin_bijoux (Bijoux) — thermo_poele, confiance moyenne : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau (poêles bouilleurs), manuel commun.",
+    "métier : edilkamin_chic (Chic) — poele_bois, confiance moyenne : Evolution Chic listé avec Elite et Vanity (gamme Evolution Line à bois) ; non vérifié individuellement.",
+    "métier : edilkamin_classica2 (Classica2) — poele_granules, confiance moyenne : Brochure Italiana Camini (groupe Edilkamin) : Classica2 8,2 kW dans la gamme poêles à pellets ; non vérifié sur un site Edilkamin.",
+    "métier : edilkamin_fantasy (Fantasy) — poele_granules, confiance moyenne : Manuel commun Fantasy/Fata/Sirena/Story : poêles à granulés de bois.",
+    "métier : edilkamin_fata (Fata) — poele_granules, confiance moyenne : Manuel commun Fantasy/Fata/Sirena/Story : poêle à granulés ventilé en acier.",
+    "métier : edilkamin_forte_up2 (Forte Up2) — poele_bois, confiance moyenne : Forte Plus listé foyer à bois au catalogue ; Up2 suppose la même famille, non vérifié.",
+    "métier : edilkamin_funny (Funny) — poele_granules, confiance moyenne : Manuel Funny/Cherie/Moon/Space (gamme Simpaty, poêles à granulés).",
+    "métier : edilkamin_lilia_plus (Lilia Plus) — poele_bois, confiance moyenne : Lilia/L est un poêle à bois au catalogue ; Plus non vérifié individuellement.",
+    "métier : edilkamin_orlando (Orlando) — chaudiere_bois, confiance moyenne : Manuel Calgary/Orlando : chaudière à pellets de bois avec raccordements hydrauliques.",
+    "métier : edilkamin_ottawa (Ottawa) — thermo_poele, confiance moyenne : Manuel Extra Series : termostufa à pellets 24 kW avec chaudière de 80 L ; revendeurs parlent de chaudière.",
+    "métier : edilkamin_point (Point) — poele_granules, confiance moyenne : Brochure Italiana Camini (groupe Edilkamin) : Point/Point Plus 8 kW poêle à pellets ; non vérifié sur site Edilkamin.",
+    "métier : edilkamin_polaris_plus (Polaris Plus) — poele_granules, confiance moyenne : Version Plus de la famille Evolution Polaris (poêle à pellets) ; non vérifiée seule.",
+    "métier : edilkamin_prima2 (Prima2) — poele_granules, confiance moyenne : Brochure Italiana Camini (groupe Edilkamin) : Prima2 8,2 kW poêle à pellets.",
+    "métier : edilkamin_rose (Rose) — poele_granules, confiance moyenne : Manuel Rose : poêle à granulés de 6 mm ; la variante Rose/L existe et n'a pas été vérifiée.",
+    "métier : edilkamin_side (Side) — poele_bois, confiance moyenne : Foyer à bois Side Plus 50x50 au catalogue ; libellé sans variante.",
+    "métier : edilkamin_side_2 (Side 2) — poele_bois, confiance moyenne : Fiche Side 2 : foyer fonctionnant au bois (chargement de bûches).",
+    "métier : edilkamin_side_3 (Side 3) — poele_bois, confiance moyenne : Fiche Side 3 (même document que Side 2) : foyer au bois.",
+    "métier : edilkamin_sirena (Sirena) — poele_granules, confiance moyenne : Manuel commun Fantasy/Fata/Sirena/Story : poêles à granulés de bois.",
+    "métier : edilkamin_soleil_plus (Soleil Plus) — poele_granules, confiance moyenne : Soleil Plus : version Plus de l'Evolution Soleil (pellets).",
+    "métier : edilkamin_space (Space) — poele_granules, confiance moyenne : Manuel Funny/Cherie/Moon/Space (gamme Simpaty, granulés).",
+    "métier : edilkamin_status_up2 (Status Up2) — poele_bois, confiance moyenne : Status Plus listé foyer à bois au catalogue ; Up2 suppose la même famille.",
+    "métier : edilkamin_story (Story) — poele_granules, confiance moyenne : Manuel commun Fantasy/Fata/Sirena/Story : poêles à granulés de bois.",
+    "métier : edilkamin_strass (Strass) — thermo_poele, confiance moyenne : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau ; Strass en pierre ollaire.",
+    "métier : edilkamin_tania_plus (Tania Plus) — poele_granules, confiance moyenne : Version Plus de l'Evolution Tania (pellets) ; non vérifiée seule.",
+    "métier : edilkamin_termika_12 (Termika 12) — chaudiere_bois, confiance moyenne : Panorama Italiana Camini (groupe Edilkamin) : gamme Termika 12/15/18/24/28 = caldaie a pellet.",
+    "métier : edilkamin_titano_up2 (Titano Up2) — poele_bois, confiance moyenne : Titano Plus listé foyer à bois au catalogue ; Up2 suppose la même famille.",
+    "métier : edilkamin_toronto (Toronto) — thermo_poele, confiance moyenne : Manuel Extra Series (24 kW) : termostufa à pellets avec chaudière de 80 L."
   ],
   "marques": [
     {
@@ -180,7 +144,7 @@
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ARIS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Aris Up / Aris Up Plus listés poêles à pellets au catalogue Edilkamin ; Aris et Aris Plus = poêles à granulés en céramique. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_aris_plus",
@@ -191,7 +155,7 @@
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  ARIS PLUS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Aris Plus : poêle à granulés en céramique (famille Aris, catalogue Edilkamin). — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_aris_up",
@@ -202,7 +166,7 @@
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  ARIS UP.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Aris Up : listé sous poêles à pellets dans le catalogue Edilkamin. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_aris_up_plus",
@@ -215,7 +179,7 @@
         "VUES ECLATEES/VUE ECLATEE _  ARIS UP PLUS.pdf",
         "ECODESIGN/ECODESIGN Edilkamin/ARIS UP PLUS_ECODESIGN.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Aris Up Plus : poêle à pellets. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_aris_up2",
@@ -226,42 +190,42 @@
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/ARIS UP2_ ECODESIGN.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Aris Up2 : poêle à granulés en céramique (manuel Edilkamin). — https://manualmachine.com/edilkamin/arisup2/21494039-installation"
     },
     {
       "cle": "edilkamin_atlanta",
       "marque": "edilkamin",
       "libelle": "Atlanta",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  ATLANTA.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Extra Series : termostufa à pellets avec chaudière de 80 L (33 kW) ; certains revendeurs la vendent comme chaudière. — https://www.manualslib.com/manual/1873636/Edilkamin-Extra-Series.html"
     },
     {
       "cle": "edilkamin_basic",
       "marque": "edilkamin",
       "libelle": "Basic",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "est_famille": true,
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  BASIC.pdf",
         "VUES ECLATEES/VUE ECLATEE _ BASIC.pdf",
         "NOTICES/BASIC.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Top Line Basic : notice italienne = caldaia a pellet (chaudière à granulés). — https://www.manualslib.fr/manual/338470/Edilkamin-Top-Line-Basic.html?page=37"
     },
     {
       "cle": "edilkamin_basic_plus",
       "marque": "edilkamin",
       "libelle": "Basic Plus",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_basic",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  BASIC PLUS.pdf",
         "NOTICES/sk. multi. BASIC PLUS cod. 941135.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Basic Plus : chaudière à granulés (ou 8 à 18 kW) alimentant radiateurs et plancher chauffant. — https://www.chauffage-granule-dordogne.fr/chaudieres/chaudieres-granule/edilkamin-basic-plus/107-chaudieres-granule"
     },
     {
       "cle": "edilkamin_bench",
@@ -301,35 +265,35 @@
       "cle": "edilkamin_bering",
       "marque": "edilkamin",
       "libelle": "Bering",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "est_famille": true,
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  BERING.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Gamme chaudières à granulés Bering ; fiche détaillée trouvée pour Bering Plus. — https://www.cdiscount.com/bricolage/chauffage/caldaia-a-pellet-edilkamin-bering-plus-12-kw/f-16612-edi8016622747461.html"
     },
     {
       "cle": "edilkamin_bering_plus",
       "marque": "edilkamin",
       "libelle": "Bering Plus",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "famille": "edilkamin_bering",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ BERING PLUS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Bering Plus : chaudière à granulés de 12 kW (manuel EN 303-5). — https://www.cdiscount.com/bricolage/chauffage/caldaia-a-pellet-edilkamin-bering-plus-12-kw/f-16612-edi8016622747461.html"
     },
     {
       "cle": "edilkamin_bijoux",
       "marque": "edilkamin",
       "libelle": "Bijoux",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  BIJOUX.pdf",
         "VUES ECLATEES/VUE ECLATEE _ BIJOUX.pdf",
         "VUES ECLATEES/VUE ECLATEE _BIJOUX.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau (poêles bouilleurs), manuel commun. — https://www.manualslib.com/brand/edilkamin/stove.html"
     },
     {
       "cle": "edilkamin_bild",
@@ -797,32 +761,32 @@
       "cle": "edilkamin_chic",
       "marque": "edilkamin",
       "libelle": "Chic",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  CHIC.pdf",
         "NOTICES/sk_multi_CHIC_ELITE_VANITY_cod_626620.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Evolution Chic listé avec Elite et Vanity (gamme Evolution Line à bois) ; non vérifié individuellement. — https://www.manualslib.com/brand/edilkamin/stove.html"
     },
     {
       "cle": "edilkamin_elite",
       "marque": "edilkamin",
       "libelle": "Elite",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "NOTICES/sk_multi_CHIC_ELITE_VANITY_cod_626620.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Elite : poêle à bois de la gamme Evolution Line, 4/11 kW. — https://www.hellopro.fr/poele-a-bois-vanity-2000687-4966245-produit.html"
     },
     {
       "cle": "edilkamin_vanity",
       "marque": "edilkamin",
       "libelle": "Vanity",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "NOTICES/sk_multi_CHIC_ELITE_VANITY_cod_626620.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Vanity : poêle à bois de la gamme Evolution Line, 4/11 kW. — https://www.hellopro.fr/poele-a-bois-vanity-2000687-4966245-produit.html"
     },
     {
       "cle": "edilkamin_classica2",
@@ -832,7 +796,7 @@
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/CLASSICA2_ECODESIGN.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Brochure Italiana Camini (groupe Edilkamin) : Classica2 8,2 kW dans la gamme poêles à pellets ; non vérifié sur un site Edilkamin. — https://www.haveverwarming.nl/media/wysiwyg/Brochure_Italiana_Camini_ITC-FR-OLA-TED-ING.pdf"
     },
     {
       "cle": "edilkamin_code",
@@ -873,35 +837,35 @@
       "cle": "edilkamin_cristal",
       "marque": "edilkamin",
       "libelle": "Cristal",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "est_famille": true,
       "sources": [
         "SAV/INFORMATIONS DIVERSES/Cristal CHANGEMENT JOINT.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Foyers à bois Cristal 45/76/90 (EN 13240) ; un seul libellé pour la gamme. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_cristal_76",
       "marque": "edilkamin",
       "libelle": "Cristal 76",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "famille": "edilkamin_cristal",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ CRISTAL 76.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Foyer à bois Cristal 76 (même manuel que 45 et 90). — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_cristal_90",
       "marque": "edilkamin",
       "libelle": "Cristal 90",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "famille": "edilkamin_cristal",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ CRISTAL 90 (2).pdf",
         "VUES ECLATEES/VUE ECLATEE _ CRISTAL 90.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Foyer à bois Cristal 90 (même manuel que 45 et 76). — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_dallas",
@@ -998,11 +962,11 @@
       "cle": "edilkamin_deluxe_diamond",
       "marque": "edilkamin",
       "libelle": "Deluxe Diamond",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE_ DELUXE DIAMOND.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Manuel DELUXE - DIAMOND : « estufa de leña » alimentée au bois ; un seul manuel pour les deux noms. — https://manualslib.mx/manual/251707/Edilkamin-Deluxe.html"
     },
     {
       "cle": "edilkamin_demy",
@@ -1020,21 +984,21 @@
       "cle": "edilkamin_elle",
       "marque": "edilkamin",
       "libelle": "Elle",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ ELLE.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Notice Elle/Roller/Vogue : stufe a legna Edilkamin. — https://www.kamody.cz/soubory/relatedfile/sk_multi_ELLE_ROLLER_VOGUE_cod_644010.pdf"
     },
     {
       "cle": "edilkamin_esprit",
       "marque": "edilkamin",
       "libelle": "Esprit",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ ESPRIT.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Top Line Esprit : termostufa a pellet (poêle à granulés hydro). — https://www.manualslib.fr/manual/338470/Edilkamin-Top-Line-Basic.html?page=37"
     },
     {
       "cle": "edilkamin_evia",
@@ -1082,7 +1046,7 @@
         "VUES ECLATEES/VUE ECLATEE _  FANTASY.pdf",
         "NOTICES/sk_multi_FANTASY_FATA_SIRENA_STORY_cod_941061 (4).pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel commun Fantasy/Fata/Sirena/Story : poêles à granulés de bois. — https://www.manualslib.mx/manual/217808/Edilkamin-Fantasy.html"
     },
     {
       "cle": "edilkamin_fata",
@@ -1093,7 +1057,7 @@
         "VUES ECLATEES/VUE ECLATEE _ FATA.pdf",
         "NOTICES/sk_multi_FANTASY_FATA_SIRENA_STORY_cod_941061 (4).pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel commun Fantasy/Fata/Sirena/Story : poêle à granulés ventilé en acier. — https://www.notice-facile.com/en/manual/661655/edilkamin+fata"
     },
     {
       "cle": "edilkamin_firebox",
@@ -1232,35 +1196,35 @@
       "cle": "edilkamin_flat",
       "marque": "edilkamin",
       "libelle": "Flat",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "est_famille": true,
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  FLAT 100.pdf",
         "VUES ECLATEES/VUE ECLATEE _ FLAT 120.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Foyers à bois Flat 100 et Flat 120 au catalogue Edilkamin ; libellé sans taille. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_flat_100",
       "marque": "edilkamin",
       "libelle": "Flat 100",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "famille": "edilkamin_flat",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  FLAT 100.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Foyer à bois Flat 100 (catalogue Edilkamin). — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_flat_120",
       "marque": "edilkamin",
       "libelle": "Flat 120",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "famille": "edilkamin_flat",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ FLAT 120.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Foyer à bois Flat 120 (catalogue Edilkamin). — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_flexa",
@@ -1271,17 +1235,17 @@
         "VUES ECLATEES/VUE ECLATEE _  FLEXA.pdf",
         "VUES ECLATEES/VUE ECLATEE _ FLEXA.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Manuel Flexa : poêle à granulés chauffant la pièce (trémie à pellets). — https://manualmachine.com/edilkamin/flexa/21494017-installation"
     },
     {
       "cle": "edilkamin_forte_up2",
       "marque": "edilkamin",
       "libelle": "Forte Up2",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/FORTE UP2_ ECODESIGN.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Forte Plus listé foyer à bois au catalogue ; Up2 suppose la même famille, non vérifié. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_funny",
@@ -1291,7 +1255,7 @@
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  FUNNY.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Funny/Cherie/Moon/Space (gamme Simpaty, poêles à granulés). — https://www.notice-facile.com/en/manual/661667/edilkamin+funny"
     },
     {
       "cle": "edilkamin_gora",
@@ -1460,7 +1424,7 @@
         "VUES ECLATEES/VUE ECLATEE _  IRIS PLUS.pdf",
         "VUES ECLATEES/VUE ECLATEE _ IRIS LEGNA.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Iris : fiche technique pellets 6-7 mm, structure en fonte. — https://www.manualslib.fr/brand/edilkamin/poeles-a-granules.html"
     },
     {
       "cle": "edilkamin_iris_plus",
@@ -1471,7 +1435,7 @@
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  IRIS PLUS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Iris Plus : classé « pellet fire » (poêle à granulés), manuel 16 p. — https://www.manualslib.com/brand/edilkamin/stove.html"
     },
     {
       "cle": "edilkamin_iris_legna",
@@ -1494,7 +1458,7 @@
         "VUES ECLATEES/VUE ECLATEE_ KELLY.pdf",
         "VUES ECLATEES/VUE ECLATTE_ KELLY.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Notice Tiny/Kelly : stufe a pellet Edilkamin. — https://www.kamody.cz/soubory/relatedfile/sk_multi_TINY_KELLY_2012_cod_665980.pdf"
     },
     {
       "cle": "edilkamin_kikka",
@@ -1838,12 +1802,12 @@
       "cle": "edilkamin_lilia_plus",
       "marque": "edilkamin",
       "libelle": "Lilia Plus",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ LILIA PLUS.pdf",
         "NOTICES/LILIA PLUS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Lilia/L est un poêle à bois au catalogue ; Plus non vérifié individuellement. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_lille",
@@ -1890,7 +1854,7 @@
         "NOTICES/sk_multi_LOGO_cod_941003 (5).pdf",
         "NOTICES/sk_multi_LOGO_cod_941003.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Logo : poêle à pellets (catalogue Edilkamin). — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_lou",
@@ -1920,23 +1884,23 @@
       "cle": "edilkamin_meg",
       "marque": "edilkamin",
       "libelle": "Meg",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "est_famille": true,
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ MEG.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Meg : thermopoêle à pellets au catalogue Edilkamin. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_meg_piu",
       "marque": "edilkamin",
       "libelle": "Meg Più",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "famille": "edilkamin_meg",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/MEG PIU__ ECODESIGN.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Meg Più : thermopoêle à pellets au catalogue Edilkamin. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_milla",
@@ -2076,7 +2040,7 @@
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ NANCY.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Manuel Nancy : produit de l'air chaud avec des granulés, pas de circuit d'eau. — https://www.manualslib.fr/manual/462708/Edilkamin-Nancy.html?page=22"
     },
     {
       "cle": "edilkamin_nara",
@@ -2173,22 +2137,22 @@
       "cle": "edilkamin_orlando",
       "marque": "edilkamin",
       "libelle": "Orlando",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ ORLANDO.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Calgary/Orlando : chaudière à pellets de bois avec raccordements hydrauliques. — https://www.manualslib.es/manual/984042/Edilkamin-Calgary.html"
     },
     {
       "cle": "edilkamin_ottawa",
       "marque": "edilkamin",
       "libelle": "Ottawa",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _OTTAWA.pdf",
         "NOTICES/NOTICE OTTAWA.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Extra Series : termostufa à pellets 24 kW avec chaudière de 80 L ; revendeurs parlent de chaudière. — https://www.manualslib.com/manual/1873636/Edilkamin-Extra-Series.html"
     },
     {
       "cle": "edilkamin_pellbox_scf",
@@ -2321,7 +2285,7 @@
         "VUES ECLATEES/VUE ECLATEE _  POINT.pdf",
         "VUES ECLATEES/VUE ECLATEE _POINT.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Brochure Italiana Camini (groupe Edilkamin) : Point/Point Plus 8 kW poêle à pellets ; non vérifié sur site Edilkamin. — https://www.haveverwarming.nl/media/wysiwyg/Brochure_Italiana_Camini_ITC-FR-OLA-TED-ING.pdf"
     },
     {
       "cle": "edilkamin_polaris",
@@ -2333,7 +2297,7 @@
         "VUES ECLATEES/VUE ECLATEE _  POLARIS.pdf",
         "VUES ECLATEES/VUE ECLATEE _ POLARIS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Manuel Evolution Soleil, valable aussi pour Tania et Polaris : poêles à pellets en fonte. — https://manualslib.fr/manual/357369/Edilkamin-Evolution-Soleil.html?page=35"
     },
     {
       "cle": "edilkamin_polaris_plus",
@@ -2345,7 +2309,7 @@
         "VUES ECLATEES/VUE ECLATEE _ POLARIS PLUS.pdf",
         "NOTICES/SOLEIL PLUS-TANIA PLUS- POLARIS PLUS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Version Plus de la famille Evolution Polaris (poêle à pellets) ; non vérifiée seule. — https://manualslib.fr/manual/357369/Edilkamin-Evolution-Soleil.html?page=35"
     },
     {
       "cle": "edilkamin_polo",
@@ -2385,11 +2349,11 @@
       "cle": "edilkamin_prestige",
       "marque": "edilkamin",
       "libelle": "Prestige",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ PRESTIGE.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Top Line Prestige : termostufa a pellet (poêle à granulés hydro). — https://www.manualslib.fr/manual/338470/Edilkamin-Top-Line-Basic.html?page=37"
     },
     {
       "cle": "edilkamin_prima2",
@@ -2399,7 +2363,7 @@
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/PRIMA2 _ECODESIGN.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Brochure Italiana Camini (groupe Edilkamin) : Prima2 8,2 kW poêle à pellets. — https://www.haveverwarming.nl/media/wysiwyg/Brochure_Italiana_Camini_ITC-FR-OLA-TED-ING.pdf"
     },
     {
       "cle": "edilkamin_rada",
@@ -2417,12 +2381,12 @@
       "cle": "edilkamin_roller",
       "marque": "edilkamin",
       "libelle": "Roller",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  ROLLER.pdf",
         "VUES ECLATEES/VUE ECLATEE _ ROLLER.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Notice Elle/Roller/Vogue : stufe a legna Edilkamin, poêle colonne à bois. — https://www.kamody.cz/soubory/relatedfile/sk_multi_ELLE_ROLLER_VOGUE_cod_644010.pdf"
     },
     {
       "cle": "edilkamin_rolly_e",
@@ -2442,7 +2406,7 @@
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ROSE.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Rose : poêle à granulés de 6 mm ; la variante Rose/L existe et n'a pas été vérifiée. — https://manualslib.es/manual/613186/Edilkamin-Rose.html?page=15"
     },
     {
       "cle": "edilkamin_sally_plus",
@@ -2453,7 +2417,7 @@
         "VUES ECLATEES/VUE ECLATEE _  SALLY PLUS.pdf",
         "VUES ECLATEES/VUE ECLATEE_ SALLY PLUS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Sally/Sally Plus : poêles à pellets 12 kW (catalogue). — https://www.notice-facile.com/en/manual/661691/edilkamin+sally-plus"
     },
     {
       "cle": "edilkamin_screen",
@@ -2523,43 +2487,43 @@
         "VUES ECLATEES/VUE ECLATEE _ SEVEN.pdf",
         "VUES ECLATEES/VUE ECLATEE _SEVEN.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Manuel Seven : poêle à granulés de 6 mm. — https://libble.eu/edilkamin-seven/online-manual-472939/?page=0016"
     },
     {
       "cle": "edilkamin_side",
       "marque": "edilkamin",
       "libelle": "Side",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "est_famille": true,
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ SIDE 2.pdf",
         "VUES ECLATEES/VUE ECLATEE _  SIDE 3.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Foyer à bois Side Plus 50x50 au catalogue ; libellé sans variante. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_side_2",
       "marque": "edilkamin",
       "libelle": "Side 2",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "famille": "edilkamin_side",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ SIDE 2.pdf",
         "VUES ECLATEES/VUE ECLATEE_ SIDE 2.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Fiche Side 2 : foyer fonctionnant au bois (chargement de bûches). — https://kamody.cz/soubory/relatedfile/sk_SIDE_cod_941036.pdf"
     },
     {
       "cle": "edilkamin_side_3",
       "marque": "edilkamin",
       "libelle": "Side 3",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "famille": "edilkamin_side",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  SIDE 3.pdf",
         "VUES ECLATEES/VUE ECLATEE _ SIDE 3.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Fiche Side 3 (même document que Side 2) : foyer au bois. — https://kamody.cz/soubory/relatedfile/sk_SIDE_cod_941036.pdf"
     },
     {
       "cle": "edilkamin_sirena",
@@ -2570,7 +2534,7 @@
         "VUES ECLATEES/VUE ECLATEE _ SIRENA.pdf",
         "NOTICES/sk_multi_FANTASY_FATA_SIRENA_STORY_cod_941061 (4).pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel commun Fantasy/Fata/Sirena/Story : poêles à granulés de bois. — https://www.notice-facile.com/en/manual/424750/edilkamin+sirena"
     },
     {
       "cle": "edilkamin_slide",
@@ -2639,7 +2603,7 @@
         "VUES ECLATEES/VUE ECLATEE _ SOLEIL.pdf",
         "VUES ECLATEES/VUE ECLATEE _SOLEIL.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Manuel Evolution Soleil : poêle à pellets en fonte. — https://manualslib.fr/manual/357369/Edilkamin-Evolution-Soleil.html?page=35"
     },
     {
       "cle": "edilkamin_soleil_plus",
@@ -2652,7 +2616,7 @@
         "VUES ECLATEES/VUE ECLATEE _SOLEIL PLUS.pdf",
         "NOTICES/SOLEIL PLUS-TANIA PLUS- POLARIS PLUS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Soleil Plus : version Plus de l'Evolution Soleil (pellets). — https://manualslib.fr/manual/352993/Edilkamin-Soleil-Plus.html"
     },
     {
       "cle": "edilkamin_space",
@@ -2662,17 +2626,17 @@
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ SPACE.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Funny/Cherie/Moon/Space (gamme Simpaty, granulés). — https://www.notice-facile.com/en/manual/661685/edilkamin+space"
     },
     {
       "cle": "edilkamin_status_up2",
       "marque": "edilkamin",
       "libelle": "Status Up2",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/STATUS UP2_ ECODESIGN.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Status Plus listé foyer à bois au catalogue ; Up2 suppose la même famille. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_story",
@@ -2684,17 +2648,17 @@
         "VUES ECLATEES/VUE ECLATEE _ STORY.pdf",
         "NOTICES/sk_multi_FANTASY_FATA_SIRENA_STORY_cod_941061 (4).pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel commun Fantasy/Fata/Sirena/Story : poêles à granulés de bois. — https://www.notice-facile.com/en/manual/661676/edilkamin+story"
     },
     {
       "cle": "edilkamin_strass",
       "marque": "edilkamin",
       "libelle": "Strass",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  STRASS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Bijoux/Tresor/Cameo/Strass : poêles à granulés 15 kW avec récupération d'eau ; Strass en pierre ollaire. — https://www.manualslib.com/brand/edilkamin/stove.html"
     },
     {
       "cle": "edilkamin_tally",
@@ -2806,7 +2770,7 @@
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _  TANIA.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Manuel Evolution Soleil, valable aussi pour Tania : poêle à pellets. — https://manualslib.fr/manual/357369/Edilkamin-Evolution-Soleil.html?page=35"
     },
     {
       "cle": "edilkamin_tania_plus",
@@ -2817,7 +2781,7 @@
       "sources": [
         "NOTICES/SOLEIL PLUS-TANIA PLUS- POLARIS PLUS.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Version Plus de l'Evolution Tania (pellets) ; non vérifiée seule. — https://manualslib.fr/manual/357369/Edilkamin-Evolution-Soleil.html?page=35"
     },
     {
       "cle": "edilkamin_tera",
@@ -2857,11 +2821,11 @@
       "cle": "edilkamin_termika_12",
       "marque": "edilkamin",
       "libelle": "Termika 12",
-      "metier": "poele_granules",
+      "metier": "chaudiere_bois",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ TERMIKA 12.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Panorama Italiana Camini (groupe Edilkamin) : gamme Termika 12/15/18/24/28 = caldaie a pellet. — https://www.kamdi24.de/download/kataloge/ItalianaCamini_Panorama_Prodotti.pdf"
     },
     {
       "cle": "edilkamin_tiny",
@@ -2879,43 +2843,43 @@
       "cle": "edilkamin_titano_up2",
       "marque": "edilkamin",
       "libelle": "Titano Up2",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "ECODESIGN/ECODESIGN Edilkamin/TITANO UP2_ ECODESIGN.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Titano Plus listé foyer à bois au catalogue ; Up2 suppose la même famille. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_toronto",
       "marque": "edilkamin",
       "libelle": "Toronto",
-      "metier": "poele_granules",
+      "metier": "thermo_poele",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ TORONTO.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (moyenne) : Manuel Extra Series (24 kW) : termostufa à pellets avec chaudière de 80 L. — https://www.manualslib.com/manual/1873636/Edilkamin-Extra-Series.html"
     },
     {
       "cle": "edilkamin_vip",
       "marque": "edilkamin",
       "libelle": "VIP",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ VIP.pdf",
         "VUES ECLATEES/VUE ECLATEE _VIP.pdf",
         "VUES ECLATEES/VUE ECLATEE_ VIP.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : VIP : poêle à bois au catalogue Edilkamin. — https://www.kamdi24.de/download/kataloge/Edilkamin_Produktkatalog.pdf"
     },
     {
       "cle": "edilkamin_vogue",
       "marque": "edilkamin",
       "libelle": "Vogue",
-      "metier": "poele_granules",
+      "metier": "poele_bois",
       "sources": [
         "VUES ECLATEES/VUE ECLATEE _ VOGUE.pdf"
       ],
-      "metier_source": "aucun indice dans l'inventaire : poele_granules par défaut, À VÉRIFIER"
+      "metier_source": "recherche web 2026-12-05 (haute) : Notice Elle/Roller/Vogue : stufe a legna Edilkamin. — https://www.kamody.cz/soubory/relatedfile/sk_multi_ELLE_ROLLER_VOGUE_cod_644010.pdf"
     },
     {
       "cle": "edilkamin_vyda",
