@@ -1,12 +1,20 @@
 {
   "_lisezmoi": [
     "Alarmes de la référence commune, tirées à la main des guides Invicta déjà prêts en production (extraits par node scripts/documents/extraire-guides-alarmes.mjs, lecture seule, le 2026-12-05). À RELIRE par Eric avant tout chargement : rien n'est chargé par la tranche 3.",
-    "Forme : alarmes [{ cle, electronique, code, libelle, alias[], source }]. cle = <carte>_<cleCode(code) en minuscules> ; code et alias recopiés tels que le document les écrit ; libelle = phrase courte du document. source sert à la relecture et ne part pas au chargeur ; les alias partent en ref_alias, nature « alarme », cible = cle.",
-    "Carte : micronova, clé reprise de la référence Edilkamin (scripts/documents/data/reference-edilkamin.json). Le guide vise la carte mère Micronova N100 (et U047 / O047 pour l'alarme 4).",
-    "electroniques : cartes que ces alarmes citent et que la référence ne porte pas encore, à vérifier. Vide : micronova y est déjà."
+    "Forme : alarmes [{ cle, electronique, code, libelle, alias[], source }]. code = tel qu'écrit à l'afficheur : un code (« AL1 ») ou, quand l'afficheur n'a pas de code, son message (« NO PELLET », décision d'Eric du 2026-12-05). cle = <carte>_<clé de l'alarme> : cleAlarme(code) en minuscules, sans le préfixe « MSG: » d'un message, espaces en « _ ». alias recopiés tels que le document les écrit ; libelle = phrase courte du document. source sert à la relecture et ne part pas au chargeur ; les alias partent en ref_alias, nature « alarme », cible = cle (lotDepuisFichierAlarmes de scripts/documents/reference-lot.js).",
+    "Carte micronova : clé reprise de la référence Edilkamin (scripts/documents/data/reference-edilkamin.json). Le guide Micronova N100 vise la carte mère Micronova N100 (et U047 / O047 pour l'alarme 4).",
+    "Carte invicta_granules : les deux guides des messages (Guide des alarmes V.12.22 ; Menu Installateur Version AIR + Guide Dépannage 04/2015) ne nomment pas la carte ; ils parlent des poêles à granulés Invicta, gammes LP, EC, A, IG. Une seule carte déclarée, À VÉRIFIER (a_verifier : champ de relecture, retiré à l'envoi par lotPourEnvoi).",
+    "electroniques : cartes que ces alarmes citent et que la référence ne porte pas encore, à vérifier."
   ],
   "valide_par_eric": false,
-  "electroniques": [],
+  "electroniques": [
+    {
+      "cle": "invicta_granules",
+      "libelle": "Carte des poêles à granulés Invicta (gammes LP, EC, A, IG) — à vérifier",
+      "fabricant": "Invicta",
+      "a_verifier": true
+    }
+  ],
   "alarmes": [
     {
       "cle": "micronova_al1",
@@ -71,10 +79,139 @@
       "libelle": "Alarme absence de dépression",
       "alias": ["ALARME 8", "MANQUANT DEPRESS"],
       "source": "Micronova N100 Depannage, p. 3 et 16"
+    },
+    {
+      "cle": "invicta_granules_no_pellet",
+      "electronique": "invicta_granules",
+      "code": "NO PELLET",
+      "libelle": "En phase de travail, la température des fumées a baissé sous la limite minimum",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 1 ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 33 (et « no pellet » dans les ENREGISTREMENTS, p. 23)"
+    },
+    {
+      "cle": "invicta_granules_allum_rate",
+      "electronique": "invicta_granules",
+      "code": "ALLUM. RATÉ",
+      "libelle": "La phase d'allumage ne s'est pas déroulée correctement",
+      "alias": ["ALLUMAGE RATÉ"],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 1 ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 19-20 (« ALLUMAGE RATÉ » après 10 min) et p. 31-33"
+    },
+    {
+      "cle": "invicta_granules_flamme_irr",
+      "electronique": "invicta_granules",
+      "code": "FLAMME IRR.",
+      "libelle": "En phase d'allumage, flamme irrégulière pendant la stabilisation de la flamme",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 1 ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 34"
+    },
+    {
+      "cle": "invicta_granules_tfum_elev",
+      "electronique": "invicta_granules",
+      "code": "TFUM. ELEV.",
+      "libelle": "Température trop élevée des fumées (> 330 °C)",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 1 ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 31-33"
+    },
+    {
+      "cle": "invicta_granules_thermostat",
+      "electronique": "invicta_granules",
+      "code": "THERMOSTAT",
+      "libelle": "Le thermostat de sécurité à réarmement manuel est intervenu",
+      "alias": ["ALARME THERMOSTAT"],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2 ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 9-10 (« ALARME THERMOSTAT ») et p. 31-33"
+    },
+    {
+      "cle": "invicta_granules_pressostat",
+      "electronique": "invicta_granules",
+      "code": "PRESSOSTAT",
+      "libelle": "Le pressostat a détecté une pression à la sortie du ventilateur extracteur des fumées",
+      "alias": ["ALARME PRESSOSTAT"],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2 ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 9-10 (« ALARME PRESSOSTAT ») et p. 33"
+    },
+    {
+      "cle": "invicta_granules_rec_dep",
+      "electronique": "invicta_granules",
+      "code": "REC DEP",
+      "libelle": "Le déprimomètre a détecté une dépression insuffisante dans la chambre de combustion",
+      "alias": ["Recharge depression"],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2 (« REC DEP 20/10 Pa (Recharge depression) »)"
+    },
+    {
+      "cle": "invicta_granules_mot_fumees",
+      "electronique": "invicta_granules",
+      "code": "MOT. FUMEES",
+      "libelle": "Mauvais fonctionnement de l'extracteur des fumées",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2 ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 33"
+    },
+    {
+      "cle": "invicta_granules_link_down",
+      "electronique": "invicta_granules",
+      "code": "LINK DOWN",
+      "libelle": "Mauvais fonctionnement de l'extracteur des fumées",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2 (même ligne et même description que MOT. FUMEES)"
+    },
+    {
+      "cle": "invicta_granules_s_fumees",
+      "electronique": "invicta_granules",
+      "code": "S. FUMEES",
+      "libelle": "Mauvais fonctionnement du capteur de fumées",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2 ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 33"
+    },
+    {
+      "cle": "invicta_granules_sonde_amb",
+      "electronique": "invicta_granules",
+      "code": "SONDE AMB",
+      "libelle": "Mauvais fonctionnement du capteur de la température ambiante",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2 ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 33"
+    },
+    {
+      "cle": "invicta_granules_kcc",
+      "electronique": "invicta_granules",
+      "code": "KCC",
+      "libelle": "Le KCC a détecté une dépression insuffisante dans la chambre de combustion",
+      "alias": ["Alarme KCC", "TIRAGE INSUFFISANTE"],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2 (« Alarme KCC ou TIRAGE INSUFFISANTE ») ; Menu Installateur Version AIR + Guide Dépannage (04/2015), p. 34 (« Signale une dysfonction du système KCC »)"
+    },
+    {
+      "cle": "invicta_granules_speed_up",
+      "electronique": "invicta_granules",
+      "code": "SPEED UP",
+      "libelle": "Mauvais fonctionnement de l'encodeur situé dans l'extracteur de fumée",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2"
+    },
+    {
+      "cle": "invicta_granules_status_xx",
+      "electronique": "invicta_granules",
+      "code": "STATUS XX",
+      "libelle": "Contact ouvert du capteur réservoir / porte",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2"
+    },
+    {
+      "cle": "invicta_granules_deblocage",
+      "electronique": "invicta_granules",
+      "code": "DEBLOCAGE",
+      "libelle": "Cycle de déblocage automatique de la vis sans fin (indication, aucune alarme)",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 2 (« Aucune alarme, aucune action requise »)"
+    },
+    {
+      "cle": "invicta_granules_corrupted_memory",
+      "electronique": "invicta_granules",
+      "code": "CORRUPTED MEMORY",
+      "libelle": "Échec de la vérification de communication entre la carte mère et le display tactile au démarrage (display tactile uniquement)",
+      "alias": [],
+      "source": "Guide des alarmes (Invicta V.12.22), p. 3"
     }
   ],
   "_ecartees": [
-    "Guide des alarmes (Invicta, V.12.22) et Menu Installateur Version AIR + Guide Dépannage (version 04/2015) : messages sans code (NO PELLET, ALLUM. RATÉ, FLAMME IRR., TFUM. ELEV., THERMOSTAT, PRESSOSTAT, REC DEP, MOT. FUMEES, LINK DOWN, S. FUMEES, SONDE AMB, KCC, SPEED UP, STATUS XX, DEBLOCAGE, CORRUPTED MEMORY). cleCode exige des lettres puis des chiffres : ref_alarmes ne peut pas les porter. La carte n'est pas nommée dans ces extraits (le brief parle de Hottoh pour le menu installateur).",
-    "Alias non retenus (mêmes mots qu'un composant ou un message d'une autre carte) : « SONDE FUMEE » (AL2), « THERMOSTAT » (AL7), « PRESSOSTAT » (AL8)."
+    "Alias non retenus (mêmes mots qu'un composant ou un message d'une autre carte) : « SONDE FUMEE » (AL2), « THERMOSTAT » (AL7), « PRESSOSTAT » (AL8).",
+    "Carte invicta_granules : aucune carte nommée dans les deux guides ; le Guide des alarmes V.12.22 porte six messages de plus que le guide de 04/2015 (REC DEP, LINK DOWN, SPEED UP, STATUS XX, DEBLOCAGE, CORRUPTED MEMORY), peut-être une carte plus récente : à vérifier avant de séparer.",
+    "STATUS XX : « XX » est variable à l'afficheur ; le message n'est reconnu que s'il est écrit « STATUS XX »."
   ]
 }

@@ -3,10 +3,10 @@
 // Module PUR (aucun accès réseau ni fichier), testé par scripts/documents/reference-lot.test.mjs.
 // Spec : docs/superpowers/specs/2026-12-05-etiquetage-documents-reference-commune-design.md § 5.1 et § 5.7.
 
-import { cleNom } from '../../src/lib/documents/identification.js';
+import { cleAlarme, cleNom } from '../../src/lib/documents/identification.js';
 
 /** Clés du lot lues par le chargeur, dans l'ordre d'envoi. */
-export const CLES_LOT = Object.freeze(['marques', 'modeles', 'electroniques', 'composants', 'liens_electroniques', 'liens_composants', 'alias']);
+export const CLES_LOT = Object.freeze(['marques', 'modeles', 'electroniques', 'composants', 'liens_electroniques', 'liens_composants', 'alarmes', 'alias']);
 
 /** Éléments au plus par appel de `reference-charger` (même borne que `MAX_ELEMENTS_LOT` de baikal-admin). */
 export const MAX_ELEMENTS = 2000;
@@ -15,7 +15,7 @@ export const MAX_ELEMENTS = 2000;
 export const SOURCE_PARC = 'parc Mayer 2026-12-05';
 
 const FORMAT_CLE = /^[a-z0-9_]+$/;
-const NATURES_ALIAS = Object.freeze(['marque', 'modele', 'electronique', 'composant']);
+const NATURES_ALIAS = Object.freeze(['marque', 'modele', 'electronique', 'composant', 'alarme']);
 const NATURES_COMPOSANT = Object.freeze(['radiocommande', 'motoreducteur', 'module_wifi', 'allumeur', 'autre']);
 
 /** Champs d'un élément que le chargeur lit, par clé du lot (le reste sert à la relecture et n'est pas envoyé). */
@@ -26,6 +26,7 @@ const CHAMPS = Object.freeze({
   composants: ['cle', 'nature', 'libelle', 'fabricant'],
   liens_electroniques: ['modele', 'electronique', 'serie_min', 'serie_max', 'annee_min', 'annee_max', 'source'],
   liens_composants: ['modele', 'composant', 'serie_min', 'serie_max', 'annee_min', 'annee_max', 'source'],
+  alarmes: ['cle', 'electronique', 'code', 'libelle', 'actif'],
   alias: ['nature', 'cible', 'texte'],
 });
 
@@ -34,16 +35,18 @@ const liste = (v) => (Array.isArray(v) ? v : []);
 
 /**
  * Erreurs d'un lot avant envoi : clé hors format, élément en double, modèle sans marque connue ou mal préfixé, famille
- * absente, lien ou alias vers une cible absente du lot ET de la référence, alias en double sur deux cibles de même nature.
+ * absente, lien ou alias vers une cible absente du lot ET de la référence, alias en double sur deux cibles de même nature
+ * (pour une alarme : sous la même carte), alarme sous une carte absente, au code illisible (`cleAlarme` vide : ni code
+ * ni message) ou en double sous sa carte (même `cleAlarme`).
  * @param {Record<string, any[]>} lot
- * @param {{ marques?: string[], modeles?: string[], electroniques?: string[], composants?: string[] }} [connues] clés déjà en référence
+ * @param {{ marques?: string[], modeles?: string[], electroniques?: string[], composants?: string[], alarmes?: string[] }} [connues] clés déjà en référence
  * @returns {string[]}
  */
 export function verifierLot(lot, connues = {}) {
   const erreurs = [];
   const l = lot && typeof lot === 'object' ? lot : {};
   const cles = {};
-  for (const t of ['marques', 'modeles', 'electroniques', 'composants']) {
+  for (const t of ['marques', 'modeles', 'electroniques', 'composants', 'alarmes']) {
     cles[t] = new Set(liste(connues[t]));
     const vues = new Set();
     for (const x of liste(l[t])) {
@@ -85,14 +88,29 @@ export function verifierLot(lot, connues = {}) {
     }
   }
 
-  const tablesAlias = { marque: 'marques', modele: 'modeles', electronique: 'electroniques', composant: 'composants' };
+  // Alarmes : sous une carte connue, code lisible (un code « A05 » ou un message « NO PELLET »), unique sous sa carte.
+  const carteDAlarme = new Map();
+  const vuesAlarmes = new Set();
+  for (const a of liste(l.alarmes)) {
+    if (typeof a?.cle !== 'string' || !FORMAT_CLE.test(a.cle)) continue;
+    carteDAlarme.set(a.cle, a.electronique);
+    if (!cles.electroniques.has(a.electronique)) erreurs.push(`alarmes : ${a.cle} sous une carte absente « ${a.electronique} »`);
+    const cle = cleAlarme(a.code);
+    if (!cle) { erreurs.push(`alarmes : ${a.cle} au code illisible « ${a.code} » (ni code ni message)`); continue; }
+    const k = `${a.electronique}|${cle}`;
+    if (vuesAlarmes.has(k)) erreurs.push(`alarmes : ${a.cle} en double sous ${a.electronique} (${cle})`);
+    vuesAlarmes.add(k);
+  }
+
+  const tablesAlias = { marque: 'marques', modele: 'modeles', electronique: 'electroniques', composant: 'composants', alarme: 'alarmes' };
   const ciblesParTexte = new Map();
   for (const a of liste(l.alias)) {
     if (!NATURES_ALIAS.includes(a?.nature)) { erreurs.push(`alias : nature inconnue « ${a?.nature} »`); continue; }
     const k = cleNom(a.texte);
     if (!k) { erreurs.push(`alias : texte vide pour ${a.cible}`); continue; }
     if (!cles[tablesAlias[a.nature]].has(a.cible)) { erreurs.push(`alias « ${a.texte} » : cible absente « ${a.cible} »`); continue; }
-    const cleTexte = `${a.nature}|${k}`;
+    // un même texte peut nommer deux alarmes de cartes différentes (une alarme n'existe que sous sa carte)
+    const cleTexte = a.nature === 'alarme' ? `${a.nature}|${k}|${carteDAlarme.get(a.cible) ?? a.cible}` : `${a.nature}|${k}`;
     if (!ciblesParTexte.has(cleTexte)) ciblesParTexte.set(cleTexte, new Set());
     ciblesParTexte.get(cleTexte).add(a.cible);
   }
@@ -186,6 +204,23 @@ export function lotDepuisFichier(fichier) {
 }
 
 /**
+ * Lot depuis un fichier d'alarmes relu par une personne (`data/reference-alarmes-<marque>.json`) : ses cartes
+ * (`electroniques`, champs de relecture comme `a_verifier` compris, retirés par `lotPourEnvoi`), ses alarmes, et leurs
+ * `alias[]` écrits en lignes `ref_alias` de nature « alarme ».
+ * @param {Record<string, any>} fichier
+ * @returns {Record<string, any[]>}
+ */
+export function lotDepuisFichierAlarmes(fichier) {
+  const f = fichier && typeof fichier === 'object' ? fichier : {};
+  const alarmes = liste(f.alarmes);
+  const lot = Object.fromEntries(CLES_LOT.map((k) => [k, []]));
+  lot.electroniques = liste(f.electroniques);
+  lot.alarmes = alarmes;
+  lot.alias = alarmes.flatMap((a) => liste(a?.alias).map((texte) => ({ nature: 'alarme', cible: a.cle, texte })));
+  return lot;
+}
+
+/**
  * Le lot tel qu'il part au chargeur : les seules clés et les seuls champs qu'il lit.
  * @param {Record<string, any[]>} lot
  * @returns {Record<string, any[]>}
@@ -200,7 +235,8 @@ export function lotPourEnvoi(lot) {
 
 /**
  * Découpe un lot en appels de `max` éléments au plus, dans l'ordre que le chargeur exige : marques, familles, variantes,
- * électroniques et composants, liens, alias (une famille doit exister quand une variante la cite).
+ * électroniques et composants, liens, alarmes, alias (une famille doit exister quand une variante la cite, une carte
+ * quand une alarme la cite, une alarme quand un alias la vise).
  * @param {Record<string, any[]>} lot
  * @param {number} [max]
  * @returns {Array<Record<string, any[]>>}
@@ -215,6 +251,7 @@ export function tranches(lot, max = MAX_ELEMENTS) {
     ...envoi.composants.map((x) => ['composants', x]),
     ...envoi.liens_electroniques.map((x) => ['liens_electroniques', x]),
     ...envoi.liens_composants.map((x) => ['liens_composants', x]),
+    ...envoi.alarmes.map((x) => ['alarmes', x]),
     ...envoi.alias.map((x) => ['alias', x]),
   ];
   const sortie = [];

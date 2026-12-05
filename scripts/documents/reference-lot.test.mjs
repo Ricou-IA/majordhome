@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  verifierLot, construireLotInvicta, lotDepuisFichier, lotPourEnvoi, tranches, SOURCE_PARC,
+  verifierLot, construireLotInvicta, lotDepuisFichier, lotDepuisFichierAlarmes, lotPourEnvoi, tranches, SOURCE_PARC,
 } from './reference-lot.js';
 import { cleNom, trouverCibles, indicesDuChemin } from '../../src/lib/documents/identification.js';
 
@@ -210,7 +210,7 @@ test('construireLotInvicta : une ligne d\'une autre marque ou sans nom est écar
 test('lotPourEnvoi : garde les seules clés du chargeur et retire les champs de relecture', () => {
   const envoi = lotPourEnvoi(lotDepuisFichier(FICHIER));
   assert.deepEqual(Object.keys(envoi).sort(),
-    ['alias', 'composants', 'electroniques', 'liens_composants', 'liens_electroniques', 'marques', 'modeles']);
+    ['alarmes', 'alias', 'composants', 'electroniques', 'liens_composants', 'liens_electroniques', 'marques', 'modeles']);
   for (const m of envoi.modeles) {
     assert.equal(m.sources, undefined);
     assert.equal(m.metier_source, undefined);
@@ -239,4 +239,59 @@ test('tranches : 2 000 éléments au plus, marques puis familles puis variantes,
   assert.equal(t[1].liens_electroniques.length, 1);
   const total = t.reduce((n, tr) => n + Object.values(tr).reduce((k, v) => k + v.length, 0), 0);
   assert.equal(total, 1 + 2502 + 1 + 1 + 1);
+});
+
+// ------------------------------------------------------------------------------------------------------ alarmes
+
+const ALARMES_INVICTA = JSON.parse(readFileSync(new URL('data/reference-alarmes-invicta.json', ICI), 'utf8'));
+const EDILKAMIN_CONNUES = { electroniques: FICHIER.electroniques.map((e) => e.cle) };
+
+test('verifierLot : alarme à message acceptée ; code illisible, carte absente, doublon (carte, clé) refusés', () => {
+  const lot = {
+    electroniques: [{ cle: 'carte_x', libelle: 'Carte X', fabricant: 'X' }],
+    alarmes: [
+      { cle: 'carte_x_no_pellet', electronique: 'carte_x', code: 'NO PELLET', libelle: 'Manque de granulés' },
+      { cle: 'carte_x_a5', electronique: 'carte_x', code: 'A05', libelle: 'A5' },
+    ],
+    alias: [{ nature: 'alarme', cible: 'carte_x_no_pellet', texte: 'ALARME NO PELLET' }],
+  };
+  assert.deepEqual(verifierLot(lot), []);
+  const vicie = {
+    ...lot,
+    alarmes: [...lot.alarmes,
+      { cle: 'carte_x_vide', electronique: 'carte_x', code: '...', libelle: 'Vide' },
+      { cle: 'carte_y_kcc', electronique: 'carte_y', code: 'KCC', libelle: 'KCC' },
+      { cle: 'carte_x_no_pellet_bis', electronique: 'carte_x', code: 'no pellet', libelle: 'Doublon' }],
+  };
+  const e = verifierLot(vicie);
+  assert.equal(e.length, 3, e.join(' | '));
+  assert.ok(e.some((x) => x.includes('carte_x_vide') && x.includes('code')));
+  assert.ok(e.some((x) => x.includes('carte_y_kcc') && x.includes('carte_y')));
+  assert.ok(e.some((x) => x.includes('en double')));
+});
+
+test("verifierLot : un même alias sur deux alarmes de cartes différentes n'est pas un doublon", () => {
+  const lot = {
+    electroniques: [{ cle: 'c1', libelle: 'C1', fabricant: 'F' }, { cle: 'c2', libelle: 'C2', fabricant: 'F' }],
+    alarmes: [
+      { cle: 'c1_a5', electronique: 'c1', code: 'AL5', libelle: 'Allumage' },
+      { cle: 'c2_allum_rate', electronique: 'c2', code: 'ALLUM. RATÉ', libelle: 'Allumage' },
+    ],
+    alias: [{ nature: 'alarme', cible: 'c1_a5', texte: 'ALLUMAGE RATÉ' }, { nature: 'alarme', cible: 'c2_allum_rate', texte: 'ALLUMAGE RATÉ' }],
+  };
+  assert.deepEqual(verifierLot(lot), []);
+});
+
+test("lotDepuisFichierAlarmes : le fichier Invicta est un lot valide ; alias en ref_alias, champs de relecture retirés à l'envoi", () => {
+  const lot = lotDepuisFichierAlarmes(ALARMES_INVICTA);
+  assert.deepEqual(verifierLot(lot, EDILKAMIN_CONNUES), []);
+  assert.equal(lot.alarmes.length, ALARMES_INVICTA.alarmes.length);
+  assert.equal(lot.alias.length, ALARMES_INVICTA.alarmes.reduce((n, a) => n + a.alias.length, 0));
+  assert.ok(lot.alias.every((a) => a.nature === 'alarme'));
+  const envoi = lotPourEnvoi(lot);
+  for (const a of envoi.alarmes) assert.deepEqual(Object.keys(a).sort(), ['cle', 'code', 'electronique', 'libelle']);
+  for (const e of envoi.electroniques) assert.deepEqual(Object.keys(e).sort(), ['cle', 'fabricant', 'libelle']);
+  const t = tranches(lot);
+  assert.equal(t.length, 1);
+  assert.deepEqual(Object.keys(t[0]), ['electroniques', 'alarmes', 'alias'].filter((k) => t[0][k]));
 });

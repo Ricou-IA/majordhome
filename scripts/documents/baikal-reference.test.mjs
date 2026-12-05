@@ -113,3 +113,15 @@ test('refus de la tranche 3 : cycle, carte déplacée, alarme sans carte', () =>
   assert.deepEqual(reponseErreurReference({ code: '22023', message: 'correction_invalide' }), { statut: 400, corps: { error: 'invalid_body' } });
   assert.ok(!JSON.stringify(reponseErreurReference({ code: '23502', message: 'ref_alarmes' })).includes('ref_alarmes'));
 });
+
+test('lot : une alarme dont le code est un message d\'afficheur est acceptée ; un code sans lettre ni chiffre refusé avant tout appel', () => {
+  const alarme = { cle: 'invicta_granules_no_pellet', electronique: 'invicta_granules', code: 'NO PELLET', libelle: 'No pellet' };
+  assert.equal(lireCharger({ lot: { alarmes: [alarme] } }).ok, true);
+  assert.equal(lireCharger({ lot: { alarmes: [{ ...alarme, code: 'ALLUM. RATÉ' }] } }).ok, true);
+  assert.equal(lireCharger({ lot: { alarmes: [{ ...alarme, code: 'A05' }] } }).ok, true);
+  for (const code of [undefined, '', '...', ' - ', 5]) {
+    const r = lireCharger({ lot: { alarmes: [{ ...alarme, code }] } });
+    assert.equal(r.ok, false, String(code));
+    assert.match(r.detail, /code/);
+  }
+});

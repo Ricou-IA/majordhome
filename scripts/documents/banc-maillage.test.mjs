@@ -13,7 +13,7 @@ import {
   trouvesCommeLEdge,
 } from './banc-maillage-regles.mjs';
 import { accrochesDeLaQuestion } from '../../src/lib/documents/accrochesQuestion.js';
-import { cleCode } from '../../src/lib/documents/identification.js';
+import { cleAlarme } from '../../src/lib/documents/identification.js';
 import { lireTaille, rendreEchantillon, sqlCompte, sqlDetails, sqlTirage } from './echantillon-enrichissement-regles.mjs';
 
 const ici = path.dirname(fileURLToPath(import.meta.url));
@@ -51,7 +51,9 @@ test('le jeu du maillage se valide : une dizaine de questions Invicta, attendus 
 
 test('les questions d\'alarme du jeu accrochent ce que leur note annonce (alarmes Micronova amorcées)', () => {
   const ref = lireJson('./data/reference-alarmes-invicta.json');
-  const alarmes = ref.alarmes.map((a) => ({ cle: a.cle, code_cle: cleCode(a.code), alias: a.alias }));
+  // comme rag_accroches_appareils : les alarmes de la carte du LODI (Micronova) seulement, code_cle = clé posée par la base
+  const alarmes = ref.alarmes.filter((a) => a.electronique === 'micronova')
+    .map((a) => ({ cle: a.cle, code_cle: cleAlarme(a.code), alias: a.alias }));
   const parId = Object.fromEntries(lireJeuMaillage(lireJson('./data/banc-maillage.json')).map((q) => [q.id, q.question]));
   const accroche = (id) => accrochesDeLaQuestion(parId[id], { alarmes }).alarmes;
   assert.deepEqual(accroche('lodi-alarme-5-technicien'), ['micronova_al5']);

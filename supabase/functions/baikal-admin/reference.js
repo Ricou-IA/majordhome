@@ -3,6 +3,8 @@
 // (index.ts) appelle les RPC `reference_validation_lister`, `reference_validation_agir` (migration 20261207_2) et
 // `ref_reference_charger` (migration 20261207_1). Testé par node : scripts/documents/baikal-reference.test.mjs.
 
+import { cleAlarme } from "../_shared/documents/identification.js";
+
 /** Actions publiées au manifeste. */
 export const ACTIONS_REFERENCE = Object.freeze(["reference-a-valider", "reference-agir", "reference-charger"]);
 
@@ -104,6 +106,9 @@ export function lireCharger(body) {
   for (const a of /** @type {unknown[]} */ (lot.alarmes ?? [])) {
     if (!a || typeof a !== "object" || Array.isArray(a)) return { ok: false, detail: "lot.alarmes : objets attendus" };
     if (!texteNonVide(/** @type {Record<string, unknown>} */ (a).electronique)) return { ok: false, detail: "lot.alarmes : electronique obligatoire" };
+    // Un code (« A05 ») ou un message d'afficheur sans code (« NO PELLET ») : même clé que la base (ref_cle_alarme).
+    const code = /** @type {Record<string, unknown>} */ (a).code;
+    if (typeof code !== "string" || cleAlarme(code) === "") return { ok: false, detail: "lot.alarmes : code illisible (ni code ni message)" };
   }
   for (const h of /** @type {unknown[]} */ (lot.metier_heritages ?? [])) {
     const o = /** @type {Record<string, unknown>} */ (h && typeof h === "object" && !Array.isArray(h) ? h : {});

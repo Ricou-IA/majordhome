@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cleCode, cleNom } from '../../src/lib/documents/identification.js';
+import { cleAlarme, cleCode, cleNom, messageDeCleAlarme } from '../../src/lib/documents/identification.js';
 import { SYNONYMES_METIER } from '../../src/lib/documents/motsCles.js';
 
 const ICI = new URL('.', import.meta.url);
@@ -36,23 +36,26 @@ test('alarmes : fichier non vide, marqué à relire', () => {
   assert.equal(ALARMES.valide_par_eric, false);
 });
 
-test('alarmes : électronique non vide, code lisible par cleCode, clé = carte + code', () => {
+/** Suffixe de la clé d'une alarme : sa clé `cleAlarme` en minuscules, sans le préfixe d'un message, espaces en « _ ». */
+const suffixe = (code) => (messageDeCleAlarme(cleAlarme(code)) || cleAlarme(code).toLowerCase()).replace(/ /g, '_');
+
+test('alarmes : électronique non vide, code lisible par cleAlarme (code ou message), clé = carte + clé de l’alarme', () => {
   for (const a of ALARMES.alarmes) {
     assert.ok(typeof a.electronique === 'string' && a.electronique.trim() !== '', `${a.cle} sans électronique`);
-    assert.notEqual(cleCode(a.code), '', `${a.cle} : code illisible « ${a.code} »`);
+    assert.notEqual(cleAlarme(a.code), '', `${a.cle} : code illisible « ${a.code} »`);
     assert.match(a.cle, FORMAT_CLE, `clé hors format « ${a.cle} »`);
     assert.match(a.electronique, FORMAT_CLE, `électronique hors format « ${a.electronique} »`);
-    assert.equal(a.cle, `${a.electronique}_${cleCode(a.code).toLowerCase()}`, `clé de ${a.code}`);
+    assert.equal(a.cle, `${a.electronique}_${suffixe(a.code)}`, `clé de ${a.code}`);
     assert.ok(typeof a.libelle === 'string' && a.libelle.trim() !== '', `${a.cle} sans libellé`);
     assert.ok(typeof a.source === 'string' && a.source.trim() !== '', `${a.cle} sans source`);
   }
 });
 
-test('alarmes : (électronique, cleCode(code)) unique, clé unique', () => {
+test('alarmes : (électronique, cleAlarme(code)) unique, clé unique', () => {
   const vues = new Set();
   const cles = new Set();
   for (const a of ALARMES.alarmes) {
-    const k = `${a.electronique}|${cleCode(a.code)}`;
+    const k = `${a.electronique}|${cleAlarme(a.code)}`;
     assert.ok(!vues.has(k), `alarme en double ${k}`);
     vues.add(k);
     assert.ok(!cles.has(a.cle), `clé en double ${a.cle}`);
@@ -153,4 +156,19 @@ test('héritages : clés au format, attendus présents, aucun cycle', () => {
       pile.push(...(suivants.get(m) ?? []));
     }
   }
+});
+
+test('alarmes Invicta à message : les seize messages des guides, sans code, sous la carte invicta_granules à vérifier', () => {
+  const messages = ALARMES.alarmes.filter((a) => a.electronique === 'invicta_granules');
+  assert.deepEqual(messages.map((a) => a.code), ['NO PELLET', 'ALLUM. RATÉ', 'FLAMME IRR.', 'TFUM. ELEV.', 'THERMOSTAT', 'PRESSOSTAT',
+    'REC DEP', 'MOT. FUMEES', 'LINK DOWN', 'S. FUMEES', 'SONDE AMB', 'KCC', 'SPEED UP', 'STATUS XX', 'DEBLOCAGE', 'CORRUPTED MEMORY']);
+  for (const a of messages) {
+    assert.equal(cleCode(a.code), '', `${a.code} se lirait comme un code`);
+    assert.ok(cleAlarme(a.code).startsWith('MSG:'), a.code);
+    assert.match(a.source, /Guide des alarmes|Menu Installateur/, `${a.cle} : source`);
+  }
+  const carte = (ALARMES.electroniques ?? []).find((e) => e.cle === 'invicta_granules');
+  assert.ok(carte && carte.a_verifier === true && carte.fabricant === 'Invicta');
+  // plus rien d'écarté faute de code
+  assert.ok(!(ALARMES._ecartees ?? []).some((x) => x.includes('cleCode exige')));
 });
