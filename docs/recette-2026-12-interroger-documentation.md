@@ -117,7 +117,7 @@ FROM majordhome.documents_questions ORDER BY created_at DESC LIMIT 1;
   Vérification : la question est rangée au nom du technicien ; depuis le compte d'Eric, elle apparaît dans « Questions
   posées ».
 
-- [ ] **C709. Téléphone.**
+- [x] **C709. Téléphone.** 2026-12-05 : Eric, sur son téléphone, fiche de BOYER SYLVIE, « comment nettoyer la vitre » : « c'est fait la réponse est bonne ». Vérifié : question rangée 09:29 UTC, 1 source, 1 crédit. La mise en page (champ, zoom, barre du bas, ouverture d'une source) n'a pas été détaillée point par point.
   Où : fiche client et Bibliothèque sur un téléphone.
   Saisir : une question.
   Attendu : champ et bouton l'un sous l'autre, en pleine largeur ; le champ ne fait pas zoomer la page ; la réponse et
