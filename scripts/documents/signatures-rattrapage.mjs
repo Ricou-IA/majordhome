@@ -53,6 +53,7 @@ async function sql(requete) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let derniere = null;
+let arretTotal = false;
 let lus = 0, calculees = 0, sansSignature = 0, posees = 0, dejaPrises = 0, erreurs = 0;
 const vues = new Map(); // signature → premier document du jeu
 
@@ -66,7 +67,7 @@ ORDER BY d.id
 LIMIT ${LOT}`);
   if (!lignes.length) break;
   for (const l of lignes) {
-    if (!UUID.test(l.id)) { console.error('Erreur : identifiant de document inattendu'); process.exitCode = 1; break; }
+    if (!UUID.test(l.id)) { console.error('Erreur : identifiant de document inattendu, arrêt'); erreurs += 1; arretTotal = true; break; }
     lus += 1;
     const pages = typeof l.pages === 'string' ? JSON.parse(l.pages) : l.pages;
     const signature = await signatureTexte(Array.isArray(pages) ? pages : []);
@@ -81,6 +82,7 @@ LIMIT ${LOT}`);
       if (rep[0]?.pose === true) posees += 1; else dejaPrises += 1;
     } catch (e) { erreurs += 1; console.error(`Document ${l.id.slice(0, 8)} : ${e.message}`); }
   }
+  if (arretTotal) break;
   derniere = lignes[lignes.length - 1].id;
   if (lignes.length < LOT) break;
 }
