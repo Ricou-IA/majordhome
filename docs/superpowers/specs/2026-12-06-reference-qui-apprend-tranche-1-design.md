@@ -28,11 +28,11 @@ l'enrichissement faite à la main).
 
 Un concept ou un héritage de métier touche toutes les marques.
 
-L'action `reference-charger` de `baikal-admin` appelle ensuite `rag_enrichissement_relancer(limite, marque)` pour
-chacune, puis rend « N documents remis en file » dans sa réponse : la relance est visible, jamais silencieuse.
-Un document de ces marques dont l'enrichissement est en cours est aussi remis en file
-(`rag_enrichissement_remettre`), sinon il finirait avec l'ancienne référence ; il compte dans le plafond. Un doublon
-(§ 2.4) n'est jamais relancé ni compté.
+L'action `reference-charger` de `baikal-admin` appelle `public.ref_charger_et_relancer`, qui charge le lot puis compte
+les documents communs des marques touchées dont l'enrichissement est fait, en échec ou en cours (un en cours finirait
+avec l'ancienne référence), jamais un doublon (§ 2.4). Sous le plafond, chacun est remis en file par
+`rag_enrichissement_remettre` ; la réponse rend « N documents remis en file » : la relance est visible, jamais
+silencieuse.
 
 **Plafond** : au-delà de 100 documents à relancer pour un même chargement, rien n'est relancé et la réponse le dit
 (`relance_trop_large`). La relance se fait alors par le geste existant, sur décision. Ordre de grandeur actuel :
@@ -115,8 +115,9 @@ caractères de contrôle neutralisés.
   l'éditeur sur l'empreinte d'un doublon travaille de même sur le document existant.
 - **Rien de ce que la copie apportait n'est perdu** : son indice et sa marque complètent ceux du document existant,
   sans rien remplacer ; quand ils apportent quelque chose, l'identification du document existant est refaite.
-- **Un document existant en échec définitif ne capture pas les copies suivantes** : sa signature passe à la nouvelle
-  copie, qui devient la référence.
+- **Un document existant en échec ne capture pas les copies suivantes** (tout statut `echec`, échec passager
+  compris) : sa signature passe à la nouvelle copie, qui devient la référence. Le document en échec garde ses sources
+  jusqu'à sa reprise : repris, il devient le doublon de la nouvelle référence et ses sources la rejoignent.
 - **Un doublon n'apparaît pas dans la Bibliothèque** (`bibliotheque_lire`).
 
 **Où** : dans `documents-ingestion`, entre la lecture du texte prêt et `decouperDocument`. La règle de signature est

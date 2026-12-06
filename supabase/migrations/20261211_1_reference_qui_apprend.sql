@@ -124,8 +124,7 @@ REVOKE ALL ON FUNCTION majordhome.ref_liens_depuis_guides() FROM PUBLIC, anon, a
 -- et composant : marques des modèles liés). concepts ou metier_heritages non vides ⇒ toutes = true.
 -- Relance : a_relancer = documents communs non doublons de ces marques (ou tous si toutes) dont l'enrichissement est
 -- faite, echec ou en_cours ; au-dessus du plafond rien n'est relancé (relance_refusee = 'relance_trop_large') ; sinon
--- faite / echec reçoivent la remise de rag_enrichissement_relancer, en_cours passe par rag_enrichissement_remettre
--- (raison cible_posee) ; relances = a_relancer.
+-- chacun passe par rag_enrichissement_remettre (raison cible_posee) ; relances = a_relancer.
 CREATE OR REPLACE FUNCTION public.ref_charger_et_relancer(p_lot jsonb, p_plafond int DEFAULT 100)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -219,7 +218,7 @@ BEGIN
 
   -- 5. relance plafonnée. Documents visés : communs, jamais un doublon (il n'a ni passage ni enrichissement), de la
   --    marque par la marque du document ou par la cible marque posée (même critère de marque que
-  --    rag_enrichissement_relancer), enrichis, en échec OU EN COURS (un enrichissement en cours finirait avec l'ancienne
+  --    rag_enrichissement_relancer, recopié faute de fonction partagée), enrichis, en échec OU EN COURS (un enrichissement en cours finirait avec l'ancienne
   --    référence). Le plafond porte sur cet ensemble entier, qui est exactement celui qui est remis en file.
   v_ids := ARRAY(
     SELECT d.id FROM majordhome.rag_documents d
@@ -237,14 +236,9 @@ BEGIN
   IF v_a_relancer > p_plafond THEN
     v_refus := 'relance_trop_large';
   ELSIF v_a_relancer > 0 THEN
-    -- enrichis ou en échec : même remise que rag_enrichissement_relancer
-    UPDATE majordhome.rag_documents d
-       SET enrichissement = 'a_faire', enrichissement_essais = 0, enrichissement_jeton = NULL,
-           enrichissement_bail_jusqua = NULL, enrichissement_reprendre_apres = NULL
-     WHERE d.id = ANY (v_ids) AND d.enrichissement IN ('faite', 'echec');
-    GET DIAGNOSTICS v_relances = ROW_COUNT;
-    -- en cours : remis par la remise unique (jeton retiré : l'écriture du tour en cours sera refusée, jeton_invalide)
-    FOR v_id IN SELECT d.id FROM majordhome.rag_documents d WHERE d.id = ANY (v_ids) AND d.enrichissement = 'en_cours' LOOP
+    -- tous par la remise unique (enrichis, en échec ou en cours ; pour un en cours, le jeton retiré fait refuser
+    -- l'écriture du tour en cours, jeton_invalide)
+    FOREACH v_id IN ARRAY v_ids LOOP
       PERFORM majordhome.rag_enrichissement_remettre(v_id, 'cible_posee');
       v_relances := v_relances + 1;
     END LOOP;
