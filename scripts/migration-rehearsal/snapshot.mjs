@@ -300,6 +300,18 @@ const FUNCTIONS = [
   'majordhome.serie_numerique(text)',
   'majordhome.rag_cible_niveau(text)',
   'public.rag_cibles_question(uuid, uuid, uuid)',
+  // 20261209_3 : préalables de l'enrichissement, en production depuis le 2026-12-06 (09:03 UTC). plpgsql (dont celles
+  // déjà listées plus haut et recréées par la migration) ; ref_cle_code en SQL sans table. Écartées : les SQL sur des
+  // tables non photographiées (rag_cibles_posees_empreinte, ref_cible_existe, ref_proposition_couverte à 3 et 4
+  // arguments, reference_validation_lister).
+  'majordhome.ref_cle_code(text)',
+  'majordhome.rag_enrichissement_remettre(uuid, text)',
+  'majordhome.ref_propositions_noter(uuid, jsonb)',
+  'majordhome.rag_documents_enrichissement_generation()',
+  'public.rag_passage_cibles_ecrire(uuid, uuid, integer, jsonb)',
+  'majordhome.ref_alarmes_poser_cle()',
+  'majordhome.ref_alias_verifier_alarme()',
+  'public.ref_candidats_document(uuid)',
 ];
 
 // Triggers utilisateur à reproduire (ceux qui interagissent avec la migration).
