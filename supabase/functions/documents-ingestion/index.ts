@@ -33,6 +33,7 @@ import { choisirMethode } from "../_shared/ia/lisibilite.js";
 import { preparerUnLot } from "../_shared/ia/preparationDocument.ts";
 import { OCTETS_MAX, stockageIntrouvable } from "../ia-notice/gardes.js";
 import { decouperDocument } from "../_shared/documents/decoupage.js";
+import { signatureTexte } from "../_shared/documents/signature.js";
 import { COUCHES_TRAITEES, cheminCopieCommune, enLots, estimationDuDocument, etapeSuivante, lignesDePassages, resumeEstimations } from "../_shared/documents/ingestion.js";
 import { extraireTermes, requeteMots } from "../_shared/documents/motsCles.js";
 import { DECOUPAGE, MODELE_VECTEURS_ACTIF } from "../_shared/documents/reglages.js";
@@ -71,7 +72,7 @@ type Pris = {
   source_bucket: string; source_path: string; storage_path: string | null; titre: string; document_type: string;
   jeton: string; generation: number;
 };
-type Issue = "pret" | "echec" | "rendu" | "bail_perdu";
+type Issue = "pret" | "echec" | "rendu" | "bail_perdu" | "doublon";
 
 const codeDe = (e: unknown): string | null =>
   e && typeof e === "object" && typeof (e as { code?: unknown }).code === "string" ? (e as { code: string }).code : null;
@@ -220,6 +221,15 @@ async function traiterDocument(
     const pagesNonTranscrites = Number(ligne.qualite?.pagesNonTranscrites ?? 0) || 0;
     if (pagesNonTranscrites > 0) console.error(`[documents-ingestion] ${doc.id} : ${pagesNonTranscrites} page(s) non transcrite(s), document prêt sans elles`);
     const pages = [...(ligne.pages ?? [])].sort((a, b) => a.page - b.page);
+    // Même texte déjà ingéré : la RPC marque ce document doublon et libère son bail elle-même. Retour immédiat, sans
+    // terminer ni rendre (ils réécriraient le statut) ; aucun contenu au journal.
+    const signature = await signatureTexte(pages);
+    const { data: signe, error: errSigne } = await admin.rpc("rag_document_signer", { p_document_id: doc.id, p_jeton: doc.jeton, p_signature: signature });
+    if (errSigne) throw errSigne;
+    if (signe?.etat === "doublon") {
+      console.error(`[documents-ingestion] ${doc.id} : doublon de ${signe.document_id}`);
+      return { issue: "doublon", raison: "doublon" };
+    }
     const lignes = lignesDePassages(decouperDocument({ titre: doc.titre, pages }), () => crypto.randomUUID());
     if (!lignes.length) return await echec("aucun_texte");
     for (const [i, lot] of enLots(lignes).entries()) {
@@ -568,12 +578,13 @@ async function actionTraiter(admin: SupabaseClient) {
   const enrichissement = await enrichirLesDocuments(admin, debut);
 
   const traites = detail.filter((d) => d.issue === "pret").length;
+  const doublons = detail.filter((d) => d.issue === "doublon").length;
   const { error: errJournal } = await admin.rpc("rag_ingestion_noter", {
     p_debut: new Date(debut).toISOString(), p_traites: traites, p_erreurs: erreurs,
-    p_detail: { documents: detail, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, identification, enrichissement, duree_ms: Date.now() - debut },
+    p_detail: { documents: detail, doublons, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, identification, enrichissement, duree_ms: Date.now() - debut },
   });
   if (errJournal) console.error(`[documents-ingestion] journal du passage impossible (code ${errJournal.code ?? "inconnu"})`);
-  return { traites, erreurs, vus: detail.length, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, identification, enrichissement };
+  return { traites, doublons, erreurs, vus: detail.length, purges: chemins.length, rattrapes: rattrapes ?? 0, classement, identification, enrichissement };
 }
 
 async function actionIdentifierRelancer(admin: SupabaseClient, limite: unknown) {
