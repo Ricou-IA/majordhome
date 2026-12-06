@@ -5,8 +5,25 @@ import { ACTIONS_REFERENCE, lireListe, lireAgir, lireCharger, reponseErreurRefer
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
-test('les trois actions sont publiées', () => {
-  assert.deepEqual([...ACTIONS_REFERENCE], ['reference-a-valider', 'reference-agir', 'reference-charger']);
+test('les actions de la référence sont publiées, santé comprise', () => {
+  assert.deepEqual([...ACTIONS_REFERENCE], ['reference-a-valider', 'reference-agir', 'reference-charger', 'documents-sante']);
+  assert.ok(ACTIONS_REFERENCE.includes('documents-sante'));
+});
+
+test('lireCharger accepte guides_carte', () => {
+  assert.equal(lireCharger({ lot: { guides_carte: [{ empreinte: 'etag:x', electronique: 'micronova' }] } }).ok, true);
+});
+
+test('lireCharger refuse un guide sans empreinte ou sans carte', () => {
+  for (const g of [{ electronique: 'micronova' }, { empreinte: 'etag:x' }, { empreinte: ' ', electronique: 'm' }, 'x', null]) {
+    const r = lireCharger({ lot: { guides_carte: [g] } });
+    assert.equal(r.ok, false);
+    assert.equal(r.detail, 'lot.guides_carte : empreinte et electronique obligatoires');
+  }
+});
+
+test('document_inconnu (P0002) → 400, avant le 404 générique', () => {
+  assert.deepEqual(reponseErreurReference({ code: 'P0002', message: 'document_inconnu' }), { statut: 400, corps: { error: 'document_inconnu' } });
 });
 
 test('liste : limite 1..500 (100 par défaut), curseur uuid', () => {

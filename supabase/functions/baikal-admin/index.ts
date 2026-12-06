@@ -20,7 +20,10 @@
 //   reference-a-valider       → { limite?, apres? } ⇒ { validation } : file de validation de la référence commune et des
 //                               étiquettes (RPC reference_validation_lister)
 //   reference-agir            → { geste, id, correction?, auteur? } ⇒ RPC reference_validation_agir
-//   reference-charger         → { lot } (2 000 éléments au plus) ⇒ RPC ref_reference_charger ; règles dans ./reference.js
+//   reference-charger         → { lot } (2 000 éléments au plus, `guides_carte` compris) ⇒ RPC ref_charger_et_relancer ;
+//                               réponse { compteurs, guides, liens_guides, marques, toutes, relances, a_relancer,
+//                               relance_refusee } ; règles dans ./reference.js
+//   documents-sante           → {} ⇒ { sante } : état de santé du RAG (RPC rag_sante, lecture seule)
 //
 // Contrat Membres v1 de Baikal (membres, membre-creer, membre-mot-de-passe, membre-bloquer) :
 // le manifeste porte un bloc `membres` (actions publiées + rôles), le relais
@@ -178,13 +181,28 @@ Deno.serve(async (req: Request) => {
       case "reference-charger": {
         const demande = lireCharger(body);
         if (!demande.ok) return jsonResponse({ error: "invalid_body", detail: demande.detail }, 400, req);
-        const { data, error } = await getAdminClient().rpc("ref_reference_charger", { p_lot: demande.lot });
+        const { data, error } = await getAdminClient().rpc("ref_charger_et_relancer", { p_lot: demande.lot });
         if (error) {
           const r = reponseErreurReference(error);
           if (r.statut === 500) console.error(`[baikal-admin] ${action} : ${sanitizeError(error, "écriture impossible")}`);
           return jsonResponse(r.corps, r.statut, req);
         }
-        return jsonResponse({ compteurs: data }, 200, req);
+        // `compteurs` garde la forme d'avant (compteurs du chargeur) ; le reste vient à côté.
+        const r = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
+        return jsonResponse({
+          compteurs: r.compteurs ?? null, guides: r.guides ?? null, liens_guides: r.liens_guides ?? null,
+          marques: r.marques ?? null, toutes: r.toutes ?? null, relances: r.relances ?? null,
+          a_relancer: r.a_relancer ?? null, relance_refusee: r.relance_refusee ?? null,
+        }, 200, req);
+      }
+
+      case "documents-sante": {
+        const { data, error } = await getAdminClient().rpc("rag_sante");
+        if (error) {
+          console.error(`[baikal-admin] ${action} : ${sanitizeError(error, "santé illisible")}`);
+          return jsonResponse({ error: "sante_illisible" }, 500, req);
+        }
+        return jsonResponse({ sante: data }, 200, req);
       }
 
       default:

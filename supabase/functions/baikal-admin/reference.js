@@ -1,18 +1,18 @@
 // supabase/functions/baikal-admin/reference.js — validation de la référence commune et des étiquettes par Baikal
 // Règles pures (aucun accès) : noms des actions, lecture des demandes, traduction des refus de la base. L'edge
 // (index.ts) appelle les RPC `reference_validation_lister`, `reference_validation_agir` (migration 20261207_2) et
-// `ref_reference_charger` (migration 20261207_1). Testé par node : scripts/documents/baikal-reference.test.mjs.
+// `ref_charger_et_relancer` (migration 20261211_1, qui enveloppe `ref_reference_charger` de 20261207_1) et `rag_sante`. Testé par node : scripts/documents/baikal-reference.test.mjs.
 
 import { cleAlarme } from "../_shared/documents/identification.js";
 
 /** Actions publiées au manifeste. */
-export const ACTIONS_REFERENCE = Object.freeze(["reference-a-valider", "reference-agir", "reference-charger"]);
+export const ACTIONS_REFERENCE = Object.freeze(["reference-a-valider", "reference-agir", "reference-charger", "documents-sante"]);
 
 /** Gestes de `reference_validation_agir`. */
 export const GESTES_REFERENCE = Object.freeze(["accepter", "rejeter", "corriger", "ajouter", "rattacher", "ecarter"]);
 
 /** Clés du lot de `ref_reference_charger`, toutes des tableaux. */
-export const CLES_LOT = Object.freeze(["marques", "modeles", "electroniques", "composants", "liens_electroniques", "liens_composants", "alias", "alarmes", "concepts", "metier_heritages"]);
+export const CLES_LOT = Object.freeze(["marques", "modeles", "electroniques", "composants", "liens_electroniques", "liens_composants", "alias", "alarmes", "concepts", "metier_heritages", "guides_carte"]);
 
 /** Éléments au plus par appel de chargement, toutes clés confondues. */
 export const MAX_ELEMENTS_LOT = 2000;
@@ -114,6 +114,11 @@ export function lireCharger(body) {
     const o = /** @type {Record<string, unknown>} */ (h && typeof h === "object" && !Array.isArray(h) ? h : {});
     if (!texteNonVide(o.metier) || !texteNonVide(o.herite_de)) return { ok: false, detail: "lot.metier_heritages : metier et herite_de obligatoires" };
   }
+  // Un guide déclare la carte électronique d'un document par son empreinte : les deux sont obligatoires.
+  for (const g of /** @type {unknown[]} */ (lot.guides_carte ?? [])) {
+    const o = /** @type {Record<string, unknown>} */ (g && typeof g === "object" && !Array.isArray(g) ? g : {});
+    if (!texteNonVide(o.empreinte) || !texteNonVide(o.electronique)) return { ok: false, detail: "lot.guides_carte : empreinte et electronique obligatoires" };
+  }
   if (total === 0) return { ok: false, detail: "lot : au moins un élément" };
   if (total > MAX_ELEMENTS_LOT) return { ok: false, detail: `lot : ${MAX_ELEMENTS_LOT} éléments au plus par appel` };
   return { ok: true, lot: /** @type {Record<string, unknown[]>} */ (lot) };
@@ -130,6 +135,7 @@ export function lireCharger(body) {
 export function reponseErreurReference(error) {
   const code = typeof error?.code === "string" ? error.code : "";
   const message = typeof error?.message === "string" ? error.message : "";
+  if (code === "P0002" && message === "document_inconnu") return { statut: 400, corps: { error: "document_inconnu" } };
   if (code === "P0002") return { statut: 404, corps: { error: "introuvable" } };
   if (code === "22023" || code === "22P02") return { statut: 400, corps: { error: "invalid_body" } };
   // Contraintes de la référence : jamais le message brut (il cite la clé et la table).
