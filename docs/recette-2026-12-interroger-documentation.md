@@ -194,6 +194,9 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
   `d_apres_la_fiche = true` alors que la fiche n'a servi qu'à savoir quel poêle a le client. Pas faux, mais le
   repère laisse croire qu'une information vient de la fiche. Piste : préciser dans la consigne de ne le poser que si la
   réponse REPREND une donnée de la fiche (date, contrat, intervention, devis).
+  **Corrigé le 2026-12-06** (accord d'Eric) : la consigne disait de poser le repère quand la réponse « se sert » de la
+  fiche, ce qui est toujours vrai ; définition resserrée (« seulement si la réponse rapporte une information lue sur la
+  fiche ») dans la consigne et l'outil, commit `5c6b48f7`, `documents-repondre` redéployée. Retest C719.
 - **A703. Un refus du modèle coûte 1 crédit (C705).** La recherche rend presque toujours des passages (le seuil de
   similarité laisse passer des passages sans rapport), donc une question hors sujet part au modèle, qui refuse ;
   le refus est réglé au coût réel arrondi au crédit supérieur (0,0002 à 0,0010 $ → 1 crédit). À trancher par Eric :
@@ -261,6 +264,13 @@ enrichissement des passages refait (version 2). Aucun changement d'écran : seul
   pas affirmer qu'« A05 » est une alarme précise ; elle peut dire que la documentation ne la connaît pas, ou proposer
   l'AL5 en le présentant comme une hypothèse. Une réponse qui présente A05 comme certain est une anomalie.
   Vérification : idem C715 (1 crédit même si la réponse est « rien », cf. A703).
+
+- [ ] **C719. Retest de A702.**
+  Où : Clients → BOYER SYLVIE → Résumé → « Demander à la documentation ».
+  Saisir : « Le poêle affiche AL5, que faire ? », puis « Quand a eu lieu son dernier entretien ? ».
+  Attendu : la première réponse (tirée de la notice) **sans** « D'après la fiche du client » ; la seconde (date lue
+  sur la fiche) **avec** le repère.
+  Vérification : deux lignes de plus dans `documents_questions`, `reponse->>'d_apres_la_fiche'` faux puis vrai.
 
 ## Résumé
 
