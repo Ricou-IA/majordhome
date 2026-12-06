@@ -6,13 +6,18 @@
 --     Invicta inchangés, aucune marque touchée, rien relancé ;
 --     puis un guide sur une carte témoin : un lien guide_fabricant posé, rejoué = 0.
 -- (b) guide d'empreinte inconnue ⇒ document_inconnu ; carte inconnue ⇒ 23503 ; ref_guides_carte inchangée.
--- (c) marques touchées et relance : marque témoin relancée (1 document) ; alias sur un modèle Invicta ⇒ {invicta},
+-- (c) marques touchées et relance : marque témoin relancée (2 documents : un enrichi, un en cours ; son doublon ni
+--     compté ni relancé) ; alias sur un modèle Invicta ⇒ {invicta},
 --     plafond 1 ⇒ relance_trop_large, rien remis en file ; concept ⇒ toutes.
 -- (d) rag_document_signer avec un jeton faux ⇒ bail_perdu, rien d'écrit.
 -- (e) deux documents témoins de même signature : nouveau puis doublon (sources déplacées, doublon_de, bail vidé).
 -- (f) une source posée ou déplacée sur le doublon va au document existant.
 -- (g) rag_sante() rend toutes ses clés, doublons_evites >= 1.
 -- (h) aucune des quatre fonctions publiques (ni la fonction interne) n'est exécutable par anon ou authenticated.
+-- (i) un doublon complète l'existant : indice repris, marque gardée, identification refaite.
+-- (j) dépôt de l'éditeur sur l'empreinte d'un doublon ⇒ travaille sur l'existant et rend son id.
+-- (k) un existant en échec cède sa signature : la copie devient la référence (nouveau), pas un doublon.
+-- (l) bibliotheque_lire (administrateur de Mayer) : l'existant est listé, le doublon non.
 -- Tout est annulé par l'exception finale.
 
 -- Appelle ref_charger_et_relancer et rend « ok » ou « SQLSTATE:message » (sous-transaction : rien ne reste d'un refus).
@@ -53,7 +58,9 @@ DECLARE
   r jsonb; t text; n int; n2 int; v_lot jsonb;
   v_liens_invicta int; v_afaire int;
   v_modele text; v_empreinte text; v_marque_modele text; v_concept jsonb;
-  v_d1 uuid; v_d2 uuid; v_d3 uuid; v_d4 uuid; v_dm uuid;
+  v_d1 uuid; v_d2 uuid; v_d3 uuid; v_d4 uuid; v_dm uuid; v_dc uuid; v_ddb uuid;
+  v_d5 uuid; v_d6 uuid; v_d7 uuid; v_d8 uuid; v_admin uuid;
+  v_j6 uuid := gen_random_uuid(); v_j8 uuid := gen_random_uuid();
   v_j1 uuid := gen_random_uuid(); v_j2 uuid := gen_random_uuid(); v_j3 uuid := gen_random_uuid();
   v_s1 uuid := gen_random_uuid(); v_s2 uuid := gen_random_uuid(); v_s3 uuid := gen_random_uuid();
   f text; ok boolean;
@@ -140,16 +147,28 @@ BEGIN
 
   -- ── (c) marques touchées et relance plafonnée ────────────────────────────────────────────────────────────────
   v_dm := pg_temp.doc('x:essai-apprend-marque', 'pret', NULL, 'EssaiApprend', 'faite');
+  v_dc := pg_temp.doc('x:essai-apprend-encours', 'pret', NULL, 'EssaiApprend', 'en_cours');
+  UPDATE majordhome.rag_documents SET enrichissement_jeton = gen_random_uuid(), enrichissement_bail_jusqua = now() + interval '3 minutes',
+         enrichissement_essais = 1 WHERE id = v_dc;
+  v_ddb := pg_temp.doc('x:essai-apprend-doublon-marque', 'pret', NULL, 'EssaiApprend', 'faite');
+  UPDATE majordhome.rag_documents SET statut = 'doublon', doublon_de = v_dm WHERE id = v_ddb;
   r := public.ref_charger_et_relancer(jsonb_build_object(
          'marques', jsonb_build_array(jsonb_build_object('cle', 'essaiapprend', 'libelle', 'EssaiApprend')),
          'modeles', jsonb_build_array(jsonb_build_object('cle', 'essaiapprend_m1', 'marque', 'essaiapprend',
                                                          'libelle', 'M1', 'metier', 'poele_granules'))), 100);
   IF r->'marques' IS DISTINCT FROM '["essaiapprend"]'::jsonb OR (r->>'toutes')::boolean THEN RAISE EXCEPTION '(c) marque témoin : %', r; END IF;
-  IF (r->>'a_relancer')::int <> 1 OR (r->>'relances')::int <> 1 OR r->>'relance_refusee' IS NOT NULL THEN
-    RAISE EXCEPTION '(c) marque témoin : 1 document à relancer et relancé attendu (%)', r;
+  IF (r->>'a_relancer')::int <> 2 OR (r->>'relances')::int <> 2 OR r->>'relance_refusee' IS NOT NULL THEN
+    RAISE EXCEPTION '(c) marque témoin : 2 documents à relancer et relancés attendus (%)', r;
   END IF;
   IF (SELECT enrichissement FROM majordhome.rag_documents WHERE id = v_dm) IS DISTINCT FROM 'a_faire' THEN
     RAISE EXCEPTION '(c) le document de la marque témoin n''est pas remis en file';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents WHERE id = v_dc AND enrichissement = 'a_faire'
+                   AND enrichissement_jeton IS NULL AND enrichissement_essais = 0) THEN
+    RAISE EXCEPTION '(c) le document en cours d''enrichissement n''est pas remis en file';
+  END IF;
+  IF (SELECT enrichissement FROM majordhome.rag_documents WHERE id = v_ddb) IS DISTINCT FROM 'faite' THEN
+    RAISE EXCEPTION '(c) un doublon a été relancé';
   END IF;
   IF (r->'compteurs'->>'modeles')::int <> 1 THEN RAISE EXCEPTION '(c) compteurs du chargeur absents : %', r; END IF;
 
@@ -243,6 +262,64 @@ BEGIN
     ON CONFLICT (source_type, source_id) DO UPDATE SET rag_document_id = EXCLUDED.rag_document_id;
   IF EXISTS (SELECT 1 FROM majordhome.rag_sources WHERE rag_document_id = v_d2) THEN RAISE EXCEPTION '(f) ON CONFLICT DO UPDATE a posé une source sur le doublon'; END IF;
 
+  -- ── (i) un doublon complète l'existant sans rien remplacer ──────────────────────────────────────────────────
+  v_d5 := pg_temp.doc('x:essai-apprend-5', 'pret', NULL, 'MarqueGardee');
+  UPDATE majordhome.rag_documents SET indice = NULL, identification = 'faite', identification_essais = 2 WHERE id = v_d5;
+  IF NOT public.rag_document_signature_poser(v_d5, pg_temp.sig('essai-apprend-5')) THEN RAISE EXCEPTION '(i) fixture : signature de l''existant'; END IF;
+  v_d6 := pg_temp.doc('x:essai-apprend-6', 'en_cours', v_j6, 'MarqueCopie');
+  UPDATE majordhome.rag_documents SET indice = '{"chemin": "essai/dossier"}'::jsonb WHERE id = v_d6;
+  r := public.rag_document_signer(v_d6, v_j6, pg_temp.sig('essai-apprend-5'));
+  IF r->>'etat' IS DISTINCT FROM 'doublon' OR (r->>'document_id')::uuid IS DISTINCT FROM v_d5 THEN RAISE EXCEPTION '(i) % (doublon de % attendu)', r, v_d5; END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents WHERE id = v_d5
+                   AND indice = '{"chemin": "essai/dossier"}'::jsonb AND marque = 'MarqueGardee'
+                   AND identification = 'a_faire' AND identification_essais = 0 AND identification_jeton IS NULL) THEN
+    RAISE EXCEPTION '(i) l''existant n''a pas repris l''indice du doublon (marque gardée, identification refaite)';
+  END IF;
+
+  -- ── (j) dépôt de l'éditeur sur l'empreinte d'un doublon ─────────────────────────────────────────────────────
+  UPDATE majordhome.rag_documents SET identification = 'faite' WHERE id = v_d1;
+  r := public.rag_editeur_deposer('x:essai-apprend-2', 'Essai éditeur', 'essai/editeur.pdf', 'notice', '{"dossier": "Essai"}'::jsonb, 'EssaiEditeur');
+  IF (r->>'document_id')::uuid IS DISTINCT FROM v_d1 OR (r->>'cree')::boolean THEN RAISE EXCEPTION '(j) % (document existant % attendu)', r, v_d1; END IF;
+  IF (SELECT rag_document_id FROM majordhome.rag_sources WHERE source_type = 'editeur' AND source_id = md5('x:essai-apprend-2')::uuid) IS DISTINCT FROM v_d1 THEN
+    RAISE EXCEPTION '(j) la source de l''éditeur n''est pas sur le document existant';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents WHERE id = v_d1 AND indice = '{"dossier": "Essai"}'::jsonb
+                   AND marque = 'EssaiEditeur' AND identification = 'a_faire') THEN
+    RAISE EXCEPTION '(j) l''existant n''a pas reçu l''indice et la marque de l''éditeur';
+  END IF;
+  IF (SELECT indice FROM majordhome.rag_documents WHERE id = v_d2) IS NOT NULL THEN RAISE EXCEPTION '(j) le doublon a été modifié'; END IF;
+
+  -- ── (k) un existant en échec cède sa signature ──────────────────────────────────────────────────────────────
+  v_d7 := pg_temp.doc('x:essai-apprend-7', 'echec', NULL);
+  UPDATE majordhome.rag_documents SET signature = pg_temp.sig('essai-apprend-7') WHERE id = v_d7;
+  v_d8 := pg_temp.doc('x:essai-apprend-8', 'en_cours', v_j8);
+  r := public.rag_document_signer(v_d8, v_j8, pg_temp.sig('essai-apprend-7'));
+  IF r->>'etat' IS DISTINCT FROM 'nouveau' OR (r->>'signature_reprise_de')::uuid IS DISTINCT FROM v_d7 THEN
+    RAISE EXCEPTION '(k) % (nouveau, signature reprise de % attendu)', r, v_d7;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents WHERE id = v_d8 AND statut = 'en_cours' AND doublon_de IS NULL
+                   AND signature = pg_temp.sig('essai-apprend-7')) THEN
+    RAISE EXCEPTION '(k) la copie n''est pas devenue la référence';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM majordhome.rag_documents WHERE id = v_d7 AND statut = 'echec' AND signature IS NULL) THEN
+    RAISE EXCEPTION '(k) le document en échec garde sa signature ou a changé d''état';
+  END IF;
+
+  -- ── (l) Bibliothèque : le doublon n'est pas listé ───────────────────────────────────────────────────────────
+  SELECT om.user_id INTO v_admin FROM core.organization_members om
+   WHERE om.org_id = v_mayer AND om.status = 'active' AND om.role = 'org_admin' ORDER BY om.user_id LIMIT 1;
+  IF v_admin IS NULL THEN RAISE EXCEPTION '(l) fixtures : aucun administrateur actif de Mayer'; END IF;
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  r := public.bibliotheque_lire(v_mayer);
+  PERFORM set_config('request.jwt.claims', '', true);
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'documents') x WHERE (x->>'id')::uuid = v_d1) THEN
+    RAISE EXCEPTION '(l) le document existant n''est pas listé';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r->'documents') x WHERE (x->>'id')::uuid IN (v_d2, v_d6, v_ddb))
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(r->'liens') x WHERE (x->>'document_id')::uuid IN (v_d2, v_d6, v_ddb)) THEN
+    RAISE EXCEPTION '(l) un doublon est listé dans la Bibliothèque';
+  END IF;
+
   -- ── (g) santé ────────────────────────────────────────────────────────────────────────────────────────────────
   r := public.rag_sante();
   FOREACH f IN ARRAY ARRAY['sans_source', 'textes_identiques', 'doublons_evites', 'echecs_preparation', 'echecs_identification',
@@ -285,4 +362,4 @@ BEGIN
   END IF;
 END $$;
 
-DO $fin$ BEGIN RAISE EXCEPTION 'ESSAI_OK 20261211_1 : référence qui apprend (a)-(h)'; END $fin$;
+DO $fin$ BEGIN RAISE EXCEPTION 'ESSAI_OK 20261211_1 : référence qui apprend (a)-(l)'; END $fin$;

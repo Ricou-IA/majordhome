@@ -30,6 +30,9 @@ Un concept ou un héritage de métier touche toutes les marques.
 
 L'action `reference-charger` de `baikal-admin` appelle ensuite `rag_enrichissement_relancer(limite, marque)` pour
 chacune, puis rend « N documents remis en file » dans sa réponse : la relance est visible, jamais silencieuse.
+Un document de ces marques dont l'enrichissement est en cours est aussi remis en file
+(`rag_enrichissement_remettre`), sinon il finirait avec l'ancienne référence ; il compte dans le plafond. Un doublon
+(§ 2.4) n'est jamais relancé ni compté.
 
 **Plafond** : au-delà de 100 documents à relancer pour un même chargement, rien n'est relancé et la réponse le dit
 (`relance_trop_large`). La relance se fait alors par le geste existant, sur décision. Ordre de grandeur actuel :
@@ -76,7 +79,8 @@ La maintenance dans le temps ne repose pas sur une requête qu'on oublie de rela
 - documents en échec (préparation, identification, enrichissement) ;
 - propositions en attente de validation ;
 - liens posés par les guides depuis 30 jours ;
-- marques sans aucun lien modèle → carte alors qu'elles ont des alarmes.
+- cartes qui portent au moins une alarme mais qu'aucun modèle ne relie (`cartes_alarmes_sans_modele` : alarmes
+  qu'aucun appareil n'atteint).
 
 **Affichage** : action `documents-sante` de `baikal-admin`, lue par l'écran de Baikal. Tant que cet écran n'existe
 pas, le script `scripts/documents/sante.mjs` affiche la même chose. Chaque compteur porte un seuil : 0 pour les
@@ -107,7 +111,13 @@ caractères de contrôle neutralisés.
 - **Pas de signature** quand le texte normalisé fait moins de 500 caractères : on ne fusionne pas deux documents
   presque vides.
 - **Une source qui arrive plus tard sur un document `doublon`** (nouveau relevé, dépôt de l'éditeur) est redirigée
-  vers le document existant. Un seul déclencheur sur `rag_sources` couvre toutes les voies d'entrée.
+  vers le document existant. Un seul déclencheur sur `rag_sources` couvre toutes les voies d'entrée. Un dépôt de
+  l'éditeur sur l'empreinte d'un doublon travaille de même sur le document existant.
+- **Rien de ce que la copie apportait n'est perdu** : son indice et sa marque complètent ceux du document existant,
+  sans rien remplacer ; quand ils apportent quelque chose, l'identification du document existant est refaite.
+- **Un document existant en échec définitif ne capture pas les copies suivantes** : sa signature passe à la nouvelle
+  copie, qui devient la référence.
+- **Un doublon n'apparaît pas dans la Bibliothèque** (`bibliotheque_lire`).
 
 **Où** : dans `documents-ingestion`, entre la lecture du texte prêt et `decouperDocument`. La règle de signature est
 pure : nouveau module `src/lib/documents/signature.js`, testé et copié pour Deno. La comparaison et le rattachement

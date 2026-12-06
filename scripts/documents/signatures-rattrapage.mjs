@@ -60,7 +60,7 @@ const vues = new Map(); // signature → premier document du jeu
 for (;;) {
   const lignes = await sql(`SELECT d.id, t.pages
 FROM majordhome.rag_documents d
-JOIN majordhome.document_textes t ON t.empreinte = d.empreinte
+JOIN majordhome.document_textes t ON t.empreinte = d.empreinte AND t.portee = 'commun' AND t.statut = 'pret'
 WHERE d.couche = 'commune' AND d.statut = 'pret'${ESSAI ? '' : ' AND d.signature IS NULL'}
   ${derniere ? `AND d.id > '${derniere}'::uuid` : ''}
 ORDER BY d.id
