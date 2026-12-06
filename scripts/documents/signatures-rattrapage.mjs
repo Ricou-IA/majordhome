@@ -66,7 +66,7 @@ ORDER BY d.id
 LIMIT ${LOT}`);
   if (!lignes.length) break;
   for (const l of lignes) {
-    if (!UUID.test(l.id)) arreter('identifiant de document inattendu');
+    if (!UUID.test(l.id)) { console.error('Erreur : identifiant de document inattendu'); process.exitCode = 1; break; }
     lus += 1;
     const pages = typeof l.pages === 'string' ? JSON.parse(l.pages) : l.pages;
     const signature = await signatureTexte(Array.isArray(pages) ? pages : []);
@@ -95,4 +95,4 @@ else {
   console.log(`  déjà prises                   ${dejaPrises}`);
   console.log(`  erreurs                       ${erreurs}`);
 }
-if (erreurs) process.exit(1);
+if (erreurs) process.exitCode = 1;

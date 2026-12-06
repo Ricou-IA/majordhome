@@ -30,8 +30,11 @@ const TOKEN = process.env.SUPABASE_ACCESS_TOKEN || lireEnv(ENV_FICHIER).SUPABASE
 if (!TOKEN) arreter(`SUPABASE_ACCESS_TOKEN absent (${path.basename(ENV_FICHIER)})`);
 
 // Compteurs d'anomalie : tout ce qui est au-dessus de 0 est signalé.
-const ANOMALIES = ['sans_source', 'textes_identiques', 'echecs', 'cartes_alarmes_sans_modele'];
+const ANOMALIES = ['sans_source', 'textes_identiques', 'echecs_preparation', 'echecs_identification', 'echecs_enrichissement', 'cartes_alarmes_sans_modele'];
 
+const ARRET = Symbol('arret');
+const echec = (m) => { console.error(`Erreur : ${m}`); process.exitCode = 1; throw ARRET; };
+try {
 const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
   method: 'POST',
   headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
@@ -41,13 +44,13 @@ const corps = await r.text();
 if (!r.ok) {
   const msg = corps.slice(0, 300).split(TOKEN).join('***');
   if (/rag_sante/.test(msg) && /(does not exist|n'existe pas|Could not find)/i.test(msg)) {
-    arreter('public.rag_sante() n\'existe pas : la migration 20261211_1 n\'est pas appliquée en production');
+    echec('public.rag_sante() n\'existe pas : la migration 20261211_1 n\'est pas appliquée en production');
   }
-  arreter(`API de management ${r.status} : ${msg}`);
+  echec(`API de management ${r.status} : ${msg}`);
 }
 let sante = JSON.parse(corps)[0]?.sante;
 if (typeof sante === 'string') sante = JSON.parse(sante);
-if (!sante || typeof sante !== 'object') arreter('réponse inattendue de rag_sante()');
+if (!sante || typeof sante !== 'object') echec('réponse inattendue de rag_sante()');
 
 const aplatir = (obj, prefixe = '') => Object.entries(obj).flatMap(([k, v]) =>
   v && typeof v === 'object' && !Array.isArray(v) ? aplatir(v, `${prefixe}${k}.`) : [[`${prefixe}${k}`, v]]);
@@ -55,3 +58,4 @@ for (const [cle, valeur] of aplatir(sante)) {
   const anomalie = ANOMALIES.includes(cle.split('.').pop()) && Number(valeur) > 0;
   console.log(`${anomalie ? '⚠ ' : '  '}${cle.padEnd(36)} ${typeof valeur === 'object' ? JSON.stringify(valeur) : valeur}`);
 }
+} catch (e) { if (e !== ARRET) throw e; }
