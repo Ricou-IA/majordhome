@@ -1,0 +1,356 @@
+{
+  "_lisezmoi": [
+    "Liens modèle Invicta → carte électronique, À RELIRE PAR ERIC avant tout chargement (les liens deviennent permanents).",
+    "Sans ces liens, aucune alarme (AL1 à AL8 Micronova, messages Invicta) n'atteint un poêle Invicta : « AL5 » ou « MANQUANT DEPRESS » sur un LODI ne trouve rien à mailler (banc du 2026-12-06).",
+    "Groupe « sur » : modèles nommés en toutes lettres par le document Invicta « MICRONOVA ALARME 4 » (carte mère N100, U047, O047).",
+    "Champ _a_verifier : lien probable, pas écrit tel quel dans un document. Le retirer, ou supprimer la ligne, avant chargement.",
+    "Carte invicta_granules (16 messages du « Guide des alarmes » V.12.22, nom provisoire) : DÉDUIT, le guide ne nomme aucun modèle. Hypothèse : les DATURA et CDC, que visent les deux « Menu Installateur » (même vocabulaire : KCC, PREDEFINITION). Autre hypothèse : ces appareils ont une carte Hottoh (la procédure « ÉTALONNAGE KCC ANCIEN HOTTOH » parle du même KCC).",
+    "Non couverts : ETEL 7-10 et TERAMO 17 (cités par le document, absents de la référence) ; « LODI » saisi seul au parc (7 ou 10, gris, noir ou rouge : ambigu, pas d'alias).",
+    "Pas de plage de numéro de série ni d'année : le document n'en donne pas. Chargement : baikal-admin, action reference-charger, sur le oui d'Eric."
+  ],
+  "liens_electroniques": [
+    {
+      "modele": "invicta_bassano_5_gris_g",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_bassano_5_noir_g",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_adrano_7_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_adrano_7_gris_g",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_adrano_7_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_adrano_7_noir_g",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_adrano_7_rouge_g",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_adrano_7_etanche_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_adrano_7_etanche_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_vieste_7_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_vieste_7_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_vieste_7_rouge",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_mirano_7_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_mirano_7_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_mirano_8_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_mirano_8_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_nola_7_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_nola_7_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_nola_7_rouge",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_nola_10_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_nola_10_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_nola_10_rouge",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_lodi_7_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_lodi_7_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_lodi_7_rouge",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_lodi_10_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_lodi_10_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_lodi_10_rouge",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_tratto_6_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_tratto_6_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_tratto_9_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_tratto_9_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_vasto_9_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_idol_7_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_idol_7_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_idol_7_rouge",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_idol_10_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_idol_10_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_idol_10_rouge",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_talo_11_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_talo_11_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »"
+    },
+    {
+      "modele": "invicta_vieste_7_plus_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
+      "_a_verifier": "« Nuova Vieste 7 » du document = VIESTE 7 PLUS ?"
+    },
+    {
+      "modele": "invicta_vieste_7_plus_rouge",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
+      "_a_verifier": "« Nuova Vieste 7 » du document = VIESTE 7 PLUS ?"
+    },
+    {
+      "modele": "invicta_mirano_8_wifi_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
+      "_a_verifier": "version Wi-Fi de MIRANO 8 : même carte ?"
+    },
+    {
+      "modele": "invicta_mirano_8_wifi_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
+      "_a_verifier": "version Wi-Fi de MIRANO 8 : même carte ?"
+    },
+    {
+      "modele": "invicta_mirano_8_wifi_rouge",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
+      "_a_verifier": "version Wi-Fi de MIRANO 8 : même carte ?"
+    },
+    {
+      "modele": "invicta_lodi_wifi_10_gris",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
+      "_a_verifier": "version Wi-Fi de LODI 10 : même carte ?"
+    },
+    {
+      "modele": "invicta_lodi_wifi_10_noir",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
+      "_a_verifier": "version Wi-Fi de LODI 10 : même carte ?"
+    },
+    {
+      "modele": "invicta_lodi_wifi_10_rouge",
+      "electronique": "micronova",
+      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
+      "_a_verifier": "version Wi-Fi de LODI 10 : même carte ?"
+    },
+    {
+      "modele": "invicta_datura_a6_blanc",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_datura_a9_blanc",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_c9",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_c12",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_ec6",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_ec9",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_ec12",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_ig6_plus",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_ig9",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_ig9_plus",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_ip_9",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_ipe6",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_ipe9",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_lp6",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    },
+    {
+      "modele": "invicta_cdc_lp9",
+      "electronique": "invicta_granules",
+      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
+      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+    }
+  ]
+}
