@@ -130,11 +130,12 @@ export function retenirBibliotheque({ chemin, mimeType }) {
  * `bibliotheque` : documents de métier sans marque (type `autre`, `source` notée dans l'indice).
  * @param {string} nom
  * @param {{ marque?: string|null, source?: string|null }} [options]
- * @returns {{ retenir: Function, marque: string|null, type: string|null, source: string|null }}
+ * @returns {{ retenir: Function, marque: string|null, type: string|null, source: string|null, nettoyer: boolean }}
  */
 export function profilDepot(nom, { marque = null, source = null } = {}) {
-  if (nom === 'edilkamin') return { retenir, marque: marque ?? 'edilkamin', type: null, source: null };
-  if (nom === 'bibliotheque') return { retenir: retenirBibliotheque, marque: null, type: 'autre', source: source ?? null };
+  if (nom === 'edilkamin') return { retenir, marque: marque ?? 'edilkamin', type: null, source: null, nettoyer: false };
+  // Documents téléchargés d'un abonnement : filigrane de l'abonné retiré avant le dépôt (scripts/documents/nettoyer-filigrane.py).
+  if (nom === 'bibliotheque') return { retenir: retenirBibliotheque, marque: null, type: 'autre', source: source ?? null, nettoyer: true };
   throw new Error(`profil_inconnu : ${nom}`);
 }
 

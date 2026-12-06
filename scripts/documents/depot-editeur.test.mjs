@@ -96,11 +96,13 @@ test('profilDepot : edilkamin garde son comportement, bibliotheque sans marque e
   assert.equal(e.retenir, retenir);
   assert.equal(e.marque, 'edilkamin');
   assert.equal(e.type, null);
+  assert.equal(e.nettoyer, false);
   const b = profilDepot('bibliotheque', { source: 'batipedia' });
   assert.equal(b.retenir, retenirBibliotheque);
   assert.equal(b.marque, null);
   assert.equal(b.type, 'autre');
   assert.equal(b.source, 'batipedia');
+  assert.equal(b.nettoyer, true);
   assert.throws(() => profilDepot('inconnu'), /profil_inconnu/);
 });
 

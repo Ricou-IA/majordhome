@@ -2,7 +2,7 @@
 //   node scripts/documents/depot-editeur.mjs --dossier <racine locale> --inventaire <csv> [--marque edilkamin] [--essai] [--env .env.local]
 //   node scripts/documents/depot-editeur.mjs --profil bibliotheque --source batipedia --dossier <racine locale> [--inventaire <csv>] [--essai]
 // Profil `bibliotheque` (documents de métier sans marque : Batipedia, guides, normes) : tout PDF est déposé, type `autre`,
-// source notée dans l'indice. Sans --inventaire, l'inventaire est la liste des fichiers du dossier (sous-dossiers compris).
+// source notée dans l'indice, filigrane de téléchargement retiré du PDF avant l'envoi (nettoyer-filigrane.py, PyMuPDF). Sans --inventaire, l'inventaire est la liste des fichiers du dossier (sous-dossiers compris).
 // Lit l'inventaire (« ; », UTF-8), garde les lignes `retenir`, convertit l'Office en PDF (LibreOffice, `soffice`), calcule le md5
 // du PDF, l'envoie dans `documents-communs` (sans écraser) puis appelle `rag_editeur_deposer`. Identifiants : DST_URL et DST_KEY
 // (service_role de PRODUCTION) lus dans le fichier --env, jamais affichés. --essai : aucun appel réseau, rien n'est envoyé.
@@ -17,6 +17,7 @@ import { lireInventaire, recapitulatif, profilDepot, inventaireDepuisListe } fro
 import { indicesDuChemin } from '../../src/lib/documents/identification.js';
 import { cheminCopieCommune } from '../../src/lib/documents/ingestion.js';
 import { convertirEnPdf } from './conversion-office.mjs';
+import { spawnSync } from 'node:child_process';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -39,6 +40,15 @@ if (!ESSAI) {
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'depot-editeur-'));
 const compteurs = { lus: 0, deposes: 0, dejaPresents: 0, ecartes: {}, echecs: 0 };
+let lignesFiligrane = 0;
+/** PDF débarrassé de son filigrane de téléchargement (sous-dossier unique) ; une erreur arrête le dépôt de ce fichier. */
+const nettoyer = (source) => {
+  const sortie = path.join(fs.mkdtempSync(path.join(tmp, 'net-')), 'propre.pdf');
+  const r = spawnSync('python', ['-I', path.join(RACINE, 'scripts', 'documents', 'nettoyer-filigrane.py'), source, sortie], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`nettoyage : ${(r.stderr || '').slice(-200)}`);
+  lignesFiligrane += JSON.parse(r.stdout).lignes_retirees;
+  return sortie;
+};
 const echecs = [];
 const ecarter = (raison) => { compteurs.ecartes[raison] = (compteurs.ecartes[raison] ?? 0) + 1; };
 
@@ -63,6 +73,7 @@ for (const l of lignes) {
       pdf = convertir(local);
       if (!pdf) { ecarter('non_converti'); continue; }
     }
+    if (PROFIL.nettoyer) pdf = nettoyer(pdf);
     const octets = fs.readFileSync(pdf);
     const empreinte = `md5:${crypto.createHash('md5').update(octets).digest('hex')}`;
     if (ESSAI) { compteurs.deposes++; continue; }
@@ -88,7 +99,7 @@ for (const l of lignes) {
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 
-const recap = { ...recapitulatif(compteurs), essai: ESSAI, marque: MARQUE, source: PROFIL.source, echecs_detail: echecs };
+const recap = { ...recapitulatif(compteurs), essai: ESSAI, marque: MARQUE, source: PROFIL.source, lignes_filigrane_retirees: lignesFiligrane, echecs_detail: echecs };
 const sortieDir = path.join(RACINE, 'scripts', 'documents', 'out');
 fs.mkdirSync(sortieDir, { recursive: true });
 const fichier = path.join(sortieDir, `depot-${new Date().toISOString().slice(0, 10)}${ESSAI ? '-essai' : ''}.json`);
