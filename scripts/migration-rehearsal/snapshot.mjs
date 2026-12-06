@@ -312,6 +312,14 @@ const FUNCTIONS = [
   'majordhome.ref_alarmes_poser_cle()',
   'majordhome.ref_alias_verifier_alarme()',
   'public.ref_candidats_document(uuid)',
+  // 20261211_1 : référence qui apprend, en production depuis le 2026-12-06 (≈ 23:00 UTC). plpgsql (rag_editeur_deposer,
+  // recréée, est listée plus haut). Écartées : rag_identification_etat_prenable et rag_sante (SQL sur des tables non
+  // photographiées), bibliotheque_lire (jamais photographiée).
+  'majordhome.ref_liens_depuis_guides()',
+  'public.ref_charger_et_relancer(jsonb, integer)',
+  'public.rag_document_signer(uuid, uuid, text)',
+  'public.rag_document_signature_poser(uuid, text)',
+  'majordhome.rag_sources_vers_existant()',
 ];
 
 // Triggers utilisateur à reproduire (ceux qui interagissent avec la migration).
