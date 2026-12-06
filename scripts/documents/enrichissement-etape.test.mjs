@@ -29,7 +29,7 @@ const DOC = { id: 'doc-lodi', jeton: 'j-lodi', generation: 2, empreinte: 'etag:l
 
 /** Réponse du modèle pour un lot : deux questions par passage, rien d'autre. */
 function reponsePour(blocs) {
-  const ordres = blocs.slice(1).map((b) => Number(/^\[ordre (\d+)\]/.exec(b.text)?.[1]));
+  const ordres = blocs.slice(1).map((b) => Number(/^<passage ordre="(\d+)">/.exec(b.text)?.[1]));
   return {
     ok: true, usage: { input_tokens: 1000, output_tokens: 200 }, dureeMs: 800,
     entree: {
