@@ -197,6 +197,14 @@ test('consigne : une liste demandée part élément par élément, complète, av
   assert.match(OUTIL_REPONSE_QUESTION.input_schema.properties.etapes.description, /liste demandée/);
 });
 
+test('consigne : « d_apres_la_fiche » = la réponse rapporte une information de la fiche, pas « la fiche a dit quel appareil » (recette A702)', () => {
+  const { system } = construireConsigneQuestion({ question: 'Que faire ?', passages: P(2), contexte: 'Appareil : X' });
+  assert.match(system, /rapporte une information lue sur la fiche/);
+  assert.match(system, /ne suffit pas/);
+  assert.doesNotMatch(system, /quand la réponse s’en sert/);
+  assert.match(OUTIL_REPONSE_QUESTION.input_schema.properties.d_apres_la_fiche.description, /rapporte une information lue sur la fiche/);
+});
+
 // ── État des appareils (référence commune) ──────────────────────────────────────────────────────────────────────
 const APP = { libelle: 'Edilkamin Blade', reconnu: true, ref_libelle: 'Edilkamin Blade', serie_connue: true, cartes: ['Micronova'], cartes_incertaines: false };
 
