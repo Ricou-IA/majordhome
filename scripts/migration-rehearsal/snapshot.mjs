@@ -293,6 +293,13 @@ const FUNCTIONS = [
   'public.rag_identification_rendre(uuid, uuid)',
   'public.reference_validation_agir(text, uuid, jsonb, text)',
   'public.ref_candidats(text)',
+  // 20261209_1 / _2 : recherche par cibles, en production depuis le 2026-12-06 (06:44 UTC). rag_cibles_question est en
+  // plpgsql ; serie_numerique et rag_cible_niveau sont en SQL sans table. Écartées : ref_modele_de_texte,
+  // rag_cibles_appareil, rag_documents_cibles_par_appareil, rag_documents_par_cibles (SQL sur des tables non
+  // photographiées) et rag_rechercher (pgvector absent du harnais).
+  'majordhome.serie_numerique(text)',
+  'majordhome.rag_cible_niveau(text)',
+  'public.rag_cibles_question(uuid, uuid, uuid)',
 ];
 
 // Triggers utilisateur à reproduire (ceux qui interagissent avec la migration).
