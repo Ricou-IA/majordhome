@@ -85,6 +85,37 @@ anomalies. Un compteur au-dessus de son seuil est le signal qu'une règle de la 
 Ce contrôle remplace la construction anticipée des cas non mesurés : on surveille, puis on construit au premier cas
 réel.
 
+### 2.4 Test avant ingestion : le même texte n'est ingéré qu'une fois
+
+**Ce qui existe déjà avant l'ingestion** :
+- un fichier identique est reconnu par son empreinte et devient une source de plus du document existant ;
+- un dépôt non classé n'entre pas dans la file ;
+- un document qui porte une donnée de client n'est jamais partagé.
+
+**Ce qui manque** : le même contenu dans un autre fichier (réexporté, renommé, déposé à la main après le relevé du
+fabricant) a une autre empreinte. Il est donc payé deux fois (lecture par l'image, vecteurs, identification,
+enrichissement) et ses passages sortent en double.
+
+**Règle** : au début de la préparation, juste après l'extraction du texte brut (gratuite) et avant toute lecture
+par l'image, on calcule une **signature du texte**. C'est le nombre de pages, plus le texte des pages lisibles,
+normalisé (espaces, casse, caractères de contrôle retirés, même nettoyage que `nettoyerTextePdf`).
+
+- **Signature déjà connue d'un autre document commun** : le document n'est pas ingéré. Ses sources sont rattachées au
+  document existant, et il passe à l'état `doublon` avec `doublon_de` renseigné. Il n'a ni passage ni vecteur, et ne
+  coûte rien de plus.
+- **Signature inconnue** : elle est rangée à côté du texte vérifié, et la préparation continue comme aujourd'hui.
+- **Pas de signature** quand les pages lisibles portent moins de 500 caractères (document entièrement scanné). Le
+  test ne peut rien avant la lecture payante ; le contrôle de santé (§ 2.3, textes identiques) rattrape ce cas
+  après coup.
+
+**Où** : dans `preparerUnLot` (`_shared/ia/preparationDocument.ts`, seule définition de la préparation, partagée par
+`documents-ingestion` et `ia-notice`). La règle de signature est pure : nouveau module `src/lib/documents/signature.js`,
+testé et copié pour Deno. La comparaison et le rattachement se font par une RPC `service_role` sous verrou (deux
+copies préparées en même temps ne doivent pas passer toutes les deux).
+
+**Hors du test** : les textes seulement proches (nouvelle version d'une notice). Les détecter demanderait une
+comparaison approchée et un seuil à régler. Ils sont surveillés, et construits au premier cas réel.
+
 ## 3. Mesure de non-régression
 
 - Banc de maillage (`scripts/documents/banc-maillage.mjs`) avant et après : aucune question ne perd son accroche.
@@ -95,7 +126,7 @@ réel.
 
 | Sujet | Mesure | Décision |
 |---|---|---|
-| Doublon certain (texte identique, fichiers différents) | 0 sur les 41 documents prêts | Non construit. Requête de contrôle ci-dessous ; à construire au premier cas. |
+| Doublon certain (texte identique, fichiers différents) | 0 sur les 41 documents prêts | Évité à l'entrée (§ 2.4) ; le contrôle de santé couvre les documents entièrement scannés. |
 | Doublon probable / « remplace X ? » au dépôt | 0 document commun déposé à la main ou trouvé sur le web (les 299 viennent du relevé) | Non construit tant que le dépôt de l'éditeur (Drive) n'a pas commencé. |
 | Document retiré par le fabricant encore cherchable (les documents relevés sans source restent, `rag_source_retirer`) | 0 document commun sans source | Non construit. Contrôle mensuel ci-dessous. |
 | File d'apprentissage triée par fréquence (questions sans réponse, signalements, noms inconnus) | — | Tranche 2, avec l'écran de Baikal. |
@@ -125,6 +156,9 @@ sans source sorti de la recherche) est à construire. C'est une petite tranche �
 2. `baikal-admin` : relance par marque après chargement, plafond, compteurs dans la réponse. Test pur de la règle du
    plafond.
 3. `rag_sante()` + action `documents-sante` + `scripts/documents/sante.mjs`.
-4. Amorçage des quatre guides par Baikal (0 lien attendu), banc de maillage, premier relevé de santé.
+4. Test avant ingestion : `signature.js` (pur, testé), RPC de comparaison sous verrou, branchement dans
+   `preparerUnLot`, sync et redéploiement de `documents-ingestion` et `ia-notice`. Essai : préparer deux fois le même
+   PDF sous deux noms ⇒ un seul document prêt, l'autre `doublon`.
+5. Amorçage des quatre guides par Baikal (0 lien attendu), banc de maillage, premier relevé de santé.
 
 Gestes en production (migration, déploiement, amorçage) : chacun sur le oui d'Eric.
