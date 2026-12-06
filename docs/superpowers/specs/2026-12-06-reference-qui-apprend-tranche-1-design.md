@@ -96,22 +96,31 @@ réel.
 fabricant) a une autre empreinte. Il est donc payé deux fois (lecture par l'image, vecteurs, identification,
 enrichissement) et ses passages sortent en double.
 
-**Règle** : au début de la préparation, juste après l'extraction du texte brut (gratuite) et avant toute lecture
-par l'image, on calcule une **signature du texte**. C'est le nombre de pages, plus le texte des pages lisibles,
-normalisé (espaces, casse, caractères de contrôle retirés, même nettoyage que `nettoyerTextePdf`).
+**Règle** : quand le texte vérifié d'un document commun est prêt, et avant le découpage en passages, on calcule une
+**signature du texte**. C'est l'empreinte SHA-256 du texte de toutes ses pages, normalisé : casse, espaces et
+caractères de contrôle neutralisés.
 
-- **Signature déjà connue d'un autre document commun** : le document n'est pas ingéré. Ses sources sont rattachées au
-  document existant, et il passe à l'état `doublon` avec `doublon_de` renseigné. Il n'a ni passage ni vecteur, et ne
-  coûte rien de plus.
-- **Signature inconnue** : elle est rangée à côté du texte vérifié, et la préparation continue comme aujourd'hui.
-- **Pas de signature** quand les pages lisibles portent moins de 500 caractères (document entièrement scanné). Le
-  test ne peut rien avant la lecture payante ; le contrôle de santé (§ 2.3, textes identiques) rattrape ce cas
-  après coup.
+- **Signature déjà portée par un autre document commun** : le document n'est pas ingéré. Ses sources sont rattachées
+  au document existant, et il passe à l'état `doublon` avec `doublon_de` renseigné. Il n'a ni passage, ni vecteur, ni
+  identification, ni enrichissement.
+- **Signature inconnue** : elle est rangée sur le document, et l'ingestion continue comme aujourd'hui.
+- **Pas de signature** quand le texte normalisé fait moins de 500 caractères : on ne fusionne pas deux documents
+  presque vides.
+- **Une source qui arrive plus tard sur un document `doublon`** (nouveau relevé, dépôt de l'éditeur) est redirigée
+  vers le document existant. Un seul déclencheur sur `rag_sources` couvre toutes les voies d'entrée.
 
-**Où** : dans `preparerUnLot` (`_shared/ia/preparationDocument.ts`, seule définition de la préparation, partagée par
-`documents-ingestion` et `ia-notice`). La règle de signature est pure : nouveau module `src/lib/documents/signature.js`,
-testé et copié pour Deno. La comparaison et le rattachement se font par une RPC `service_role` sous verrou (deux
-copies préparées en même temps ne doivent pas passer toutes les deux).
+**Où** : dans `documents-ingestion`, entre la lecture du texte prêt et `decouperDocument`. La règle de signature est
+pure : nouveau module `src/lib/documents/signature.js`, testé et copié pour Deno. La comparaison et le rattachement
+se font par une RPC `service_role`, sous le bail du document. L'index unique sur la signature empêche deux copies
+traitées en même temps de passer toutes les deux. Les 41 documents déjà prêts reçoivent leur signature par un script
+de rattrapage, en lecture de leur texte.
+
+**Écart avec la première version de cette spec (décidé au plan, 2026-12-06)** : le contrôle se fait après la
+préparation, et non pendant. Le placer dans `preparerUnLot` obligeait à donner un état « doublon » au texte vérifié
+lui-même, et à le faire suivre par `ia-notice`. C'est trop de mécanique. Contrepartie : un document scanné en double
+paie une fois sa lecture par l'image. En échange, il est désormais couvert, ce qui n'était pas le cas dans la
+première version. On économise toujours le découpage, les vecteurs, l'identification, l'enrichissement, et surtout les
+passages en double dans la recherche.
 
 **Hors du test** : les textes seulement proches (nouvelle version d'une notice). Les détecter demanderait une
 comparaison approchée et un seuil à régler. Ils sont surveillés, et construits au premier cas réel.
@@ -156,8 +165,9 @@ sans source sorti de la recherche) est à construire. C'est une petite tranche �
 2. `baikal-admin` : relance par marque après chargement, plafond, compteurs dans la réponse. Test pur de la règle du
    plafond.
 3. `rag_sante()` + action `documents-sante` + `scripts/documents/sante.mjs`.
-4. Test avant ingestion : `signature.js` (pur, testé), RPC de comparaison sous verrou, branchement dans
-   `preparerUnLot`, sync et redéploiement de `documents-ingestion` et `ia-notice`. Essai : préparer deux fois le même
+4. Test avant ingestion : `signature.js` (pur, testé), RPC de comparaison sous le bail, déclencheur de redirection
+   des sources, branchement dans `documents-ingestion`, rattrapage des 41 signatures, sync et redéploiement de
+   `documents-ingestion`. Essai : préparer deux fois le même
    PDF sous deux noms ⇒ un seul document prêt, l'autre `doublon`.
 5. Amorçage des quatre guides par Baikal (0 lien attendu), banc de maillage, premier relevé de santé.
 
