@@ -76,3 +76,37 @@ test('conversion : deux fichiers de même nom de base ne partagent jamais un PDF
     fs.rmSync(racine, { recursive: true, force: true });
   }
 });
+
+// Profil « bibliothèque » (Batipedia…) : tout PDF du dossier, sans marque, type `autre`.
+import { profilDepot, retenirBibliotheque, inventaireDepuisListe } from '../../src/lib/documents/depotEditeur.js';
+
+test('retenirBibliotheque : tout PDF gardé, quel que soit le dossier', () => {
+  assert.deepEqual(retenirBibliotheque({ chemin: 'Normes/JYG-2 - NF EN 1443.pdf' }), { garde: true, conversion: false, raison: 'pdf' });
+  assert.deepEqual(retenirBibliotheque({ chemin: 'ATEC-DTA 14.2/UJCR-1 - ATec.PDF' }), { garde: true, conversion: false, raison: 'pdf' });
+});
+
+test('retenirBibliotheque : raccourcis Google et autres types écartés', () => {
+  assert.equal(retenirBibliotheque({ chemin: 'LISEZMOI.gdoc' }).raison, 'type_non_retenu');
+  assert.equal(retenirBibliotheque({ chemin: 'Inventaire.gsheet' }).raison, 'type_non_retenu');
+  assert.equal(retenirBibliotheque({ chemin: 'Guides/x.docx' }).garde, false);
+});
+
+test('profilDepot : edilkamin garde son comportement, bibliotheque sans marque en type autre', () => {
+  const e = profilDepot('edilkamin');
+  assert.equal(e.retenir, retenir);
+  assert.equal(e.marque, 'edilkamin');
+  assert.equal(e.type, null);
+  const b = profilDepot('bibliotheque', { source: 'batipedia' });
+  assert.equal(b.retenir, retenirBibliotheque);
+  assert.equal(b.marque, null);
+  assert.equal(b.type, 'autre');
+  assert.equal(b.source, 'batipedia');
+  assert.throws(() => profilDepot('inconnu'), /profil_inconnu/);
+});
+
+test('inventaireDepuisListe : chemins relatifs « / » et triés', () => {
+  const inv = inventaireDepuisListe(['Normes\\b.pdf','Guides/a.pdf', 'LISEZMOI.gdoc']);
+  assert.deepEqual(inv.map((l) => l.chemin), ['Guides/a.pdf', 'LISEZMOI.gdoc', 'Normes/b.pdf']);
+  assert.equal(inv[0].mimeType, 'application/pdf');
+  assert.equal(inv[1].mimeType, '');
+});

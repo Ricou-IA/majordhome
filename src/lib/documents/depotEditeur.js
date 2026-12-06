@@ -112,3 +112,39 @@ export function recapitulatif(c) {
     invariant: c.lus === c.deposes + c.dejaPresents + ecartesTotal + c.echecs,
   };
 }
+
+/**
+ * Profil « bibliothèque » (Batipedia, guides, normes…) : tout PDF du dossier est déposé, sans tri par dossier.
+ * Les raccourcis Google (.gdoc, .gsheet) et tout autre type sont écartés.
+ * @param {{ chemin: string, mimeType?: string }} fichier
+ * @returns {{ garde: boolean, conversion: boolean, raison: string }}
+ */
+export function retenirBibliotheque({ chemin, mimeType }) {
+  const ext = extensionDe(chemin);
+  if (ext === 'pdf' || (!ext && String(mimeType ?? '').toLowerCase() === 'application/pdf')) return { garde: true, conversion: false, raison: 'pdf' };
+  return { garde: false, conversion: false, raison: 'type_non_retenu' };
+}
+
+/**
+ * Profil d'un dépôt. `edilkamin` : Drive d'un fabricant (dossiers retenus, marque, type déduit du chemin).
+ * `bibliotheque` : documents de métier sans marque (type `autre`, `source` notée dans l'indice).
+ * @param {string} nom
+ * @param {{ marque?: string|null, source?: string|null }} [options]
+ * @returns {{ retenir: Function, marque: string|null, type: string|null, source: string|null }}
+ */
+export function profilDepot(nom, { marque = null, source = null } = {}) {
+  if (nom === 'edilkamin') return { retenir, marque: marque ?? 'edilkamin', type: null, source: null };
+  if (nom === 'bibliotheque') return { retenir: retenirBibliotheque, marque: null, type: 'autre', source: source ?? null };
+  throw new Error(`profil_inconnu : ${nom}`);
+}
+
+/**
+ * Inventaire (même forme que `lireInventaire`) bâti depuis la liste des fichiers d'un dossier local.
+ * @param {string[]} chemins chemins relatifs au dossier, séparateur « / » ou « \ »
+ * @returns {Array<{ chemin: string, mimeType: string }>}
+ */
+export function inventaireDepuisListe(chemins) {
+  return chemins.map((c) => String(c).replace(/\\/g, '/'))
+    .sort((a, b) => a.localeCompare(b))
+    .map((chemin) => ({ chemin, mimeType: extensionDe(chemin) === 'pdf' ? 'application/pdf' : '' }));
+}

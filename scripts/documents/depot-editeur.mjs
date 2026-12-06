@@ -1,5 +1,8 @@
 // scripts/documents/depot-editeur.mjs — dépose en bibliothèque commune les documents d'un éditeur, téléchargés dans un dossier local.
 //   node scripts/documents/depot-editeur.mjs --dossier <racine locale> --inventaire <csv> [--marque edilkamin] [--essai] [--env .env.local]
+//   node scripts/documents/depot-editeur.mjs --profil bibliotheque --source batipedia --dossier <racine locale> [--inventaire <csv>] [--essai]
+// Profil `bibliotheque` (documents de métier sans marque : Batipedia, guides, normes) : tout PDF est déposé, type `autre`,
+// source notée dans l'indice. Sans --inventaire, l'inventaire est la liste des fichiers du dossier (sous-dossiers compris).
 // Lit l'inventaire (« ; », UTF-8), garde les lignes `retenir`, convertit l'Office en PDF (LibreOffice, `soffice`), calcule le md5
 // du PDF, l'envoie dans `documents-communs` (sans écraser) puis appelle `rag_editeur_deposer`. Identifiants : DST_URL et DST_KEY
 // (service_role de PRODUCTION) lus dans le fichier --env, jamais affichés. --essai : aucun appel réseau, rien n'est envoyé.
@@ -10,7 +13,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-import { retenir, lireInventaire, recapitulatif } from '../../src/lib/documents/depotEditeur.js';
+import { lireInventaire, recapitulatif, profilDepot, inventaireDepuisListe } from '../../src/lib/documents/depotEditeur.js';
 import { indicesDuChemin } from '../../src/lib/documents/identification.js';
 import { cheminCopieCommune } from '../../src/lib/documents/ingestion.js';
 import { convertirEnPdf } from './conversion-office.mjs';
@@ -20,9 +23,10 @@ const argv = process.argv.slice(2);
 const option = (nom, defaut = null) => { const i = argv.indexOf(nom); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : defaut; };
 const DOSSIER = option('--dossier');
 const INVENTAIRE = option('--inventaire');
-const MARQUE = option('--marque', 'edilkamin');
+const PROFIL = profilDepot(option('--profil', 'edilkamin'), { marque: option('--marque'), source: option('--source') });
+const MARQUE = PROFIL.marque;
 const ESSAI = argv.includes('--essai');
-if (!DOSSIER || !INVENTAIRE) { console.error('Usage : depot-editeur.mjs --dossier <racine locale> --inventaire <csv> [--marque edilkamin] [--essai] [--env .env.local]'); process.exit(2); }
+if (!DOSSIER || (!INVENTAIRE && option('--profil', 'edilkamin') === 'edilkamin')) { console.error('Usage : depot-editeur.mjs --dossier <racine locale> --inventaire <csv> [--marque edilkamin] [--essai] [--env .env.local]  |  --profil bibliotheque --source <nom> --dossier <racine> [--inventaire <csv>]'); process.exit(2); }
 
 let client = null;
 if (!ESSAI) {
@@ -43,10 +47,13 @@ const convertir = (source) => convertirEnPdf(source, tmp);
 
 const dejaLa = (e) => /already exists|duplicate|409/i.test(`${e?.message ?? ''} ${e?.statusCode ?? ''} ${e?.error ?? ''}`);
 
-const lignes = lireInventaire(fs.readFileSync(path.resolve(INVENTAIRE), 'utf8'));
+const lignes = INVENTAIRE
+  ? lireInventaire(fs.readFileSync(path.resolve(INVENTAIRE), 'utf8'))
+  : inventaireDepuisListe(fs.readdirSync(path.resolve(DOSSIER), { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile()).map((e) => path.relative(path.resolve(DOSSIER), path.join(e.parentPath ?? e.path, e.name))));
 for (const l of lignes) {
   compteurs.lus++;
-  const r = retenir({ chemin: l.chemin, mimeType: l.mimeType });
+  const r = PROFIL.retenir({ chemin: l.chemin, mimeType: l.mimeType });
   if (!r.garde) { ecarter(r.raison); continue; }
   const local = path.join(path.resolve(DOSSIER), ...l.chemin.split('/'));
   if (!fs.existsSync(local)) { ecarter('fichier_absent_localement'); continue; }
@@ -67,8 +74,9 @@ for (const l of lignes) {
       p_empreinte: empreinte,
       p_titre: path.basename(l.chemin, path.extname(l.chemin)),
       p_storage_path: cible,
-      p_document_type: indices.type ?? 'a_identifier',
-      p_indice: { chemin: l.chemin, nom_fichier: path.basename(l.chemin), marque: MARQUE },
+      p_document_type: PROFIL.type ?? indices.type ?? 'a_identifier',
+      p_indice: Object.fromEntries(Object.entries({ chemin: l.chemin, nom_fichier: path.basename(l.chemin), marque: MARQUE, source: PROFIL.source })
+        .filter(([, v]) => v != null)),
       p_marque: MARQUE,
     });
     if (error) throw new Error(`rpc : ${error.message}`);
@@ -80,7 +88,7 @@ for (const l of lignes) {
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 
-const recap = { ...recapitulatif(compteurs), essai: ESSAI, marque: MARQUE, echecs_detail: echecs };
+const recap = { ...recapitulatif(compteurs), essai: ESSAI, marque: MARQUE, source: PROFIL.source, echecs_detail: echecs };
 const sortieDir = path.join(RACINE, 'scripts', 'documents', 'out');
 fs.mkdirSync(sortieDir, { recursive: true });
 const fichier = path.join(sortieDir, `depot-${new Date().toISOString().slice(0, 10)}${ESSAI ? '-essai' : ''}.json`);
