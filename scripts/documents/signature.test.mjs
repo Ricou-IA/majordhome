@@ -40,3 +40,11 @@ test('forme : sha256: + 64 hexadécimaux', async () => {
 test('texteNormalise : minuscules, contrôles retirés, espaces réduites, pages jointes par \n', () => {
   assert.equal(texteNormalise([{ page: 2, texte: 'B\u0000 \u00a0 b' }, { page: 1, texte: '  A\tA ' }]), 'a a\nb b');
 });
+
+test('un caractère de contrôle entre deux espaces ne laisse pas de double espace', () => {
+  assert.equal(texteNormalise([{ page: 1, texte: 'a \u0000 b' }]), texteNormalise([{ page: 1, texte: 'a b' }]));
+});
+
+test('NFD et NFC : même texte normalisé', () => {
+  assert.equal(texteNormalise([{ page: 1, texte: 'e\u0301' }]), texteNormalise([{ page: 1, texte: '\u00e9' }]));
+});

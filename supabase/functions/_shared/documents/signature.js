@@ -10,7 +10,7 @@ export const SIGNATURE = Object.freeze({ minCaracteres: 500, prefixe: 'sha256:' 
 
 /**
  * Texte normalisé d'un document : pages triées par numéro, minuscules, espaces de toute sorte (U+00A0 et U+202F compris)
- * réduites à une seule, autres caractères de contrôle retirés ; pages jointes par un saut de ligne.
+ * réduites à une seule, autres caractères de contrôle traités comme des espaces (une seule passe), NFC ; pages jointes par un saut de ligne.
  * @param {Array<{page: number, texte: string}>} pages
  * @returns {string}
  */
@@ -18,9 +18,9 @@ export function texteNormalise(pages) {
   return [...(pages ?? [])]
     .sort((a, b) => a.page - b.page)
     .map((p) => String(p.texte ?? '')
+      .normalize('NFC')
       .toLowerCase()
-      .replace(/[\s\u00a0\u202f]+/g, ' ')
-      .replace(/\p{Cc}/gu, '')
+      .replace(/[\s\p{Cc}\u00a0\u202f]+/gu, ' ')
       .trim())
     .join('\n');
 }
