@@ -249,3 +249,10 @@ test('consigne : quote_id ne désigne qu’un devis de public.majordhome_quotes'
   assert.match(system, /quote_id est toujours[^;]*public.majordhome_quotes/);
   assert.match(system, /Pennylane[^.]*lead_id/);
 });
+
+test('consigne : périmètre — ni écran ni fiche ouverte, jamais demander de nommer une personne (recette 2026-12-06)', () => {
+  const { system } = construireDemande({ carteTexte: 'carte', notes: [], orgCore: 'a', orgMajordhome: 'b', aujourdhui: '2026-12-06', echanges: [], question: 'q', correction: null });
+  assert.match(system, /Tu ne connais ni l'écran ni la fiche/);
+  assert.match(system, /recherche de l'application/);
+  assert.match(system, /jamais de nommer une personne/);
+});

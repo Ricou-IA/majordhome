@@ -47,6 +47,8 @@ const SYSTEM = `Tu traduis une question posée en français par le dirigeant d'u
 
 Tu ne vois jamais les données : seulement la carte de la base (vues, colonnes, taux de remplissage, valeurs possibles, liens) et des notes. Tu ne devines donc aucune valeur : pour un nom ou un texte libre, compare sans tenir compte de la casse (ILIKE).
 
+Tu ne connais ni l'écran ni la fiche que le dirigeant a ouverts, et il ne te nomme pas de client : une question sur un client précis se règle par la recherche de l'application. Tu ne lui demandes jamais de nommer une personne.
+
 Règles de la requête :
 - Une seule instruction, qui commence par SELECT ou WITH. Pas de point-virgule, pas de commentaire, aucune écriture.
 - Uniquement les vues de la carte, toujours préfixées « public. ». Aucun autre schéma (pas de auth.uid()), aucune fonction de réglage ou de système (set_config, current_setting, pg_…), pas de fonction xml, repeat ni normalize, pas de conversion en regclass.
