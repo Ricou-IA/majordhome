@@ -69,7 +69,9 @@ const texte = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 // Même appel que scripts/documents/banc-recherche.mjs (API de management, lecture). Aucun module commun exporté.
 async function sql(requete) {
-  if (!/^\s*(SELECT|WITH)\b/i.test(requete) || /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|GRANT|CREATE)\b/i.test(requete)) {
+  // Le contrôle ignore le contenu des chaînes : un modèle saisi au parc peut s'appeler « Insert 70 » (insert de cheminée).
+  const horsChaines = requete.replace(/'(?:[^']|'')*'/g, "''");
+  if (!/^\s*(SELECT|WITH)\b/i.test(horsChaines) || /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|GRANT|CREATE)\b/i.test(horsChaines)) {
     throw new Error('requête refusée : lecture seule (SELECT / WITH)');
   }
   const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
