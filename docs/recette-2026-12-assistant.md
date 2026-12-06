@@ -139,6 +139,15 @@
   partagés par plusieurs fiches non archivées (104 fiches, cinq au plus pour un même numéro), couples et sociétés
   compris. Hors de cette recette : proposé comme tâche à part.
 
+- **R601. Une question sans client désigné invitait à nommer le client (2026-12-06).** « Quand a eu lieu son dernier
+  entretien ? » était bien refusée, mais la raison disait « indiquez le nom du client (ou ouvrez sa fiche) », contre la
+  règle affichée sous le champ (« Ne nommez pas un client »). Cause : la consigne ne disait pas à l'Assistant son
+  périmètre. **Corrigé** (accord d'Eric) : une phrase de périmètre dans `SYSTEM` (`src/lib/assistant/question.js`), test,
+  commit `3f469a91`, `assistant-base` redéployée. **Retesté le 2026-12-06** (capture d'Eric) : « La question porte sur un
+  client précis que je ne peux pas identifier ici : ouvrez sa fiche avec la recherche de l'application, où l'historique de
+  ses entretiens est affiché. » — plus aucune invitation à nommer quelqu'un ; vérifié en base (`impossible` vrai, même
+  raison).
+
 ## Deux questions du cadrage, à trancher pendant la recette (§ 11)
 
 1. **Une question qui nomme un client part au modèle.** Pour la bêta, la règle retenue est : l'administrateur peut le
