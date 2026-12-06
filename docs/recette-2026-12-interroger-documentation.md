@@ -202,13 +202,73 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
   appareils qu'il sert (« Invicta LODI 10 NOIR, Invicta ADRANO 7 ETANCHE GRIS, … ») : la ligne déborde. Piste :
   le modèle borné (ou celui du client) puis « + N autres ».
 
+- **R702. Un code absent de la documentation est rapproché d'un autre et présenté comme certain (C718, 2026-12-06).**
+  « A05 » est lu comme « AL 5 » sans le dire : la réponse affirme « Le code A05 correspond à… ». Le rapprochement
+  est probablement juste (faute de frappe ou afficheur mal lu), mais un technicien peut chercher une alarme qui
+  n'existe pas sous ce nom. Cause : la consigne de `documents-repondre` (`CONSIGNE`, `src/lib/documents/reponseQuestion.js`)
+  ne dit rien d'un code de la question absent des passages. Correctif proposé : une ligne de consigne — « Si la
+  question cite un code ou un message d'afficheur qui ne figure pas tel quel dans les passages, dis-le, puis présente
+  le code le plus proche des passages comme une possibilité, jamais comme une certitude » —, sync et redéploiement de
+  `documents-repondre`, puis retest de C718 et de C715 (non-régression). **Écarté par Eric (2026-12-06)** : « ne tombe pas
+  dans les cas particuliers, c'est un système, pas un inventaire de tout ce qu'il faudrait répondre au cas par cas,
+  sinon ça va devenir non maintenable ». Consigne inchangée ; la source citée montre « AL 5 » au technicien.
+
 ## Retest des corrections
 
 - [ ] **C714. Retest de R701.** Où : Bibliothèque d'un compte qui n'a qu'une marque (Cimaj), ou une recherche de
   modèle saisie. Saisir : clic sur la flèche de la marque, puis à nouveau. Attendu : la marque se replie, puis se
   redéplie ; effacer la recherche ne la referme pas d'office. Vérification : rien (affichage seul).
 
+## Maillage des alarmes (2026-12-06)
+
+Depuis le 2026-12-06, une question sur un appareil peut ramener des passages par leurs **étiquettes** (alarme, concept),
+en plus de la recherche. Pour le LODI : 41 modèles Invicta reliés à la carte Micronova, alarmes AL1 à AL8 chargées,
+enrichissement des passages refait (version 2). Aucun changement d'écran : seule la réponse change.
+
+- **Déjà fait, vérifié le 2026-12-06** : migrations `20261210_1` à `_3` appliquées ; `documents-rechercher` redéployée ;
+  41 liens modèle → `micronova` chargés par Baikal ; banc de maillage : 6 questions sur 8 accrochées
+  (`scripts/documents/out/banc-maillage-2026-12-06-1845.md`).
+- **Client** : BOYER SYLVIE (CLI-00398), INVICTA lodi 10 wifi.
+- **Pages attendues** (étiquettes posées en base) : « Micronova N100 Depannage » **p. 11** pour l'alarme 5 (manque
+  d'allumage), **p. 16-17** pour l'alarme 8 (MANQUANT DEPRESS, pressostat).
+- **État de départ** : 21 questions gardées (dernière le 2026-12-05 09:31 UTC), 17 usages `question_documents`.
+
+- [x] **C715. « AL5 » sur le LODI : l'alarme 5 de la carte Micronova.** 2026-12-06 : capture d'Eric. Réponse : AL5 = allumage raté, fumées sous 55 °C après 25 min ; propreté du creuset et du dessous de son support, bougie testée au menu 9-5, niveau de la trémie, position de la bougie (presse-étoupe clé de 19, centrée, en limite du puits). Sources « Micronova N100 Depannage · Invicta LODI 10 NOIR · p. 11 » et « p. 3 » (sommaire). Vérifié : le passage de la p. 11 dit exactement cela ; question rangée (Haiku 5.5, 1 crédit, 0,0012 $, 6,8 s, sur la fiche du client) ; usage `question_documents` réglé 1 crédit. Le repère « D'après la fiche du client » réapparaît (A702).
+  Où : Clients → BOYER SYLVIE → Résumé → « Demander à la documentation ».
+  Saisir : « Le poêle affiche AL5, que faire ? » puis Entrée.
+  Attendu : la réponse parle du **manque d'allumage** (allumage raté) et des contrôles à faire ; parmi les sources,
+  « Micronova N100 Depannage · p. 11 » (ou p. 12), qui s'ouvre sur l'alarme 5.
+  Vérification : une ligne de plus dans `documents_questions` (sources ≥ 1, citation de la p. 11), une ligne
+  `question_documents` réglée.
+
+- [x] **C716. « MANQUANT DEPRESS » : alarme 8, pressostat.** 2026-12-06 : capture d'Eric. Réponse : alarme 8, absence de dépression ; pièce à contrôler = le pressostat, monté en série avec la vis sans fin (mesure incorrecte ⇒ la vis ne tourne pas), tube silicone à vérifier ; puis nettoyage de l'échangeur, de l'extracteur, de la boîte à fumée, conduits de fumée et de raccordement, poêle refroidi. Sources « Micronova N100 Depannage · p. 16 » et « p. 17-19 ». Vérifié : le passage de la p. 16 dit exactement cela ; question rangée (1 crédit, 0,0008 $, 3,1 s), usage réglé 1 crédit. Repère « D'après la fiche du client » encore présent (A702).
+  Où : même carte.
+  Saisir : « MANQUANT DEPRESS sur le poêle, quelle pièce contrôler ? »
+  Attendu : la réponse parle du **pressostat** (et du conduit, de l'extracteur) ; source « Micronova N100 Depannage ·
+  p. 16 » ou p. 17.
+  Vérification : idem C715.
+
+- [x] **C717. « Allumage raté » sans code : même alarme, par son message.** 2026-12-06 : capture d'Eric. Réponse : « ALARME 5, MANQUE D'ALLUMAGE » reconnue sans code, quatre contrôles de la p. 11 (creuset, bougie au menu 9-5, trémie, position de la bougie) plus « avant une seconde tentative, vider complètement le brûleur du combustible accumulé ». Sources « Micronova N100 Depannage · p. 11 », « NUOVA NOLA-LODI 7-10 · p. 31 » (message ALLUMAGE et avertissement sur un second allumage) et « p. 40 » (ALARME DEFAUT D'ALLUMAGE). Vérifié : passages conformes ; question rangée (1 crédit, 0,0013 $, 4,1 s), usage réglé. Les passages de la notice du LODI gardent leurs accents faux (« dÏfilant », limite connue du texte « décalage ») sans gêner la réponse.
+  Où : même carte.
+  Saisir : « Le poêle affiche allumage raté, que vérifier ? »
+  Attendu : la même page de l'alarme 5 citée, avec la notice du LODI (nettoyage du creuset, granulés).
+  Vérification : idem C715.
+
+- [-] **C718. « A05 » : pas d'alarme inventée.** _Écarté avec R702 : comportement accepté._ 2026-12-06 : capture d'Eric. Réponse : « Le code A05 correspond à l'alarme « Défaut d'allumage » (affichée AL 5 / MANQUE ALLUMAGE) », source « NUOVA NOLA-LODI 7-10 · p. 31 ». Vérifié : la p. 31 parle de « AL 5 … MANQUE ALLUMAGE », **« A05 » n'apparaît dans aucun passage de la notice** ; le rapprochement A05 = AL 5 est présenté comme un fait. Comme prévu, le maillage ne s'est pas accroché (seule la notice du LODI citée, pas la carte Micronova). Question rangée (1 crédit). Voir R702.
+  Où : même carte.
+  Saisir : « Le poêle affiche A05, c'est quoi ? »
+  Attendu : l'afficheur Micronova écrit « AL5 », pas « A05 » : le maillage ne s'accroche pas (voulu). La réponse ne doit
+  pas affirmer qu'« A05 » est une alarme précise ; elle peut dire que la documentation ne la connaît pas, ou proposer
+  l'AL5 en le présentant comme une hypothèse. Une réponse qui présente A05 comme certain est une anomalie.
+  Vérification : idem C715 (1 crédit même si la réponse est « rien », cf. A703).
+
 ## Résumé
+
+2026-12-06 (maillage des alarmes).
+- **Validés** : C715 (AL5), C716 (MANQUANT DEPRESS), C717 (« allumage raté » sans code) — chaque réponse reprend la
+  bonne page de la notice Micronova N100 (p. 11, p. 16), 1 crédit chacune.
+- **Écarté** : C718 / R702 (A05 rapproché d'AL 5 sans le dire) — pas de règle au cas par cas dans la consigne.
+- **Toujours ouvert** : A702 (« D'après la fiche du client » affiché sur chaque réponse), C714.
 
 2026-12-05.
 - **Validés** : C701 à C713 (C707 : retour du focus à la fermeture non vu à l'écran ; C709 : mise en page sur
