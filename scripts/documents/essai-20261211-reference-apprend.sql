@@ -2,7 +2,8 @@
 -- une transaction annulée :
 --   node scripts/documents/essai-en-prod.mjs --absent majordhome.ref_guides_carte,public.ref_charger_et_relancer \
 --     supabase/migrations/20261211_1_reference_qui_apprend.sql scripts/documents/essai-20261211-reference-apprend.sql
--- (a) amorçage des quatre guides du 2026-12-06 (empreintes relues par titre) : 0 lien créé, 75 liens Invicta inchangés ;
+-- (a) amorçage des quatre guides du 2026-12-06 (empreintes relues par titre), plafond par défaut : 0 lien créé, 75 liens
+--     Invicta inchangés, aucune marque touchée, rien relancé ;
 --     puis un guide sur une carte témoin : un lien guide_fabricant posé, rejoué = 0.
 -- (b) guide d'empreinte inconnue ⇒ document_inconnu ; carte inconnue ⇒ 23503 ; ref_guides_carte inchangée.
 -- (c) marques touchées et relance : marque témoin relancée (1 document) ; alias sur un modèle Invicta ⇒ {invicta},
@@ -73,7 +74,7 @@ BEGIN
   IF n <> 4 THEN RAISE EXCEPTION '(a) fixtures : % guides retrouvés par titre, 4 attendus', n; END IF;
   SELECT count(*) INTO v_afaire FROM majordhome.rag_documents WHERE couche = 'commune' AND enrichissement = 'a_faire';
 
-  r := public.ref_charger_et_relancer(jsonb_build_object('guides_carte', v_lot), 1);
+  r := public.ref_charger_et_relancer(jsonb_build_object('guides_carte', v_lot));   -- plafond par défaut (100)
   IF (r->'liens_guides'->>'crees')::int IS DISTINCT FROM 0 THEN RAISE EXCEPTION '(a) amorçage : % lien(s) créé(s), 0 attendu (%)', r->'liens_guides'->>'crees', r; END IF;
   IF (r->>'guides')::int IS DISTINCT FROM 4 THEN RAISE EXCEPTION '(a) guides = %, 4 attendus', r->>'guides'; END IF;
   SELECT count(*) INTO n FROM majordhome.ref_modele_electroniques me
@@ -84,12 +85,13 @@ BEGIN
   END IF;
   SELECT count(*) INTO n FROM majordhome.ref_guides_carte;
   IF n <> 4 THEN RAISE EXCEPTION '(a) ref_guides_carte : % lignes, 4 attendues', n; END IF;
-  IF NOT (r->'marques' ? 'invicta') OR (r->>'toutes')::boolean THEN RAISE EXCEPTION '(a) marques touchées inattendues : %', r; END IF;
-  IF r->>'relance_refusee' IS DISTINCT FROM 'relance_trop_large' OR (r->>'relances')::int <> 0 THEN
-    RAISE EXCEPTION '(a) plafond 1 : relance attendue refusée (%)', r;
+  -- un guide déclaré sans lien créé ne touche aucune marque : rien n'est relancé, même au plafond par défaut
+  IF jsonb_array_length(r->'marques') <> 0 OR (r->>'toutes')::boolean THEN RAISE EXCEPTION '(a) marques touchées inattendues : %', r; END IF;
+  IF (r->>'a_relancer')::int <> 0 OR (r->>'relances')::int <> 0 OR r->>'relance_refusee' IS NOT NULL THEN
+    RAISE EXCEPTION '(a) amorçage : aucune relance attendue (%)', r;
   END IF;
   SELECT count(*) INTO n FROM majordhome.rag_documents WHERE couche = 'commune' AND enrichissement = 'a_faire';
-  IF n <> v_afaire THEN RAISE EXCEPTION '(a) relance refusée mais % document(s) remis en file', n - v_afaire; END IF;
+  IF n <> v_afaire THEN RAISE EXCEPTION '(a) amorçage : % document(s) remis en file', n - v_afaire; END IF;
 
   -- (a') un guide sur une carte témoin : le lien est posé avec sa provenance, rejoué il n'est pas doublé
   SELECT em.ref_modele, d.empreinte, m.marque INTO v_modele, v_empreinte, v_marque_modele
@@ -244,9 +246,16 @@ BEGIN
   -- ── (g) santé ────────────────────────────────────────────────────────────────────────────────────────────────
   r := public.rag_sante();
   FOREACH f IN ARRAY ARRAY['sans_source', 'textes_identiques', 'doublons_evites', 'echecs_preparation', 'echecs_identification',
-                           'echecs_enrichissement', 'propositions_en_attente', 'liens_guides_30j', 'marques_alarmes_sans_lien'] LOOP
-    IF NOT (r ? f) OR jsonb_typeof(r->f) <> 'number' THEN RAISE EXCEPTION '(g) clé absente ou non numérique : % (%)', f, r; END IF;
+                           'echecs_enrichissement', 'propositions_en_attente', 'liens_guides_30j', 'cartes_alarmes_sans_modele'] LOOP
+    IF NOT (r ? f) OR jsonb_typeof(r->f) <> 'number' OR (r->>f) !~ '^[0-9]+$' THEN RAISE EXCEPTION '(g) clé absente ou non numérique : % (%)', f, r; END IF;
   END LOOP;
+  IF r ? 'marques_alarmes_sans_lien' THEN RAISE EXCEPTION '(g) ancienne clé marques_alarmes_sans_lien encore rendue'; END IF;
+  -- doublon en échec d'identification ou d'enrichissement : jamais compté
+  UPDATE majordhome.rag_documents SET identification = 'echec', enrichissement = 'echec' WHERE id = v_d2;
+  IF (public.rag_sante()->>'echecs_identification')::int <> (r->>'echecs_identification')::int
+     OR (public.rag_sante()->>'echecs_enrichissement')::int <> (r->>'echecs_enrichissement')::int THEN
+    RAISE EXCEPTION '(g) un doublon est compté parmi les échecs';
+  END IF;
   IF (r->>'doublons_evites')::int < 1 THEN RAISE EXCEPTION '(g) doublons_evites = % (au moins 1 attendu)', r->>'doublons_evites'; END IF;
   IF (r->>'liens_guides_30j')::int < 1 THEN RAISE EXCEPTION '(g) liens_guides_30j = % (le lien témoin de (a'') attendu)', r->>'liens_guides_30j'; END IF;
 

@@ -113,7 +113,8 @@ REVOKE ALL ON FUNCTION majordhome.ref_liens_depuis_guides() FROM PUBLIC, anon, a
 -- ref_reference_charger tels quels. p_plafond : 1 à 5000 (parametres_invalides sinon).
 -- Marques touchées (clés de ref_marques) : marque d'un modèle du lot ; marque du modèle d'un lien du lot (cartes et
 -- composants) ou d'un lien créé par les guides ; marques des modèles liés à une carte du lot (electroniques[].cle,
--- alarmes[].electronique, guides_carte[].electronique) ; marque de la cible d'un alias (modèle, marque ; carte, alarme
+-- alarmes[].electronique) ; un guide déclaré ne touche rien par lui-même (il ne change aucun candidat : seuls les liens
+-- qu'il fait créer comptent) ; marque de la cible d'un alias (modèle, marque ; carte, alarme
 -- et composant : marques des modèles liés). concepts ou metier_heritages non vides ⇒ toutes = true.
 -- Relance : a_relancer = documents que rag_enrichissement_relancer reprendrait pour ces marques (ou tous si toutes) ;
 -- au-dessus du plafond rien n'est relancé (relance_refusee = 'relance_trop_large') ; sinon rag_enrichissement_relancer
@@ -172,7 +173,6 @@ BEGIN
   v_cartes := ARRAY(
     SELECT x->>'cle' FROM jsonb_array_elements(COALESCE(p_lot->'electroniques', '[]'::jsonb)) x
     UNION SELECT x->>'electronique' FROM jsonb_array_elements(COALESCE(p_lot->'alarmes', '[]'::jsonb)) x
-    UNION SELECT x->>'electronique' FROM jsonb_array_elements(v_guides) x
     UNION SELECT a.electronique FROM jsonb_array_elements(COALESCE(p_lot->'alias', '[]'::jsonb)) x
             JOIN majordhome.ref_alarmes a ON a.cle = x->>'cible' WHERE x->>'nature' = 'alarme'
     UNION SELECT x->>'cible' FROM jsonb_array_elements(COALESCE(p_lot->'alias', '[]'::jsonb)) x
@@ -415,12 +415,12 @@ GRANT EXECUTE ON FUNCTION majordhome.rag_identification_etat_prenable(majordhome
 --   textes_identiques         groupes de documents communs au texte identique (passages de niveau 1, génération active)
 --   doublons_evites           documents passés « doublon » (information, pas une anomalie)
 --   echecs_preparation        documents communs en échec d'ingestion (statut echec)
---   echecs_identification     documents communs en échec d'identification
---   echecs_enrichissement     documents communs en échec d'enrichissement
+--   echecs_identification     documents communs (hors doublons) en échec d'identification
+--   echecs_enrichissement     documents communs (hors doublons) en échec d'enrichissement
 --   propositions_en_attente   propositions ouvertes (à valider dans Baikal)
 --   liens_guides_30j          liens modèle → carte posés par les guides depuis 30 jours (information)
---   marques_alarmes_sans_lien marques dont une carte de leur fabricant porte des alarmes mais dont aucun modèle n'a de
---                             lien modèle → carte
+--   cartes_alarmes_sans_modele cartes qui portent au moins une alarme mais qu'aucun modèle ne relie (alarmes
+--                             qu'aucun appareil n'atteint)
 CREATE OR REPLACE FUNCTION public.rag_sante()
 RETURNS jsonb
 LANGUAGE sql
@@ -441,19 +441,17 @@ AS $$
         GROUP BY h.h HAVING count(*) > 1) g),
     'doublons_evites', (SELECT count(*) FROM majordhome.rag_documents d WHERE d.couche = 'commune' AND d.statut = 'doublon'),
     'echecs_preparation', (SELECT count(*) FROM majordhome.rag_documents d WHERE d.couche = 'commune' AND d.statut = 'echec'),
-    'echecs_identification', (SELECT count(*) FROM majordhome.rag_documents d WHERE d.couche = 'commune' AND d.identification = 'echec'),
-    'echecs_enrichissement', (SELECT count(*) FROM majordhome.rag_documents d WHERE d.couche = 'commune' AND d.enrichissement = 'echec'),
+    'echecs_identification', (SELECT count(*) FROM majordhome.rag_documents d
+                               WHERE d.couche = 'commune' AND d.statut <> 'doublon' AND d.identification = 'echec'),
+    'echecs_enrichissement', (SELECT count(*) FROM majordhome.rag_documents d
+                               WHERE d.couche = 'commune' AND d.statut <> 'doublon' AND d.enrichissement = 'echec'),
     'propositions_en_attente', (SELECT count(*) FROM majordhome.ref_propositions p WHERE p.statut = 'ouverte'),
     'liens_guides_30j', (SELECT count(*) FROM majordhome.ref_modele_electroniques me
                           WHERE me.origine = 'guide_fabricant' AND me.created_at > now() - interval '30 days'),
-    'marques_alarmes_sans_lien', (SELECT count(*) FROM majordhome.ref_marques m
-       WHERE EXISTS (SELECT 1 FROM majordhome.ref_electroniques e
-                      WHERE majordhome.ref_cle_nom(e.fabricant) IN (majordhome.ref_cle_nom(m.libelle), majordhome.ref_cle_nom(m.cle))
-                        AND EXISTS (SELECT 1 FROM majordhome.ref_alarmes a WHERE a.electronique = e.cle))
-         AND NOT EXISTS (SELECT 1 FROM majordhome.ref_modele_electroniques me
-                           JOIN majordhome.ref_modeles r ON r.cle = me.modele
-                          WHERE r.marque = m.cle)));
+    'cartes_alarmes_sans_modele', (SELECT count(*) FROM majordhome.ref_electroniques e
+       WHERE EXISTS (SELECT 1 FROM majordhome.ref_alarmes a WHERE a.electronique = e.cle)
+         AND NOT EXISTS (SELECT 1 FROM majordhome.ref_modele_electroniques me WHERE me.electronique = e.cle)));
 $$;
-COMMENT ON FUNCTION public.rag_sante() IS 'Référence qui apprend : compteurs de santé de la base documentaire commune (sans_source, textes_identiques, doublons_evites, echecs_preparation, echecs_identification, echecs_enrichissement, propositions_en_attente, liens_guides_30j, marques_alarmes_sans_lien). Lecture seule. service_role seul (action documents-sante de baikal-admin, scripts/documents/sante.mjs).';
+COMMENT ON FUNCTION public.rag_sante() IS 'Référence qui apprend : compteurs de santé de la base documentaire commune (sans_source, textes_identiques, doublons_evites, echecs_preparation, echecs_identification, echecs_enrichissement, propositions_en_attente, liens_guides_30j, cartes_alarmes_sans_modele). Lecture seule. service_role seul (action documents-sante de baikal-admin, scripts/documents/sante.mjs).';
 REVOKE EXECUTE ON FUNCTION public.rag_sante() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rag_sante() TO service_role;
