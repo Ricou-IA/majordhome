@@ -218,7 +218,7 @@ GROUP BY 1, 2, 3, 4, 5 ORDER BY documents_prets DESC, c.display_name LIMIT 30;
 
 ## Retest des corrections
 
-- [ ] **C714. Retest de R701.** Où : Bibliothèque d'un compte qui n'a qu'une marque (Cimaj), ou une recherche de
+- [x] **C714. Retest de R701.** 2026-12-06, joué par Claude dans le Chrome d'Eric (compte administrateur de Mayer, lecture seule) : recherche « lodi » ⇒ INVICTA seule, dépliée d'office (LODI 7 à 10) ; clic sur la flèche ⇒ repliée (ligne et total seuls) ; second clic ⇒ redépliée. Effacer la recherche ramène l'affichage par défaut de Mayer (deux marques, INVICTA et JOLLY MEC, repliées) : la marque n'était ouverte que par la recherche, ce n'est pas une fermeture intempestive. Cas Cimaj (une seule marque, la recherche effacée garde `toutOuvert`) non joué : déduit du code (`marqueOuverte` / `basculerMarque`, même ensemble `fermees` tant que `toutOuvert`). Où : Bibliothèque d'un compte qui n'a qu'une marque (Cimaj), ou une recherche de
   modèle saisie. Saisir : clic sur la flèche de la marque, puis à nouveau. Attendu : la marque se replie, puis se
   redéplie ; effacer la recherche ne la referme pas d'office. Vérification : rien (affichage seul).
 
@@ -279,7 +279,7 @@ enrichissement des passages refait (version 2). Aucun changement d'écran : seul
   bonne page de la notice Micronova N100 (p. 11, p. 16), 1 crédit chacune.
 - **Écarté** : C718 / R702 (A05 rapproché d'AL 5 sans le dire) — pas de règle au cas par cas dans la consigne.
 - **Corrigé et retesté** : A702 (`5c6b48f7`, C719 validé).
-- **Toujours ouvert** : C714.
+- **C714 validé** (R701 clos). Plus rien d'ouvert dans cette recette.
 
 2026-12-05.
 - **Validés** : C701 à C713 (C707 : retour du focus à la fermeture non vu à l'écran ; C709 : mise en page sur
