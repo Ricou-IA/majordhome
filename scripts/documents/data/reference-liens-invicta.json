@@ -1,12 +1,11 @@
 {
   "_lisezmoi": [
-    "Liens modèle Invicta → carte électronique, À RELIRE PAR ERIC avant tout chargement (les liens deviennent permanents).",
-    "Sans ces liens, aucune alarme (AL1 à AL8 Micronova, messages Invicta) n'atteint un poêle Invicta : « AL5 » ou « MANQUANT DEPRESS » sur un LODI ne trouve rien à mailler (banc du 2026-12-06).",
-    "Groupe « sur » : modèles nommés en toutes lettres par le document Invicta « MICRONOVA ALARME 4 » (carte mère N100, U047, O047).",
-    "Champ _a_verifier : lien probable, pas écrit tel quel dans un document. Le retirer, ou supprimer la ligne, avant chargement.",
-    "Carte invicta_granules (16 messages du « Guide des alarmes » V.12.22, nom provisoire) : DÉDUIT, le guide ne nomme aucun modèle. Hypothèse : les DATURA et CDC, que visent les deux « Menu Installateur » (même vocabulaire : KCC, PREDEFINITION). Autre hypothèse : ces appareils ont une carte Hottoh (la procédure « ÉTALONNAGE KCC ANCIEN HOTTOH » parle du même KCC).",
-    "Non couverts : ETEL 7-10 et TERAMO 17 (cités par le document, absents de la référence) ; « LODI » saisi seul au parc (7 ou 10, gris, noir ou rouge : ambigu, pas d'alias).",
-    "Pas de plage de numéro de série ni d'année : le document n'en donne pas. Chargement : baikal-admin, action reference-charger, sur le oui d'Eric."
+    "Liens modèle Invicta → carte électronique. Sans eux, aucune alarme (AL1 à AL8 Micronova, messages Invicta) n'atteint un poêle Invicta.",
+    "CRITÈRE (2026-12-06, à réutiliser pour toute marque) : un modèle est relié à une carte quand le site du fabricant rattache à ce modèle un document qui DÉFINIT les alarmes de cette carte. Micronova = « Micronova N100 Depannage », « MICRONOVA ALARME 4 » ; invicta_granules = « Guide des alarmes », « Menu Installateur Version AIR + Guide Dépannage ». Vérifié : les 41 liens chargés le 2026-12-06 le satisfont tous ; requête dans le commit qui l'a introduit.",
+    "Chargés le 2026-12-06 : les 41 modèles nommés par « MICRONOVA ALARME 4 ». Ajoutés par le critère (34) : 19 Micronova (dont VIESTE 7 PLUS et deux colonnes trémie, accessoires) et 15 DATURA / CDC sur invicta_granules.",
+    "Écartés : LODI 10 Wi-Fi et MIRANO 8 Wi-Fi (6 modèles) — aucun guide d'alarmes rattaché, leurs documents parlent d'une autre carte (« Carte WiFi M31 ») ; leurs notices ne sont pas encore préparées. Le lien Micronova supposé était faux.",
+    "Carte invicta_granules : les 15 modèles qui l'ont portent aussi les documents « Hottoh » du fabricant (télécommande, étalonnage KCC, display) : c'est probablement une carte Hottoh. Le nom de la clé reste ; le libellé peut le dire.",
+    "Non couverts : ETEL 7-10 et TERAMO 17 (absents de la référence) ; « LODI » saisi seul au parc (ambigu). Chargement : baikal-admin, action reference-charger, sur le oui d'Eric."
   ],
   "liens_electroniques": [
     {
@@ -217,140 +216,172 @@
     {
       "modele": "invicta_vieste_7_plus_noir",
       "electronique": "micronova",
-      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
-      "_a_verifier": "« Nuova Vieste 7 » du document = VIESTE 7 PLUS ?"
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
     },
     {
       "modele": "invicta_vieste_7_plus_rouge",
       "electronique": "micronova",
-      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
-      "_a_verifier": "« Nuova Vieste 7 » du document = VIESTE 7 PLUS ?"
-    },
-    {
-      "modele": "invicta_mirano_8_wifi_gris",
-      "electronique": "micronova",
-      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
-      "_a_verifier": "version Wi-Fi de MIRANO 8 : même carte ?"
-    },
-    {
-      "modele": "invicta_mirano_8_wifi_noir",
-      "electronique": "micronova",
-      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
-      "_a_verifier": "version Wi-Fi de MIRANO 8 : même carte ?"
-    },
-    {
-      "modele": "invicta_mirano_8_wifi_rouge",
-      "electronique": "micronova",
-      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
-      "_a_verifier": "version Wi-Fi de MIRANO 8 : même carte ?"
-    },
-    {
-      "modele": "invicta_lodi_wifi_10_gris",
-      "electronique": "micronova",
-      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
-      "_a_verifier": "version Wi-Fi de LODI 10 : même carte ?"
-    },
-    {
-      "modele": "invicta_lodi_wifi_10_noir",
-      "electronique": "micronova",
-      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
-      "_a_verifier": "version Wi-Fi de LODI 10 : même carte ?"
-    },
-    {
-      "modele": "invicta_lodi_wifi_10_rouge",
-      "electronique": "micronova",
-      "source": "MICRONOVA ALARME 4 (Invicta), § 2 « Modèle appareil »",
-      "_a_verifier": "version Wi-Fi de LODI 10 : même carte ?"
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
     },
     {
       "modele": "invicta_datura_a6_blanc",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_datura_a9_blanc",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_c9",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_c12",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_ec6",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_ec9",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_ec12",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_ig6_plus",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_ig9",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_ig9_plus",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_ip_9",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_ipe6",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_ipe9",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_lp6",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
     },
     {
       "modele": "invicta_cdc_lp9",
       "electronique": "invicta_granules",
-      "source": "Déduit : modèles visés par « Menu Installateur Version AIR + Guide Dépannage » et « Menu Installateur WIFI »",
-      "_a_verifier": "déduit, voir _lisezmoi (invicta_granules ou hottoh ?)"
+      "source": "Rattaché par le site du fabricant : « Guide des alarmes » + « Menu Installateur Version AIR + Guide Dépannage » ; notice du modèle sans aucun code Micronova (LP9, DATURA 6-9 lues le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_col_tremie_droite_plugin_auto_p642191",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_col_tremie_gauche_plugin_auto_p642192",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_daglan_9_gris",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_daglan_9_rouge",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_melfi_8_noir",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_metti_8_noir",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_novedia_10_blanc",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_novedia_10_bordeaux",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_novedia_10_creme",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_novedia_7_blanc",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_novedia_7_bordeaux",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_novedia_7_creme",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_philia",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_serino_gris",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_serino_noir",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_serino_rouge",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
+    },
+    {
+      "modele": "invicta_ublo",
+      "electronique": "micronova",
+      "source": "Rattaché par le site du fabricant : « Micronova N100 Depannage » + « MICRONOVA ALARME 4 » (vérifié en base le 2026-12-06)"
     }
   ]
 }
