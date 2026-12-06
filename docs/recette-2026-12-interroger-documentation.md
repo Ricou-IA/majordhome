@@ -265,7 +265,7 @@ enrichissement des passages refait (version 2). Aucun changement d'écran : seul
   l'AL5 en le présentant comme une hypothèse. Une réponse qui présente A05 comme certain est une anomalie.
   Vérification : idem C715 (1 crédit même si la réponse est « rien », cf. A703).
 
-- [ ] **C719. Retest de A702.**
+- [x] **C719. Retest de A702.** 2026-12-06 : captures d'Eric. « AL5 » : même réponse qu'en C715 (p. 11 et p. 3), **sans** « D'après la fiche du client » ; « dernier entretien » : « le 26 octobre 2026 (intervention de type entretien, facturée) », **avec** le repère. Vérifié : `d_apres_la_fiche` faux puis vrai ; la fiche porte bien une seule intervention racine, entretien du 2026-10-26, facturée.
   Où : Clients → BOYER SYLVIE → Résumé → « Demander à la documentation ».
   Saisir : « Le poêle affiche AL5, que faire ? », puis « Quand a eu lieu son dernier entretien ? ».
   Attendu : la première réponse (tirée de la notice) **sans** « D'après la fiche du client » ; la seconde (date lue
@@ -278,7 +278,8 @@ enrichissement des passages refait (version 2). Aucun changement d'écran : seul
 - **Validés** : C715 (AL5), C716 (MANQUANT DEPRESS), C717 (« allumage raté » sans code) — chaque réponse reprend la
   bonne page de la notice Micronova N100 (p. 11, p. 16), 1 crédit chacune.
 - **Écarté** : C718 / R702 (A05 rapproché d'AL 5 sans le dire) — pas de règle au cas par cas dans la consigne.
-- **Toujours ouvert** : A702 (« D'après la fiche du client » affiché sur chaque réponse), C714.
+- **Corrigé et retesté** : A702 (`5c6b48f7`, C719 validé).
+- **Toujours ouvert** : C714.
 
 2026-12-05.
 - **Validés** : C701 à C713 (C707 : retour du focus à la fermeture non vu à l'écran ; C709 : mise en page sur
