@@ -1,8 +1,9 @@
 // src/lib/documents/decoupage.js — découpage d'un document en passages (module PUR, copié pour Deno).
 // Spec : docs/superpowers/specs/2026-11-29-outil-documents-rag-design.md § 5.4. Règle FIXE (pas de modèle) : le texte
 // vérifié de `document_textes` est découpé par page, puis par paragraphes, en ouvrant une section aux titres.
-// Invariant testé : le contenu des passages, mis bout à bout, est le texte des pages — rien n'est perdu, rien n'est
-// réécrit (seuls les blancs entre deux morceaux changent). Changer une règle = incrémenter DECOUPAGE.version.
+// Invariant testé : le contenu des passages, mis bout à bout, est le texte des pages moins le bruit structurel (en-têtes
+// et pieds répétés, numéros de page — version 2, voir « Bruit structurel ») ; rien d'autre n'est perdu ni réécrit (seuls
+// les blancs entre deux morceaux changent). Changer une règle = incrémenter DECOUPAGE.version.
 import { DECOUPAGE } from './reglages.js';
 
 /** Taille au plus d'un morceau non tableau : un reste sous le minimum + un morceau tient toujours dans le maximum. */
@@ -30,6 +31,75 @@ function lignesRepetees(pages) {
   const seuil = Math.max(3, Math.ceil(pages.length * 0.3));
   return new Set([...compte].filter(([, n]) => n >= seuil).map(([l]) => l));
 }
+
+// ─── Bruit structurel (version 2) ───────────────────────────────────────────────────────────────────────────────
+// Reprise du nœud « 3.5g Clean Document » d'Arpet (« ne jamais supprimer de contenu, seulement du bruit structurel »),
+// adaptée à un texte lu ligne à ligne (une cellule de tableau = une ligne) : seules les lignes de la ZONE (les
+// ZONE_LIGNES premières et dernières lignes non vides d'une page) peuvent être retirées, et seulement si ce sont
+//   - un en-tête ou un pied répété : même ligne (casse et blancs ignorés) dans la zone d'au moins la moitié des pages ;
+//   - un numéro de page : nombre seul ou forme « Page 3 », « Page 3 sur 35 », « 3/12 », « - 3 - », « [3] » dont l'écart avec le numéro de
+//     page du PDF est le même sur au moins la moitié des pages (une cote de tableau ne suit jamais cette progression).
+// Ni sommaire, ni section courte, ni ligne recollée : le reste du texte n'est pas touché.
+const ZONE_LIGNES = 3;
+const PART_PAGES = 0.5;
+const NUMERO_PAGE = [/^(\d{1,4})$/, /^page\s+(\d{1,4})(?:\s*(?:\/|sur|of)\s*\d{1,4})?$/i, /^(\d{1,4})\s*(?:\/|sur)\s*\d{1,4}$/, /^[-–—]\s*(\d{1,4})\s*[-–—]$/, /^\[\s*(\d{1,4})\s*\]$/];
+
+const normaliserLigne = (l) => l.trim().toLowerCase().replace(/\s+/g, ' ');
+function numeroDePage(ligne) {
+  for (const motif of NUMERO_PAGE) { const m = motif.exec(ligne.trim()); if (m) return Number(m[1]); }
+  return null;
+}
+
+/**
+ * Lignes à retirer de chaque page (indices dans `texte.split('\n')`, parallèle à `pages`) et, à part, le texte des
+ * en-têtes et pieds répétés (première écriture rencontrée) : retirés du contenu, ils restent dans l'en-tête de contexte
+ * (« [En-tête : …] ») — sur une notice intitulée « Notice », le titre courant est le seul endroit qui nomme l'appareil.
+ */
+function bruitStructurel(pages) {
+  const lignes = pages.map((p) => p.texte.split('\n'));
+  const zones = lignes.map((ls) => {
+    const pleines = ls.map((l, i) => (l.trim() ? i : -1)).filter((i) => i >= 0);
+    return [...new Set([...pleines.slice(0, ZONE_LIGNES), ...pleines.slice(-ZONE_LIGNES)])];
+  });
+  const seuil = Math.max(3, Math.ceil(pages.length * PART_PAGES));
+  const repetitions = new Map();
+  const ecarts = new Map();
+  zones.forEach((zone, k) => {
+    const vues = new Set();
+    const ecartsVus = new Set();
+    for (const i of zone) {
+      const n = normaliserLigne(lignes[k][i]);
+      if (n.length >= 5) vues.add(n);
+      const num = numeroDePage(lignes[k][i]);
+      if (num != null) ecartsVus.add(num - pages[k].page);
+    }
+    for (const v of vues) repetitions.set(v, (repetitions.get(v) || 0) + 1);
+    for (const e of ecartsVus) ecarts.set(e, (ecarts.get(e) || 0) + 1);
+  });
+  const repetees = new Set([...repetitions].filter(([, n]) => n >= seuil).map(([l]) => l));
+  const ecartsRetenus = new Set([...ecarts].filter(([, n]) => n >= seuil).map(([e]) => e));
+  const entetes = new Map();
+  const retirer = zones.map((zone, k) => new Set(zone.filter((i) => {
+    const n = normaliserLigne(lignes[k][i]);
+    if (repetees.has(n)) { if (!entetes.has(n)) entetes.set(n, lignes[k][i].trim()); return true; }
+    const num = numeroDePage(lignes[k][i]);
+    return num != null && ecartsRetenus.has(num - pages[k].page);
+  })));
+  return { retirer, entetes: [...entetes.values()] };
+}
+
+/** Pages sans leur bruit structurel (une page réduite à rien disparaît) et en-têtes retirés. */
+function sansBruit(pages) {
+  const { retirer, entetes } = bruitStructurel(pages);
+  return {
+    pages: pages
+      .map((p, k) => ({ page: p.page, texte: p.texte.split('\n').filter((_, i) => !retirer[k].has(i)).join('\n') }))
+      .filter((p) => p.texte.trim()),
+    entetes,
+  };
+}
+
+const ENTETE_MAX = 200;
 
 /** Coupe un texte trop long en morceaux d'au plus `max` : à un saut de ligne, sinon en fin de phrase, sinon à un blanc. */
 function couperTexte(texte, max) {
@@ -90,8 +160,8 @@ function blocsDePage(page, repetees) {
   return sortie;
 }
 
-const enTete = (titre, debut, fin, section) =>
-  `[Document : ${titre}] ${debut === fin ? `[Page ${debut}]` : `[Pages ${debut}-${fin}]`}${section ? ` [Section : ${section}]` : ''}`;
+const enTete = (titre, entete, debut, fin, section) =>
+  `[Document : ${titre}]${entete ? ` [En-tête : ${entete}]` : ''} ${debut === fin ? `[Page ${debut}]` : `[Pages ${debut}-${fin}]`}${section ? ` [Section : ${section}]` : ''}`;
 
 /**
  * Passages d'un document, dans l'ordre. `contenu` est le texte tel quel (montré et cité) ; `contenuIndexe` porte en
@@ -101,9 +171,10 @@ const enTete = (titre, debut, fin, section) =>
  */
 export function decouperDocument(document) {
   const titreDoc = String(document?.titre ?? '').trim() || 'sans titre';
-  const pages = (Array.isArray(document?.pages) ? document.pages : [])
+  const { pages, entetes } = sansBruit((Array.isArray(document?.pages) ? document.pages : [])
     .filter((p) => p && Number.isInteger(p.page) && typeof p.texte === 'string' && p.texte.trim())
-    .map((p) => ({ page: p.page, texte: p.texte.replace(/\r\n?/g, '\n') }));
+    .map((p) => ({ page: p.page, texte: p.texte.replace(/\r\n?/g, '\n') })));
+  const entete = entetes.join(' · ').slice(0, ENTETE_MAX);
   if (!pages.length) return [];
 
   const repetees = lignesRepetees(pages);
@@ -115,7 +186,7 @@ export function decouperDocument(document) {
     if (!tampon) return;
     passages.push({
       ordre: passages.length, pageDebut: tampon.debut, pageFin: tampon.fin, titreSection: tampon.section,
-      contenu: tampon.contenu, contenuIndexe: `${enTete(titreDoc, tampon.debut, tampon.fin, tampon.section)}\n${tampon.contenu}`,
+      contenu: tampon.contenu, contenuIndexe: `${enTete(titreDoc, entete, tampon.debut, tampon.fin, tampon.section)}\n${tampon.contenu}`,
     });
     tampon = null;
   };

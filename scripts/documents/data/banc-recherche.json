@@ -69,6 +69,46 @@
       "attendu": { "document_contient": "", "page": null, "absent": false },
       "valide_par_eric": false,
       "note": "Appareil réel du parc (Edilkamin Iris+). Attendu à poser par Eric après le chargement d'Edilkamin."
+    },
+    {
+      "id": "batipedia-debouche-dtu",
+      "equipment_model_id": null,
+      "question": "où doit se situer le débouché d'un conduit de fumée",
+      "attendu": { "document_contient": "NF DTU 24.1 P1-1-1", "page": 33, "absent": false },
+      "valide_par_eric": false,
+      "note": "Bibliothèque de métier Batipedia (dépôt du 2026-12-07). Page relevée dans le texte du PDF. § 5.4.6 Position du débouché (le sommaire p. 4 cite la même ligne : il ne doit pas compter)."
+    },
+    {
+      "id": "batipedia-debouche-arrete",
+      "equipment_model_id": null,
+      "question": "à quelle hauteur doit être l'orifice d'un conduit par rapport à une construction à moins de 8 m",
+      "attendu": { "document_contient": "Arrêté du 22 octobre 1969", "page": 5, "absent": false },
+      "valide_par_eric": false,
+      "note": "Bibliothèque de métier Batipedia (dépôt du 2026-12-07). Page relevée dans le texte du PDF. Article de l'arrêté : 0,40 m au-dessus de toute partie de construction distante de moins de 8 m (p. 5, suite p. 6)."
+    },
+    {
+      "id": "batipedia-distance-securite",
+      "equipment_model_id": null,
+      "question": "définition de la distance de sécurité d'un conduit de fumée",
+      "attendu": { "document_contient": "NF DTU 24.1 P1-1-1", "page": 19, "absent": false },
+      "valide_par_eric": false,
+      "note": "Bibliothèque de métier Batipedia (dépôt du 2026-12-07). Page relevée dans le texte du PDF. Définition 3.32 ; les nombreuses mentions du sommaire (p. 5-6) ne doivent pas compter."
+    },
+    {
+      "id": "batipedia-amenee-air-foyer",
+      "equipment_model_id": null,
+      "question": "section de l'amenée d'air d'un foyer ouvert",
+      "attendu": { "document_contient": "Construction d'une cheminée", "page": 46, "absent": false },
+      "valide_par_eric": false,
+      "note": "Bibliothèque de métier Batipedia (dépôt du 2026-12-07). Page relevée dans le texte du PDF. 200 cm² et au moins le quart de la section du conduit de fumée (p. 46, suite p. 47)."
+    },
+    {
+      "id": "batipedia-autocontrole-granules",
+      "equipment_model_id": null,
+      "question": "fiche d'autocontrôle poêle à granulés sur conduit de fumée",
+      "attendu": { "document_contient": "Fiche d'autocontrôle Poêle granulés sur conduit", "page": 2, "absent": false },
+      "valide_par_eric": false,
+      "note": "Bibliothèque de métier Batipedia (dépôt du 2026-12-07). Page relevée dans le texte du PDF. Première page utile de la fiche PROFEEL (la p. 1 est la page de garde Batipedia)."
     }
   ]
 }

@@ -98,3 +98,71 @@ test('aucune perte, aucune réécriture : le contenu des passages est le texte d
   for (let i = 1; i < p.length; i += 1) assert.ok(p[i].pageDebut >= p[i - 1].pageDebut);
   for (const x of p) assert.ok(x.pageDebut <= x.pageFin);
 });
+
+// Bruit structurel (version 2, reprise du nœud 3.5g « Clean Document » d'Arpet, adaptée à un texte lu ligne à ligne) :
+// en-têtes et pieds répétés, numéros de page qui suivent la numérotation. Rien d'autre n'est retiré.
+const corps = (i) => phrase(`corps${i}_`, 14);
+
+test('en-tête et pied répétés sur au moins la moitié des pages : retirés, quelle que soit leur longueur', () => {
+  const long = 'NF DTU 24.1 P1-1-1 (P 51-201-1-1-1) Travaux de bâtiment - Travaux de fumisterie - Installation de systèmes';
+  const pages = Array.from({ length: 6 }, (_, i) => ({ page: i + 1, texte: `${long}\n${corps(i)}\nÉditeur — reproduction interdite` }));
+  const p = decouperDocument({ titre: 'N', pages });
+  const tout = p.map((x) => x.contenu).join('\n');
+  assert.doesNotMatch(tout, /Travaux de fumisterie - Installation/);
+  assert.doesNotMatch(tout, /reproduction interdite/);
+  for (let i = 0; i < 6; i += 1) assert.match(tout, new RegExp(`corps${i}_0 est une phrase`));
+});
+
+test('l’en-tête retiré du contenu reste une fois dans l’en-tête de contexte (recherche)', () => {
+  const pages = Array.from({ length: 4 }, (_, i) => ({ page: i + 1, texte: `Poêle à bois ELO L référence P610244\n${corps(i)}` }));
+  const p = decouperDocument({ titre: 'Notice', pages });
+  for (const x of p) {
+    assert.doesNotMatch(x.contenu, /ELO L référence/);
+    assert.match(x.contenuIndexe, /^\[Document : Notice\] \[En-tête : Poêle à bois ELO L référence P610244\] \[Page/);
+  }
+  const sans = decouperDocument({ titre: 'N', pages: [{ page: 1, texte: corps(1) }] });
+  assert.match(sans[0].contenuIndexe, /^\[Document : N\] \[Page 1\]/);
+});
+
+test('une ligne répétée au MILIEU des pages, ou sur moins de la moitié des pages, reste', () => {
+  const pages = Array.from({ length: 6 }, (_, i) => ({
+    page: i + 1,
+    texte: [i < 2 ? 'Chapitre 1 — Généralités' : 'Chapitre 2 — Mise en œuvre', corps(i), corps(i + 30), corps(i + 40),
+      'Distance de sécurité : 16 cm', corps(i + 10), corps(i + 50), corps(i + 60), 'fin de page'].join('\n'),
+  }));
+  const tout = decouperDocument({ titre: 'N', pages }).map((x) => x.contenu).join('\n');
+  assert.match(tout, /Chapitre 1 — Généralités/);
+  assert.equal(tout.match(/Distance de sécurité : 16 cm/g).length, 6);
+});
+
+test('numéros de page qui suivent la numérotation : retirés ; un nombre seul dans un tableau reste', () => {
+  const pages = Array.from({ length: 6 }, (_, i) => ({
+    page: i + 1,
+    // numérotation imprimée décalée de 2 (couverture et sommaire non numérotés), en bas de page
+    texte: `${corps(i)}\nHauteur minimale\n40\ncm\n${corps(i + 20)}\n${i + 3}`,
+  }));
+  const p = decouperDocument({ titre: 'N', pages });
+  const lignes = p.flatMap((x) => x.contenu.split('\n')).map((l) => l.trim());
+  assert.equal(lignes.filter((l) => l === '40').length, 6);
+  for (let n = 3; n <= 8; n += 1) assert.ok(!lignes.includes(String(n)), `numéro ${n} retiré`);
+});
+
+test('un nombre seul en bas de page qui ne suit pas la numérotation reste', () => {
+  const pages = Array.from({ length: 6 }, (_, i) => ({ page: i + 1, texte: `${corps(i)}\nTotal\n${[12, 7, 300, 45, 9, 18][i]}` }));
+  const lignes = decouperDocument({ titre: 'N', pages }).flatMap((x) => x.contenu.split('\n')).map((l) => l.trim());
+  for (const n of [12, 7, 300, 45, 9, 18]) assert.ok(lignes.includes(String(n)), `${n} gardé`);
+});
+
+test('formes de numéros de page reconnues : « Page 3 », « Page 3 sur 35 », « 3/12 », « - 3 - », « [3] »', () => {
+  const formes = (n) => [`Page ${n}`, `${n}/12`, `- ${n} -`, `[${n}]`, `Page ${n} sur 35`][n % 5];
+  const pages = Array.from({ length: 8 }, (_, i) => ({ page: i + 1, texte: `${formes(i + 1)}\n${corps(i)}` }));
+  const tout = decouperDocument({ titre: 'N', pages }).map((x) => x.contenu).join('\n');
+  assert.doesNotMatch(tout, /^(Page \d( sur 35)?|\d\/12|- \d -|\[\d\])$/m);
+});
+
+test('aucune perte hors bruit structurel : passages = texte des pages moins en-têtes, pieds et numéros', () => {
+  const pages = Array.from({ length: 5 }, (_, i) => ({ page: i + 1, texte: `En-tête du document fourni\n${corps(i)}\n\n${phrase(`suite${i}_`, 40)}\n${i + 1}` }));
+  const p = decouperDocument({ titre: 'N', pages });
+  const attendu = pages.map((x) => x.texte.split('\n').slice(1, -1).join('\n')).join('');
+  assert.equal(compact(p.map((x) => x.contenu).join('')), compact(attendu));
+});

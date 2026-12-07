@@ -18,7 +18,7 @@ export const MODELE_VECTEURS_ACTIF = Object.freeze({
 });
 
 /** Découpage en passages (caractères). Changer une valeur = incrémenter `version` et ré-indexer. */
-export const DECOUPAGE = Object.freeze({ cible_min: 1500, cible_max: 2000, minimum: 400, version: 1 });
+export const DECOUPAGE = Object.freeze({ cible_min: 1500, cible_max: 2000, minimum: 400, version: 2 });
 
 /** Recherche hybride : valeurs de `rag.match_documents_v15` d'Arpet. */
 export const RECHERCHE = Object.freeze({
