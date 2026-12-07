@@ -50,5 +50,5 @@ BEGIN
   v_ms := extract(milliseconds FROM clock_timestamp() - v_t0)::int;
   IF v_n = 0 THEN RAISE EXCEPTION '(e) aucun passage rendu'; END IF;
   IF v_ms > 2000 THEN RAISE EXCEPTION '(e) rag_rechercher trop lent : % ms', v_ms; END IF;
-  RAISE EXCEPTION 'ESSAI_OK rag_requete_rare et rag_rechercher : % passage(s) en % ms (annulé)', v_n, v_ms;
+  RAISE EXCEPTION 'ESSAI_OK rag_requete_rare et rag_rechercher (annulé)';
 END $essai$;

@@ -400,7 +400,40 @@ Poser chaque question telle qu'écrite, une à la fois.
 
 ## Retest des corrections
 
-(aucun pour l'instant)
+### Livré le 2026-12-07 (soir)
+
+- **R801 — filigrane (corrigé, en production).** Cause réelle : sur ces pages, la ligne du filigrane n'était pas
+  rendue par l'extraction structurée de PyMuPDF (`get_text('dict')`) mais bien lue par unpdf, le lecteur de l'ingestion.
+  `nettoyer-filigrane.py` cherche maintenant les lignes apprises dans le flux des caractères de chaque page
+  (`get_texttrace`, sans les blancs, toutes positions, lignes collées comprises) et biffe caractère par caractère ;
+  contrôle dans les deux sens (code 3 s'il reste une ligne ou un e-mail appris, code 4 si un autre caractère a
+  disparu) ; `depot-editeur.mjs` relit en plus le PDF par unpdf et refuse le fichier (`filigrane_restant`). Les trois
+  documents ont été repris un par un par `reprendre-document-commun.mjs` (copie commune remplacée, texte effacé, remis
+  en file) : AALH-1, AAIU-1, AMLS-1 refaits (génération 3, enrichis). Contrôle en base après coup : 0 texte, 0 passage,
+  0 question type, 0 réponse gardée ne porte le nom ou l'e-mail. Commit `e20be0aa`.
+- **R806 + R809 — consigne (corrigé, en production).** Consigne construite selon le cas (`consigneQuestion({ avecFiche })`) :
+  sans client, plus un mot de la fiche ; deux natures de documentation nommées, la règle d'abord et l'écart d'une
+  notice signalé ; une absence se dit « Je n'ai pas trouvé ce point dans les passages consultés », jamais « la
+  documentation ne contient pas » ; plus de « le passage 1 ». Commit `95680a05`, `documents-repondre` redéployée.
+- **R808 — mots vides par usage + mots trop fréquents du corpus (corrigé, en production).** Mesure qui a changé la
+  correction : garder « section » ne servait à rien, il est dans 97 % des passages (l'en-tête indexé
+  « [Section : …] ») ; « conduit » 48 %, « fumée » 36 %. La requête par mots part en OU et chaque mot y pèse autant :
+  un mot présent partout noie le classement. Deux règles, aucune liste par cas : (1) mots vides par usage
+  (`motsCles.js` : mots-outils communs ; mots de l'appareil, de sa documentation et de l'intention d'achat jetés
+  seulement pour une question sur un appareil connu ; « doit-il » jeté, sigles « CO », « DN » gardés) ; (2) migration
+  `20261212_1` : `majordhome.rag_requete_rare` écarte de la requête par mots les termes présents dans plus de 20 % des
+  passages (seuil mesuré : 10 % et 30 % moins bons). Commit du code, migration appliquée après essai annulé,
+  `documents-rechercher`, `documents-ingestion`, `ia-notice` redéployées.
+  _Bancs (attendus non validés)_ — recherche avec filtre : 24/35 trouvées, rang réciproque 0,46 → **26/35, 0,48** ;
+  sans filtre : 19/35, 0,30 → **20/35, 0,30** (dix questions C8xx ajoutées au banc). Gagnées : C806 (rang 5), C811
+  (rang 2), « amenée d'air d'un foyer ouvert » (rang 5) ; C810 passe au rang 1. Perdue : C807 (rang 1 → absente),
+  et une question Datura sans filtre. Banc de maillage : inchangé (mêmes accroches, mêmes passages ajoutés).
+
+**À reposer par Eric (Bibliothèque → « Demander à la documentation »)** : C802 (plus de « fiche client »), C806 (le
+chiffre « 200 cm², un quart de la section du conduit » doit sortir, ou « pas trouvé dans les passages consultés »,
+jamais « la documentation ne donne pas »), C807 (vérifier ce que la réponse devient : la page attendue ne sort plus
+dans les 8 premiers passages), C808 (plus de « le passage 1 »), C811 (la norme NF EN 50292 doit être citée).
+C801, C804, C809, C814 attendent les étapes suivantes (autorité, métiers, éditions).
 
 ## Synthèse (2026-12-07)
 
