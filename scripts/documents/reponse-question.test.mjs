@@ -251,3 +251,39 @@ test('construireConsigneQuestion : sans appareils, identique à avant ; avec, un
   assert.equal(avec.blocs.at(-1).text, 'Question : Q ?');
   assert.deepEqual(avec.blocs.filter((b) => !b.text.startsWith('Appareils\n')), avant.blocs);
 });
+
+test('consigne (R806) : sans client, ne parle d’aucune fiche ; avec client, règles de la fiche', async () => {
+  const { consigneQuestion } = await import('../../src/lib/documents/reponseQuestion.js');
+  const sans = consigneQuestion({ avecFiche: false });
+  const avec = consigneQuestion({ avecFiche: true });
+  assert.doesNotMatch(sans.replace('ne parle d’aucune fiche', ''), /fiche du client|la fiche/);
+  assert.match(sans, /Aucun client n’est en jeu/);
+  assert.match(avec, /fiche du client sert à savoir de quel appareil/);
+  // Le cas est déduit de l'appel : client en jeu (avecFiche), fiche fournie ou fiche incomplète.
+  const sys = (o) => construireConsigneQuestion({ question: 'Q ?', passages: P(1), contexte: '', ...o }).system;
+  assert.equal(sys({}), sans);
+  assert.equal(sys({ avecFiche: true }), avec);
+  assert.equal(sys({ contexte: 'Contrat\n- actif' }), avec);
+  assert.equal(sys({ ficheIncomplete: true }), avec);
+});
+
+test('consigne (R805, R809) : deux natures de documentation, absence dite des passages consultés', async () => {
+  const { consigneQuestion } = await import('../../src/lib/documents/reponseQuestion.js');
+  for (const avecFiche of [false, true]) {
+    const c = consigneQuestion({ avecFiche });
+    assert.match(c, /règles du métier \(réglementation, normes, DTU/);
+    assert.match(c, /documentation des fabricants/);
+    assert.match(c, /Je n’ai pas trouvé ce point dans les passages consultés/);
+    assert.match(c, /Ne dis jamais que la documentation ne contient pas/);
+    assert.match(c, /signale l’écart/);
+    assert.match(c, /ne parle ni « du passage »/);
+  }
+});
+
+test('réponses sans modèle : jamais « rien dans la documentation » (R809)', async () => {
+  const { reponseSansModele } = await import('../../src/lib/documents/reponseQuestion.js');
+  for (const d of ['rien_documentation', 'rien_a_lire']) {
+    assert.match(reponseSansModele(d).texte, /La recherche n’a trouvé aucun passage/);
+    assert.doesNotMatch(reponseSansModele(d).texte, /Rien dans la documentation|Ni la documentation/);
+  }
+});

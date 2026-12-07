@@ -107,3 +107,8 @@ test('vérification, règlement puis rangement ; chaque RPC de service est appel
 test('config : verify_jwt de documents-repondre à true', () => {
   assert.match(lire('supabase/config.toml'), /\[functions\.documents-repondre\]\s*\r?\nverify_jwt = true/);
 });
+
+test('consigne : la fiche n’est évoquée que si un client est en jeu (R806)', () => {
+  const s = lire('supabase/functions/documents-repondre/index.ts');
+  assert.match(s, /construireConsigneQuestion\(\{[^}]*avecFiche: Boolean\(p\.clientId\)/);
+});

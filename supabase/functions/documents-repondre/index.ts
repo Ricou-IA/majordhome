@@ -415,7 +415,7 @@ Deno.serve(async (req) => {
       return refus("ia_indisponible");
     }
     const modele = USAGES.question_documents.modele as string; // modèle DEMANDÉ : tarifé et journalisé
-    const { system, blocs } = construireConsigneQuestion({ question: p.question, passages, contexte: fiche.texte, ficheIncomplete, appareils });
+    const { system, blocs } = construireConsigneQuestion({ question: p.question, passages, contexte: fiche.texte, ficheIncomplete, appareils, avecFiche: Boolean(p.clientId) });
     const caracteres = system.length + blocs.reduce((n: number, b: { text: string }) => n + b.text.length, 0);
     let reservation;
     try {

@@ -84,7 +84,7 @@ export function ReponseDocumentation({ question, reponse, questionId = null, par
     <div className="space-y-3">
       <p className="text-xs font-medium text-secondary-500">{question}</p>
       <p className="whitespace-pre-line text-sm text-secondary-900">
-        {rien ? (reponse?.texte || 'Rien dans la documentation.') : reponse?.texte}
+        {rien ? (reponse?.texte || 'Rien trouvé dans les passages consultés.') : reponse?.texte}
       </p>
       {!rien && etapes.length > 0 && (
         <ol className="list-decimal space-y-1 pl-5 text-sm text-secondary-900">
