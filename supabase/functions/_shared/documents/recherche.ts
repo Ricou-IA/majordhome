@@ -8,7 +8,7 @@
 // Rien de la question n'est journalisé.
 
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
-import { extraireTermes, requeteMots, termesAvecSynonymes } from "./motsCles.js";
+import { requeteDeLaQuestion } from "./motsCles.js";
 import { poidsCoucheCommune } from "./poidsCouche.js";
 import { MODELE_VECTEURS_ACTIF, RECHERCHE } from "./reglages.js";
 import { vectoriser } from "./vecteurs.ts";
@@ -37,10 +37,11 @@ export type ResultatRecherche =
 export async function rechercherPassages(user: SupabaseClient, p: {
   orgId: string; question: string; couches: string[]; clientId: string | null; equipmentModelId: string | null; nombre: number;
 }): Promise<ResultatRecherche> {
-  const termes: string[] = extraireTermes(p.question);
   // Vocabulaire du métier (« codes erreurs » → « alarme ») : seulement dans la requête par mots ; les termes rendus
-  // restent ceux de la question.
-  const requete: string = requeteMots(termesAvecSynonymes(p.question, termes));
+  // restent ceux de la question. Une seule définition, partagée avec les bancs. Question sur un client ou un modèle :
+  // les mots de l'appareil connu ne sont pas des termes (mots vides par usage, R808).
+  const { termes, requete }: { termes: string[]; requete: string } =
+    requeteDeLaQuestion(p.question, { appareilConnu: Boolean(p.clientId || p.equipmentModelId) });
 
   // Vecteur de la question, au modèle actif. En panne : mots seuls.
   const debut = performance.now();

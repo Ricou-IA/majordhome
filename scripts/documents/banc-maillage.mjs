@@ -29,7 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAILLAGE, accrochesDeLaQuestion, fusionnerMaillage } from '../../src/lib/documents/accrochesQuestion.js';
-import { extraireTermes, requeteMots, termesAvecSynonymes } from '../../src/lib/documents/motsCles.js';
+import { requeteDeLaQuestion } from '../../src/lib/documents/motsCles.js';
 import { poidsCoucheCommune } from '../../src/lib/documents/poidsCouche.js';
 import { MODELE_VECTEURS_ACTIF, RECHERCHE } from '../../src/lib/documents/reglages.js';
 import { ELARGISSEMENT, PASSAGES_MAX, documentsAElargir, elargirPassages } from '../../src/lib/documents/reponseQuestion.js';
@@ -154,7 +154,7 @@ for (const q of questions) {
     const vecteur = MOTS_SEULS ? null : await vecteurDe(q.question);
     const lignes = await lire(sqlRecherche({
       userId, orgId: ORG, modele: MODELE_VECTEURS_ACTIF.cle, vecteur,
-      requeteMots: requeteMots(termesAvecSynonymes(q.question, extraireTermes(q.question))), nombre: PASSAGES_MAX,
+      requeteMots: requeteDeLaQuestion(q.question, { appareilConnu: true }).requete, nombre: PASSAGES_MAX,
       equipmentModelId: null, clientId, couches: [...COUCHES_EDGE], contenuEntier: true, seuil: RECHERCHE.seuil,
       poidsCommune: poidsCoucheCommune({ clientId, termesNormatifs: [], question: q.question, poidsRegle: RECHERCHE.poids_commune }),
     }), userId);

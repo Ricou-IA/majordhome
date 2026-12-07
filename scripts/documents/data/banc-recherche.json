@@ -109,6 +109,86 @@
       "attendu": { "document_contient": "Fiche d'autocontrôle Poêle granulés sur conduit", "page": 2, "absent": false },
       "valide_par_eric": false,
       "note": "Bibliothèque de métier Batipedia (dépôt du 2026-12-07). Page relevée dans le texte du PDF. Première page utile de la fiche PROFEEL (la p. 1 est la page de garde Batipedia)."
+    },
+    {
+      "id": "recette-c801",
+      "equipment_model_id": null,
+      "question": "À quelle hauteur le conduit doit-il dépasser du toit ?",
+      "attendu": { "document_contient": "AAU-1 -", "page": 5, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C801 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
+    },
+    {
+      "id": "recette-c802",
+      "equipment_model_id": null,
+      "question": "Quelle distance de sécurité entre un conduit métallique et une charpente en bois ?",
+      "attendu": { "document_contient": "ALUF-1 -", "page": 59, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C802 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
+    },
+    {
+      "id": "recette-c803",
+      "equipment_model_id": null,
+      "question": "Combien de ramonages par an pour un poêle à bûches ?",
+      "attendu": { "document_contient": "AGOI-1 -", "page": 24, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C803 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
+    },
+    {
+      "id": "recette-c804",
+      "equipment_model_id": null,
+      "question": "Que doit contenir l'attestation de ramonage d'un poêle à bois ?",
+      "attendu": { "document_contient": "ANWG-1 -", "page": 2, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C804 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
+    },
+    {
+      "id": "recette-c805",
+      "equipment_model_id": null,
+      "question": "Avant de tuber un vieux conduit, qu'est-ce que je dois vérifier ?",
+      "attendu": { "document_contient": "ALUF-1 -", "page": 87, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C805 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
+    },
+    {
+      "id": "recette-c806",
+      "equipment_model_id": null,
+      "question": "Quelle section pour l'amenée d'air d'un foyer ouvert ?",
+      "attendu": { "document_contient": "AAUU-4 -", "page": 46, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C806 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
+    },
+    {
+      "id": "recette-c807",
+      "equipment_model_id": null,
+      "question": "Poêle à granulés étanche avec sortie en façade : à quelle distance d'une fenêtre doit être le terminal ?",
+      "attendu": { "document_contient": "AELM-4 -", "page": 18, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C807 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
+    },
+    {
+      "id": "recette-c809",
+      "equipment_model_id": null,
+      "question": "Qu'est-ce que je contrôle à la mise en service d'un poêle à granulés ?",
+      "attendu": { "document_contient": "APIM-1 -", "page": 2, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C809 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
+    },
+    {
+      "id": "recette-c810",
+      "equipment_model_id": null,
+      "question": "Le conduit est plein de bistre, d'où ça vient ?",
+      "attendu": { "document_contient": "AHSG-2 -", "page": 2, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C810 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
+    },
+    {
+      "id": "recette-c811",
+      "equipment_model_id": null,
+      "question": "Où placer un détecteur de CO dans la pièce du poêle ?",
+      "attendu": { "document_contient": "AFIK-2 -", "page": 12, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C811 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
     }
   ]
 }

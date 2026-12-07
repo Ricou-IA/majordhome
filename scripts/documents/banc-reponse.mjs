@@ -27,7 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extraireTermes, requeteMots } from '../../src/lib/documents/motsCles.js';
+import { requeteDeLaQuestion } from '../../src/lib/documents/motsCles.js';
 import { MODELE_VECTEURS_ACTIF, RECHERCHE } from '../../src/lib/documents/reglages.js';
 import {
   MAX_TOKENS_QUESTION, OUTIL_REPONSE_QUESTION, PASSAGES_MAX, construireConsigneQuestion, decisionAppel,
@@ -205,7 +205,7 @@ for (const q of questions) {
     const modeleBorne = SANS_FILTRE ? null : q.equipmentModelId;
     const trouvees = await sql(sqlRecherche({
       userId, orgId: ORG, modele: MODELE_VECTEURS_ACTIF.cle, vecteur: await vecteurDe(q.question),
-      requeteMots: requeteMots(extraireTermes(q.question)), nombre: PASSAGES_MAX, equipmentModelId: modeleBorne,
+      requeteMots: requeteDeLaQuestion(q.question, { appareilConnu: Boolean(modeleBorne) }).requete, nombre: PASSAGES_MAX, equipmentModelId: modeleBorne,
       poidsCommune: 1, seuil: RECHERCHE.seuil, contenuEntier: true,
     }));
     const idsDocuments = [...new Set(trouvees.map((l) => l.document_id))];

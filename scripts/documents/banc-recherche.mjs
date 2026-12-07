@@ -23,7 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extraireTermes, requeteMots } from '../../src/lib/documents/motsCles.js';
+import { requeteDeLaQuestion } from '../../src/lib/documents/motsCles.js';
 import { MODELE_VECTEURS_ACTIF, RECHERCHE } from '../../src/lib/documents/reglages.js';
 import { noterQuestion, questionsDuBanc, resumer, sqlAppareil, sqlRecherche } from './banc-recherche-regles.mjs';
 
@@ -70,7 +70,7 @@ if (DRY) {
     const borne = SANS_FILTRE ? 'toute la couche commune'
       : q.appareil ? `appareil « ${q.appareil.marque} ${q.appareil.modele} » d'un client de l'organisation`
         : q.equipmentModelId ? `appareil ${q.equipmentModelId.slice(0, 8)}` : 'toute la couche commune';
-    console.log(`- ${q.id}${q.valide ? '' : ' [attendu non validé]'} : « ${q.question} » → ${attendu(q)} ; ${borne} ; mots : ${requeteMots(extraireTermes(q.question)) || '(aucun)'}`);
+    console.log(`- ${q.id}${q.valide ? '' : ' [attendu non validé]'} : « ${q.question} » → ${attendu(q)} ; ${borne} ; mots : ${requeteDeLaQuestion(q.question).requete || '(aucun)'}`);
   }
   console.log('Aucun appel fait (--dry-run).');
   process.exit(0);
@@ -142,7 +142,7 @@ for (const q of questions) {
       if (!clientId) throw new Error(`aucun client de l'organisation n'a l'appareil « ${q.appareil.marque} ${q.appareil.modele} »`);
     }
     ligne.passages = await sql(sqlRecherche({
-      userId, orgId: ORG, modele: MODELE, vecteur, requeteMots: requeteMots(extraireTermes(q.question)), nombre: NOMBRE,
+      userId, orgId: ORG, modele: MODELE, vecteur, requeteMots: requeteDeLaQuestion(q.question, { appareilConnu: Boolean(clientId || (!SANS_FILTRE && q.equipmentModelId)) }).requete, nombre: NOMBRE,
       equipmentModelId: SANS_FILTRE ? null : q.equipmentModelId, clientId, poidsCommune: 1, seuil: RECHERCHE.seuil,
     }));
     ligne.note = noterQuestion(q, ligne.passages);
