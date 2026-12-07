@@ -112,3 +112,11 @@ test('inventaireDepuisListe : chemins relatifs « / » et triés', () => {
   assert.equal(inv[0].mimeType, 'application/pdf');
   assert.equal(inv[1].mimeType, '');
 });
+
+test('pagesAvecFiligrane : ligne apprise ou e-mail restant, blancs ignorés', async () => {
+  const { pagesAvecFiligrane } = await import('../../src/lib/documents/depotEditeur.js');
+  const lignes = ['Jean Dupont - jean.dupont@exemple.fr', 'Editions pour ABONNE le 28/11/2026 12:24'];
+  assert.deepEqual(pagesAvecFiligrane(['corps propre', 'fin d\'abaque Jean Dupont -  jean.dupont@exemple.fr', 'x jean.dupont@exemple.fr', 'EditionspourABONNE le 28/11/2026 12:24'], lignes), [2, 3, 4]);
+  assert.deepEqual(pagesAvecFiligrane(['contact@cstb.fr', 'Jean Dupont seul'], lignes), []);
+  assert.deepEqual(pagesAvecFiligrane(['n\'importe quoi'], []), []);
+});

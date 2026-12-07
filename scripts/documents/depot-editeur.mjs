@@ -2,7 +2,8 @@
 //   node scripts/documents/depot-editeur.mjs --dossier <racine locale> --inventaire <csv> [--marque edilkamin] [--essai] [--env .env.local]
 //   node scripts/documents/depot-editeur.mjs --profil bibliotheque --source batipedia --dossier <racine locale> [--inventaire <csv>] [--essai]
 // Profil `bibliotheque` (documents de métier sans marque : Batipedia, guides, normes) : tout PDF est déposé, type `autre`,
-// source notée dans l'indice, filigrane de téléchargement retiré du PDF avant l'envoi (nettoyer-filigrane.py, PyMuPDF). Sans --inventaire, l'inventaire est la liste des fichiers du dossier (sous-dossiers compris).
+// source notée dans l'indice, filigrane de téléchargement retiré du PDF avant l'envoi (nettoyer-filigrane.py, PyMuPDF), puis contrôle
+// bloquant : un filigrane encore lisible (flux du PDF ou unpdf) refuse le fichier. Sans --inventaire, l'inventaire est la liste des fichiers du dossier (sous-dossiers compris).
 // Lit l'inventaire (« ; », UTF-8), garde les lignes `retenir`, convertit l'Office en PDF (LibreOffice, `soffice`), calcule le md5
 // du PDF, l'envoie dans `documents-communs` (sans écraser) puis appelle `rag_editeur_deposer`. Identifiants : DST_URL et DST_KEY
 // (service_role de PRODUCTION) lus dans le fichier --env, jamais affichés. --essai : aucun appel réseau, rien n'est envoyé.
@@ -13,7 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-import { lireInventaire, recapitulatif, profilDepot, inventaireDepuisListe } from '../../src/lib/documents/depotEditeur.js';
+import { lireInventaire, recapitulatif, profilDepot, inventaireDepuisListe, pagesAvecFiligrane } from '../../src/lib/documents/depotEditeur.js';
 import { indicesDuChemin } from '../../src/lib/documents/identification.js';
 import { cheminCopieCommune } from '../../src/lib/documents/ingestion.js';
 import { convertirEnPdf } from './conversion-office.mjs';
@@ -41,12 +42,25 @@ if (!ESSAI) {
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'depot-editeur-'));
 const compteurs = { lus: 0, deposes: 0, dejaPresents: 0, ecartes: {}, echecs: 0 };
 let lignesFiligrane = 0;
-/** PDF débarrassé de son filigrane de téléchargement (sous-dossier unique) ; une erreur arrête le dépôt de ce fichier. */
-const nettoyer = (source) => {
-  const sortie = path.join(fs.mkdtempSync(path.join(tmp, 'net-')), 'propre.pdf');
-  const r = spawnSync('python', ['-I', path.join(RACINE, 'scripts', 'documents', 'nettoyer-filigrane.py'), source, sortie], { encoding: 'utf8' });
+/**
+ * PDF débarrassé de son filigrane de téléchargement (sous-dossier unique), puis CONTRÔLÉ deux fois : par le script
+ * (flux des caractères, code 3 s'il reste une ligne apprise) et ici par unpdf, le lecteur de l'ingestion. Un filigrane
+ * restant refuse le dépôt de ce fichier (`filigrane_restant`) : jamais un dépôt « à peu près » nettoyé (R801).
+ * Les lignes apprises (nom et e-mail de l'abonné) restent dans le dossier temporaire, jamais affichées.
+ */
+const nettoyer = async (source) => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'net-'));
+  const sortie = path.join(dir, 'propre.pdf');
+  const fichierLignes = path.join(dir, 'lignes.json');
+  const r = spawnSync('python', ['-I', path.join(RACINE, 'scripts', 'documents', 'nettoyer-filigrane.py'), source, sortie, '--lignes', fichierLignes], { encoding: 'utf8' });
+  if (r.status === 3) throw new Error('filigrane_restant (contrôle du flux)');
   if (r.status !== 0) throw new Error(`nettoyage : ${(r.stderr || '').slice(-200)}`);
-  lignesFiligrane += JSON.parse(r.stdout).lignes_retirees;
+  lignesFiligrane += JSON.parse(r.stdout).caracteres_biffes;
+  const lignes = JSON.parse(fs.readFileSync(fichierLignes, 'utf8'));
+  const { extractText, getDocumentProxy } = await import('unpdf');
+  const { text } = await extractText(await getDocumentProxy(new Uint8Array(fs.readFileSync(sortie))), { mergePages: false });
+  const restes = pagesAvecFiligrane(text, lignes);
+  if (restes.length) throw new Error(`filigrane_restant (unpdf, ${restes.length} page(s))`);
   return sortie;
 };
 const echecs = [];
@@ -73,7 +87,7 @@ for (const l of lignes) {
       pdf = convertir(local);
       if (!pdf) { ecarter('non_converti'); continue; }
     }
-    if (PROFIL.nettoyer) pdf = nettoyer(pdf);
+    if (PROFIL.nettoyer) pdf = await nettoyer(pdf);
     const octets = fs.readFileSync(pdf);
     const empreinte = `md5:${crypto.createHash('md5').update(octets).digest('hex')}`;
     if (ESSAI) { compteurs.deposes++; continue; }
@@ -99,7 +113,7 @@ for (const l of lignes) {
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 
-const recap = { ...recapitulatif(compteurs), essai: ESSAI, marque: MARQUE, source: PROFIL.source, lignes_filigrane_retirees: lignesFiligrane, echecs_detail: echecs };
+const recap = { ...recapitulatif(compteurs), essai: ESSAI, marque: MARQUE, source: PROFIL.source, caracteres_filigrane_biffes: lignesFiligrane, echecs_detail: echecs };
 const sortieDir = path.join(RACINE, 'scripts', 'documents', 'out');
 fs.mkdirSync(sortieDir, { recursive: true });
 const fichier = path.join(sortieDir, `depot-${new Date().toISOString().slice(0, 10)}${ESSAI ? '-essai' : ''}.json`);

@@ -149,3 +149,26 @@ export function inventaireDepuisListe(chemins) {
     .sort((a, b) => a.localeCompare(b))
     .map((chemin) => ({ chemin, mimeType: extensionDe(chemin) === 'pdf' ? 'application/pdf' : '' }));
 }
+
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const compact = (t) => String(t ?? '').replace(/\s+/g, '');
+
+/**
+ * Pages où le filigrane appris est encore lisible (contrôle final d'un dépôt de bibliothèque, après le nettoyage).
+ * Cherché sans les blancs : chaque ligne apprise, et chaque adresse e-mail qu'elle porte (identifiant de l'abonné).
+ * @param {string[]} pages texte de chaque page, tel que le lit l'ingestion (unpdf)
+ * @param {string[]} lignes lignes du filigrane apprises par nettoyer-filigrane.py
+ * @returns {number[]} numéros de page (à partir de 1) qui portent encore le filigrane ; vide = propre
+ */
+export function pagesAvecFiligrane(pages, lignes) {
+  const motifs = new Set();
+  for (const l of lignes ?? []) {
+    if (compact(l)) motifs.add(compact(l));
+    for (const m of String(l).match(EMAIL) ?? []) motifs.add(compact(m));
+  }
+  if (!motifs.size) return [];
+  return (pages ?? []).flatMap((t, i) => {
+    const c = compact(t);
+    return [...motifs].some((m) => c.includes(m)) ? [i + 1] : [];
+  });
+}
