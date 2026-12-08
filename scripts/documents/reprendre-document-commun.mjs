@@ -12,6 +12,8 @@
 //
 // node scripts/documents/reprendre-document-commun.mjs --document <uuid> [--pdf <fichier>] [--lignes-de <json>] [--essai] [--env .env.local]
 //   --lignes-de : lignes de filigrane à rechercher dans le PDF fourni (relu par unpdf) ; un reste refuse la reprise.
+//   --relire-pages 12,59,62 : ces pages (tableaux ou abaques en image, R807) sont retirées du texte gardé et ajoutées
+//     aux pages à lire par l'image de la décision enregistrée ; seules elles sont relues et payées (texte gardé).
 //   --essai : rien n'est envoyé ; la remise en file est jouée dans une transaction annulée.
 // Un document à la fois : jamais de boucle sur un lot (incident du 2026-12-07, base saturée par une réindexation de masse).
 import fs from 'node:fs';
@@ -26,9 +28,14 @@ const documentId = arg('--document');
 const fichier = arg('--pdf');
 const fichierLignes = arg('--lignes-de');
 const essai = process.argv.includes('--essai');
-const garderTexte = process.argv.includes('--garder-texte');
-if (!/^[0-9a-f-]{36}$/i.test(documentId ?? '')) { console.error('Usage : --document <uuid> [--pdf <fichier>] [--lignes-de <json>] [--garder-texte] [--essai]'); process.exit(2); }
-if (garderTexte && fichier) { console.error('--garder-texte et --pdf s’excluent : un nouveau PDF impose de relire son texte'); process.exit(2); }
+const brutesARelire = arg('--relire-pages');
+const pagesARelire = brutesARelire === undefined ? [] : [...new Set(brutesARelire.split(',').map((x) => Number(x.trim())))].sort((a, b) => a - b);
+if (brutesARelire !== undefined && (!pagesARelire.length || pagesARelire.some((n) => !Number.isInteger(n) || n < 1 || n > 5000))) {
+  console.error('--relire-pages : liste de numéros de page séparés par des virgules'); process.exit(2);
+}
+const garderTexte = process.argv.includes('--garder-texte') || pagesARelire.length > 0;
+if (!/^[0-9a-f-]{36}$/i.test(documentId ?? '')) { console.error('Usage : --document <uuid> [--pdf <fichier>] [--lignes-de <json>] [--garder-texte] [--relire-pages 1,2] [--essai]'); process.exit(2); }
+if (garderTexte && fichier) { console.error('--garder-texte (ou --relire-pages) et --pdf s’excluent : un nouveau PDF impose de relire son texte'); process.exit(2); }
 
 const env = Object.fromEntries(fs.readFileSync(path.resolve(RACINE, arg('--env') ?? '.env.local'), 'utf8').split(/\r?\n/)
   .filter((l) => l.includes('=') && !l.trimStart().startsWith('#'))
@@ -69,10 +76,32 @@ if (fichier) {
   }
 }
 
+const empreinte = doc.empreinte.replace(/'/g, "''");
+const liste = `ARRAY[${pagesARelire.join(',')}]::int[]`;
+// Pages à relire : retirées du texte, ajoutées à `qualite.a_lire` (décision relue par decisionEnregistree), texte remis
+// « en cours » ; la préparation ne relit que les pages absentes de cette liste.
+const relire = `update majordhome.document_textes t
+     set pages = coalesce((select jsonb_agg(p order by (p->>'page')::int) from jsonb_array_elements(t.pages) p
+                            where not ((p->>'page')::int = any (${liste}))), '[]'::jsonb),
+         statut = 'en_cours',
+         qualite = coalesce(t.qualite, '{}'::jsonb) || jsonb_build_object(
+           'a_lire', (select jsonb_agg(n order by n) from (
+              select distinct n from (
+                select (x)::int n from jsonb_array_elements_text(coalesce(t.qualite->'a_lire', '[]'::jsonb)) x
+                union select unnest(${liste})) u
+              where n between 1 and t.nb_pages) v),
+           'lot_essai', null, 'essais_sans_texte', 0, 'omises_reessayees', '[]'::jsonb,
+           -- pages encore vides hors de la liste relue (celles de la liste sont recomptées par la préparation)
+           'pagesNonTranscrites', (select count(*) from jsonb_array_elements(t.pages) p
+                                    where not ((p->>'page')::int = any (${liste})) and coalesce(btrim(p->>'texte'), '') = ''))
+   where t.empreinte = '${empreinte}' and t.portee = 'commun' and t.statut = 'pret' and t.methode is not null
+     and t.nb_pages >= (select max(n) from unnest(${liste}) n);
+  get diagnostics n_textes = row_count;
+  if n_textes <> 1 then raise exception 'texte_non_relisible (texte absent, pas prêt, ou page hors du document)'; end if;`;
 const requete = `do $bloc$
 declare n_textes int; n_docs int;
 begin
-  ${garderTexte ? 'n_textes := 0;' : `delete from majordhome.document_textes where empreinte = '${doc.empreinte.replace(/'/g, "''")}' and portee = 'commun';
+  ${pagesARelire.length ? relire : garderTexte ? 'n_textes := 0;' : `delete from majordhome.document_textes where empreinte = '${empreinte}' and portee = 'commun';
   get diagnostics n_textes = row_count;`}
   update majordhome.rag_documents
      set statut = 'en_attente', priorite = greatest(priorite, 1), essais = 0, erreur = null, rendus = 0,
@@ -80,11 +109,11 @@ begin
    where id = '${doc.id}' and statut <> 'en_cours';
   get diagnostics n_docs = row_count;
   if n_docs <> 1 then raise exception 'document_non_remis'; end if;
-  ${essai ? `raise exception 'ESSAI_OK textes effacés % document remis % (annulé)', n_textes, n_docs;` : 'null;'}
+  ${essai ? `raise exception 'ESSAI_OK textes touchés % document remis % (annulé)', n_textes, n_docs;` : 'null;'}
 end $bloc$;`;
 try {
   await sql(requete);
-  console.log(`${doc.titre} : ${garderTexte ? 'texte gardé' : 'texte effacé'}, document remis en file (priorité ≥ 1).`);
+  console.log(`${doc.titre} : ${pagesARelire.length ? `${pagesARelire.length} page(s) à relire par l'image, reste du texte gardé` : garderTexte ? 'texte gardé' : 'texte effacé'}, document remis en file (priorité ≥ 1).`);
 } catch (e) {
   if (essai && String(e.message).includes('ESSAI_OK')) { console.log(`${doc.titre} : ${String(e.message).replace(/^.*?(ESSAI_OK)/, '$1')}`); process.exit(0); }
   console.error('Remise en file refusée :', e.message);

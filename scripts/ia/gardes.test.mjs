@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   ordreDesGardes, etatPreparation, gardesAppareil, documentsUtilisables, empreinteReleve, statutDocument, pagesRestantes,
   PAGES_PAR_LOT, consigneTranscription, lireTranscription, assemblerDocuments, creditsMaxQuestion, creditsMaxPreparation,
-  COLONNES_NOMENCLATURE, reponseAGarder, MAX_TOKENS_TRANSCRIPTION, decisionApresEchec, documentTropLourd, OCTETS_MAX,
+  COLONNES_NOMENCLATURE, reponseAGarder, MAX_TOKENS_TRANSCRIPTION, decisionApresEchec, documentTropLourd, OCTETS_MAX, pagesOmises, SYSTEM_TRANSCRIPTION,
 } from '../../supabase/functions/ia-notice/gardes.js';
 import { USAGES } from '../../supabase/functions/_shared/ia/credits.js';
 
@@ -386,4 +386,19 @@ test('decisionEnregistree : un lot suivant repart de la décision enregistrée, 
   assert.equal(decisionEnregistree({ ...ligne, nb_pages: null }), null);
   assert.equal(decisionEnregistree({ ...ligne, qualite: { a_lire: [7] } }), null); // hors du document
   assert.equal(decisionEnregistree({ ...ligne, qualite: { a_lire: ['2'] } }), null);
+});
+
+test('consigneTranscription : tableaux, abaques et schémas en image transcrits, numéro du PDF et non numéro imprimé (R807)', () => {
+  const t = consigneTranscription([59, 62]);
+  assert.match(t, /tableau[^.]*image/i);
+  assert.match(t, /\[Figure/);
+  assert.match(t, /numéro imprimé/i);
+  assert.doesNotMatch(SYSTEM_TRANSCRIPTION, /notice d'appareil/);
+});
+
+test('pagesOmises : une page omise d’une réponse complète est reprise une fois, vide à la seconde omission', () => {
+  assert.deepEqual(pagesOmises([59, 87], {}), { vides: [], reessayees: [59, 87] });
+  assert.deepEqual(pagesOmises([59], { omises_reessayees: [59, 87] }), { vides: [59], reessayees: [59, 87] });
+  assert.deepEqual(pagesOmises([12, 59], { omises_reessayees: [59] }), { vides: [59], reessayees: [12, 59] });
+  assert.deepEqual(pagesOmises([], { omises_reessayees: 'x' }), { vides: [], reessayees: [] });
 });

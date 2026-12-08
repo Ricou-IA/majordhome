@@ -5,7 +5,7 @@ import { MODELE_VECTEURS_ACTIF, DECOUPAGE, RECHERCHE, TYPES_MUTUALISES, COUCHES,
 
 test('réglages du cadrage (valeurs d’Arpet pour la recherche)', () => {
   assert.deepEqual({ ...MODELE_VECTEURS_ACTIF }, { cle: 'openai/text-embedding-3-small', fournisseur: 'openai', nom: 'text-embedding-3-small', dimension: 1536 });
-  assert.deepEqual({ ...DECOUPAGE }, { cible_min: 1500, cible_max: 2000, minimum: 400, version: 2 }); // 2 : bruit structurel retiré (2026-12-07)
+  assert.deepEqual({ ...DECOUPAGE }, { cible_min: 1500, cible_max: 2000, minimum: 400, version: 3 }); // 2 : bruit structurel retiré (2026-12-07) ; 3 : mentions de source, sommaire → chemin, références (2026-12-08)
   assert.deepEqual({ ...RECHERCHE }, { nombre: 8, reserve_facteur: 4, reserve_min: 8, seuil: 0.35, k_rrf: 60, bonus_intersection: 1.5, poids_commune: 0.5 });
   assert.deepEqual([...COUCHES], ['commune', 'entreprise', 'dossier', 'personnel']);
 });

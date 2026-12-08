@@ -232,7 +232,14 @@ async function traiterDocument(
       console.error(`[documents-ingestion] ${doc.id} : doublon de ${signe.document_id}`);
       return { issue: "doublon", raison: "doublon" };
     }
-    const lignes = lignesDePassages(decouperDocument({ titre: doc.titre, pages }), () => crypto.randomUUID());
+    // Mentions répétées de la source du document (tampon d'abonné, avant-propos commun) : retirées des premières pages.
+    // Une lecture en échec n'est pas remplacée par « aucune mention » (le tampon partirait dans les passages).
+    const { data: mentions, error: errMentions } = await admin.rpc("rag_mentions_document", { p_document_id: doc.id });
+    if (errMentions) throw errMentions;
+    const lignes = lignesDePassages(
+      decouperDocument({ titre: doc.titre, pages }, { mentions: Array.isArray(mentions) ? mentions : [] }),
+      () => crypto.randomUUID(),
+    );
     if (!lignes.length) return await echec("aucun_texte");
     for (const [i, lot] of enLots(lignes).entries()) {
       const { error } = await admin.rpc("rag_passages_ecrire", {

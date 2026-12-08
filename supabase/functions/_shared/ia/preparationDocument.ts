@@ -14,7 +14,7 @@ import { appelerClaude, extrairePages, lirePdfTexte, versBase64 } from "../ia.ts
 import type { Jetons } from "../iaCredits.ts";
 import {
   MAX_TOKENS_TRANSCRIPTION, OCTETS_MAX, PAGES_PAR_LOT, SYSTEM_TRANSCRIPTION, consigneTranscription, decisionApresEchec,
-  decisionEnregistree, essaisSansTexte, issueDuLot, issueFichierAbsent, lireTranscription, pagesRestantes, statutDocument,
+  decisionEnregistree, essaisSansTexte, issueDuLot, issueFichierAbsent, lireTranscription, pagesOmises, pagesRestantes, statutDocument,
   stockageIntrouvable,
 } from "../../ia-notice/gardes.js";
 
@@ -173,9 +173,10 @@ export async function preparerUnLot(admin: SupabaseClient, p: ParametresPreparat
   const restantes: number[] = pagesRestantes(choix.pagesALire, deja?.pages ?? []);
   const nonTranscritesAvant = Number(qualiteAvant.pagesNonTranscrites ?? 0) || 0;
   /** `qualite` complète (document_texte_avancer la remplace en entier) : mesure du texte + compteurs. */
-  const qualite = (o: { nonTranscrites: number; essais?: number; lotEssai?: number | null; abandon?: string | null }) => ({
+  const omisesAvant = pagesOmises([], qualiteAvant).reessayees;
+  const qualite = (o: { nonTranscrites: number; essais?: number; lotEssai?: number | null; abandon?: string | null; omises?: number[] }) => ({
     ...choix.qualite, a_lire: choix.pagesALire, pagesNonTranscrites: o.nonTranscrites,
-    essais_sans_texte: o.essais ?? 0, lot_essai: o.lotEssai ?? null,
+    essais_sans_texte: o.essais ?? 0, lot_essai: o.lotEssai ?? null, omises_reessayees: o.omises ?? omisesAvant,
     ...((o.abandon ?? qualiteAvant.abandon) ? { abandon: o.abandon ?? qualiteAvant.abandon } : {}),
   });
 
@@ -184,12 +185,12 @@ export async function preparerUnLot(admin: SupabaseClient, p: ParametresPreparat
    * issueDuLot : en_cours s'il reste des pages, pret si le document a une page de texte (lots précédents compris),
    * echec (`erreurSansTexte`) sinon. Compteur de délais remis à 0.
    */
-  const terminerLot = async (ecrites: PageTexte[], vides: number, erreurSansTexte: string, abandon: string | null): Promise<ResultatPreparation> => {
+  const terminerLot = async (ecrites: PageTexte[], vides: number, erreurSansTexte: string, abandon: string | null, omises?: number[]): Promise<ResultatPreparation> => {
     const issue = issueDuLot({ restantes, ecrites, pagesTexte, deja: deja?.pages ?? [], erreurSansTexte });
     if (abandon) console.error(`[${p.journal}] préparation ${texteId} : ${abandon}, ${vides} page(s) non transcrite(s)`);
     if (issue.statut === "echec") return await echecDefinitif(issue.erreur ?? erreurSansTexte);
     const e = await avancer([...pagesTexte, ...ecrites], issue.statut, {
-      methode: choix.methode, qualite: qualite({ nonTranscrites: nonTranscritesAvant + vides, abandon }), nbPages,
+      methode: choix.methode, qualite: qualite({ nonTranscrites: nonTranscritesAvant + vides, abandon, omises }), nbPages,
     });
     if (e) return await repli(e);
     // Lot écrit, pages encore à lire : le bail est rendu, sinon l'appel suivant attendrait 3 minutes (recette R301).
@@ -295,9 +296,11 @@ export async function preparerUnLot(admin: SupabaseClient, p: ParametresPreparat
   // Réponse coupée (max_tokens) ou abandonnée par délai (texte arrivé gardé) : la dernière page rendue est retirée.
   const complet = appel.stopReason !== "max_tokens" && appel.stopReason !== "delai";
   const lu = lireTranscription(appel.texte, lot, { complet });
-  // Réponse complète : une page non rendue est notée vide (comptée, jamais inventée) pour ne pas la redemander sans fin.
+  // Réponse complète : une page non rendue est reprise une fois dans un lot suivant (le modèle en omet une sur vingt au
+  // hasard), notée vide à la seconde omission (comptée, jamais inventée) pour ne pas la redemander sans fin.
   // Réponse coupée : les pages non rendues restent à lire ; si aucune ne l'a été, la première est notée vide.
-  let vides: number[] = complet ? lu.manquantes : [];
+  const omises = complet ? pagesOmises(lu.manquantes, qualiteAvant) : { vides: [] as number[], reessayees: omisesAvant };
+  let vides: number[] = omises.vides;
   if (!complet && !lu.pages.length) vides = [lot[0]];
-  return await terminerLot([...lu.pages, ...pagesVides(vides)], vides.length, "aucun_texte", null);
+  return await terminerLot([...lu.pages, ...pagesVides(vides)], vides.length, "aucun_texte", null, omises.reessayees);
 }
