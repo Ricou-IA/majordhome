@@ -474,6 +474,37 @@ Poser chaque question telle qu'écrite, une à la fois.
   d'air d'un foyer et C806 rang 5 → 6) : aucune question du banc ne vise le texte de ces trois guides ; le gain est
   dans le texte lui-même (chiffres justes, mots retrouvables par la recherche).
 
+### Livré le 2026-12-08 (après-midi) — essai, pas encore la réindexation
+
+- **R804 — découpage v3 (codé, en production, essayé sur 3 documents).** Trois règles mesurées, jamais une liste :
+  (1) les **mentions d'une source** (segments des 3 premières pages répétés dans au moins 30 % des documents de la
+  source, chiffres masqués) sont retirées des premières pages — dont la **page de téléchargement Batipedia avec le
+  tampon d'abonné** (société, n° client, date de téléchargement : il était dans le premier passage de 97 documents) et
+  l'avant-propos commun des avis techniques ; mesure rangée une fois par source (`rag_mentions_source`, migration
+  `20261214_1` appliquée après essai annulé ; Batipedia : 179 documents, 33 segments) ; (2) une **page de sommaire** ne
+  produit plus de passage, et ses entrées donnent le **chemin de sections** de chaque passage
+  (`[Chemin : 15 Tubage > 15.2 Désignations du tubage]`) ; (3) les sections **Bibliographie** et **Références
+  normatives** ne produisent plus de passage. `documents-ingestion` redéployée. Essai, un document à la fois, texte
+  gardé (rien payé en lecture) : AGOE-1 (guide, 45 passages), ALUF-1 (NF DTU 24.1 P1-1-1, 261), UHHC-2 (avis
+  technique, 41) : aucun tampon, aucune page de sommaire, chemin sur 62 à 93 % des passages.
+- **R807 — tableaux en image (essayé sur ALUF-1).** Constat : même lue par l'image, la page p. 59 rendait la légende
+  « Tableau 5 » sans le tableau (une image dans la page). La consigne de transcription exige désormais les tableaux et
+  abaques en image avec leurs valeurs, les figures en `[Figure : …]` et le numéro de page du PDF. Résultat sur p. 59 et
+  p. 62 : les Tableaux 5 et 6 sortent rangée par rangée (« T200 et T250 | 5 cm | 2 cm | 2 cm », renvois compris).
+  Second constat : le modèle **omet au hasard environ une page sur vingt** d'une réponse pourtant complète (5 pages sur
+  35, toutes rendues au second passage ; c'est aussi l'origine des 13 pages manquantes des guides de R802) : une page
+  omise est désormais reprise une fois avant d'être notée vide. `ia-notice` et `documents-ingestion` redéployées.
+  ALUF-1 : 35 pages choisies (image ≥ 10 % de la page ET légende « Tableau / Figure / Abaque N » ; le seuil de 20 % du
+  plan manquait p. 59, 17 %) relues par l'image, 0 page vide, **1,10 $** pour 75 pages lues (essais compris,
+  0,015 $ la page).
+  _Bancs (36 questions)_ : avec appareil 26 → **27/36** (0,47), sans appareil 19 → **20/36** (0,29 → 0,30) ;
+  « distance de sécurité d'un conduit » passe de non trouvée au rang 5 ; C802 trouvée (rang 5 → 6) et son passage porte
+  désormais les distances du tableau. C801, C804, C809 visent des documents pas encore réindexés ; C805 (ALUF-1 p. 87,
+  passage bien rangé sous « 15 Tubage > 15.2 ») reste noyée parmi les avis techniques encore non nettoyés.
+
+**À décider par Eric : la réindexation des 176 autres documents Batipedia** (plan de charge dans
+`docs/superpowers/plans/2026-12-08-rag-decoupage-v3-tableaux-texte-abime.md`, § « Réindexation »).
+
 **À reposer par Eric (Bibliothèque → « Demander à la documentation »)** : C802 (plus de « fiche client »), C806 (le
 chiffre « 200 cm², un quart de la section du conduit » doit sortir, ou « pas trouvé dans les passages consultés »,
 jamais « la documentation ne donne pas »), C807 (vérifier ce que la réponse devient : la page attendue ne sort plus

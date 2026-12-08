@@ -58,3 +58,36 @@ et coût à ouvrir).
 3. R807 option retenue : essai sur ALUF-1, puis le reste.
 4. Réindexation du reste, **un document à la fois**, cron `*/2` pendant le lot, temps de lecture des clients surveillé,
    rattrapage des questions types sans vecteur à la fin (incident du 2026-12-07).
+
+## État au 2026-12-08 (après-midi)
+
+- **R802** : livré, les 4 guides relus par l'image (3,89 $). Les grosses préparations ne dépassent plus le temps de
+  calcul de l'edge (décision de préparation enregistrée).
+- **R804** : découpage v3 codé, migration `20261214_1` appliquée, mentions Batipedia mesurées (33 segments),
+  `documents-ingestion` redéployée. Essai sur AGOE-1, ALUF-1, UHHC-2 (texte gardé). Écart au plan : `normes_citees`
+  n'est pas fait (aucun lecteur) ; le seuil de répétition des mentions est 30 % des documents (le tampon Batipedia
+  n'est que sur 97 documents sur 179).
+- **R807** : consigne de transcription corrigée (tableaux en image avec leurs valeurs) et reprise d'une page omise ;
+  essai sur ALUF-1 : 35 pages, 0 vide, 1,10 $. **Le seuil d'image doit être 10 %, pas 20 %** (p. 59, Tableau 5, est à
+  17 %) : 754 pages légendées dans les normes et guides au lieu de 486.
+
+## Réindexation des 176 autres documents Batipedia (à décider par Eric)
+
+| Lot | Documents | Lecture par l'image | Coût estimé |
+|---|---|---|---|
+| Découpage v3 seul (texte gardé) | 176 | aucune | ≈ 1 $ (enrichissement ; vecteurs négligeables) |
+| R807 option A, normes et guides | 55 documents ayant des pages légendées à image ≥ 10 % | ≈ 720 pages (754 moins ALUF-1) | ≈ 11 $ (0,015 $ la page, reprises d'omission comprises) |
+| R807 avis techniques | 81 | non mesuré | à mesurer d'abord (PDF à télécharger, PyMuPDF, gratuit) |
+
+Charge et déroulement :
+- **Un document à la fois** : remis en file (`reprendre-document-commun.mjs --relire-pages <pages> ` s'il a des pages
+  choisies, sinon `--garder-texte`), puis le suivant seulement quand le précédent est prêt ET enrichi. Il faut un petit
+  pilote séquentiel qui fait exactement cela et s'arrête au premier échec (à écrire sur le oui : la règle « jamais de
+  boucle sur un lot » du script de reprise vise une remise en file de masse, pas un enchaînement un par un).
+- Durées mesurées : 2 à 6 min par document (passages, vecteurs, enrichissement), 4 pages lues par l'image par minute.
+  Soit ≈ 9 h pour le découpage et ≈ 3 h de lecture par l'image : à lancer un soir, cron inchangé (`* * * * *`, un
+  document en file à la fois, aucun chevauchement possible).
+- Surveillance : `rag_ingestion_runs` (erreurs, durées) et `ia_usages` (coût) toutes les 30 min ; arrêt si une
+  préparation échoue ou si un passage du cron dépasse 120 s.
+- Après : bancs avant/après, questions de la recette à reposer (C801, C802, C804, C805, C807, C809), puis mesure des
+  avis techniques pour R807.
