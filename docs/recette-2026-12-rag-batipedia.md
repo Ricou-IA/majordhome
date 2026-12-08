@@ -466,7 +466,7 @@ Poser chaque question telle qu'écrite, une à la fois.
   20 à 30 s, plus aucune erreur). `reprendre-document-commun.mjs --garder-texte` a repris AKYT-1 sans relire ses 80
   pages déjà transcrites. Les 4 guides sont en génération 3 et enrichis : AKYR-1 69 passages, AKYT-1 105, AKYU-1 157,
   AKYV-1 52 ; **aucun nom ni e-mail** ; plus de « Rrt », « nvironnement » ni « Rppareils », sauf une ligne
-  « SSSSSSSSS SSSS » sur la couverture d'AKYR-1 et d'AKYU-1 (sans conséquence). **13 pages non transcrites** sur 370
+  « SSSSSSSSS SSSS » sur la couverture d'AKYR-1 et d'AKYU-1 (sans conséquence). **13 pages non transcrites** sur 321
   (AKYR 1, AKYT 5, AKYU 5, AKYV 2) : le modèle ne les a pas rendues dans sa réponse (dont un tableau dense, AKYT p. 40) ;
   elles sont comptées, jamais inventées, et rejoignent R807 (tableaux). Coût : 3,89 $ de lecture par l'image (estimé
   5,8 $), 0,05 $ d'enrichissement. Commits `b7dcecbe` et `9aafe187` ; `documents-ingestion` et `ia-notice` redéployées.
