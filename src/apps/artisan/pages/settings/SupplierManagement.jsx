@@ -50,6 +50,9 @@ import { useCatalogItemsResume } from '@hooks/useCatalogItems';
 import { photoDeLigne, autresFournisseurs } from '@/lib/catalogue/articleLigne.js';
 import { logger } from '@lib/logger';
 import { normaliser } from '@/lib/catalogue/recherchePieces';
+import { useQueryClient } from '@tanstack/react-query';
+import { supplierKeys, catalogItemKeys } from '@hooks/cacheKeys';
+import { preparerTarif, importerTarif, messageErreurTarif, bilanTarif } from '@/lib/catalogue/tarifFichier';
 
 // =============================================================================
 // MODAL FOURNISSEUR
@@ -424,6 +427,7 @@ const TEMPLATE_COLUMNS = [
   'Catégorie',
   'Code Famille',
   'Gamme',
+  'Marque',
   'Libellé Article',
   'Référence Fournisseurs',
   'Code EAN',
@@ -449,6 +453,7 @@ const EXCEL_COLUMN_MAP = {
   'categorie': 'category',
   'code famille': 'codeFamille',
   'gamme': 'gamme',
+  'marque': 'brand',
   'libelle article': 'name',
   'libelle': 'name',
   'designation': 'name',
@@ -469,18 +474,6 @@ const EXCEL_COLUMN_MAP = {
   'pv ht': 'sellingPriceHt',
   'tva': 'defaultTvaRate',
 };
-
-function normalizeCategory(raw) {
-  if (!raw) return null;
-  const n = normalizeHeader(raw);
-  const mapping = {
-    'poele': 'poele', 'poeles': 'poele',
-    'climatisation': 'climatisation', 'clim': 'climatisation',
-    'chauffage': 'chauffage',
-    'fumisterie': 'fumisterie',
-  };
-  return mapping[n] || null;
-}
 
 /** Convertit une valeur de cellule ExcelJS (string|number|Date|object) en string nettoyée */
 function cellToString(value) {
@@ -516,7 +509,6 @@ function rowsToMappedProducts(allRows) {
     for (const [idx, appKey] of Object.entries(headerMap)) {
       mapped[appKey] = (row[idx] ?? '').toString().trim();
     }
-    if (mapped.category) mapped.category = normalizeCategory(mapped.category);
     return mapped;
   }).filter((r) => r.name);
 }
@@ -612,6 +604,8 @@ function ProductCatalog({ supplier, orgId, onBack, onEditSupplier }) {
   const [editProduct, setEditProduct] = useState(null);
   const [detailProductId, setDetailProductId] = useState(null);
   const [importing, setImporting] = useState(false);
+  const [progressionImport, setProgressionImport] = useState(null);
+  const queryClient = useQueryClient();
   const [importOffre, setImportOffre] = useState(false);
   const [docsProduct, setDocsProduct] = useState(null);
   const fileInputRef = useRef(null);
@@ -685,16 +679,44 @@ function ProductCatalog({ supplier, orgId, onBack, onEditSupplier }) {
         return;
       }
 
-      const result = await suppliersService.bulkCreateProducts(supplier.id, orgId, rows);
-      if (result?.error) throw result.error;
-
-      toast.success(`${result.data.imported} produit${result.data.imported > 1 ? 's' : ''} importé${result.data.imported > 1 ? 's' : ''}`);
+      // Écrivain unique (supplier_tarif_import_lot → supplier_catalog_upsert) : les articles Majord'home sont créés,
+      // seule voie qui rend le tarif visible dans les devis. Rien n'est désactivé tant que tous les lots ne sont pas passés.
+      const prep = preparerTarif(rows);
+      if (prep.lignes.length === 0) {
+        toast.error(bilanTarif(prep, { ok: false, envoyees: 0 }) || 'Aucune ligne avec une référence.');
+        return;
+      }
+      const importId = `tarif-fichier_${crypto.randomUUID()}`;
+      setProgressionImport({ faites: 0, total: prep.lignes.length });
+      const resultat = await importerTarif({
+        lignes: prep.lignes,
+        envoyerLot: async (lot) => {
+          const { data, error } = await suppliersService.importTarifLot(supplier.id, importId, lot);
+          if (error) throw error;
+          return data;
+        },
+        terminer: async (n) => {
+          const { data, error } = await suppliersService.importTarifTerminer(supplier.id, importId, n);
+          if (error) throw error;
+          return data;
+        },
+        onProgression: (faites, total) => setProgressionImport({ faites, total }),
+      });
+      const bilan = bilanTarif(prep, resultat);
+      if (resultat.ok) toast.success(bilan, { duration: 12000 });
+      else toast.error(`${messageErreurTarif(resultat.erreur)} ${bilan}`, { duration: 20000 });
+      if (prep.categoriesInconnues.length) {
+        toast.warning(`Catégorie non reconnue, laissée vide : ${prep.categoriesInconnues.slice(0, 5).join(', ')}${prep.categoriesInconnues.length > 5 ? '…' : ''}`, { duration: 15000 });
+      }
+      queryClient.invalidateQueries({ queryKey: supplierKeys.all(orgId) });
+      queryClient.invalidateQueries({ queryKey: catalogItemKeys.all(orgId) });
       refetch();
     } catch (err) {
       logger.error('[Import Excel]', err);
-      toast.error(err?.message || 'Erreur lors de l\'import');
+      toast.error(messageErreurTarif(err));
     } finally {
       setImporting(false);
+      setProgressionImport(null);
     }
   };
 
@@ -739,7 +761,7 @@ function ProductCatalog({ supplier, orgId, onBack, onEditSupplier }) {
             className="btn-secondary btn-sm"
           >
             {importing ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Upload className="w-4 h-4 mr-1" />}
-            Import Excel
+            {progressionImport ? `Import ${progressionImport.faites.toLocaleString('fr-FR')} / ${progressionImport.total.toLocaleString('fr-FR')}` : 'Import Excel'}
           </button>
           <button onClick={() => setImportOffre(true)} className="btn-secondary btn-sm" title="Créer les références et mettre à jour les prix d'achat depuis le PDF d'une offre, d'un devis ou d'une facture du fournisseur">
             <FileUp className="w-4 h-4 mr-1" />
@@ -760,7 +782,7 @@ function ProductCatalog({ supplier, orgId, onBack, onEditSupplier }) {
       <div className="flex items-center justify-between bg-secondary-50 rounded px-3 py-2">
         <p className="text-xs text-secondary-400">
           <FileSpreadsheet className="w-3.5 h-3.5 inline mr-1" />
-          Colonnes : Catégorie, Code Famille, Gamme, Libellé Article, Référence Fournisseurs, Code EAN, Tarif Public, Taux de Remise, Diamètre
+          Colonnes : Catégorie, Code Famille, Gamme, Marque, Libellé Article, Référence Fournisseurs, Code EAN, Tarif Public, Taux de Remise, Diamètre
         </p>
         <button onClick={downloadTemplate} className="text-xs text-primary-600 hover:text-primary-700 font-medium whitespace-nowrap ml-3">
           Télécharger template

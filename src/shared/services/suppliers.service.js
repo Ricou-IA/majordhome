@@ -674,85 +674,33 @@ export const suppliersService = {
   },
 
   /**
-   * Import bulk de produits (pour import Excel)
+   * Import d'un tarif fichier, un lot (≤ 500 lignes préparées par `preparerTarif`, src/lib/catalogue/tarifFichier.js).
+   * RPC `supplier_tarif_import_lot` : droit articles.create, org dérivée du fournisseur, écrivain unique
+   * `supplier_catalog_upsert` (crée les articles Majord'home). Rend le résultat de l'écrivain (`articles.crees`…).
    */
-  async bulkCreateProducts(supplierId, orgId, products) {
+  async importTarifLot(supplierId, importId, lignes) {
     try {
-      if (!supplierId || !orgId) throw new Error('[suppliersService] supplierId et orgId requis');
-      if (!products?.length) return { data: { imported: 0 }, error: null };
-
-      // Logique prix :
-      // - Tarif Public = Prix de vente HT
-      // - Prix d'achat = Tarif Public × (1 - Remise%)
-      // - Si pas de remise → Achat = Vente = Tarif Public
-      const rows = products.map((p) => {
-        const tarifPublic = parseFloat(p.tarifPublic) || 0;
-        let tauxRemise = parseFloat(p.tauxRemise) || 0;
-        // Excel peut fournir 0.68 (format décimal) au lieu de 68 (pourcentage)
-        if (tauxRemise > 0 && tauxRemise < 1) tauxRemise = Math.round(tauxRemise * 10000) / 100;
-        const sellingPrice = parseFloat(p.sellingPriceHt) || tarifPublic;
-        const purchasePrice = tarifPublic > 0
-          ? Math.round(tarifPublic * (1 - tauxRemise / 100) * 100) / 100
-          : 0;
-
-        return {
-          supplier_id: supplierId,
-          org_id: orgId,
-          name: (p.name || '').trim(),
-          reference: p.reference || null,
-          category: p.category || null,
-          code_famille: p.codeFamille || null,
-          gamme: p.gamme || null,
-          code_ean: p.codeEan || null,
-          tarif_public: tarifPublic || null,
-          taux_remise: tauxRemise,
-          purchase_price_ht: purchasePrice || 0,
-          selling_price_ht: sellingPrice || 0,
-          default_tva_rate: parseFloat(p.defaultTvaRate) || 20,
-          diametre: p.diametre || null,
-          unit: p.unit || 'pièce',
-        };
-      }).filter((r) => r.name);
-
-      // Supprimer les produits existants du fournisseur par batch (bypass limite Supabase 1000)
-      let hasMore = true;
-      while (hasMore) {
-        const { data: toDelete, error: fetchErr } = await supabase
-          .from('majordhome_supplier_products_write')
-          .select('id')
-          .eq('supplier_id', supplierId)
-          .limit(500);
-
-        if (fetchErr) throw fetchErr;
-        if (!toDelete?.length) { hasMore = false; break; }
-
-        const ids = toDelete.map((r) => r.id);
-        const { error: delErr } = await supabase
-          .from('majordhome_supplier_products_write')
-          .delete()
-          .in('id', ids);
-
-        if (delErr) throw delErr;
-        if (toDelete.length < 500) hasMore = false;
-      }
-
-      // Insert par batch de 500
-      let imported = 0;
-      const batchSize = 500;
-      for (let i = 0; i < rows.length; i += batchSize) {
-        const batch = rows.slice(i, i + batchSize);
-        const { data, error } = await supabase
-          .from('majordhome_supplier_products_write')
-          .insert(batch)
-          .select('id');
-
-        if (error) throw error;
-        imported += data?.length || 0;
-      }
-
-      return { data: { imported }, error: null };
+      const { data, error } = await supabase.rpc('supplier_tarif_import_lot', {
+        p_supplier_id: supplierId, p_import: importId, p_rows: lignes,
+      });
+      if (error) throw error;
+      return { data, error: null };
     } catch (error) {
-      logger.error('[suppliersService] bulkCreateProducts:', error);
+      logger.error('[suppliersService] importTarifLot:', error);
+      return { data: null, error };
+    }
+  },
+
+  /** Fin d'un import de tarif fichier : vérifie le nombre de références vues, désactive les absentes. */
+  async importTarifTerminer(supplierId, importId, nbReferences) {
+    try {
+      const { data, error } = await supabase.rpc('supplier_tarif_import_terminer', {
+        p_supplier_id: supplierId, p_import: importId, p_nb_references: nbReferences,
+      });
+      if (error) throw error;
+      return { data, error: null };
+    } catch (error) {
+      logger.error('[suppliersService] importTarifTerminer:', error);
       return { data: null, error };
     }
   },
