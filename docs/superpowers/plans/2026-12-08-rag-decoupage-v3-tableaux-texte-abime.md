@@ -80,7 +80,7 @@ et coût à ouvrir).
 | R807 avis techniques | 81 | non mesuré | à mesurer d'abord (PDF à télécharger, PyMuPDF, gratuit) |
 
 Charge et déroulement :
-- **Un document à la fois** : remis en file (`reprendre-document-commun.mjs --relire-pages <pages> ` s'il a des pages
+- **Un document à la fois** : remis en file (`reprendre-document-commun.mjs --relire-pages <pages>` s'il a des pages
   choisies, sinon `--garder-texte`), puis le suivant seulement quand le précédent est prêt ET enrichi. Il faut un petit
   pilote séquentiel qui fait exactement cela et s'arrête au premier échec (à écrire sur le oui : la règle « jamais de
   boucle sur un lot » du script de reprise vise une remise en file de masse, pas un enchaînement un par un).
