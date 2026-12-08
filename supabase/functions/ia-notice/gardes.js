@@ -295,6 +295,26 @@ export function pagesRestantes(pagesALire, presentes) {
   return (Array.isArray(pagesALire) ? pagesALire : []).filter((n) => !faites.has(n));
 }
 
+/**
+ * Décision de méthode enregistrée par un appel précédent de la même préparation (`qualite.a_lire`, `methode`,
+ * `nb_pages`) : les appels suivants repartent d'elle au lieu de relire le texte de tout le PDF. Relire un gros PDF
+ * coûte 1,1 à 1,4 s de calcul (mesuré le 2026-12-08 sur deux guides de 11 et 13 Mo), la limite de l'edge est de 2 s :
+ * relu à chaque lot, il faisait couper l'edge (« CPU Time exceeded ») et le document finissait en échec.
+ * Ligne absente, incomplète ou incohérente : null (l'appel relit le PDF et décide).
+ * @param {{ methode?: string|null, nb_pages?: number|null, qualite?: Record<string, unknown>|null }|null|undefined} ligne
+ * @returns {{ methode: string, nbPages: number, pagesALire: number[], qualite: Record<string, unknown> }|null}
+ */
+export function decisionEnregistree(ligne) {
+  const nb = ligne?.nb_pages;
+  const q = ligne?.qualite;
+  const aLire = q && typeof q === 'object' ? q.a_lire : null;
+  if (!ligne?.methode || !Number.isInteger(nb) || nb <= 0 || !Array.isArray(aLire)) return null;
+  if (aLire.some((n) => !Number.isInteger(n) || n < 1 || n > nb)) return null;
+  // eslint-disable-next-line no-unused-vars -- compteurs propres à chaque appel, recalculés par l'appelant
+  const { a_lire, pagesNonTranscrites, essais_sans_texte, lot_essai, abandon, ...mesure } = q;
+  return { methode: ligne.methode, nbPages: nb, pagesALire: [...new Set(aLire)].sort((x, y) => x - y), qualite: mesure };
+}
+
 /** Consigne système de la transcription. */
 export const SYSTEM_TRANSCRIPTION = [
   "Tu transcris des pages d'une notice d'appareil de chauffage, mot pour mot, en gardant la langue d'origine.",

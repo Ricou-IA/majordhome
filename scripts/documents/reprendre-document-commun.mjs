@@ -6,7 +6,8 @@
 // nouvelle est prête (rag_document_terminer) : jusque-là, le document reste cherchable sur l'ancienne.
 //
 // Sert à : un filigrane resté dans un document de bibliothèque (R801 : PDF renettoyé par nettoyer-filigrane.py, puis
-// contrôlé ici par unpdf avec --lignes-de), une préparation à refaire (texte abîmé, R802 : sans --pdf).
+// contrôlé ici par unpdf avec --lignes-de), une préparation à refaire (texte abîmé, R802 : sans --pdf), une préparation
+// interrompue à reprendre là où elle s'est arrêtée (--garder-texte : les pages déjà lues restent, rien n'est repayé).
 // L'empreinte du document ne change pas : elle reste celle du fichier déposé à l'origine (identité du dépôt).
 //
 // node scripts/documents/reprendre-document-commun.mjs --document <uuid> [--pdf <fichier>] [--lignes-de <json>] [--essai] [--env .env.local]
@@ -25,7 +26,9 @@ const documentId = arg('--document');
 const fichier = arg('--pdf');
 const fichierLignes = arg('--lignes-de');
 const essai = process.argv.includes('--essai');
-if (!/^[0-9a-f-]{36}$/i.test(documentId ?? '')) { console.error('Usage : --document <uuid> [--pdf <fichier>] [--lignes-de <json>] [--essai]'); process.exit(2); }
+const garderTexte = process.argv.includes('--garder-texte');
+if (!/^[0-9a-f-]{36}$/i.test(documentId ?? '')) { console.error('Usage : --document <uuid> [--pdf <fichier>] [--lignes-de <json>] [--garder-texte] [--essai]'); process.exit(2); }
+if (garderTexte && fichier) { console.error('--garder-texte et --pdf s’excluent : un nouveau PDF impose de relire son texte'); process.exit(2); }
 
 const env = Object.fromEntries(fs.readFileSync(path.resolve(RACINE, arg('--env') ?? '.env.local'), 'utf8').split(/\r?\n/)
   .filter((l) => l.includes('=') && !l.trimStart().startsWith('#'))
@@ -69,8 +72,8 @@ if (fichier) {
 const requete = `do $bloc$
 declare n_textes int; n_docs int;
 begin
-  delete from majordhome.document_textes where empreinte = '${doc.empreinte.replace(/'/g, "''")}' and portee = 'commun';
-  get diagnostics n_textes = row_count;
+  ${garderTexte ? 'n_textes := 0;' : `delete from majordhome.document_textes where empreinte = '${doc.empreinte.replace(/'/g, "''")}' and portee = 'commun';
+  get diagnostics n_textes = row_count;`}
   update majordhome.rag_documents
      set statut = 'en_attente', priorite = greatest(priorite, 1), essais = 0, erreur = null, rendus = 0,
          reprendre_apres = null, bail_jusqu_a = null, bail_jeton = null, updated_at = now()
@@ -81,7 +84,7 @@ begin
 end $bloc$;`;
 try {
   await sql(requete);
-  console.log(`${doc.titre} : texte effacé, document remis en file (priorité ≥ 1).`);
+  console.log(`${doc.titre} : ${garderTexte ? 'texte gardé' : 'texte effacé'}, document remis en file (priorité ≥ 1).`);
 } catch (e) {
   if (essai && String(e.message).includes('ESSAI_OK')) { console.log(`${doc.titre} : ${String(e.message).replace(/^.*?(ESSAI_OK)/, '$1')}`); process.exit(0); }
   console.error('Remise en file refusée :', e.message);

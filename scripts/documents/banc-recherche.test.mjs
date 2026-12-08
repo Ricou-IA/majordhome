@@ -118,8 +118,9 @@ test('une question à « appareil » (sans equipment_model_id) passe la validati
   for (const q of parAppareil) {
     assert.equal(q.equipmentModelId, null);
     assert.equal(q.valide, false, 'attendu non validé');
-    assert.equal(q.documentContient, '');
-    assert.equal(q.page, null);
+    // un document attendu est permis (C814), mais toujours avec sa page
+    if (q.documentContient) assert.ok(Number.isInteger(q.page) && q.page > 0, q.id);
+    else assert.equal(q.page, null);
   }
   assert.ok(questions.some((q) => q.question === 'Blade, alarme A03' && q.appareil.marque === 'EDILKAMIN'));
   // le jeu d'avant est inchangé : aucune question antérieure ne porte « appareil »

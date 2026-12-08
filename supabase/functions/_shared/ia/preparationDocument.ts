@@ -14,7 +14,8 @@ import { appelerClaude, extrairePages, lirePdfTexte, versBase64 } from "../ia.ts
 import type { Jetons } from "../iaCredits.ts";
 import {
   MAX_TOKENS_TRANSCRIPTION, OCTETS_MAX, PAGES_PAR_LOT, SYSTEM_TRANSCRIPTION, consigneTranscription, decisionApresEchec,
-  essaisSansTexte, issueDuLot, issueFichierAbsent, lireTranscription, pagesRestantes, statutDocument, stockageIntrouvable,
+  decisionEnregistree, essaisSansTexte, issueDuLot, issueFichierAbsent, lireTranscription, pagesRestantes, statutDocument,
+  stockageIntrouvable,
 } from "../../ia-notice/gardes.js";
 
 type PageTexte = { page: number; texte: string };
@@ -57,11 +58,13 @@ export type ParametresPreparation = {
 };
 
 /**
- * `etat` : où en est le document (prêt, en cours, échec) — l'appelant le rend tel quel ou continue.
+ * `etat` : où en est le document (prêt, en cours, échec) — l'appelant le rend tel quel ou continue. `decisionSeule` :
+ * cet appel a relu le PDF et enregistré la décision, sans lire de lot ; l'appelant ne doit PAS enchaîner un lot dans
+ * le même appel (le temps de calcul de la relecture est déjà dépensé).
  * `refus` : rien n'a été marqué en échec (panne passagère, crédits, configuration) ; `code` est celui des écrans.
  */
 export type ResultatPreparation =
-  | { issue: "etat"; statut: string; pagesFaites: number | null; nbPages: number | null }
+  | { issue: "etat"; statut: string; pagesFaites: number | null; nbPages: number | null; decisionSeule?: boolean }
   | { issue: "refus"; code: string; extra?: Record<string, unknown> };
 
 const codeDe = (e: unknown): string | null =>
@@ -144,21 +147,34 @@ export async function preparerUnLot(admin: SupabaseClient, p: ParametresPreparat
     console.error(`[${p.journal}] préparation ${texteId} : stockage indisponible (${codeDe(e) ?? messageDe(e) ?? "erreur"})`);
     return refus("ia_indisponible");
   }
-  let brutes: string[];
-  try { brutes = await lirePdfTexte(octets); } catch {
-    return await echecDefinitif("pdf_illisible");
-  }
-  if (!brutes.length) return await echecDefinitif("aucune_page");
-  const choix = choisirMethode(brutes);
-  const nbPages = brutes.length;
-  const pagesTexte: PageTexte[] = choix.pages.flatMap((t: string, i: number) => (t ? [{ page: i + 1, texte: t }] : []));
   const deja = await lireLigne();
+  // Décision déjà enregistrée par un appel précédent (decisionEnregistree) : le texte de tout le PDF n'est PAS relu.
+  // Sinon il est relu, la décision enregistrée, et l'appel s'arrête là (premier passage d'un gros PDF : relire et lire
+  // un lot par l'image dans le même appel dépassait le temps de calcul de l'edge, 2026-12-08).
+  const reprise = decisionEnregistree(deja);
+  let choix: { methode: string; pagesALire: number[]; qualite: Record<string, unknown> };
+  let nbPages: number;
+  let pagesTexte: PageTexte[] = [];
+  if (reprise) {
+    choix = { methode: reprise.methode, pagesALire: reprise.pagesALire, qualite: reprise.qualite };
+    nbPages = reprise.nbPages;
+  } else {
+    let brutes: string[];
+    try { brutes = await lirePdfTexte(octets); } catch {
+      return await echecDefinitif("pdf_illisible");
+    }
+    if (!brutes.length) return await echecDefinitif("aucune_page");
+    const c = choisirMethode(brutes);
+    choix = { methode: c.methode, pagesALire: c.pagesALire, qualite: c.qualite };
+    nbPages = brutes.length;
+    pagesTexte = c.pages.flatMap((t: string, i: number) => (t ? [{ page: i + 1, texte: t }] : []));
+  }
   const qualiteAvant = (deja?.qualite ?? {}) as Record<string, unknown>;
   const restantes: number[] = pagesRestantes(choix.pagesALire, deja?.pages ?? []);
   const nonTranscritesAvant = Number(qualiteAvant.pagesNonTranscrites ?? 0) || 0;
   /** `qualite` complète (document_texte_avancer la remplace en entier) : mesure du texte + compteurs. */
   const qualite = (o: { nonTranscrites: number; essais?: number; lotEssai?: number | null; abandon?: string | null }) => ({
-    ...choix.qualite, pagesNonTranscrites: o.nonTranscrites,
+    ...choix.qualite, a_lire: choix.pagesALire, pagesNonTranscrites: o.nonTranscrites,
     essais_sans_texte: o.essais ?? 0, lot_essai: o.lotEssai ?? null,
     ...((o.abandon ?? qualiteAvant.abandon) ? { abandon: o.abandon ?? qualiteAvant.abandon } : {}),
   });
@@ -187,6 +203,20 @@ export async function preparerUnLot(admin: SupabaseClient, p: ParametresPreparat
   const pagesVides = (numeros: number[]): PageTexte[] => numeros.map((n) => ({ page: n, texte: "" }));
 
   if (!restantes.length) return await terminerLot([], 0, "aucun_texte", null);
+
+  // Premier passage d'un document à lire par l'image : la décision et le texte retenu sont enregistrés, le bail
+  // rendu ; le lot suivant partira de la décision enregistrée, dans un appel qui n'a pas relu le PDF.
+  if (!reprise) {
+    const e = await avancer(pagesTexte, "en_cours", {
+      methode: choix.methode, nbPages,
+      qualite: qualite({ nonTranscrites: nonTranscritesAvant, essais: Number(qualiteAvant.essais_sans_texte) || 0,
+        lotEssai: (qualiteAvant.lot_essai as number | null | undefined) ?? null }),
+    });
+    if (e) return await repli(e);
+    const { error: errLib } = await admin.rpc("document_texte_liberer", { p_id: texteId, p_jeton: jeton });
+    if (errLib) console.error(`[${p.journal}] bail non rendu pour ${texteId} (code ${errLib.code ?? "inconnu"})`);
+    return { issue: "etat", statut: "en_cours", pagesFaites: nbPages - restantes.length, nbPages, decisionSeule: true };
+  }
 
   // Pages lues par l'image : un lot de PAGES_PAR_LOT, extrait dans un petit PDF (le fournisseur facture chaque page).
   // Le document entier ne part jamais (il peut être chiffré, et chaque appel le facturerait en entier).

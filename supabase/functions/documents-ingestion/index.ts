@@ -196,6 +196,8 @@ async function traiterDocument(
         return await rendre(r.code);
       }
       if (r.statut === "pret") break;
+      // Relecture du PDF faite et décision enregistrée : le lot attend le passage suivant (temps de calcul, 2026-12-08).
+      if (r.decisionSeule) return await rendre("budget");
       // « echec » sans ligne en échec = la copie vient de disparaître : on la refera au passage suivant.
       if (r.statut === "echec" && (await copiePresente(admin, copie)) === false) {
         await terminer("en_cours", { chemin: "" });

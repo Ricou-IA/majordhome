@@ -374,3 +374,16 @@ test('modePreparation : automatique seulement si la file a bien pris les documen
   assert.equal(modePreparation({ fileDisponible: true, documents: [{ type: 'notice', scope: 'modele', statut: 'a_preparer' }] }), 'automatique');
   assert.equal(modePreparation({ fileDisponible: true, documents: [{ type: 'autre', statut: 'pret' }, { type: 'notice', statut: 'en_cours' }] }), 'automatique');
 });
+
+test('decisionEnregistree : un lot suivant repart de la décision enregistrée, jamais d’une ligne incohérente', async () => {
+  const { decisionEnregistree } = await import('../../supabase/functions/ia-notice/gardes.js');
+  const ligne = { methode: 'lecture_image', nb_pages: 6, qualite: { part: 0, pagesAbimees: 6, a_lire: [3, 1, 2, 2], pagesNonTranscrites: 1, essais_sans_texte: 0, lot_essai: null } };
+  assert.deepEqual(decisionEnregistree(ligne), { methode: 'lecture_image', nbPages: 6, pagesALire: [1, 2, 3], qualite: { part: 0, pagesAbimees: 6 } });
+  assert.deepEqual(decisionEnregistree({ ...ligne, qualite: { ...ligne.qualite, a_lire: [] } })?.pagesALire, []);
+  assert.equal(decisionEnregistree(null), null);
+  assert.equal(decisionEnregistree({ ...ligne, qualite: { part: 0 } }), null); // ancienne ligne sans liste
+  assert.equal(decisionEnregistree({ ...ligne, methode: null }), null);
+  assert.equal(decisionEnregistree({ ...ligne, nb_pages: null }), null);
+  assert.equal(decisionEnregistree({ ...ligne, qualite: { a_lire: [7] } }), null); // hors du document
+  assert.equal(decisionEnregistree({ ...ligne, qualite: { a_lire: ['2'] } }), null);
+});
