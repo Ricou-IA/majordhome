@@ -243,3 +243,37 @@ test('lirePdfTexte rend le texte BRUT : le nettoyage vient après le choix de la
   const corps = source.slice(source.indexOf('export async function lirePdfTexte'));
   assert.doesNotMatch(corps.slice(0, corps.indexOf('\n}')), /nettoyerTextePdf/);
 });
+
+// R802 : police qui perd des glyphes. Texte sain répété, puis la même chose abîmée comme dans les guides relevés
+// (A → R, E → N, C et S perdus en tête de mot).
+const SAIN = 'Appareils à granulés de bois. Sauf arrêté préfectoral, le ramonage du conduit est réalisé deux fois par an. '
+  + 'Cette opération donne lieu à un certificat. Entretien annuel : Avis technique, Arrêté du 22 octobre, Application '
+  + 'des Règles. Environnement et Exemple. Les Travaux de fumisterie suivent la Norme. ';
+const abimer = (t) => t.replace(/\bA(?=\p{Ll})/gu, 'R').replace(/\bE(?=\p{Ll})/gu, 'N').replace(/\b[CS](?=\p{Ll})/gu, '');
+
+test('texteAbime : les deux signes ensemble, sur tout le document', async () => {
+  const { texteAbime, motsAttaqueImpossible, choisirMethode } = await import('../../src/lib/ia/lisibilite.js');
+  const sain = Array.from({ length: 30 }, () => SAIN);
+  const abime = sain.map(abimer);
+  assert.equal(texteAbime(sain).abime, false);
+  const r = texteAbime(abime);
+  assert.equal(r.abime, true, JSON.stringify(r));
+  assert.ok(r.pour1000 >= 100 && r.partPhrasesMinuscule >= 0.3);
+  // variables d'une norme (« Wmax », « Tfumée ») : attaques impossibles, mais les phrases gardent leurs majuscules
+  const formules = Array.from({ length: 30 }, () => 'La valeur Wmax dépend de Tfumée et de Pmini. Le tirage Pzmin reste positif. Voir Nseg et Zmax. ');
+  assert.equal(texteAbime(formules).abime, false);
+  // unités et sigles courts non jugés
+  assert.deepEqual(motsAttaqueImpossible('Nm Rp NF DTU'), { mots: 0, impossibles: 0 });
+  assert.deepEqual(motsAttaqueImpossible('Rppareils Nnvironnement Chaudière Pneumatique'), { mots: 4, impossibles: 2 });
+  // trop court pour juger
+  assert.equal(texteAbime([abimer(SAIN)]).abime, false);
+  // choisirMethode : un document abîmé part en entier à la lecture par l'image
+  const m = choisirMethode(abime);
+  assert.equal(m.methode, 'lecture_image');
+  assert.equal(m.pagesALire.length, 30);
+  assert.equal(m.qualite.pagesAbimees, 30);
+  assert.ok(m.pages.every((p) => p === ''));
+  const s = choisirMethode(sain);
+  assert.equal(s.methode, 'texte');
+  assert.equal(s.qualite.pagesAbimees, 0);
+});

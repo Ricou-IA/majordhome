@@ -155,11 +155,13 @@ export function pageEtrangere(page) {
  * Le texte RETENU est nettoyé ici (`nettoyerTextePdf`), après le décalage : l'entrée doit être le texte BRUT de
  * l'extracteur, caractères de contrôle compris (ce sont l'espace, les chiffres et la ponctuation d'une police décalée).
  * @param {string[]} pages texte extrait BRUT, une entrée par page
- * @returns {{ methode: 'texte' | 'decalage' | 'lecture_image', pages: string[], pagesALire: number[], qualite: { part: number, pagesVides: number, pagesDecalees: number, pagesEtrangeres: number, pagesALire: number } }}
+ * @returns {{ methode: 'texte' | 'decalage' | 'lecture_image', pages: string[], pagesALire: number[], qualite: { part: number, pagesVides: number, pagesDecalees: number, pagesEtrangeres: number, pagesAbimees: number, pagesALire: number } }}
  *   `pages` : texte retenu par page ('' si vide, écartée ou à lire par l'image), même longueur que l'entrée ;
  *   `pagesALire` : numéros de page (à partir de 1) à transcrire par l'image ;
  *   `qualite.part` : part moyenne de mots français des pages retenues (0 si aucune) ;
  *   `qualite.pagesEtrangeres` : pages étrangères ÉCARTÉES (0 quand elles sont gardées faute de page française).
+ *   `qualite.pagesAbimees` : pages de texte renvoyées à la lecture par l'image parce que le document est abîmé
+ *   (`texteAbime`, R802).
  */
 export function choisirMethode(pages) {
   const liste = Array.isArray(pages) ? pages.map((p) => String(p ?? '')) : [];
@@ -189,6 +191,15 @@ export function choisirMethode(pages) {
   let pagesEtrangeres = 0;
   if (nbRetenues > 0) pagesEtrangeres = etrangeres.length;
   else for (const e of etrangeres) { retenues[e.i] = nettoyerTextePdf(e.brut); sommePart += e.part; nbRetenues += 1; }
+  // Police qui perd des glyphes (R802) : tout le document est à lire par l'image, le texte extrait est faux partout.
+  let pagesAbimees = 0;
+  if (texteAbime(liste).abime) {
+    retenues.forEach((t, i) => {
+      if (t) { retenues[i] = ''; pagesALire.push(i + 1); pagesAbimees += 1; }
+    });
+    pagesALire.sort((x, y) => x - y);
+    sommePart = 0; nbRetenues = 0;
+  }
   let methode = 'texte';
   if (liste.length === 0 || pagesALire.length > 0) methode = 'lecture_image';
   else if (pagesDecalees > 0) methode = 'decalage';
@@ -197,8 +208,71 @@ export function choisirMethode(pages) {
     pages: retenues,
     pagesALire,
     qualite: {
-      part: nbRetenues ? sommePart / nbRetenues : 0, pagesVides, pagesDecalees, pagesEtrangeres, pagesALire: pagesALire.length,
+      part: nbRetenues ? sommePart / nbRetenues : 0, pagesVides, pagesDecalees, pagesEtrangeres, pagesAbimees, pagesALire: pagesALire.length,
     },
+  };
+}
+
+/**
+ * Débuts de mot qu'une majuscule suivie d'une consonne peut former en français (et dans les noms propres courants) :
+ * « Bl », « Ch », « Pn », « Sc », « Tr »… Une majuscule consonne suivie d'une autre consonne hors de cette liste
+ * (« Rppareils », « Nnvironnement », « Rrt ») trahit une police dont des glyphes ne sont pas reconnus : la lettre a été
+ * remplacée par une autre. Règle de l'orthographe, jamais une liste de mots.
+ */
+const ATTAQUES_CONSONNES = new Set(('bl br ch cl cr cz dj dr fl fr gh gl gn gr kh kl kr ll mc mn ph pl pn pr ps pt rh '
+  + 'sc sh sk sl sm sn sp sq st sv sw sz th tr ts vl vr wh wr zw').split(' '));
+
+/** Nombre minimal de lettres d'un mot jugé : les unités et sigles courts (« Nm », « Rp ») n'en sont pas. */
+export const LONGUEUR_MOT_JUGE = 4;
+
+/**
+ * Mots dont l'attaque est impossible (texte abîmé par des glyphes non reconnus, R802), comptés dans un texte.
+ * Seuls les mots d'au moins LONGUEUR_MOT_JUGE lettres, majuscule puis minuscules, sont jugés.
+ * @param {string|null|undefined} texte
+ * @returns {{ mots: number, impossibles: number }}
+ */
+export function motsAttaqueImpossible(texte) {
+  const liste = String(texte ?? '').match(/\p{Lu}\p{Ll}+/gu) ?? [];
+  let mots = 0;
+  let impossibles = 0;
+  for (const m of liste) {
+    if ([...m].length < LONGUEUR_MOT_JUGE) continue;
+    mots += 1;
+    const a = m.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const voyelle = /[aeiouy]/;
+    if (voyelle.test(a[0]) || voyelle.test(a[1])) continue;
+    if (!ATTAQUES_CONSONNES.has(a.slice(0, 2))) impossibles += 1;
+  }
+  return { mots, impossibles };
+}
+
+/** Attaques impossibles pour 1 000 mots jugés au-delà desquelles un document est abîmé (mesuré : 147 à 292 dans les
+ *  quatre guides abîmés, 89 au plus ailleurs — variables des normes, « Wmax », « Tfumée »). */
+export const SEUIL_ATTAQUES_IMPOSSIBLES = 100;
+/** Part des phrases qui commencent par une minuscule (« ette opération » : la majuscule a disparu) au-delà de laquelle
+ *  un document est abîmé (mesuré : 48 à 56 % dans les guides abîmés, 14 % au plus ailleurs). */
+export const SEUIL_PHRASES_MINUSCULE = 0.3;
+
+/**
+ * Document dont la police perd des glyphes (R802) : des majuscules sont remplacées par une autre lettre (« Rppareils »,
+ * « Nnvironnement ») ou perdues (« ette opération »). Les deux signes ensemble, sur tout le document : la police est
+ * la même d'une page à l'autre, une page sans majuscule touchée n'en est pas moins abîmée. Un document trop court pour
+ * être jugé ne l'est pas.
+ * @param {string[]} pages texte BRUT des pages
+ * @returns {{ abime: boolean, pour1000: number, partPhrasesMinuscule: number }}
+ */
+export function texteAbime(pages) {
+  const texte = (Array.isArray(pages) ? pages : []).map((p) => String(p ?? '')).join('\n');
+  const { mots, impossibles } = motsAttaqueImpossible(texte);
+  const debuts = texte.match(/[.!?]\s+\p{L}/gu) ?? [];
+  const minuscules = debuts.filter((s) => /\p{Ll}$/u.test(s)).length;
+  const pour1000 = mots ? (1000 * impossibles) / mots : 0;
+  const partPhrasesMinuscule = debuts.length ? minuscules / debuts.length : 0;
+  const jugeable = mots >= 200 && debuts.length >= 20;
+  return {
+    abime: jugeable && pour1000 >= SEUIL_ATTAQUES_IMPOSSIBLES && partPhrasesMinuscule >= SEUIL_PHRASES_MINUSCULE,
+    pour1000: Math.round(pour1000 * 10) / 10,
+    partPhrasesMinuscule: Math.round(partPhrasesMinuscule * 1000) / 1000,
   };
 }
 
