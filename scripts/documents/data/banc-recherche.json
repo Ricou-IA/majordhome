@@ -189,6 +189,15 @@
       "attendu": { "document_contient": "AFIK-2 -", "page": 12, "absent": false },
       "valide_par_eric": false,
       "note": "Question C811 de la recette du 2026-12-07 (docs/recette-2026-12-rag-batipedia.md), posée telle quelle par Eric ; document et page attendus relevés dans la recette."
+    },
+    {
+      "id": "recette-c814",
+      "equipment_model_id": null,
+      "appareil": { "marque": "INVICTA", "modele": "lodi 10 wifi" },
+      "question": "Combien de ramonages par an pour ce poêle ?",
+      "attendu": { "document_contient": "AKYV-1 -", "page": 26, "absent": false },
+      "valide_par_eric": false,
+      "note": "Question C814 de la recette du 2026-12-07 (fiche client, poêle à granulés Invicta) ; la règle (deux ramonages par an) relevée dans la recette, guide granulés AKYV-1 p. 26 (le RSDT JYY-1 p. 18 la donne aussi)."
     }
   ]
 }

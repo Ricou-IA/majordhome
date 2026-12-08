@@ -287,3 +287,17 @@ test('réponses sans modèle : jamais « rien dans la documentation » (R809)', 
     assert.doesNotMatch(reponseSansModele(d).texte, /Rien dans la documentation|Ni la documentation/);
   }
 });
+
+test('R805, R811 : chaque passage dit la nature de son document et l’édition qui le remplace', () => {
+  const [p] = P(1);
+  const avec = (o) => construireConsigneQuestion({ question: 'Q ?', passages: [{ ...p, ...o }], contexte: '' });
+  const t = avec({ autorite: 1, remplacePar: 'AFIK-2 - NF EN 50292 (avril 2023)' }).blocs.map((b) => b.text).join('\n');
+  assert.match(t, /\[Nature : réglementation ou norme\]/);
+  assert.match(t, /\[Édition remplacée par : AFIK-2 - NF EN 50292 \(avril 2023\)\]/);
+  const sans = avec({}).blocs.map((b) => b.text).join('\n');
+  assert.doesNotMatch(sans, /\[Nature|Édition remplacée/);
+  assert.match(avec({ autorite: 4 }).blocs.map((b) => b.text).join('\n'), /\[Nature : documentation du fabricant\]/);
+  const { system } = avec({});
+  assert.match(system, /texte de plus haut niveau/);
+  assert.match(system, /édition remplacée/);
+});

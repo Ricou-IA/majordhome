@@ -135,7 +135,7 @@ export function retenirBibliotheque({ chemin, mimeType }) {
 export function profilDepot(nom, { marque = null, source = null } = {}) {
   if (nom === 'edilkamin') return { retenir, marque: marque ?? 'edilkamin', type: null, source: null, nettoyer: false };
   // Documents téléchargés d'un abonnement : filigrane de l'abonné retiré avant le dépôt (scripts/documents/nettoyer-filigrane.py).
-  if (nom === 'bibliotheque') return { retenir: retenirBibliotheque, marque: null, type: 'autre', source: source ?? null, nettoyer: true };
+  if (nom === 'bibliotheque') return { retenir: retenirBibliotheque, marque: null, type: 'autre', source: source ?? null, nettoyer: true, nature: true };
   throw new Error(`profil_inconnu : ${nom}`);
 }
 

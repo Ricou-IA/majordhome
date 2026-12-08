@@ -429,11 +429,39 @@ Poser chaque question telle qu'écrite, une à la fois.
   (rang 2), « amenée d'air d'un foyer ouvert » (rang 5) ; C810 passe au rang 1. Perdue : C807 (rang 1 → absente),
   et une question Datura sans filtre. Banc de maillage : inchangé (mêmes accroches, mêmes passages ajoutés).
 
+### Livré le 2026-12-08 (nuit)
+
+- **R803, R805, R810, R811 — nature des documents de la bibliothèque (corrigé, en production).** Une seule règle,
+  `src/lib/documents/natureDocument.js`, lit dans un titre (identifiant « AAU-1 - » ignoré) : les **métiers** (taxonomie
+  de l'application ; vocabulaire des appareils et des combustibles, fumisterie = tous les appareils à combustion), le
+  **niveau d'autorité** (réglementation et normes, règles de l'art et guides, avis techniques ; fabricant par le type
+  du document), la **référence et l'édition** d'une norme ou d'un avis technique. La même règle lit les métiers d'une
+  question et des types d'appareil d'un client. Migration `20261213_1` (5 colonnes sur `rag_documents`, écrivain
+  `rag_document_nature_poser` qui tient « remplacé par » en base, `rag_libelles_appareils`, `rag_rechercher` étendue),
+  puis `20261213_2` (autorité réduite à un départage × 1,05, voir les bancs). Les 179 documents qualifiés : 48
+  réglementation / normes, 50 guides, 81 avis techniques, 68 transversaux ; **2 éditions remplacées** : NF EN 50292
+  2013 (ANVA-1) par 2023 (AFIK-2), DTA JOLLY MEC V8 par V10. Recherche : document d'un autre appareil que celui de la
+  question × 0,6 (R810), édition remplacée × 0,4 (R811) ; **sur la fiche d'un client, deux ensembles** — ses documents
+  et la bibliothèque des métiers de son appareil, trois passages garantis à la bibliothèque (R803). La consigne écrit la
+  nature de chaque passage et l'édition qui le remplace ; la règle se donne d'après le texte de plus haut niveau (R805).
+  `documents-repondre` et `documents-rechercher` redéployées ; les dépôts suivants d'une bibliothèque posent la nature
+  d'eux-mêmes. Aucune réindexation.
+  _Bancs (36 questions, attendus non validés ; C814 ajoutée)_ — avec appareil : 26/36, rang réciproque 0,47 →
+  **26/36, 0,47** ; gagnées : **C814 (fiche client) pas trouvée → rang 1**, C811 rang 2 → 1, C802 rang 6 → 5 ; perdue :
+  « Datura, alarme thermostat » (rang 6 → hors des 8 : la part garantie à la bibliothèque prend sa place) ; les
+  réponses des notices reculent d'un rang. Sans appareil : 21/36, 0,30 → **19/36, 0,29** ; C811 rang 1, C802 rang 5 ;
+  perdues : deux questions de notice Antaya posées sans nommer l'appareil (la norme passe devant). Premier essai à
+  × 1,2 / × 1,1 pour l'autorité : 17/36 sans appareil (les guides passaient devant les notices), d'où le départage
+  × 1,05. C801, C804, C805, C809 restent non trouvées : elles attendent le découpage v3 (sommaires, R804).
+
 **À reposer par Eric (Bibliothèque → « Demander à la documentation »)** : C802 (plus de « fiche client »), C806 (le
 chiffre « 200 cm², un quart de la section du conduit » doit sortir, ou « pas trouvé dans les passages consultés »,
 jamais « la documentation ne donne pas »), C807 (vérifier ce que la réponse devient : la page attendue ne sort plus
 dans les 8 premiers passages), C808 (plus de « le passage 1 »), C811 (la norme NF EN 50292 doit être citée).
-C801, C804, C809, C814 attendent les étapes suivantes (autorité, métiers, éditions).
+Depuis le 2026-12-08 : **C814** (fiche de BOYER SYLVIE : la règle des deux ramonages par an doit apparaître à côté de
+la notice), **C811** (l'édition 2023 de NF EN 50292 citée, pas 2013), **C809** (pas de guide des chaudières dans une
+réponse sur un poêle à granulés), **C801** (la réponse doit donner la règle de l'arrêté ou de la DTU avant la notice, si
+elles sont trouvées). C804 attend le découpage v3 (R804).
 
 ## Synthèse (2026-12-07)
 

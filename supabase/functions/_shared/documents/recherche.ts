@@ -9,6 +9,7 @@
 
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { requeteDeLaQuestion } from "./motsCles.js";
+import { fusionnerAvecPart, metiersDuTexte } from "./natureDocument.js";
 import { poidsCoucheCommune } from "./poidsCouche.js";
 import { MODELE_VECTEURS_ACTIF, RECHERCHE } from "./reglages.js";
 import { vectoriser } from "./vecteurs.ts";
@@ -17,6 +18,10 @@ export type LigneRecherche = {
   passage_id: string; document_id: string; couche: string; titre: string | null; document_type: string | null;
   page_debut: number | null; page_fin: number | null; titre_section: string | null; contenu: string;
   similarite: number | null; score: number; provenance: string; bucket: string | null; storage_path: string | null;
+  /** Niveau d'autorité du document (20261213_1) : 1 réglementation et normes … 4 fabricant ; null = inconnu. */
+  autorite: number | null;
+  /** Titre de l'édition qui remplace celle-ci (R811), sinon null. */
+  remplace_par_titre: string | null;
 };
 
 export type ResultatRecherche =
@@ -27,6 +32,8 @@ export type ResultatRecherche =
     /** Faux quand il n'y avait ni vecteur ni mot à chercher : la base n'a pas été interrogée. */
     cherche: boolean;
     jetons: number; coutUsd: number | null; codeErreur: string | null; dureeMs: number;
+    /** Métiers reconnus (clés de la taxonomie, jamais la question) : dans la question, et de l'appareil nommé. */
+    metiers: { question: string[]; appareil: string[] };
   }
   | { ok: false; code: "non_autorise" | "recherche_indisponible" };
 
@@ -58,15 +65,33 @@ export async function rechercherPassages(user: SupabaseClient, p: {
     codeErreur = "vecteurs_indisponibles";
     console.error(`[recherche-documents] vecteurs indisponibles : ${e instanceof Error ? e.message : "erreur"}`);
   }
+  // Métiers de la question (« poêle à granulés ») : favorisés, ceux d'un autre appareil reculés (R810). Même règle que
+  // pour les titres des documents et les types d'appareil (natureDocument.js).
+  const metiersQuestion: string[] = metiersDuTexte(p.question);
   if (!vecteur && !requete) {
     return {
       ok: true, vecteur, lignes: [], termes, parMotsSeulement: true, cherche: false,
-      jetons, coutUsd, codeErreur, dureeMs: Math.round(performance.now() - debut),
+      jetons, coutUsd, codeErreur, dureeMs: Math.round(performance.now() - debut), metiers: { question: metiersQuestion, appareil: [] },
     };
   }
 
+  // Métiers de l'appareil nommé (client ou modèle), lus dans les libellés de ses types d'équipement, au jeton.
+  // En panne : la recherche continue sans la bibliothèque, jamais une erreur pour elle.
+  let metiersAppareil: string[] = [];
+  if (p.clientId || p.equipmentModelId) {
+    const { data: libelles, error: errLibelles } = await user.rpc("rag_libelles_appareils", {
+      p_org_id: p.orgId, p_client_id: p.clientId, p_equipment_model_id: p.equipmentModelId,
+    });
+    if (errLibelles) {
+      if (errLibelles.code === "42501") return { ok: false, code: "non_autorise" };
+      console.error(`[recherche-documents] libellés des appareils illisibles (code ${errLibelles.code ?? "inconnu"})`);
+    } else {
+      metiersAppareil = [...new Set(((libelles ?? []) as string[]).flatMap((l) => metiersDuTexte(l)))].sort();
+    }
+  }
+
   // La recherche elle-même, au jeton de la personne : la fonction dérive ses couches d'auth.uid().
-  const { data: lignes, error: errRecherche } = await user.rpc("rag_rechercher", {
+  const base = {
     p_org_id: p.orgId,
     p_modele: MODELE_VECTEURS_ACTIF.cle,
     p_vecteur: vecteur ? JSON.stringify(vecteur) : null,
@@ -77,15 +102,36 @@ export async function rechercherPassages(user: SupabaseClient, p: {
     p_equipment_model_id: p.equipmentModelId,
     p_poids_commune: poidsCoucheCommune({ clientId: p.clientId, termesNormatifs: [], question: p.question, poidsRegle: RECHERCHE.poids_commune }),
     p_seuil: RECHERCHE.seuil,
-  });
+    p_metiers: null as string[] | null,
+    p_metiers_favoris: metiersQuestion.length ? metiersQuestion : null,
+  };
+  // Question sur un client ou un modèle : deux ensembles, ses documents ET la bibliothèque des métiers de l'appareil
+  // (R803), fusionnés avec une part garantie à chacun (fusionnerAvecPart).
+  const chercher = (parametres: typeof base) => user.rpc("rag_rechercher", parametres);
+  const [rAppareil, rBibliotheque] = await Promise.all([
+    chercher(base),
+    metiersAppareil.length && p.couches.includes("commune")
+      ? chercher({ ...base, p_client_id: null, p_equipment_model_id: null, p_couches: ["commune"], p_metiers: metiersAppareil })
+      : Promise.resolve(null),
+  ]);
+  const { data: lignes, error: errRecherche } = rAppareil;
   if (errRecherche) {
     if (errRecherche.code === "42501") return { ok: false, code: "non_autorise" };
     console.error(`[recherche-documents] recherche impossible (code ${errRecherche.code ?? "inconnu"})`);
     return { ok: false, code: "recherche_indisponible" };
   }
+  let resultat = (lignes ?? []) as LigneRecherche[];
+  if (rBibliotheque) {
+    if (rBibliotheque.error) {
+      console.error(`[recherche-documents] bibliothèque de métier illisible (code ${rBibliotheque.error.code ?? "inconnu"})`);
+    } else {
+      resultat = fusionnerAvecPart(resultat, (rBibliotheque.data ?? []) as LigneRecherche[], { nombre: p.nombre });
+    }
+  }
 
   return {
-    ok: true, vecteur, lignes: (lignes ?? []) as LigneRecherche[], termes, parMotsSeulement: !vecteur, cherche: true,
+    ok: true, vecteur, lignes: resultat, termes, parMotsSeulement: !vecteur, cherche: true,
     jetons, coutUsd, codeErreur, dureeMs: Math.round(performance.now() - debut),
+    metiers: { question: metiersQuestion, appareil: metiersAppareil },
   };
 }

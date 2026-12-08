@@ -112,3 +112,16 @@ test('consigne : la fiche n’est évoquée que si un client est en jeu (R806)',
   const s = lire('supabase/functions/documents-repondre/index.ts');
   assert.match(s, /construireConsigneQuestion\(\{[^}]*avecFiche: Boolean\(p\.clientId\)/);
 });
+
+test('R803, R810 : métiers de la question et de l’appareil, bibliothèque fusionnée avec part garantie, jamais bloquante', () => {
+  const s = lire('supabase/functions/_shared/documents/recherche.ts');
+  assert.match(s, /metiersDuTexte\(p\.question\)/);
+  assert.match(s, /rpc\("rag_libelles_appareils"/);
+  assert.match(s, /p_metiers_favoris/);
+  assert.match(s, /p_metiers: metiersAppareil/);
+  assert.match(s, /fusionnerAvecPart\(/);
+  assert.match(s, /bibliothèque de métier illisible/);
+  const r = lire('supabase/functions/documents-repondre/index.ts');
+  assert.match(r, /autorite: l\.autorite/);
+  assert.match(r, /remplacePar: l\.remplace_par_titre/);
+});

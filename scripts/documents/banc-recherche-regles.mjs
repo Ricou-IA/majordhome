@@ -148,5 +148,33 @@ FROM qui, LATERAL public.rag_rechercher(
   p_client_id := ${client},
   p_equipment_model_id := ${modele},
   p_poids_commune := ${nombre('poidsCommune', p.poidsCommune)},
-  p_seuil := ${nombre('seuil', p.seuil)}) r`;
+  p_seuil := ${nombre('seuil', p.seuil)},
+  p_metiers := ${metiers(p.metiers)},
+  p_metiers_favoris := ${metiers(p.metiersFavoris)}) r`;
+}
+
+/** Liste de clés de métier (taxonomie de l'application) en tableau SQL ; vide ou absente : NULL. */
+function metiers(liste) {
+  if (liste == null || !liste.length) return 'NULL::text[]';
+  if (!Array.isArray(liste) || liste.some((m) => typeof m !== 'string' || !/^[a-z][a-z0-9_]{1,40}$/.test(m))) throw new Error('métier invalide');
+  return `ARRAY[${liste.map(texte).join(', ')}]::text[]`;
+}
+
+/**
+ * Libellés des types d'équipement d'un client ou d'un modèle (rag_libelles_appareils), au nom d'un utilisateur : d'où
+ * la recherche tire les métiers de l'appareil, comme l'edge.
+ * @param {{ userId: string, orgId: string, clientId: string|null, equipmentModelId: string|null }} p
+ */
+export function sqlLibellesAppareils(p) {
+  identifiant('userId', p.userId);
+  const org = identifiant('orgId', p.orgId);
+  const client = p.clientId == null ? 'NULL' : identifiant('clientId', p.clientId);
+  const modele = p.equipmentModelId == null ? 'NULL' : identifiant('equipmentModelId', p.equipmentModelId);
+  const sub = p.userId.toLowerCase();
+  return `WITH qui AS (
+  SELECT set_config('request.jwt.claims', ${texte(JSON.stringify({ sub, role: 'authenticated' }))}, true) AS a,
+         set_config('request.jwt.claim.sub', ${texte(sub)}, true) AS b
+)
+SELECT public.rag_libelles_appareils(CASE WHEN qui.a IS NOT NULL AND qui.b IS NOT NULL THEN ${org} END, ${client}, ${modele}) AS libelles
+FROM qui`;
 }

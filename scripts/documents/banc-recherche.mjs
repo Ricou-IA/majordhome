@@ -24,8 +24,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requeteDeLaQuestion } from '../../src/lib/documents/motsCles.js';
+import { fusionnerAvecPart, metiersDuTexte } from '../../src/lib/documents/natureDocument.js';
 import { MODELE_VECTEURS_ACTIF, RECHERCHE } from '../../src/lib/documents/reglages.js';
-import { noterQuestion, questionsDuBanc, resumer, sqlAppareil, sqlRecherche } from './banc-recherche-regles.mjs';
+import { noterQuestion, questionsDuBanc, resumer, sqlAppareil, sqlLibellesAppareils, sqlRecherche } from './banc-recherche-regles.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -39,6 +40,8 @@ const arreter = (message) => { console.error(`Erreur : ${message}`); process.exi
 const DRY = drapeau('--dry-run');
 const MOTS_SEULS = drapeau('--mots-seuls');
 const SANS_FILTRE = drapeau('--sans-filtre');
+// --sans-nature : recherche d'avant 20261213_1 (ni métier de la question, ni bibliothèque de l'appareil), pour comparer.
+const SANS_NATURE = drapeau('--sans-nature');
 const NOMBRE = Number(option('--nombre', String(RECHERCHE.nombre)));
 const MODELE = option('--modele', MODELE_VECTEURS_ACTIF.cle);
 const IDS = option('--ids') ? option('--ids').split(',').map((s) => s.trim()).filter(Boolean) : null;
@@ -141,10 +144,22 @@ for (const q of questions) {
       clientId = (await sql(sqlAppareil({ orgId: ORG, ...q.appareil })))[0]?.id ?? null;
       if (!clientId) throw new Error(`aucun client de l'organisation n'a l'appareil « ${q.appareil.marque} ${q.appareil.modele} »`);
     }
-    ligne.passages = await sql(sqlRecherche({
-      userId, orgId: ORG, modele: MODELE, vecteur, requeteMots: requeteDeLaQuestion(q.question, { appareilConnu: Boolean(clientId || (!SANS_FILTRE && q.equipmentModelId)) }).requete, nombre: NOMBRE,
-      equipmentModelId: SANS_FILTRE ? null : q.equipmentModelId, clientId, poidsCommune: 1, seuil: RECHERCHE.seuil,
-    }));
+    // Même recherche que l'edge (_shared/documents/recherche.ts) : métiers de la question favorisés ; question sur un
+    // client ou un modèle = ses documents + la bibliothèque des métiers de l'appareil, fusionnés avec part garantie.
+    const equipmentModelId = SANS_FILTRE ? null : q.equipmentModelId;
+    const parametres = {
+      userId, orgId: ORG, modele: MODELE, vecteur, requeteMots: requeteDeLaQuestion(q.question, { appareilConnu: Boolean(clientId || equipmentModelId) }).requete, nombre: NOMBRE,
+      equipmentModelId, clientId, poidsCommune: 1, seuil: RECHERCHE.seuil, metiersFavoris: SANS_NATURE ? [] : metiersDuTexte(q.question),
+    };
+    ligne.passages = await sql(sqlRecherche(parametres));
+    if (!SANS_NATURE && (clientId || equipmentModelId)) {
+      const libelles = (await sql(sqlLibellesAppareils({ userId, orgId: ORG, clientId, equipmentModelId })))[0]?.libelles ?? [];
+      const metiersAppareil = [...new Set(libelles.flatMap((l) => metiersDuTexte(l)))].sort();
+      if (metiersAppareil.length) {
+        const biblio = await sql(sqlRecherche({ ...parametres, clientId: null, equipmentModelId: null, metiers: metiersAppareil }));
+        ligne.passages = fusionnerAvecPart(ligne.passages, biblio, { nombre: NOMBRE });
+      }
+    }
     ligne.note = noterQuestion(q, ligne.passages);
   } catch (e) {
     ligne.erreur = e instanceof Error ? e.message : String(e);

@@ -3,12 +3,13 @@
 // Deno). L'edge documents-repondre ne valide, ne décide, ne vérifie et ne met en forme rien elle-même.
 import { QUESTION_MAX, libellePages } from './reponseRecherche.js';
 import { coutUsd, creditsDepuisCout } from '../ia/credits.js';
+import { libelleAutorite } from './natureDocument.js';
 
 /**
  * Passage donné au modèle : une ligne de la recherche, numérotée, avec les appareils que sert son document.
  * @typedef {{ rang: number, passageId: string, documentId: string, titre: string, typeDocument: string|null,
  *   pageDebut: number|null, pageFin: number|null, section: string|null, contenu: string,
- *   bucket: string|null, chemin: string|null, appareils: string[] }} Passage
+ *   bucket: string|null, chemin: string|null, appareils: string[], autorite?: number|null, remplacePar?: string|null }} Passage
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -108,7 +109,8 @@ export function consigneQuestion({ avecFiche }) {
       : 'Tu réponds seulement à partir des passages fournis. Tu n’ajoutes rien que tu saches par ailleurs. Aucun client n’est en jeu : ne parle d’aucune fiche.',
     'Toute affirmation technique vient d’un passage : cite ce passage par son numéro dans « citations ». Ne cite jamais un numéro qui ne figure pas dans les passages fournis.',
     'Chaque passage dit de quel document et de quels appareils il vient : ne réponds pas avec le passage d’un autre appareil que celui dont on parle sans le dire, et ne généralise pas une règle au-delà de ce que dit le passage.',
-    'Quand les passages contiennent une règle du métier et ce qu’en dit un fabricant, donne la règle d’après le texte réglementaire ou normatif, puis ce que prévoit la notice ; si la notice dit autre chose que la règle, signale l’écart.',
+    'Chaque passage dit la nature de son document (réglementation ou norme, règles de l’art ou guide, avis technique, documentation du fabricant). Quand les passages contiennent une règle du métier et ce qu’en dit un guide ou un fabricant, donne la règle d’après le texte de plus haut niveau (réglementation ou norme d’abord), puis ce que prévoit la notice ; si un guide ou une notice dit autre chose que la règle, signale l’écart.',
+    'Un passage marqué « édition remplacée » vient d’une édition qu’une plus récente remplace : appuie-toi sur l’édition en vigueur ; si tu cites l’édition remplacée, dis-le en nommant l’édition qui la remplace.',
     ...(avecFiche ? [
       'La fiche du client sert à savoir de quel appareil et de quel historique on parle. Mets « d_apres_la_fiche » à vrai seulement si la réponse rapporte une information lue sur la fiche ; l’avoir lue pour savoir de quel appareil on parle ne suffit pas.',
       'Sans aucun passage, tu ne fais aucune affirmation technique : tu ne réponds qu’avec ce que dit la fiche du client.',
@@ -131,6 +133,9 @@ export function consigneQuestion({ avecFiche }) {
 /** @param {Passage} p @returns {string} */
 function blocDuPassage(p) {
   const parties = [`[Passage ${p.rang}]`, `[Document : ${p.titre || 'Document'}]`];
+  const nature = libelleAutorite(p.autorite);
+  if (nature) parties.push(`[Nature : ${nature}]`);
+  if (p.remplacePar) parties.push(`[Édition remplacée par : ${p.remplacePar}]`);
   const appareils = (Array.isArray(p.appareils) ? p.appareils : []).slice(0, APPAREILS_PAR_SOURCE_MAX);
   if (appareils.length) parties.push(`[Appareils : ${appareils.join(', ')}]`);
   const pages = libellePages(p.pageDebut, p.pageFin);

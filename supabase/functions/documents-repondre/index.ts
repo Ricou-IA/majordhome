@@ -327,6 +327,7 @@ Deno.serve(async (req) => {
       rang: i + 1, passageId: l.passage_id, documentId: l.document_id, titre: l.titre ?? "Document", typeDocument: l.document_type,
       pageDebut: l.page_debut, pageFin: l.page_fin, section: l.titre_section, contenu: l.contenu,
       bucket: l.bucket, chemin: l.storage_path, appareils: appareilsParDocument.get(l.document_id) ?? [],
+      autorite: l.autorite ?? null, remplacePar: l.remplace_par_titre ?? null,
     }));
 
     // 4. Fiche du client : lectures au jeton, en parallèle, colonnes de COLONNES_CONTEXTE seulement. Une lecture

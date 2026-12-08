@@ -1,7 +1,8 @@
 // scripts/documents/depot-editeur.mjs — dépose en bibliothèque commune les documents d'un éditeur, téléchargés dans un dossier local.
 //   node scripts/documents/depot-editeur.mjs --dossier <racine locale> --inventaire <csv> [--marque edilkamin] [--essai] [--env .env.local]
 //   node scripts/documents/depot-editeur.mjs --profil bibliotheque --source batipedia --dossier <racine locale> [--inventaire <csv>] [--essai]
-// Profil `bibliotheque` (documents de métier sans marque : Batipedia, guides, normes) : tout PDF est déposé, type `autre`,
+// Profil `bibliotheque` (documents de métier sans marque : Batipedia, guides, normes) : nature posée au dépôt
+// (métiers, autorité, édition, rag_document_nature_poser) ; tout PDF est déposé, type `autre`,
 // source notée dans l'indice, filigrane de téléchargement retiré du PDF avant l'envoi (nettoyer-filigrane.py, PyMuPDF), puis contrôle
 // bloquant : un filigrane encore lisible (flux du PDF ou unpdf) refuse le fichier. Sans --inventaire, l'inventaire est la liste des fichiers du dossier (sous-dossiers compris).
 // Lit l'inventaire (« ; », UTF-8), garde les lignes `retenir`, convertit l'Office en PDF (LibreOffice, `soffice`), calcule le md5
@@ -15,6 +16,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { lireInventaire, recapitulatif, profilDepot, inventaireDepuisListe, pagesAvecFiligrane } from '../../src/lib/documents/depotEditeur.js';
+import { natureDeBibliotheque } from '../../src/lib/documents/natureDocument.js';
 import { indicesDuChemin } from '../../src/lib/documents/identification.js';
 import { cheminCopieCommune } from '../../src/lib/documents/ingestion.js';
 import { convertirEnPdf } from './conversion-office.mjs';
@@ -105,6 +107,15 @@ for (const l of lignes) {
       p_marque: MARQUE,
     });
     if (error) throw new Error(`rpc : ${error.message}`);
+    // Bibliothèque de métier : métiers, autorité, référence et édition lus dans le titre (natureDocument.js), posés
+    // aussitôt ; une édition plus récente remplace l'ancienne en base (R803, R805, R810, R811). Rejouable.
+    if (PROFIL.nature) {
+      const n = natureDeBibliotheque(path.basename(l.chemin, path.extname(l.chemin)));
+      const { error: eNature } = await client.rpc('rag_document_nature_poser', {
+        p_document_id: data?.document_id, p_metiers: n.metiers, p_autorite: n.autorite, p_reference: n.reference, p_edition: n.edition,
+      });
+      if (eNature) throw new Error(`nature : ${eNature.message}`);
+    }
     if (data?.cree) compteurs.deposes++; else compteurs.dejaPresents++;
   } catch (e) {
     compteurs.echecs++;
