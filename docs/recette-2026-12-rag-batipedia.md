@@ -454,6 +454,26 @@ Poser chaque question telle qu'écrite, une à la fois.
   × 1,2 / × 1,1 pour l'autorité : 17/36 sans appareil (les guides passaient devant les notices), d'où le départage
   × 1,05. C801, C804, C805, C809 restent non trouvées : elles attendent le découpage v3 (sommaires, R804).
 
+### Livré le 2026-12-08 (matin)
+
+- **R802 — texte abîmé des 4 guides « granulés » (corrigé, en production).** La détection se fait au niveau du
+  DOCUMENT, pas de la page (chaque page restait « lisible » par ses minuscules) : `texteAbime` (`lisibilite.js`) compte
+  les mots qui commencent par une attaque de consonnes impossible en français et les phrases qui commencent par une
+  minuscule ; au-delà des seuils, tout le document est lu par l'image. Les guides « bûches » sains ne sont pas touchés
+  (mesuré sur les 179 documents). Pendant la reprise, AKYT-1 et AKYU-1 (11 à 13 Mo) dépassaient le temps de calcul de
+  l'edge : la préparation relisait tout le PDF à chaque lot. **La décision de préparation est désormais enregistrée**
+  et relue : le premier passage décide et rend la main, les lots suivants n'extraient que leurs pages (4 pages en
+  20 à 30 s, plus aucune erreur). `reprendre-document-commun.mjs --garder-texte` a repris AKYT-1 sans relire ses 80
+  pages déjà transcrites. Les 4 guides sont en génération 3 et enrichis : AKYR-1 69 passages, AKYT-1 105, AKYU-1 157,
+  AKYV-1 52 ; **aucun nom ni e-mail** ; plus de « Rrt », « nvironnement » ni « Rppareils », sauf une ligne
+  « SSSSSSSSS SSSS » sur la couverture d'AKYR-1 et d'AKYU-1 (sans conséquence). **13 pages non transcrites** sur 370
+  (AKYR 1, AKYT 5, AKYU 5, AKYV 2) : le modèle ne les a pas rendues dans sa réponse (dont un tableau dense, AKYT p. 40) ;
+  elles sont comptées, jamais inventées, et rejoignent R807 (tableaux). Coût : 3,89 $ de lecture par l'image (estimé
+  5,8 $), 0,05 $ d'enrichissement. Commits `b7dcecbe` et `9aafe187` ; `documents-ingestion` et `ia-notice` redéployées.
+  _Bancs (36 questions)_ : avec appareil 26/36, 0,47 ; sans appareil 19/36, 0,29 — inchangés à un rang près (amenée
+  d'air d'un foyer et C806 rang 5 → 6) : aucune question du banc ne vise le texte de ces trois guides ; le gain est
+  dans le texte lui-même (chiffres justes, mots retrouvables par la recherche).
+
 **À reposer par Eric (Bibliothèque → « Demander à la documentation »)** : C802 (plus de « fiche client »), C806 (le
 chiffre « 200 cm², un quart de la section du conduit » doit sortir, ou « pas trouvé dans les passages consultés »,
 jamais « la documentation ne donne pas »), C807 (vérifier ce que la réponse devient : la page attendue ne sort plus
