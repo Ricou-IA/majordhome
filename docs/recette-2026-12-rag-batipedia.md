@@ -502,8 +502,31 @@ Poser chaque question telle qu'écrite, une à la fois.
   désormais les distances du tableau. C801, C804, C809 visent des documents pas encore réindexés ; C805 (ALUF-1 p. 87,
   passage bien rangé sous « 15 Tubage > 15.2 ») reste noyée parmi les avis techniques encore non nettoyés.
 
-**À décider par Eric : la réindexation des 176 autres documents Batipedia** (plan de charge dans
-`docs/superpowers/plans/2026-12-08-rag-decoupage-v3-tableaux-texte-abime.md`, § « Réindexation »).
+### Réindexation des 176 autres documents Batipedia (2026-12-08 soir → 2026-12-09, 23 h 34)
+
+Décidée par Eric (« Oui, découpage + tableaux », puis « Avec tableaux » pour les avis techniques). Pilote séquentiel
+`scripts/documents/reindexer-un-par-un.mjs` : un document à la fois, le suivant seulement quand le précédent est prêt,
+découpé en v3 et enrichi ; journal de reprise, arrêt au premier échec.
+- **97 normes et guides** : 719 pages choisies relues par l'image (option A de R807), 8,3 h, 10,95 $ (ACVD-7 non
+  chiffré). **80 avis techniques** : 508 pages relues par l'image (mesure PyMuPDF sur les 81 PDF, même règle), 6,7 h,
+  4,51 $. Total ≈ **15,5 $** pour 12 753 passages (estimé ≈ 20 $).
+- **Contrôles** : les 179 documents Batipedia sont `pret`, découpage v3, enrichissement `faite` ; 0 document en échec ;
+  ancienne génération supprimée partout (passages et vecteurs) ; les 33 273 questions types ont toutes leur vecteur.
+- **Trois arrêts, tous sur coupure réseau ou mise en veille du poste, aucun en base** : OAC-5 (remise en file refusée, juste après
+  MUR-4 qui avait pris 96 min, poste en veille), ACVD-7 (base introuvable plus d'une minute, document pourtant fini),
+  APIN-1 (remise en file refusée trois fois). Le pilote
+  retente désormais une lecture pendant 10 min et une remise en file trois fois.
+- **Pages restées vides** (10 documents, 34 pages) : 28 sont blanches (versos d'AAUU-4 et AMLQ-1) ou ne portent que le
+  logo de dernière page (AACH-2, AALL-6, AAOK-1, AEE-8, UJFL-6). **6 sont de vrais tableaux omis deux fois par le
+  modèle** (AKYT-1 p. 8, 40, 52 — corrections selon l'altitude ; AKYU-1 p. 128 — équivalence des euroclasses ; AKYV-1
+  p. 36, 40) : relues une fois de plus (`--relire-pages`) le 2026-12-09 au soir, **toutes transcrites** au troisième
+  essai (271 à 2 766 caractères par page), 0,16 $. Aucune page de contenu ne manque plus dans la bibliothèque.
+- _Bancs (36 questions, attendus non validés)_ : avec appareil **27/36, 0,47** (inchangé) ; sans appareil **20/36,
+  0,30 → 0,31**. Gagnées côté bibliothèque : C801 (non trouvée → rang 4), C806 (rang 5 → 1), « débouché selon
+  l'arrêté » (4 → 1), « amenée d'air d'un foyer » (5 → 3). Perdues : « définition de la distance de sécurité » (rang 6 →
+  absente ; ALUF-1 sort quand même en tête, p. 66 au lieu de p. 19), C814 sans appareil (3 → absente ; trouvée rang 1
+  avec la fiche). Les notices Invicta reculent d'un ou deux rangs : la bibliothèque, mieux découpée, leur fait plus de
+  concurrence. **C804, C805, C807, C809 restent non trouvées** dans les 8 premiers passages.
 
 **À reposer par Eric (Bibliothèque → « Demander à la documentation »)** : C802 (plus de « fiche client »), C806 (le
 chiffre « 200 cm², un quart de la section du conduit » doit sortir, ou « pas trouvé dans les passages consultés »,
@@ -512,7 +535,8 @@ dans les 8 premiers passages), C808 (plus de « le passage 1 »), C811 (la norme
 Depuis le 2026-12-08 : **C814** (fiche de BOYER SYLVIE : la règle des deux ramonages par an doit apparaître à côté de
 la notice), **C811** (l'édition 2023 de NF EN 50292 citée, pas 2013), **C809** (pas de guide des chaudières dans une
 réponse sur un poêle à granulés), **C801** (la réponse doit donner la règle de l'arrêté ou de la DTU avant la notice, si
-elles sont trouvées). C804 attend le découpage v3 (R804).
+elles sont trouvées). Depuis la réindexation du 2026-12-09 : **C801, C802, C804, C805, C807, C809** (tous les
+documents qu'elles visent sont désormais en v3, tableaux compris).
 
 ## Synthèse (2026-12-07)
 

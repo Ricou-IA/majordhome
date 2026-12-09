@@ -71,7 +71,12 @@ et coût à ouvrir).
   essai sur ALUF-1 : 35 pages, 0 vide, 1,10 $. **Le seuil d'image doit être 10 %, pas 20 %** (p. 59, Tableau 5, est à
   17 %) : 754 pages légendées dans les normes et guides au lieu de 486.
 
-## Réindexation des 176 autres documents Batipedia (à décider par Eric)
+## Réindexation des 176 autres documents Batipedia (faite le 2026-12-09)
+
+**Fait** (bilan détaillé dans `docs/recette-2026-12-rag-batipedia.md`) : pilote `scripts/documents/reindexer-un-par-un.mjs`,
+97 normes et guides (719 pages relues par l'image, 8,3 h, 10,95 $) puis 80 avis techniques (508 pages, 6,7 h,
+4,51 $) ; les 179 documents en v3, prêts, enrichis, questions types toutes vectorisées. Le tableau ci-dessous est le
+plan de charge d'origine.
 
 | Lot | Documents | Lecture par l'image | Coût estimé |
 |---|---|---|---|
