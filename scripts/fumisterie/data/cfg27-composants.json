@@ -22,9 +22,9 @@
     ],
     "troncon": "sortie_souche",
     "repere": 2,
-    "statut": "provisoire",
+    "statut": "catalogue",
     "regle_quantite": "unitaire",
-    "note": "Collerette de solin + plaque de couronnement du catalogue = kit de couronnement MODINOX choisi d'après la section du boisseau — à valider"
+    "note": "Plaque d'étanchéité, larmier, finition de tubage et grille anti-volatile, choisi d'après la section du boisseau"
   },
   {
     "ordre": 3,
