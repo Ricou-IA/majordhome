@@ -4,7 +4,7 @@
   "description": "Conduit intérieur vertical, avec ou sans dévoiement dans les combles, sortie en toiture (CFG-24, CFG-28, CFG-32).",
   "troncons": [
     { "type": "appareil", "libelle": "Appareil", "parametres": [
-      { "cle": "diametre", "libelle": "Diamètre conduit", "unite": "mm", "choix": [80, 100, 130, 150, 180], "defaut": 150 },
+      { "cle": "diametre", "libelle": "Diamètre conduit", "unite": "mm", "choix": [80, 100, 130, 150, 180, 200], "defaut": 150 },
       { "cle": "hBuse", "libelle": "Hauteur de buse", "unite": "m", "min": 0.3, "max": 2, "pas": 0.05, "defaut": 1.05 } ] },
     { "type": "raccordement_sp", "libelle": "Raccordement simple paroi", "parametres": [
       { "cle": "hsp1", "libelle": "Hauteur sous plafond (pièce)", "unite": "m", "min": 2, "max": 5, "pas": 0.05, "defaut": 2.5 } ] },

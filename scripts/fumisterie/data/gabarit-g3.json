@@ -6,7 +6,7 @@
             100,
             130,
             150,
-            180 ], "defaut": 150 },
+            180, 200 ], "defaut": 150 },
   { "cle": "hBuse", "libelle": "Hauteur de buse", "unite": "m", "min": 0.3, "max": 2, "pas": 0.05, "defaut": 1.05 } ] },
   { "type": "raccordement", "libelle": "Raccordement et traversée du mur", "parametres": [
   { "cle": "hsp1", "libelle": "Hauteur sous plafond", "unite": "m", "min": 2, "max": 5, "pas": 0.05, "defaut": 2.5 },

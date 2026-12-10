@@ -6,7 +6,7 @@
             100,
             130,
             150,
-            180 ], "defaut": 150 },
+            180, 200 ], "defaut": 150 },
   { "cle": "hBuse", "libelle": "Hauteur de la buse du foyer", "unite": "m", "min": 0.3, "max": 2, "pas": 0.05, "defaut": 1.05 } ] },
   { "type": "conduit_existant", "libelle": "Conduit existant", "parametres": [
   { "cle": "hConduit", "libelle": "Hauteur du conduit (buse du foyer → haut de souche)", "unite": "m", "min": 1, "max": 25, "pas": 0.1, "defaut": 7 },

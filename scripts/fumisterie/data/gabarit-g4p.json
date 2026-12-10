@@ -6,7 +6,7 @@
             100,
             130,
             150,
-            180 ], "defaut": 150 },
+            180, 200 ], "defaut": 150 },
   { "cle": "hBuse", "libelle": "Hauteur de buse", "unite": "m", "min": 0.3, "max": 2, "pas": 0.05, "defaut": 1.05 } ] },
   { "type": "raccordement", "libelle": "Bas de conduit et raccordement", "parametres": [
   { "cle": "bas", "libelle": "Bas de conduit", "choix": [
