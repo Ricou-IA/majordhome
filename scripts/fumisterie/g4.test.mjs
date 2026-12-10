@@ -56,6 +56,19 @@ test('contrôles : débouché à vérifier sur place toujours ; buse au plafond 
   const r3 = { ...PLAFOND, hConduit: 0.8 };
   assert.ok(controlesG4(geometrieG4(r3, cfg), r3, cfg).some((a) => a.code === 'conduit_court'));
 });
+test('passage dans le boisseau : Ø180 passe en 20 × 20, Ø200 non ; isolé Ø150 (206 mm) non ; boisseau inconnu = rien', () => {
+  const passe = (r, isole = false) => !controlesG4(geometrieG4({ ...r, isole }, cfg), r, cfg).some((a) => a.code === 'passage_boisseau');
+  assert.equal(passe({ ...PLAFOND, diametre: 180, boisseau: 1 }), true);
+  const r200 = { ...PLAFOND, diametre: 200, boisseau: 1 };
+  const a = controlesG4(geometrieG4(r200, cfg), r200, cfg).find((x) => x.code === 'passage_boisseau');
+  assert.equal(a.niveau, 'warn');
+  assert.match(a.message, /Ø200, soit 206 mm à l'extérieur, dans un boisseau de 20 × 20 cm/);
+  assert.equal(passe({ ...PLAFOND, diametre: 200, boisseau: 2 }), true);
+  assert.equal(passe({ ...PLAFOND, diametre: 200, boisseau: 4 }), false); // 20 × 40 : le petit côté décide
+  assert.equal(passe({ ...PLAFOND, diametre: 150, boisseau: 1 }, true), false);
+  assert.equal(passe({ ...PLAFOND, diametre: 130, boisseau: 1 }, true), true);
+  assert.equal(passe({ ...PLAFOND, diametre: 200, boisseau: null }), true);
+});
 test('relevé : hEntree / lHoriz exigés seulement par le mur ; G4R n\'a ni raccord ni chapeau', () => {
   assert.equal(validerReleve(G4, PLAFOND).ok, true);
   assert.equal(validerReleve(G4, { ...PLAFOND, entree: 'mur' }).ok, false);

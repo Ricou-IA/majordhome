@@ -31,6 +31,37 @@ const S = {
   at: 'Avis Technique du conduit et notice de l\'appareil',
 };
 
+/**
+ * Section intérieure du boisseau (cm) par indice du relevé : même numérotation que les gabarits de tubage et
+ * les kits de couronnement MODINOX (1 = 20 × 20 … 6 = 30 × 50).
+ */
+export const BOISSEAU_COTES_CM = Object.freeze({ 1: [20, 20], 2: [25, 25], 3: [30, 30], 4: [20, 40], 5: [40, 40], 6: [30, 50] });
+
+/**
+ * Ø extérieur d'un tubage = Ø nominal + surépaisseur (mm), lue au tarif : flexible et rigide simple paroi
+ * « D 150 ( D EXT 156 ) », flexible isolé POLYPERF « D 150 / 206 ».
+ */
+const SUREPAISSEUR_TUBAGE_MM = Object.freeze({ simple_paroi: 6, isole: 56 });
+
+/**
+ * Le tube passe-t-il dans le boisseau ? Alerte quand son Ø extérieur atteint le plus petit côté de la section
+ * intérieure (le kit de couronnement MODINOX s'arrête au Ø180 dans un boisseau de 20 cm). Boisseau ou Ø
+ * inconnu : rien (règle non vérifiée).
+ * @param {{ diametre?: unknown, boisseau?: unknown }} r relevé
+ * @param {boolean} [isole] flexible isolé
+ * @returns {{niveau:string, code:string, message:string, source:string}|null}
+ */
+export function alertePassageBoisseau(r, isole = false) {
+  const cotes = BOISSEAU_COTES_CM[Number(r?.boisseau)];
+  const d = Number(r?.diametre);
+  if (!cotes || !(d > 0)) return null;
+  const ext = d + (isole ? SUREPAISSEUR_TUBAGE_MM.isole : SUREPAISSEUR_TUBAGE_MM.simple_paroi);
+  const passage = Math.min(...cotes) * 10;
+  if (ext < passage) return null;
+  return { niveau: 'warn', code: 'passage_boisseau', source: S.annulaire,
+    message: `Le tube ne passe pas : Ø${d}${isole ? ' isolé' : ''}, soit ${ext} mm à l'extérieur, dans un boisseau de ${cotes[0]} × ${cotes[1]} cm. Choisissez un Ø plus petit ou vérifiez la section du boisseau.` };
+}
+
 /** Longueur d'une couronne de flexible au tarif (m) : au-delà, un raccord flexible/flexible. */
 const COURONNE_FLEXIBLE_M = 30;
 
@@ -118,6 +149,8 @@ export function controlesG4(g, r, cfg) {
   const a = [];
   a.push({ niveau: 'verifier', code: 'zone1_non_verifiee', source: S.arrete, message: 'Hauteur du débouché du conduit existant : 0,40 m au-dessus de toute construction à moins de 8 m (non vérifiée par le métré).' });
   if (g.Lsp_v <= 0.05) a.push({ niveau: 'warn', code: 'buse', source: 'géométrie', message: g.mur ? 'La buse est au niveau du piquage ou au-dessus : vérifiez la hauteur de buse et celle du piquage.' : 'La buse est au niveau du plafond ou au-dessus : vérifiez la hauteur de buse.' });
+  const passage = alertePassageBoisseau(r, g.isole);
+  if (passage) a.push(passage);
   if (Number(r.hConduit) < 1) a.push({ niveau: 'warn', code: 'conduit_court', source: 'géométrie', message: `Conduit existant de ${fmt(r.hConduit)} m seulement : vérifiez la hauteur relevée.` });
   if (g.mur && Number(r.diametre) > 150) a.push({ niveau: 'warn', code: 'piquage_diametre', source: 'catalogue (R-POLYPERF-02)', message: `Entrée par le mur en Ø${r.diametre} : l'adaptateur de piquage boisseau bas existe jusqu'au Ø150. Prévoir un té ou une entrée par le plafond.` });
   if (!g.rigide && g.Lflex > COURONNE_FLEXIBLE_M) a.push({ niveau: 'info', code: 'flexible_long', source: 'tarif', message: `${fmt(g.Lflex, 1)} m de flexible : au-delà d'un rouleau de ${COURONNE_FLEXIBLE_M} m, vérifier le conditionnement au tarif.` });

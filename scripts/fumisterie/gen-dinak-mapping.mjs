@@ -53,6 +53,8 @@ ligne('chapeau_gaine_standard', 'POLYLISSE XT', 'DINAFLEX INOX', 'chapeau_anti_r
 ligne('chapeau_gaine_plat', 'POLYLISSE XT', 'DINAFLEX INOX', 'chapeau_pare_pluie', '{=D}^0390\\d{2}010SW$', { notes: 'Capuchon pare-pluie' });
 ligne('chapeau_gaine_standard', 'POLYLISSE XT', 'DINAFLEX INOX', 'chapeau_anti_refouleur', '{=D}^039F\\d{2}012SW$', { priorite: 200, notes: 'Capuchon antivent (série F)' });
 ligne('chapeau_gaine_plat', 'POLYLISSE XT', 'DINAFLEX INOX', 'chapeau_pare_pluie', '{=D}^039F\\d{2}010SW$', { priorite: 200, notes: 'Capuchon pare-pluie (série F)' });
+ligne('chapeau_gaine_anti_refouleur', 'POLYLISSE XT', 'DINAFLEX INOX', 'chapeau_anti_refouleur', '{=D}^0390\\d{2}012SW$', { notes: 'Capuchon antivent' });
+ligne('chapeau_gaine_anti_refouleur', 'POLYLISSE XT', 'DINAFLEX INOX', 'chapeau_anti_refouleur', '{=D}^039F\\d{2}012SW$', { priorite: 200, notes: 'Capuchon antivent (série F)' });
 ligne('collier_tubage', 'POLYLISSE XT', 'DINAFLEX INOX', 'collier_mural', null, { notes: 'Collier haut pour tubage' });
 ligne('gaine_polylisse', 'POLYLISSE XT', 'DINAFLEX INOX', 'flexible', null, { notes: 'Flexible DINAFLEX inox, vendu en couronnes' });
 ligne('embout_finition', 'POLYLISSE XT', 'DINAFLEX INOX', 'terminal', '^0391{D2}11TDF$', { notes: 'Terminal de sécurité pour flexible' });

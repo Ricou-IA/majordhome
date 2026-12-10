@@ -19,7 +19,10 @@ import { bilanConduitExistant, justificationDimensionnement } from './bilanExist
 // référence au tarif sans ambiguïté, rigide composé dans les longueurs du fabricant.
 // fab-2026.11c : supports au plancher et de toiture (NF DTU 24.1 § 5.4.3), coquille isolante en option (+ fourreau
 // écart au feu), rosaces décoratives retirées, motifs {=D+n} et {D:a|b}, option absente du relevé = « non ».
-export const ENGINE_VERSION = 'fab-2026.11d'; // d : justification absente = « Non renseignée » (plus « Notice »)
+// fab-2026.11d : justification absente = « Non renseignée » (plus « Notice »).
+// fab-2026.12a : alerte quand le tube ne passe pas dans le boisseau (Ø extérieur ≥ plus petit côté), chapeau
+// anti-refouleur pour kit de couronnement en troisième choix, kit de couronnement validé.
+export const ENGINE_VERSION = 'fab-2026.12a';
 
 const GABARITS = {
   G1: { geometrie: geometrieG1, controles: controlesG1, sortieMinimale: hauteurSortieMinimale },
@@ -27,7 +30,7 @@ const GABARITS = {
   G4: { geometrie: (r, cfg) => geometrieG4({ ...r, rigide: false }, cfg), controles: controlesG4, sortieMinimale: null },
   G4R: { geometrie: (r, cfg) => geometrieG4({ ...r, rigide: true }, cfg), controles: controlesG4, sortieMinimale: null },
   // Flexible isolé POLYPERF : le bas de conduit (`bas`) décide de l'entrée ; sur un foyer, pas de tuyau de raccordement.
-  G4P: { geometrie: (r, cfg) => geometrieG4({ ...r, rigide: false, entree: r.bas === 'mur' ? 'mur' : 'plafond', hsp1: r.bas === 'foyer' ? r.hBuse : r.hsp1 }, cfg), controles: (g, r, cfg, conf) => controlesG4(g, r, cfg, conf).filter((a) => !(a.code === 'buse' && r.bas === 'foyer')), sortieMinimale: null },
+  G4P: { geometrie: (r, cfg) => geometrieG4({ ...r, rigide: false, isole: true, entree: r.bas === 'mur' ? 'mur' : 'plafond', hsp1: r.bas === 'foyer' ? r.hBuse : r.hsp1 }, cfg), controles: (g, r, cfg, conf) => controlesG4(g, r, cfg, conf).filter((a) => !(a.code === 'buse' && r.bas === 'foyer')), sortieMinimale: null },
   // Kit rénovation PLA (adaptateurs haut/bas) : même géométrie qu'un tubage flexible.
   G4K: { geometrie: (r, cfg) => geometrieG4({ ...r, rigide: false }, cfg), controles: controlesG4, sortieMinimale: null },
   // Foyer raccordé directement au flexible (Griffaflex) : pas de tuyau simple paroi.

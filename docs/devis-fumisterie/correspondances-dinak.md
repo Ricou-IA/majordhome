@@ -113,6 +113,8 @@
 | solin_pla | PLA | inox | DIFLUX PELLETS | solin | — | 100 | Solin de toit inox en pente |
 | support_plancher | PLA | noir | DIFLUX PELLETS BLACK | collier_mural | `^0309{D2}903EVN$` | 100 | Collier à dalle renforcé 180° |
 | support_plancher | PLA | inox | DIFLUX PELLETS | collier_mural | `^0309{D2}903EV$` | 100 | Collier à dalle renforcé 180° |
+| chapeau_gaine_anti_refouleur | POLYLISSE XT | — | DINAFLEX INOX | chapeau_anti_refouleur | `{=D}^0390\d{2}012SW$` | 100 | Capuchon antivent |
+| chapeau_gaine_anti_refouleur | POLYLISSE XT | — | DINAFLEX INOX | chapeau_anti_refouleur | `{=D}^039F\d{2}012SW$` | 200 | Capuchon antivent (série F) |
 | chapeau_gaine_plat | POLYLISSE XT | — | DINAFLEX INOX | chapeau_pare_pluie | `{=D}^0390\d{2}010SW$` | 100 | Capuchon pare-pluie |
 | chapeau_gaine_plat | POLYLISSE XT | — | DINAFLEX INOX | chapeau_pare_pluie | `{=D}^039F\d{2}010SW$` | 200 | Capuchon pare-pluie (série F) |
 | chapeau_gaine_standard | POLYLISSE XT | — | DINAFLEX INOX | chapeau_anti_refouleur | `{=D}^0390\d{2}012SW$` | 100 | Capuchon antivent |

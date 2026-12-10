@@ -6,13 +6,14 @@ import { composer } from '../compose.js';
 
 /**
  * @param {{diametre:number, hBuse:number, entree:'plafond'|'mur', hsp1:number, hEntree?:number, lHoriz?:number,
- *   hConduit:number, boisseau:number|string, rigide?:boolean}} r relevé (rigide = posé par le moteur selon le gabarit)
+ *   hConduit:number, boisseau:number|string, rigide?:boolean, isole?:boolean}} r relevé (rigide, isole = posés par le moteur selon le gabarit)
  * @param {ReturnType<import('../config.js').buildFumisterieConfig>} cfg
- * @returns {{rigide:boolean, mur:boolean, yEntree:number, ySouche:number, Lsp_v:number, Lsp_h:number, Lsp:number, Lflex:number,
+ * @returns {{rigide:boolean, isole:boolean, mur:boolean, yEntree:number, ySouche:number, Lsp_v:number, Lsp_h:number, Lsp:number, Lflex:number,
  *   troncons: { raccordement_sp: {longueur_mm:number, composition:object}, conduit_existant: {longueur_mm:number, composition:object|null, ml:number|null} }}}
  */
 export function geometrieG4(r, cfg) {
   const rigide = !!r.rigide;
+  const isole = !!r.isole;
   const mur = r.entree === 'mur';
   const yEntree = mur ? Number(r.hEntree) : Number(r.hsp1);
   const ySouche = yEntree + Number(r.hConduit);
@@ -35,5 +36,5 @@ export function geometrieG4(r, cfg) {
     Lflex = Math.round(Lflex * 100) / 100;
     conduit_existant = { longueur_mm: Math.round(r.hConduit * 1000), composition: null, ml: Lflex };
   }
-  return { rigide, mur, yEntree, ySouche, Lsp_v, Lsp_h, Lsp, Lflex, troncons: { raccordement_sp, conduit_existant } };
+  return { rigide, isole, mur, yEntree, ySouche, Lsp_v, Lsp_h, Lsp, Lflex, troncons: { raccordement_sp, conduit_existant } };
 }

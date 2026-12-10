@@ -142,6 +142,14 @@ test('tarif réel — CFG-26 tubage flexible bûches Ø150, entrée par le mur, 
   // Entrée par le mur : ni RDE ni plaque ventilée, pas de kit d'air
   assert.ok(!r.lignes.some((l) => ['rde', 'plaque_ventilee', 'kit_entree_air'].includes(l.composant_code)));
 });
+test('tarif réel — chapeau anti-refouleur pour kit de couronnement : une référence par paire de Ø, à la place du chapeau standard', () => {
+  const base = { finition: 'noir', hBuse: 1.05, entree: 'plafond', hsp1: 2.5, raccord: 'emaille_12', hConduit: 7, boisseau: 3, chapeau: 'anti_refouleur', kit_air: 0 };
+  for (const [d, ref] of [[80, '2FLECHARKC80100'], [100, '2FLECHARKC80100'], [130, '2FLECHARKC130150'], [150, '2FLECHARKC130150'], [180, '2FLECHARKC180200'], [200, '2FLECHARKC180200']]) {
+    const r = calculerG4('CFG-26', { ...base, diametre: d });
+    const chapeaux = r.lignes.filter((l) => /^chapeau_gaine/.test(l.composant_code));
+    assert.deepEqual(chapeaux.map((l) => `${l.composant_code}:${l.reference}`), [`chapeau_gaine_anti_refouleur:${ref}`], `Ø${d}`);
+  }
+});
 test('tarif réel — CFG-35 tubage rigide pellets Ø80 (PRH 5/10) : tout se résout sauf la plaque ARP, à chiffrer et signalée', () => {
   const r = calculerG4('CFG-35', { diametre: 80, finition: 'noir', hBuse: 0.9, entree: 'plafond', hsp1: 2.4, hConduit: 6.2, boisseau: 2 });
   assert.deepEqual(refs(r.lignes), [

@@ -21,7 +21,7 @@
           }, "defaut": 1 } ] },
   { "type": "sortie_souche", "libelle": "Sortie de souche", "parametres": [
   { "cle": "chapeau", "libelle": "Chapeau de gaine", "choix": [
-            "standard", "plat" ], "libelles": {
-            "standard": "Standard", "plat": "Plat"
+            "standard", "plat", "anti_refouleur" ], "libelles": {
+            "standard": "Standard", "plat": "Plat", "anti_refouleur": "Anti-refouleur"
           }, "defaut": "standard" } ] } ]
 }
