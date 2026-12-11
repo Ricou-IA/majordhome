@@ -90,6 +90,7 @@ for (const c of ['pla_element_exterieur', 'pla_element_interieur', 'pla_element_
 }
 pla('pla_collier_jonction', 'collier_jonction', null, null, "Collier d'union");
 pla('solin_pla', 'solin', null, null, 'Solin de toit inox en pente');
+pla('collerette_solin_pla', 'collet_solin', '{=D}^0390\\d{2}13ASW$', '{=D}^0392\\d{2}13ASWN$', 'Collet pour solin de toit (le collet de finition est écarté)');
 ligne('pla_coude_devoiement', 'PLA', DF, 'coude', null); // DIFLUX n'a pas de coude à 30° : à chiffrer dans les deux finitions
 pla('pla_coude_90', 'coude', '^0301{D2}433EV$', '^0321{D2}433EVN$', 'Coude 90°');
 pla('pla_plaque_proprete', 'rosace', null, null, 'Rosace de finition');

@@ -22,7 +22,9 @@ import { bilanConduitExistant, justificationDimensionnement } from './bilanExist
 // fab-2026.11d : justification absente = « Non renseignée » (plus « Notice »).
 // fab-2026.12a : alerte quand le tube ne passe pas dans le boisseau (Ø extérieur ≥ plus petit côté), chapeau
 // anti-refouleur pour kit de couronnement en troisième choix, kit de couronnement validé.
-export const ENGINE_VERSION = 'fab-2026.12a';
+// fab-2026.12b : PLA — solin inox choisi par la pente et la finition, collerette de solin dans la finition du relevé
+// (avant : la collerette PLA rouge tuile tenait lieu de solin).
+export const ENGINE_VERSION = 'fab-2026.12b';
 
 const GABARITS = {
   G1: { geometrie: geometrieG1, controles: controlesG1, sortieMinimale: hauteurSortieMinimale },

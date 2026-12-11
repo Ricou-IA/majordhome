@@ -90,9 +90,9 @@ test('CFG-42 foyer via combles, souche Polytoit, PRH dans la hotte Ø150, suppor
   assert.ok(refs(r).includes('2DIVSUPLR210×2'));
   assert.ok(refs(r).includes('2PR6TUYA1501000×1') && refs(r).includes('2PR6MRAC150×1'));
 });
-test('CFG-28 création PLA Ø80 étanche : collerette de solin PLA (sans plage de pente) acceptée, supports au plancher (D 130) et de toiture (D 125), 1 105,10 €', () => {
+test('CFG-28 création PLA Ø80 étanche : solin inox par la pente (35° → 31-45°) et collerette de solin inox, supports au plancher (D 130) et de toiture (D 125), 1 183,99 €', () => {
   const r = calculerSurTarif(TARIF, 'CFG-28', 'G1', { ...G1, diametre: 80, finition: 'inox' });
-  assert.equal(r.totaux.achat_ht, 1105.1); assert.deepEqual(catalogue(r), []);
+  assert.equal(r.totaux.achat_ht, 1183.99); assert.deepEqual(catalogue(r), []);
   assert.ok(refs(r).includes('2DIVSUPLR130×2') && refs(r).includes('2DIVCTOS125×1'));
   // Coquille cochée : coquille GBI « pour PLA 80 » (D 125) et fourreau n°1, un par plancher.
   const coq = calculerSurTarif(TARIF, 'CFG-28', 'G1', { ...G1, diametre: 80, finition: 'inox', coquille: 1 });
@@ -101,11 +101,16 @@ test('CFG-28 création PLA Ø80 étanche : collerette de solin PLA (sans plage d
   // PLA100 : coquille D 150 (la « V2 » 2LAINERO0112 est écartée), support de toiture D 150.
   const d100 = refs(calculerSurTarif(TARIF, 'CFG-28', 'G1', { ...G1, diametre: 100, finition: 'inox', coquille: 1 }));
   assert.ok(d100.includes('2LAINERO011×2') && d100.includes('2DIVCTOS150×1') && d100.includes('2DIVSUPLR150×2'), d100.join(' '));
-  assert.ok(refs(r).includes('2PLACSOL80RT×1') && refs(r).includes('2PLACO3080×2'));
+  assert.ok(refs(r).includes('2DIVS3IN130×1') && refs(r).includes('2DIVCSOL125×1') && refs(r).includes('2PLACO3080×2'));
+  assert.ok(!refs(r).some((x) => x.startsWith('2PLACSOL'))); // plus de collerette rouge tuile d'office
+  // Finition noire et pente faible : solin 05-30° noir, collerette noire.
+  const noir = refs(calculerSurTarif(TARIF, 'CFG-28', 'G1', { ...G1, diametre: 80, finition: 'noir', pente: 23 }));
+  assert.ok(noir.includes('2DIVS5IN130NO×1') && noir.includes('2DIVCSOL125NO×1'), noir.join(' '));
 });
-test('CFG-48 chaudière PLA Ø100 : solin Ø100 absent → à chiffrer, supports compris, 1 075 €', () => {
+test('CFG-48 chaudière PLA Ø100 : solin inox PLA100 et collerette D 153, tout se résout, supports compris, 1 173,70 €', () => {
   const r = calculerSurTarif(TARIF, 'CFG-48', 'G1', { ...G1, diametre: 100, finition: 'inox', angle: 0 });
-  assert.equal(r.totaux.lignes_a_chiffrer, 1); assert.equal(r.totaux.achat_ht, 1075);
+  assert.equal(r.totaux.lignes_a_chiffrer, 0); assert.equal(r.totaux.achat_ht, 1173.7);
+  assert.ok(refs(r).includes('2DIVS3IN150×1') && refs(r).includes('2DIVCSOL153×1'));
 });
 test('CFG-40 MFI Ø150 : solin inox au Ø extérieur (250) par la pente, kit de raccordement ambigu par construction (1 par appareil), supports au Ø extérieur (250), 2 674,42 €', () => {
   const r = calculerSurTarif(TARIF, 'CFG-40', 'G1', { ...G1, diametre: 150, finition: 'inox' });

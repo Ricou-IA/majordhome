@@ -72,7 +72,8 @@ export function parseDesignation({ designation, famille_n1 }) {
     pente_min = Number(solin[1]); pente_max = Number(solin[2]);
     gamme = normaliserGamme(`SOLIN ${solin[3]}`);
   } else {
-    const pente = reste.match(/PENTE\s*(\d{1,2})\s*A\s*(\d{1,2})/);
+    // « SOLIN 05° A 30° INOX » : la plage est lue, la gamme garde son nom (les correspondances la citent telle quelle).
+    const pente = gamme.match(/^SOLIN\s+(\d{1,2})\s*°\s*A\s*(\d{1,2})\s*°/) || reste.match(/PENTE\s*(\d{1,2})\s*A\s*(\d{1,2})/);
     if (pente) { pente_min = Number(pente[1]); pente_max = Number(pente[2]); }
   }
 

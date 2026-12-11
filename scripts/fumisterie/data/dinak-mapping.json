@@ -90,6 +90,8 @@
   {"composant_code":"pla_collier_jonction","gamme_catalogue":"PLA","finition":"inox","gamme_tarif":"DIFLUX PELLETS","type_piece":"collier_jonction","motif_code":null,"priorite":100,"notes":"Collier d'union"},
   {"composant_code":"solin_pla","gamme_catalogue":"PLA","finition":"noir","gamme_tarif":"DIFLUX PELLETS BLACK","type_piece":"solin","motif_code":null,"priorite":100,"notes":"Solin de toit inox en pente"},
   {"composant_code":"solin_pla","gamme_catalogue":"PLA","finition":"inox","gamme_tarif":"DIFLUX PELLETS","type_piece":"solin","motif_code":null,"priorite":100,"notes":"Solin de toit inox en pente"},
+  {"composant_code":"collerette_solin_pla","gamme_catalogue":"PLA","finition":"noir","gamme_tarif":"DIFLUX PELLETS BLACK","type_piece":"collet_solin","motif_code":"{=D}^0392\\d{2}13ASWN$","priorite":100,"notes":"Collet pour solin de toit (le collet de finition est écarté)"},
+  {"composant_code":"collerette_solin_pla","gamme_catalogue":"PLA","finition":"inox","gamme_tarif":"DIFLUX PELLETS","type_piece":"collet_solin","motif_code":"{=D}^0390\\d{2}13ASW$","priorite":100,"notes":"Collet pour solin de toit (le collet de finition est écarté)"},
   {"composant_code":"pla_coude_devoiement","gamme_catalogue":"PLA","finition":null,"gamme_tarif":"DIFLUX PELLETS","type_piece":"coude","motif_code":null,"priorite":100},
   {"composant_code":"pla_coude_90","gamme_catalogue":"PLA","finition":"noir","gamme_tarif":"DIFLUX PELLETS BLACK","type_piece":"coude","motif_code":"^0321{D2}433EVN$","priorite":100,"notes":"Coude 90°"},
   {"composant_code":"pla_coude_90","gamme_catalogue":"PLA","finition":"inox","gamme_tarif":"DIFLUX PELLETS","type_piece":"coude","motif_code":"^0301{D2}433EV$","priorite":100,"notes":"Coude 90°"},

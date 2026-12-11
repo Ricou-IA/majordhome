@@ -75,6 +75,8 @@
 | tuyau_emaille_07 | ÉMAILLÉ | — | DEKO PELLETS | element_droit | `^039A{D2}02[045]PENI$` | 200 | Tuyau DEKO pellets (paroi fine, 945 / 445 / 275) |
 | tuyau_emaille_12 | ÉMAILLÉ | — | DEKO BOIS 1,2 mm | element_droit | `^039A{D2}02[045]D1N$` | 100 | Tuyau DEKO acier 1,2 mm noir, série D1N (950 / 450 / 285) |
 | tuyau_emaille_12 | ÉMAILLÉ | — | DEKO PELLETS 1,2 mm | element_droit | `^059G{D2}02[045]P2N/41$` | 200 | Tuyau DEKO pellets 1,2 mm noir (950 / 450 / 200) |
+| collerette_solin_pla | PLA | noir | DIFLUX PELLETS BLACK | collet_solin | `{=D}^0392\d{2}13ASWN$` | 100 | Collet pour solin de toit (le collet de finition est écarté) |
+| collerette_solin_pla | PLA | inox | DIFLUX PELLETS | collet_solin | `{=D}^0390\d{2}13ASW$` | 100 | Collet pour solin de toit (le collet de finition est écarté) |
 | collier_sous_toiture | PLA | — | DIFLUX PELLETS | collier_sous_toiture | `{=D}^0392\d{2}824SW$` | 100 | Support de toiture : support au toit avec profil (même pièce en noir et en inox) |
 | pla_adapt_bas | PLA | noir | DIFLUX PELLETS BLACK | plaque_autre | `^0321{D2}675EPN$` | 100 | Plaque de départ Dinaflex |
 | pla_adapt_bas | PLA | inox | DIFLUX PELLETS | plaque_autre | `^0301{D2}675EP$` | 100 | Plaque de départ Dinaflex |

@@ -46,6 +46,15 @@ test('solin : gamme sans la plage, pente min/max, diamètre du PTR', () => {
   assert.equal(r.diametre_int, 150);
 });
 
+test('solin « 05° A 30° » : la plage est lue, la gamme garde son nom', () => {
+  const r = p('SOLIN 05° A 30° INOX - PLA80 & SP125/130 - NOIR');
+  assert.equal(r.gamme_tarif, 'SOLIN 05° A 30° INOX');
+  assert.equal(r.pente_min, 5); assert.equal(r.pente_max, 30);
+  assert.equal(r.couleur, 'noir');
+  assert.equal(p('SOLIN 31° A 45° INOX - PLA80 & SP125/130').pente_min, 31);
+  assert.equal(p('SOLIN XX° [ DE 05 A 30° ] INOX - PLA80').pente_min, null); // sur mesure : pas de plage lue
+});
+
 test('collier universel : gamme normalisée (point et espaces parasites), galva', () => {
   const a = p('COLLIER UNIVERSEL (SOUS TOIT) - D 150 (PLA100 & SP150/153) - GALVA');
   const b = p('COLLIER UNIVERSEL (SOUS TOIT.) - D 180 - GALVA');
