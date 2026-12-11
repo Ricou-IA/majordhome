@@ -24,7 +24,9 @@ import { bilanConduitExistant, justificationDimensionnement } from './bilanExist
 // anti-refouleur pour kit de couronnement en troisième choix, kit de couronnement validé.
 // fab-2026.12b : PLA — solin inox choisi par la pente et la finition, collerette de solin dans la finition du relevé
 // (avant : la collerette PLA rouge tuile tenait lieu de solin).
-export const ENGINE_VERSION = 'fab-2026.12b';
+// fab-2026.12c : gabarit ajusté à la configuration (adaptation.js) — raccordement concentrique dessiné jusqu'à la
+// buse quand ses pièces sont PLA, diamètres bornés (PLA : 80/100/130 ; poêle à granulés : 80/100).
+export const ENGINE_VERSION = 'fab-2026.12c';
 
 const GABARITS = {
   G1: { geometrie: geometrieG1, controles: controlesG1, sortieMinimale: hauteurSortieMinimale },
@@ -117,6 +119,8 @@ export function calculerMetre({ configuration, gabarit, composants, mapping, art
   const validation = validerReleve(gabarit, releve);
   if (!validation.ok) throw new Error(`Relevé incomplet : ${validation.erreurs.join(' ; ')}`);
   const geometrie = moteur.geometrie(releve, reglages);
+  // Raccordement coaxial jusqu'à la buse (gabarit ajusté par gabaritPourConfiguration) : la coupe le dessine.
+  if (gabarit?.raccordement === 'concentrique') geometrie.raccordConcentrique = true;
   const alertes = moteur.controles(geometrie, releve, reglages, configuration);
   const nomenclature = construireNomenclature({ composants, mapping, articles, geometrie, releve, reglages });
   const lignes = nomenclature.lignes;
@@ -199,4 +203,5 @@ export function sortieMinimale({ configuration, gabarit, reglages, releve }) {
   return fn ? fn(releve, reglages) : null;
 }
 
+export { gabaritPourConfiguration, raccordementConcentrique, diametresProposes } from './adaptation.js';
 export { geometrieG1, geometrieG3, geometrieG4, geometrieG6, controlesG1, controlesG3, controlesG4, controlesG5, controlesG6, controlesNomenclature, pointsAVerifier, natureInstallation, construireNomenclature, totaliser };

@@ -70,7 +70,9 @@ function sceneG1(c, i, k) {
   const over = 0.45; const xa = xL - over; const xb = xR + over; const aw = 0.62; const cw = 0.36; const sw = 0.34;
   const dx1 = xL - 0.55; const dx2 = xL - 1.35;
   const slabs = [i.hsp1]; if (i.nbEtages) slabs.push(i.hsp1 + i.epPl + i.hsp2);
-  const intPts = i.angle > 0 ? [[0, i.hsp1], [0, c.yDevS], [dec, c.yDevE], [dec, c.yRoofTop]] : [[0, i.hsp1], [0, c.yRoofTop]];
+  // Appareil étanche raccordé en coaxial : le conduit concentrique descend jusqu'à la buse (pas de tuyau simple paroi).
+  const bas = c.raccordConcentrique ? i.hBuse - 0.06 : i.hsp1;
+  const intPts = i.angle > 0 ? [[0, bas], [0, c.yDevS], [dec, c.yDevE], [dec, c.yRoofTop]] : [[0, bas], [0, c.yRoofTop]];
   ajout({ type: 'rect', ton: 'sol', x: X(xL - 0.6), y: Y(0), w: (xR - xL + 1.2) * sc, h: 0.35 * sc });
   ajout({ type: 'polygon', ton: 'maison', points: pts([[xL, 0], [xL, yTop(xL) - i.epToit], [xr, yTop(xr) - i.epToit], [xR, yTop(xR) - i.epToit], [xR, 0]]) });
   for (const y of slabs) ajout({ type: 'rect', ton: 'sol', x: X(xL), y: Y(y + i.epPl), w: (xR - xL) * sc, h: i.epPl * sc });
@@ -78,7 +80,7 @@ function sceneG1(c, i, k) {
   ajout({ type: 'polyline', ton: 'traitToit', points: pts([[xa, yTop(xa)], [xr, yTop(xr)], [xb, yTop(xb)]]), epaisseur: 1.2 });
   ajout({ type: 'rect', ton: 'appareil', x: X(-aw / 2), y: Y(i.hBuse - 0.06), w: aw * sc, h: (i.hBuse - 0.06) * sc, arrondi: 4 });
   ajout({ type: 'rect', ton: 'foyer', x: X(-aw / 2 + 0.1), y: Y(i.hBuse * 0.62), w: (aw - 0.2) * sc, h: i.hBuse * 0.3 * sc, arrondi: 2 });
-  ajout({ type: 'line', ton: 'raccord', x1: X(0), y1: Y(i.hBuse - 0.06), x2: X(0), y2: Y(i.hsp1), epaisseur: Math.max(4, pw * 0.62) });
+  if (!c.raccordConcentrique) ajout({ type: 'line', ton: 'raccord', x1: X(0), y1: Y(i.hBuse - 0.06), x2: X(0), y2: Y(i.hsp1), epaisseur: Math.max(4, pw * 0.62) });
   ajout({ type: 'polyline', ton: 'conduit', points: pts(intPts), epaisseur: pw, jointure: 'round' });
   ajout({ type: 'polyline', ton: 'ame', points: pts(intPts), epaisseur: Math.max(1.5, pw * 0.28), jointure: 'round' });
   ajout({ type: 'line', ton: inox ? 'conduitInox' : 'conduitNoir', x1: X(dec), y1: Y(c.yRoofTop - 0.02), x2: X(dec), y2: Y(c.topAct), epaisseur: pw });
@@ -90,7 +92,7 @@ function sceneG1(c, i, k) {
   ajout({ type: 'line', ton: zoneOK ? 'zoneOk' : 'zoneKo', x1: X(dec - 0.9), y1: Y(c.yReq), x2: X(maxX - 0.2), y2: Y(c.yReq), pointille: '8 5', epaisseur: 2.2 });
   ajout({ type: 'texte', ton: 'zoneTexte', x: X(maxX - 0.2), y: Y(c.yReq) - 7, ancre: 'end', texte: libelleZone(c), etat: zoneOK ? 'ok' : 'ko', taille: 12.5 * k, gras: true });
   cote('hBuse', 'Hauteur de buse', dx1, 0, dx1, i.hBuse);
-  cote('hBuse', 'Raccordement simple paroi (calculé)', dx1, i.hBuse, dx1, i.hsp1);
+  cote('hBuse', c.raccordConcentrique ? 'Raccordement concentrique (calculé)' : 'Raccordement simple paroi (calculé)', dx1, i.hBuse, dx1, i.hsp1);
   cote('hsp1', 'Hauteur sous plafond', dx2, 0, dx2, i.hsp1);
   if (i.nbEtages) cote('hsp2', 'Hauteur étage', dx2, i.hsp1 + i.epPl, dx2, i.hsp1 + i.epPl + i.hsp2);
   cote('hCombles', 'Hauteur combles', dx2, c.yC, dx2, c.yC + i.hCombles);

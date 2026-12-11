@@ -132,7 +132,9 @@ export function controlesG1(g, r, cfg, configuration) {
   const si = g.troncons.conduit_interieur.composition.surlongueur;
   if (si > 0) a.push({ niveau: 'info', code: 'surlongueur_interieure', source: 'calcul', message: `Conduit intérieur : ${si} mm de surlongueur avec les éléments standard, reportés sur la hauteur de sortie.` });
   const ss = g.troncons.raccordement_sp.composition.surlongueur;
-  if (ss > 0) a.push({ niveau: 'info', code: 'surlongueur_emaillee', source: 'calcul', message: `Raccordement émaillé : ${ss} mm de trop, à recouper ou à remplacer par un tuyau coulissant.` });
+  if (ss > 0) a.push(g.raccordConcentrique
+    ? { niveau: 'info', code: 'surlongueur_raccordement', source: 'calcul', message: `Raccordement concentrique : ${ss} mm de trop, à recouper ou à reprendre par un élément réglable.` }
+    : { niveau: 'info', code: 'surlongueur_emaillee', source: 'calcul', message: `Raccordement émaillé : ${ss} mm de trop, à recouper ou à remplacer par un tuyau coulissant.` });
   a.push(...controlesRaccordement(r));
   return a;
 }

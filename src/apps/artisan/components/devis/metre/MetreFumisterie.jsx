@@ -10,7 +10,7 @@ import { useAuth } from '@contexts/AuthContext';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useFumConfigurations, useFumBundle, useFumFabricantsDuMetre } from '@hooks/useFumisterie';
 import { buildFumisterieConfig } from '@/lib/fumisterie/config.js';
-import { comparerFabricants, choisirColonne, champsAcorriger, parametreVisible } from '@/lib/fumisterie/index.js';
+import { comparerFabricants, choisirColonne, champsAcorriger, parametreVisible, gabaritPourConfiguration } from '@/lib/fumisterie/index.js';
 import { LignesSquelette } from '@/components/ui/squelette';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@components/ui/confirm-dialog';
@@ -75,7 +75,11 @@ export default function MetreFumisterie({ orgId, leadId, dossier = null, family,
   const confsQ = useFumConfigurations(orgId);
   const bundleQ = useFumBundle(orgId, configurationId);
   const configurations = confsQ.data ?? EMPTY;
-  const bundle = bundleQ.data;
+  // Gabarit ajusté à la configuration et à la qualification (diamètres proposés, raccordement concentrique) :
+  // formulaire, validation, calcul et coupe lisent tous celui-ci.
+  const bundle = useMemo(() => (bundleQ.data
+    ? { ...bundleQ.data, gabarit: gabaritPourConfiguration(bundleQ.data.gabarit, { configuration: bundleQ.data.configuration, composants: bundleQ.data.composants, criteres }) }
+    : bundleQ.data), [bundleQ.data, criteres]);
   // Chaque fabricant de fumisterie de l'org : mapping, équivalences, articles au Ø du relevé.
   const fab = useFumFabricantsDuMetre(orgId, bundle, releve?.diametre);
   const configLibelle = LIBELLES_COURTS[bundle?.configuration?.code] || bundle?.configuration?.titre || null;
