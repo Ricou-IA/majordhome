@@ -6,9 +6,10 @@ import { dateLongue, jourDeParis } from '@/lib/pvReception';
 import { PageBoutonSecondaire, PageCoche } from '../public/pageUi';
 
 /**
- * @param {{ reponse: { reponse: 'accepte'|'refuse', repondu_at?: string, signataire_nom?: string | null }, numero?: string, pdfUrl?: string | null }} props
+ * `pdfSigne` : le PDF proposé est le devis signé (devis envoyé + page d'accord avec la signature).
+ * @param {{ pdfSigne?: boolean, reponse: { reponse: 'accepte'|'refuse', repondu_at?: string, signataire_nom?: string | null }, numero?: string, pdfUrl?: string | null }} props
  */
-export default function AccordConfirmation({ reponse, numero, pdfUrl }) {
+export default function AccordConfirmation({ reponse, numero, pdfUrl, pdfSigne = false }) {
   const accepte = reponse.reponse === 'accepte';
   const jour = reponse.repondu_at ? dateLongue(jourDeParis(reponse.repondu_at)) : '';
   return (
@@ -35,7 +36,7 @@ export default function AccordConfirmation({ reponse, numero, pdfUrl }) {
       {pdfUrl && (
         <div className="mt-6">
           <PageBoutonSecondaire icone={Download} onClick={() => window.open(pdfUrl, '_blank', 'noopener')}>
-            Télécharger le devis (PDF)
+            {pdfSigne ? 'Télécharger le devis signé (PDF)' : 'Télécharger le devis (PDF)'}
           </PageBoutonSecondaire>
         </div>
       )}

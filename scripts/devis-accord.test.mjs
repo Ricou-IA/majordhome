@@ -232,3 +232,24 @@ test('photo reçue : repassée par la liste fermée, identique si elle est propr
   assert.equal(normaliserPhoto({ objet: 'x'.repeat(300001) }), null);
   assert.equal(totalTtcCentimes(normaliserPhoto(photo)), 123456);
 });
+
+test('texteAccordPdf : la page d\'accord dit qui, quand, sur quel document, en caractères imprimables', async () => {
+  const { texteAccordPdf, pdfSur } = await import('../src/lib/devisAccord.js');
+  const t = texteAccordPdf({
+    numero: 'DEV-2026-0106', entreprise: 'Mayer Énergie', signataire: 'Zoé  Müller → 你好', reponduAt: '2026-12-12T21:21:20Z',
+    mention: 'Bon pour accord', sha256: 'a'.repeat(64),
+  });
+  assert.equal(t.titre, 'Bon pour accord');
+  const texte = t.lignes.join('\n');
+  assert.match(texte, /Devis DEV-2026-0106/);
+  assert.match(texte, /12 décembre 2026 à 22:21/); // heure de Paris
+  assert.match(texte, /Zoé Müller/);
+  assert.match(texte, /Mayer Énergie/);
+  assert.match(texte, new RegExp('a'.repeat(64)));
+  // Rien que la police standard d'un PDF ne sache écrire (sinon la page ne se fabrique pas)
+  for (const c of t.titre + texte) assert.ok(c === '\n' || c.codePointAt(0) <= 0xff || '€’‘“”–—…œŒ'.includes(c), `caractère ${c}`);
+  assert.equal(pdfSur('a\u202fb\u00a0c → d'), 'a b c ? d');
+  // Sans date lisible ni nom : pas de page (on ne signe pas un document sans signataire)
+  assert.equal(texteAccordPdf({ numero: 'D', signataire: ' ', reponduAt: '2026-12-12T21:21:20Z' }), null);
+  assert.equal(texteAccordPdf({ numero: 'D', signataire: 'Paul', reponduAt: 'x' }), null);
+});

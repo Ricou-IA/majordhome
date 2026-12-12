@@ -12,21 +12,27 @@
 - Secret du lien : repli sur `MDH_AUTO_RDV_SECRET` (aucun secret posé).
 - Rien n'a été vu dans un navigateur ; aucun e-mail n'est parti.
 
+## Données d'essai (créées en base le 2026-12-12 à la demande d'Eric, à supprimer après la recette)
+
+- Client « ESSAI Recette », CLI-20568 (`ee47ee39-1348-450d-aae8-c2ffa380ca38`), à l'adresse d'Eric.
+- Demande SAV `f2dcd9da-300d-4dd4-a9d0-8f681014bdae`, en « Demande ».
+- Devis DEV-2026-0106 (`e482d9f9-cd18-48cf-a280-2820b24725d4`), brouillon, 12,00 € TTC.
+
 ## Préalable
 
-- [ ] **C1. Le texte de l'e-mail existe.**
+- [x] 2026-12-12 **C1. Le texte de l'e-mail existe.** Eric : ligne présente (capture d'écran), « mail reçu ». Rien à lire en base (un essai n'écrit rien).
   Où : Paramètres → E-mails & SMS → E-mails automatiques.
   Attendu : une ligne « Envoyer un devis au client », avec son texte par défaut ; « Envoyer un essai » arrive sur l'adresse de réponse de l'entreprise.
   Vérification : `mailing_logs` n'est pas écrit par un essai ; rien en base.
 
 ## Envoi
 
-- [ ] **C2. Le bouton de la fiche SAV.**
+- [x] 2026-12-12 **C2. Le bouton de la fiche SAV.** Eric : capture de la fiche, bouton « Envoyer le devis » sous l'en-tête, devis DEV-2026-0106 en brouillon.
   Où : SAV → une demande en « Demande » qui porte un devis Majord'home en brouillon (en créer un à quelques euros sur une fiche à VOTRE adresse e-mail).
   Attendu : bouton principal « Envoyer le devis » sous l'en-tête ; il ouvre la fenêtre du devis.
   Vérification : rien (affichage seul).
 
-- [ ] **C3. Envoyer au client.**
+- [x] 2026-12-12 **C3. Envoyer au client.** Eric : « mail reçu ». Lu en base : envoi à 21:20:10 UTC, canal e-mail, 1 envoi, 1 200 centimes, empreinte du contenu posée, 1 PDF sous `envois/`, 1 ligne `mailing_logs` `devis_envoi`, `quotes.status` passé à envoyé (`sent_at` 21:20:10).
   Où : fenêtre du devis → « Envoyer au client ».
   Attendu : message de succès, bloc « Envoyé le … à <adresse> », la carte passe en « Devis envoyé », l'e-mail arrive avec le PDF joint et un lien.
   Vérification : `select envoi_at, canal, sent_to, sent_count, pdf_path, total_ttc_centimes from majordhome.quote_accords where quote_id = '…'` ; `quotes.status = 'envoye'` ; ligne `mailing_logs` `campaign_name = 'devis_envoi'` ; `interventions.workflow_status`.
@@ -38,7 +44,7 @@
 
 ## Page du client
 
-- [ ] **C5. Lecture du devis (téléphone de préférence).**
+- [ ] _Partiel_ 2026-12-12 **C5. Lecture du devis (téléphone de préférence).** `opened_at` 21:21:05 UTC. Manque : le retour d'Eric sur l'affichage (lignes, totaux, PDF).
   Où : le lien de l'e-mail.
   Attendu : en-tête de l'entreprise, chapitres, lignes et totaux identiques au PDF ; aucun prix d'achat ; « Télécharger le devis (PDF) » ouvre le même PDF.
   Vérification : `opened_at` renseigné.
@@ -48,7 +54,7 @@
   Attendu : refus « Ce devis a été mis à jour » ; la fenêtre du bureau dit « modifié depuis l'envoi ».
   Vérification : `reponse` toujours vide.
 
-- [ ] **C7. Accord signé.**
+- [x] 2026-12-12 **C7. Accord signé.** Eric : « j'ai validé ». Lu en base : `reponse = accepte` à 21:21:20 UTC, signataire « Recette ESSAI », origine `client_en_ligne`, IP et signature (38 094 caractères) gardées ; `quotes.status = accepte`, `accepted_at` égal ; carte en `pieces_commandees`, `devis_status = accepte`. Manque : ce que montre la fenêtre du devis côté bureau.
   Saisir : renvoyer le devis, rouvrir le lien, « J'accepte ce devis », nom, case « Bon pour accord », signature, « Valider mon accord ».
   Attendu : « Votre accord est enregistré » ; le lien rouvert montre la même confirmation ; dans l'application, bloc « Accepté le … par … » avec la signature, carte SAV en attente des pièces, plus de « Modifier » ni de « Supprimer ».
   Vérification : `reponse, repondu_at, signataire_nom, origine, ip` ; `quotes.status = 'accepte'`, `accepted_at` ; `interventions.devis_status`, `workflow_status`.
@@ -73,4 +79,10 @@
 
 ## Anomalies et remarques
 
-(à remplir)
+- **A1 (Eric, 2026-12-12).** « Télécharger le devis à la fin du process : il faut mettre le devis signé et bon pour accord. » Corrigé (pas encore en ligne) : l'edge ajoute au PDF envoyé une page « Bon pour accord » (date, nom, signature, empreinte du document), archivée sous `accords/` ; la page du client et le bloc du bureau proposent « Devis signé (PDF) ». Un devis déjà accepté reçoit son devis signé à la première réouverture du lien.
+- **A2 (Eric, 2026-12-12).** Fiche SAV, section « Devis et accord » : « Créer un autre devis devrait être accessoire, il faudrait des boutons pour avoir le devis directement, le renvoyer (ou l'envoyer) et le modifier quand il est encore en cours. » Corrigé (pas encore en ligne) : sous la ligne du devis, « Envoyer » / « Renvoyer », « Modifier », « PDF envoyé » / « Devis signé » ; « Créer un autre devis » devient un lien discret.
+
+## Retest des corrections
+
+- [ ] **C11 (A1). Devis signé.** Rouvrir le lien de l'e-mail du devis DEV-2026-0106 : « Télécharger le devis signé (PDF) » ouvre le devis suivi d'une page « Bon pour accord » avec la signature. Dans l'application, le bloc d'accord propose « Devis signé (PDF) ». Vérification : `accord_pdf_path` renseigné, un objet sous `accords/`.
+- [ ] **C12 (A2). Gestes de la ligne.** Fiche SAV : sous un devis en cours, « Envoyer » ou « Renvoyer », « Modifier » (ouvre la modification directement), et le PDF ; sous un devis accepté, « Devis signé » seul. « Créer un autre devis » est un lien discret.

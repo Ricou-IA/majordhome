@@ -12,15 +12,15 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FilePlus2, FileText, Loader2 } from 'lucide-react';
+import { FilePlus2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useDevisByIntervention } from '@hooks/useDevis';
+import { LigneDevisSav } from './LigneDevisSav';
 import { useEntretienSAVMutations } from '@hooks/useEntretienSAV';
-import { devisService, QUOTE_STATUSES } from '@services/devis.service';
+import { devisService } from '@services/devis.service';
 import { KANBAN_COLUMNS } from '@services/sav.service';
 import { effetDevisSurCarte, leadDepuisCarteSav } from '@/lib/savDevis';
-import { formatEuro, formatDateShortFR } from '@/lib/utils';
 import CreateDevisModal from '../devis/CreateDevisModal';
 import DevisModal from '../devis/DevisModal';
 
@@ -42,6 +42,7 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
   const { updateFields, updateWorkflowStatus } = useEntretienSAVMutations();
   const [showCreate, setShowCreate] = useState(false);
   const [openQuoteId, setOpenQuoteId] = useState(null);
+  const [edition, setEdition] = useState(false); // fenêtre du devis ouverte directement en modification
 
   const peutCreer = canEdit && can('devis', 'create');
 
@@ -49,7 +50,7 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
   // dans la fenêtre du devis, seule voie d'envoi.
   useEffect(() => {
     if (!devisAOuvrir) return;
-    if (peutVoir) setOpenQuoteId(devisAOuvrir);
+    if (peutVoir) { setEdition(false); setOpenQuoteId(devisAOuvrir); }
     onDevisOuvert?.();
   }, [devisAOuvrir, peutVoir, onDevisOuvert]);
 
@@ -83,36 +84,12 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
 
       {quotes.length > 0 && (
         <ul className="rounded-lg border border-secondary-200 divide-y divide-secondary-100">
-          {quotes.map((quote) => {
-            const statut = QUOTE_STATUSES.find((s) => s.value === quote.status);
-            return (
-              <li key={quote.id}>
-                <button
-                  type="button"
-                  onClick={() => setOpenQuoteId(quote.id)}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-secondary-50 transition-colors"
-                  title="Ouvrir le devis"
-                >
-                  <FileText className="w-4 h-4 text-secondary-400 shrink-0" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-secondary-900 truncate">
-                      {quote.quote_number || 'Devis'}
-                      {quote.subject ? <span className="font-normal text-secondary-500"> · {quote.subject}</span> : null}
-                    </span>
-                    <span className="block text-xs text-secondary-400">
-                      {formatDateShortFR(quote.created_at)}
-                      {quote.sent_at ? ` · envoyé le ${formatDateShortFR(quote.sent_at)}` : ''}
-                      {quote.pennylane_quote_id ? ' · dans Pennylane' : ''}
-                    </span>
-                  </span>
-                  {statut && (
-                    <span className={`shrink-0 text-[11px] font-medium px-2 py-0.5 rounded border ${statut.color}`}>{statut.label}</span>
-                  )}
-                  <span className="shrink-0 text-sm font-semibold tabular-nums text-secondary-900">{formatEuro(Number(quote.total_ht) || 0)} HT</span>
-                </button>
-              </li>
-            );
-          })}
+          {quotes.map((quote) => (
+            <LigneDevisSav
+              key={quote.id} quote={quote} peutModifier={canEdit && can('devis', 'edit')}
+              onOuvrir={(mode) => { setEdition(mode === 'edition'); setOpenQuoteId(quote.id); }}
+            />
+          ))}
         </ul>
       )}
 
@@ -124,7 +101,10 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
           onClick={() => setShowCreate(true)}
           disabled={!item.client_id}
           title={item.client_id ? 'Créer un devis pour ce SAV' : 'La carte n’est liée à aucun client'}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className={quotes.length > 0
+            // Un devis existe déjà : en créer un autre est accessoire (les gestes du devis sont sur sa ligne)
+            ? 'inline-flex items-center gap-1.5 px-2 py-1.5 text-sm text-secondary-600 hover:text-secondary-900 hover:underline disabled:opacity-50 disabled:cursor-not-allowed'
+            : 'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed'}
         >
           <FilePlus2 className="w-4 h-4" />
           {quotes.length > 0 ? 'Créer un autre devis' : 'Créer un devis'}
@@ -144,7 +124,7 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
           onCreated={(created) => {
             // Brouillon : la carte ne change pas de colonne, seul son montant suit le devis.
             onUpdated?.();
-            if (created?.id) setOpenQuoteId(created.id);
+            if (created?.id) { setEdition(false); setOpenQuoteId(created.id); }
           }}
         />,
         document.body,
@@ -153,6 +133,7 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
       {openQuoteId && createPortal(
         <DevisModal
           quoteId={openQuoteId}
+          ouvrirEnEdition={edition}
           onClose={() => { setOpenQuoteId(null); onUpdated?.(); }}
           onStatusChange={() => reporterSurCarte(openQuoteId)}
         />,

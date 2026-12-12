@@ -346,3 +346,42 @@ export function disponibiliteEnvoi({ quote, lines, client, moduleCommunication =
   if (!texte(client?.email).trim()) return { email: { ouvert: false, raison: 'sans_email' }, lien };
   return { email: { ouvert: true, raison: null }, lien };
 }
+
+// ── PDF du devis signé (page d'accord ajoutée au PDF envoyé) ─────────────────
+
+const CP1252_EN_PLUS = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+
+/**
+ * Texte que la police standard d'un PDF sait écrire : espaces ramenées à l'espace simple,
+ * tout caractère hors Windows-1252 remplacé par « ? » (sinon la page ne se fabrique pas).
+ * @param {unknown} texte
+ * @returns {string}
+ */
+export function pdfSur(texte) {
+  return Array.from(String(texte ?? '').replace(/\s+/g, ' ').trim())
+    .map((c) => (c.codePointAt(0) <= 0xff || CP1252_EN_PLUS.includes(c) ? c : '?')).join('');
+}
+
+/**
+ * Ce qu'écrit la page d'accord ajoutée au devis envoyé, une fois le devis accepté en ligne.
+ * @param {{ numero?: string, entreprise?: string, signataire?: string, reponduAt?: string, mention?: string, sha256?: string }} p
+ * @returns {{ titre: string, lignes: string[] } | null} null sans signataire ou sans date lisible
+ */
+export function texteAccordPdf({ numero, entreprise, signataire, reponduAt, mention, sha256 } = {}) {
+  const nom = pdfSur(signataire);
+  const date = new Date(reponduAt);
+  if (!nom || Number.isNaN(date.getTime())) return null;
+  const quand = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  }).format(date).replace(/^1 /, '1er ');
+  return {
+    titre: pdfSur(mention) || 'Bon pour accord',
+    lignes: [
+      pdfSur(`Devis ${numero || ''}${entreprise ? ` - ${entreprise}` : ''}`),
+      pdfSur(`Accepté en ligne le ${quand} par ${nom}.`),
+      'Le signataire a lu le devis ci-avant et en accepte le contenu et les conditions.',
+      ...(sha256 ? ['Empreinte du document accepté (SHA-256) :', pdfSur(sha256)] : []),
+    ],
+  };
+}
+

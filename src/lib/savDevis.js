@@ -101,3 +101,22 @@ export function leadDepuisCarteSav(item) {
     project_family_key: 'sav', // famille « Dépannage / SAV » présélectionnée (familleDuLead), ignorée si désactivée
   };
 }
+
+/**
+ * Gestes offerts sur la ligne d'un devis dans la fiche SAV : envoyer ou renvoyer, modifier, ouvrir le PDF
+ * archivé. Un devis qui porte une réponse (ou déjà accepté / refusé) est figé. `accord` : l'enregistrement
+ * de l'envoi, `null` = jamais envoyé, `undefined` = inconnu (chargement, échec) ⇒ aucun geste proposé.
+ * @param {{ quote: { status?: string|null }, accord: object|null|undefined, peutModifier: boolean }} p
+ * @returns {{ envoyer: 'Envoyer'|'Renvoyer'|null, modifier: boolean, pdf: { chemin: string, libelle: string } | null }}
+ */
+export function gestesLigneDevis({ quote, accord, peutModifier }) {
+  if (accord === undefined) return { envoyer: null, modifier: false, pdf: null };
+  const statut = quote?.status || 'brouillon';
+  const enCours = !accord?.reponse && (statut === 'brouillon' || statut === 'envoye');
+  const pdf = accord?.accord_pdf_path
+    ? { chemin: accord.accord_pdf_path, libelle: 'Devis signé' }
+    : accord?.pdf_path ? { chemin: accord.pdf_path, libelle: 'PDF envoyé' } : null;
+  const ouvert = enCours && peutModifier === true;
+  return { envoyer: ouvert ? (accord?.pdf_path ? 'Renvoyer' : 'Envoyer') : null, modifier: ouvert, pdf };
+}
+

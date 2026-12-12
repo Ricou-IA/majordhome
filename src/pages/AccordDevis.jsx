@@ -69,7 +69,7 @@ export default function AccordDevis() {
     });
     if (ok && json?.data) {
       // On montre ce que l'edge a enregistré ; à défaut de relecture, la confirmation tient avec la réponse rendue.
-      setDevis((d) => ({ ...d, etat: json.data.reponse, reponse: { reponse: json.data.reponse, repondu_at: json.data.repondu_at, signataire_nom: reponse.signataire_nom.trim() || null } }));
+      setDevis((d) => ({ ...d, etat: json.data.reponse, pdf_url: json.data.pdf_url || d.pdf_url, pdf_signe: json.data.pdf_signe === true, reponse: { reponse: json.data.reponse, repondu_at: json.data.repondu_at, signataire_nom: reponse.signataire_nom.trim() || null } }));
       setEtat('lecture');
       return;
     }
@@ -111,7 +111,7 @@ export default function AccordDevis() {
       )}
 
       {affiche && repondu && devis.reponse && (
-        <AccordConfirmation reponse={devis.reponse} numero={devis.numero} pdfUrl={devis.pdf_url} />
+        <AccordConfirmation reponse={devis.reponse} numero={devis.numero} pdfUrl={devis.pdf_url} pdfSigne={devis.pdf_signe === true} />
       )}
 
       {affiche && devis.etat === 'expire' && (

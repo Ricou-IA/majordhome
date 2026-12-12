@@ -91,3 +91,11 @@ test('l\'edge ne lit rien d\'interne et ne sert jamais une ligne entière', () =
   assert.ok(SOURCE.includes('normaliserPhoto('));
   assert.ok(SOURCE.includes('empreinteConforme('));
 });
+
+test('cheminPdfAccord : dérivé, sous le dossier accords de l\'organisation', async () => {
+  const { cheminPdfAccord } = await import('../supabase/functions/devis-accord/gardes.js');
+  const A = '3c68193e-783b-4aa9-bc0d-fb2ce21e99b1', B = 'e482d9f9-cd18-48cf-a280-2820b24725d4', C = 'C5EEC5B3-3375-4D2D-A098-11F11B61435B';
+  assert.equal(cheminPdfAccord(A, B, C), `${A}/accords/${B}/${C.toLowerCase()}.pdf`);
+  assert.equal(cheminPdfAccord(A, B, '../x'), null);
+  assert.equal(cheminPdfAccord(A, null, C), null);
+});

@@ -43,7 +43,7 @@ import { EnvoiClient } from './accord/EnvoiClient';
 import { BlocAccord } from './accord/BlocAccord';
 import { NoterAccordDialog } from './accord/NoterAccordDialog';
 
-export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, onEdit }) {
+export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, onEdit, ouvrirEnEdition = false }) {
   const { organization, user } = useAuth();
   const orgId = organization?.id;
   const { settings } = useOrgSettings();
@@ -65,7 +65,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
   const [confirmPdfAChiffrer, setConfirmPdfAChiffrer] = useState(false); // PDF client avec une ligne à 0 €
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showTemplateForm, setShowTemplateForm] = useState(false);
-  const [edition, setEdition] = useState(false); // fenêtre de devis en mode édition, ouverte par « Modifier »
+  const [edition, setEdition] = useState(ouvrirEnEdition === true); // fenêtre de devis en mode édition, ouverte par « Modifier »
   const [completion, setCompletion] = useState(null); // { client, champs } : fiche client à compléter avant l'envoi Pennylane
   const [rafraichissement, setRafraichissement] = useState(false); // « Rafraîchir les prix » en cours
   const [noterAccord, setNoterAccord] = useState(false); // « Noter un accord reçu autrement »
@@ -531,7 +531,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
         </div>
       </div>
 
-      {edition && (
+      {edition && !repondu && (
         <CreateDevisModal
           lead={{
             id: quote.lead_id || leadId || null, client_id: quote.client_id || null, first_name: quote.client_display_name || '',

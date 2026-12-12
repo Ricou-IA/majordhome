@@ -18,6 +18,18 @@ export function cheminPdfEnvoi(orgId, quoteId, envoiId) {
 }
 
 /**
+ * Chemin du PDF du devis signé (PDF envoyé + page d'accord). Toujours DÉRIVÉ, jamais reçu.
+ * @param {string} orgId organisation du devis
+ * @param {string} quoteId
+ * @param {string} envoiId
+ * @returns {string | null} null si l'un des trois n'est pas un uuid
+ */
+export function cheminPdfAccord(orgId, quoteId, envoiId) {
+  if (![orgId, quoteId, envoiId].every((v) => typeof v === 'string' && UUID_RE.test(v))) return null;
+  return `${orgId}/accords/${quoteId}/${envoiId}.pdf`.toLowerCase();
+}
+
+/**
  * @param {Uint8Array | null | undefined} octets
  * @returns {boolean} le fichier commence par `%PDF-`
  */

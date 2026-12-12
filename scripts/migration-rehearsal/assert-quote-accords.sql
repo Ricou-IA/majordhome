@@ -64,6 +64,13 @@ BEGIN
         AND policyname IN ('quotes_envois_no_update', 'quotes_envois_no_delete') AND permissive = 'RESTRICTIVE') <> 2 THEN
     RAISE EXCEPTION 'règles restrictives du dossier envois absentes';
   END IF;
+  -- 20261216_2 : le devis signé (dossier accords) ne se dépose pas non plus depuis l'application
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
+        AND policyname = 'quotes_accords_no_insert' AND permissive = 'RESTRICTIVE' AND cmd = 'INSERT')
+     OR (SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
+        AND policyname IN ('quotes_envois_no_update', 'quotes_envois_no_delete') AND qual LIKE '%accords%') <> 2 THEN
+    RAISE EXCEPTION 'règles restrictives du dossier accords absentes';
+  END IF;
   IF has_function_privilege('authenticated', 'majordhome.quote_accord_empreinte(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'quote_accord_empreinte exécutable par authenticated';
   END IF;

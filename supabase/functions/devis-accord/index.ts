@@ -48,12 +48,13 @@ import { moduleActif } from "../_shared/modules.js";
 import { dateLongue } from "../_shared/pvReception.js";
 import { effetDevisSurCarte } from "../_shared/savDevis.js";
 import {
-  DEVIS_ENVOI_TEMPLATE_KEY, ACCORD_PDF_MAX_OCTETS, validerReponseAccord, validerNoteBureau, normaliserPhoto,
+  DEVIS_ENVOI_TEMPLATE_KEY, ACCORD_PDF_MAX_OCTETS, validerReponseAccord, validerNoteBureau, normaliserPhoto, texteAccordPdf,
   totalTtcCentimes, expirationDuLien, disponibiliteEnvoi,
 } from "../_shared/devisAccord.js";
 import {
-  cheminPdfEnvoi, estPdf, empreinteConforme, ipDuClient, entreprisePourPage, statutDuRefus,
+  cheminPdfEnvoi, cheminPdfAccord, estPdf, empreinteConforme, ipDuClient, entreprisePourPage, statutDuRefus,
 } from "./gardes.js";
+import { apposerAccord } from "./accordPdf.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
@@ -71,6 +72,7 @@ interface LigneAccord {
   envoi_id: string | null; envoi_at: string | null; pdf_path: string | null; pdf_sha256: string | null;
   photo: Json | null; lien_exp: number | null; reponse: string | null; repondu_at: string | null;
   signataire_nom: string | null; origine: string | null;
+  signature_png: string | null; accord_pdf_path: string | null;
 }
 
 interface Contexte {
@@ -324,6 +326,39 @@ async function actionNoter(req: Request, body: Json): Promise<Response> {
   return reussir(req, { reponse: v.valeur.reponse });
 }
 
+/**
+ * Devis signé : le PDF envoyé, suivi d'une page d'accord (mention, date, nom, signature).
+ * Fabriqué une fois, après un accord donné en ligne ; rejoué à la lecture s'il manque.
+ * Ne fait jamais échouer la réponse du client : en cas d'échec, le PDF envoyé reste servi.
+ * @returns le chemin du devis signé, ou null
+ */
+async function archiverAccord(ctx: Contexte, accord: LigneAccord): Promise<string | null> {
+  try {
+    if (accord.reponse !== "accepte" || accord.origine !== "client_en_ligne") return null;
+    if (accord.accord_pdf_path) return accord.accord_pdf_path;
+    if (!accord.pdf_path || !accord.envoi_id || !accord.signature_png) return null;
+    const chemin = cheminPdfAccord(ctx.devis.org_id, ctx.devis.id, accord.envoi_id);
+    const texte = texteAccordPdf({
+      numero: ctx.devis.quote_number, entreprise: String(ctx.settings.brand_name || ""),
+      signataire: accord.signataire_nom ?? "", reponduAt: accord.repondu_at ?? "",
+      mention: String((accord.photo as Json | null)?.signature || ""), sha256: accord.pdf_sha256 ?? "",
+    });
+    const envoye = await lirePdf(accord.pdf_path);
+    if (!chemin || !texte || !envoye || !empreinteConforme(accord.pdf_sha256, await sha256Hex(envoye))) return null;
+    const signe = await apposerAccord(envoye, texte, accord.signature_png);
+    if (!signe) return null;
+    const admin = getAdminClient();
+    const depot = await admin.storage.from(BUCKET).upload(chemin, signe, { contentType: "application/pdf", upsert: true });
+    if (depot.error) { console.error("[devis-accord] dépôt du devis signé", depot.error.message); return null; }
+    const { data, error } = await admin.rpc("quote_accord_archiver", { p_quote_id: ctx.devis.id, p_path: chemin });
+    if (error || (data as Json | null)?.ok !== true) { console.error("[devis-accord] archivage du devis signé", error?.message ?? data); return null; }
+    return chemin;
+  } catch (err) {
+    console.error("[devis-accord] devis signé", sanitizeError(err, "erreur"));
+    return null;
+  }
+}
+
 // ── Actions du client ─────────────────────────────────────────────────────
 
 /** Où en est le devis pour le client. */
@@ -344,9 +379,12 @@ async function actionLire(req: Request, token: string): Promise<Response> {
   // Jamais envoyé (ou envoi disparu) : rien à montrer.
   if (!accord || (!accord.envoi_id && !accord.reponse)) return refuser(req, "devis_modifie");
 
+  // Devis accepté en ligne : c'est le devis signé qui se télécharge (fabriqué ici s'il manque encore).
+  const signe = await archiverAccord(ctx, accord);
+  const cheminPdf = signe ?? accord.pdf_path;
   let pdfUrl: string | null = null;
-  if (accord.pdf_path) {
-    const { data } = await getAdminClient().storage.from(BUCKET).createSignedUrl(accord.pdf_path, 3600);
+  if (cheminPdf) {
+    const { data } = await getAdminClient().storage.from(BUCKET).createSignedUrl(cheminPdf, 3600);
     pdfUrl = data?.signedUrl ?? null;
   }
   return reussir(req, {
@@ -355,6 +393,7 @@ async function actionLire(req: Request, token: string): Promise<Response> {
     photo: accord.photo ? normaliserPhoto(accord.photo) : null,
     envoi_id: accord.envoi_id,
     pdf_url: pdfUrl,
+    pdf_signe: !!signe && !!pdfUrl,
     etat: etatPourPage(accord),
     reponse: accord.reponse ? {
       reponse: accord.reponse,
@@ -395,7 +434,17 @@ async function actionRepondre(req: Request, body: Json): Promise<Response> {
   const refus = refusRpc(req, data, error, "réponse au devis");
   if (refus) return refus;
   const r = data as Json;
-  return reussir(req, { reponse: r.reponse, repondu_at: r.repondu_at });
+  // Devis signé : fabriqué tout de suite, sur la ligne telle que la base vient de l'écrire.
+  let pdfSigne: string | null = null;
+  if (r.reponse === "accepte") {
+    const relu = await contexte(ctx.devis.id);
+    const chemin = relu.ctx?.accord ? await archiverAccord(relu.ctx, relu.ctx.accord) : null;
+    if (chemin) {
+      const lien = await getAdminClient().storage.from(BUCKET).createSignedUrl(chemin, 3600);
+      pdfSigne = lien.data?.signedUrl ?? null;
+    }
+  }
+  return reussir(req, { reponse: r.reponse, repondu_at: r.repondu_at, pdf_url: pdfSigne, pdf_signe: !!pdfSigne });
 }
 
 // ── Routage ───────────────────────────────────────────────────────────────

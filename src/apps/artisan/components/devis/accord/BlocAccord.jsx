@@ -32,8 +32,9 @@ export function BlocAccord({ etat, accord, isLoading, error, dansPennylane = fal
   if (!accord || etat === 'non_envoye') return null;
 
   const ouvrirPdf = async () => {
-    const { data: url, error: err } = await devisAccordService.urlPdfEnvoi(accord.pdf_path);
-    if (err || !url) { toast.error('Le PDF envoyé est introuvable'); return; }
+    // Devis accepté en ligne : le devis signé (PDF envoyé + page d'accord), sinon le PDF tel qu'envoyé.
+    const { data: url, error: err } = await devisAccordService.urlPdfEnvoi(accord.accord_pdf_path || accord.pdf_path);
+    if (err || !url) { toast.error('Le PDF est introuvable'); return; }
     window.open(url, '_blank', 'noopener');
   };
 
@@ -89,7 +90,7 @@ export function BlocAccord({ etat, accord, isLoading, error, dansPennylane = fal
       <div className="flex flex-wrap items-center gap-3">
         {accord.pdf_path && (
           <button type="button" onClick={ouvrirPdf} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700">
-            <FileText className="w-4 h-4" /> Devis envoyé (PDF)
+            <FileText className="w-4 h-4" /> {accord.accord_pdf_path ? 'Devis signé (PDF)' : 'Devis envoyé (PDF)'}
           </button>
         )}
         {repondu && !parLeBureau && (accord.ip || accord.user_agent || accord.pdf_sha256) && (

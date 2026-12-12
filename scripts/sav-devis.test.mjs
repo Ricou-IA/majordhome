@@ -100,3 +100,20 @@ test('effetDevisSurCarte : une carte planifiée ou réalisée ne change jamais d
   assert.deepEqual(effetDevisSurCarte({ workflow_status: 'devis_envoye', devis_status: 'envoye' }, q({ status: 'refuse' })),
     { devisStatus: 'refuse', workflow: null });
 });
+
+test('gestesLigneDevis : ce que la ligne du devis offre sur la fiche SAV', async () => {
+  const { gestesLigneDevis } = await import('../src/lib/savDevis.js');
+  // Brouillon : envoyer et modifier, pas encore de PDF archivé
+  assert.deepEqual(gestesLigneDevis({ quote: q(), accord: null, peutModifier: true }),
+    { envoyer: 'Envoyer', modifier: true, pdf: null });
+  // Envoyé, sans réponse : renvoyer, modifier, PDF tel qu'envoyé
+  assert.deepEqual(gestesLigneDevis({ quote: q({ status: 'envoye' }), accord: { pdf_path: 'a/envois/b/c.pdf' }, peutModifier: true }),
+    { envoyer: 'Renvoyer', modifier: true, pdf: { chemin: 'a/envois/b/c.pdf', libelle: 'PDF envoyé' } });
+  // Accepté en ligne : figé, le devis signé prime
+  assert.deepEqual(gestesLigneDevis({ quote: q({ status: 'accepte' }), accord: { reponse: 'accepte', pdf_path: 'p', accord_pdf_path: 's' }, peutModifier: true }),
+    { envoyer: null, modifier: false, pdf: { chemin: 's', libelle: 'Devis signé' } });
+  // Sans droit de modifier : lecture seule
+  assert.deepEqual(gestesLigneDevis({ quote: q(), accord: null, peutModifier: false }), { envoyer: null, modifier: false, pdf: null });
+  // Suivi de l'envoi inconnu (chargement, échec) : aucun geste d'envoi, on ne devine pas
+  assert.deepEqual(gestesLigneDevis({ quote: q(), accord: undefined, peutModifier: true }), { envoyer: null, modifier: false, pdf: null });
+});
