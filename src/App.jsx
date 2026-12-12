@@ -32,6 +32,7 @@ const MaintenanceBorne = lazy(() => import('@apps/maintenance/pages/Borne'));
 import NotFound from '@pages/NotFound';
 const PriseRdv = lazy(() => import('@pages/PriseRdv'));
 const PvReception = lazy(() => import('@pages/PvReception'));
+const AccordDevis = lazy(() => import('@pages/AccordDevis'));
 // Chantier Gaillac — module PROVISOIRE : lien externe en lecture seule
 import { CHANTIER_GAILLAC_ACTIF } from '@apps/chantier-gaillac/config';
 const ChantierGaillacPartage = lazy(() => import('@apps/chantier-gaillac/pages/ChantierGaillacPartage'));
@@ -101,6 +102,16 @@ export default function App() {
         element={(
           <Suspense fallback={<ChargementApp sansMenu />}>
             <PvReception />
+          </Suspense>
+        )}
+      />
+
+      {/* Devis à accepter ou refuser par le client (lien signé, sans compte) */}
+      <Route
+        path="/accord/:token"
+        element={(
+          <Suspense fallback={<ChargementApp sansMenu />}>
+            <AccordDevis />
           </Suspense>
         )}
       />

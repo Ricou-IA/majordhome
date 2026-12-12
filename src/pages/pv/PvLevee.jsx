@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { PenLine } from 'lucide-react';
-import PvSignature from './PvSignature';
+import PvSignature from '../public/Signature';
 import { PageAlerte, PageBouton } from '../public/pageUi';
 
 export default function PvLevee({ client, entreprise, onSigner }) {

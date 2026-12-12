@@ -6,26 +6,10 @@
 
 import { donneesPdfLevee } from '@/lib/pvReception';
 import { fetchAsDataUrl } from '@/lib/imageDataUrl';
-
-const EDGE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chantier-pv`;
-const ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+import { appelerEdge as appelerEdgePublique } from '../public/appelEdge';
 
 /** @returns {Promise<{ ok: boolean, status: number, json: any }>} */
-export async function appelerEdge({ method = 'GET', token, body }) {
-  const url = method === 'GET' ? `${EDGE_URL}?token=${encodeURIComponent(token)}` : EDGE_URL;
-  try {
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json', ...(ANON_KEY ? { apikey: ANON_KEY } : {}) },
-      body: method === 'GET' ? undefined : JSON.stringify(body),
-    });
-    let json = null;
-    try { json = await res.json(); } catch { json = null; }
-    return { ok: res.ok, status: res.status, json };
-  } catch {
-    return { ok: false, status: 0, json: null };
-  }
-}
+export const appelerEdge = (appel) => appelerEdgePublique('chantier-pv', appel);
 
 /**
  * Données du PDF de levée des réserves depuis ce que la page a reçu : les champs enregistrés

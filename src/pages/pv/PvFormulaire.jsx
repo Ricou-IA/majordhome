@@ -8,7 +8,7 @@ import { periodeDePose, dateLongue, ligneDevis } from '@/lib/pvReception';
 import { prenomLisible } from '@/lib/pagePublique';
 import PvDeclaration from './PvDeclaration';
 import PvPointsClient from './PvPointsClient';
-import PvSignature from './PvSignature';
+import PvSignature from '../public/Signature';
 import { PageAlerte, PageBouton, PageEtape, PageFiche, PageTitre } from '../public/pageUi';
 
 const CHOIX = [

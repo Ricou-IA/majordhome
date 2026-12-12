@@ -1,5 +1,6 @@
 /**
- * PvSignature — le nom du signataire et sa signature tracée au doigt ou à la souris.
+ * Signature — pièce commune des pages ouvertes au client sans compte (PV de réception, accord
+ * d'un devis) : le nom du signataire et sa signature tracée au doigt ou à la souris.
  * La signature est prise à chaque trait : pas d'étape « valider la signature » avant le
  * bouton de la page. `onSignature(image | null)` reçoit un PNG (data URL) ou `null` après
  * « Effacer ». Le cadre n'est jamais remonté pendant la saisie : il garde ses traits.
@@ -10,7 +11,7 @@ import { Eraser } from 'lucide-react';
 
 const CHAMP = 'w-full rounded-xl border border-secondary-300 bg-white px-4 py-3 text-base text-secondary-900 placeholder:text-secondary-400 focus:border-secondary-900 focus:outline-none focus:ring-1 focus:ring-secondary-900 disabled:opacity-60';
 
-export default function PvSignature({ nom, onNom, onSignature, disabled = false }) {
+export default function Signature({ nom, onNom, onSignature, disabled = false }) {
   const cadre = useRef(null);
   const [vide, setVide] = useState(true);
   const rappel = useRef(onSignature);
