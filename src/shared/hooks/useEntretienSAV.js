@@ -128,6 +128,16 @@ export function useEntretienSAVStats(orgId) {
 // HOOK : MUTATIONS
 // ============================================================================
 
+/** Champs d'une intervention que la carte du kanban lit tels quels (jamais un champ calculé par la vue). */
+const CHAMPS_DE_CARTE = [
+  'workflow_status', 'sav_urgency', 'sav_description', 'report_notes', 'parts_order_status',
+  'devis_status', 'devis_amount', 'includes_entretien', 'scheduled_date', 'invoiced_at',
+  'planned_team_size', 'planned_days',
+];
+function champsDeCarte(ligne) {
+  return Object.fromEntries(CHAMPS_DE_CARTE.filter((c) => c in ligne).map((c) => [c, ligne[c]]));
+}
+
 /**
  * Mutations pour le kanban Entretien & SAV
  * @returns {Object} Mutation functions + loading states
@@ -140,6 +150,18 @@ export function useEntretienSAVMutations() {
   const invalidateAll = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: entretienSavKeys.all(orgId) });
   }, [queryClient, orgId]);
+
+  // La carte suit l'écriture tout de suite (recette 2026-12-12, D7 / D9 : elle ne bougeait
+  // qu'une fois la liste entière relue — plusieurs secondes, ou jamais vu avant de quitter
+  // l'écran). La ligne rendue par l'écriture est posée dans la liste, puis la liste est relue.
+  const apresEcriture = useCallback((ligne) => {
+    if (ligne?.id) {
+      queryClient.setQueryData(entretienSavKeys.list(orgId), (cartes) => (Array.isArray(cartes)
+        ? cartes.map((c) => (c.id === ligne.id ? { ...c, ...champsDeCarte(ligne) } : c))
+        : cartes));
+    }
+    invalidateAll();
+  }, [queryClient, orgId, invalidateAll]);
 
   // --- Création entretien ---
   const createEntretienMutation = useMutation({
@@ -171,9 +193,7 @@ export function useEntretienSAVMutations() {
   const statusMutation = useMutation({
     mutationFn: ({ interventionId, newStatus }) =>
       unwrapResult(savService.updateWorkflowStatus(interventionId, newStatus)),
-    onSuccess: () => {
-      invalidateAll();
-    },
+    onSuccess: apresEcriture,
     onError: (err) => {
       logger.error('[useEntretienSAV] updateWorkflowStatus error:', err);
       toast.error('Erreur de transition');
@@ -220,9 +240,7 @@ export function useEntretienSAVMutations() {
   const partsOrderMutation = useMutation({
     mutationFn: ({ interventionId, status }) =>
       unwrapResult(savService.updatePartsOrderStatus(interventionId, status)),
-    onSuccess: () => {
-      invalidateAll();
-    },
+    onSuccess: apresEcriture,
     onError: (err) => {
       logger.error('[useEntretienSAV] updatePartsOrder error:', err);
       toast.error('Erreur mise à jour commande');
@@ -233,9 +251,7 @@ export function useEntretienSAVMutations() {
   const devisMutation = useMutation({
     mutationFn: ({ interventionId, amount, status }) =>
       unwrapResult(savService.updateDevis(interventionId, { amount, status })),
-    onSuccess: () => {
-      invalidateAll();
-    },
+    onSuccess: apresEcriture,
     onError: (err) => {
       logger.error('[useEntretienSAV] updateDevis error:', err);
       toast.error('Erreur mise à jour devis');
@@ -246,9 +262,7 @@ export function useEntretienSAVMutations() {
   const notesMutation = useMutation({
     mutationFn: ({ interventionId, notes }) =>
       unwrapResult(savService.updateNotes(interventionId, notes)),
-    onSuccess: () => {
-      invalidateAll();
-    },
+    onSuccess: apresEcriture,
     onError: (err) => {
       logger.error('[useEntretienSAV] updateNotes error:', err);
       toast.error('Erreur sauvegarde notes');
@@ -259,9 +273,7 @@ export function useEntretienSAVMutations() {
   const descriptionMutation = useMutation({
     mutationFn: ({ interventionId, description }) =>
       unwrapResult(savService.updateSavDescription(interventionId, description)),
-    onSuccess: () => {
-      invalidateAll();
-    },
+    onSuccess: apresEcriture,
     onError: (err) => {
       logger.error('[useEntretienSAV] updateDescription error:', err);
       toast.error('Erreur sauvegarde description');
@@ -272,9 +284,7 @@ export function useEntretienSAVMutations() {
   const updateFieldsMutation = useMutation({
     mutationFn: ({ interventionId, fields }) =>
       unwrapResult(savService.updateFields(interventionId, fields)),
-    onSuccess: () => {
-      invalidateAll();
-    },
+    onSuccess: apresEcriture,
     onError: (err) => {
       logger.error('[useEntretienSAV] updateFields error:', err);
       toast.error('Erreur sauvegarde');

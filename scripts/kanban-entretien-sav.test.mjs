@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   colonneDeCarte, piecesEnAttente, statutViseParDepot, zoneDeCarte, COLONNES_PAR_ZONE,
-  statutApresAjoutEntretien, statutApresPiecesRecues, planifiableAvecEntretien, resumeSav, gestesDeFiche,
+  statutApresAjoutEntretien, statutApresPiecesRecues, planifiableAvecEntretien, resumeSav, gestesDeFiche, etatDeFiche,
 } from '../src/lib/kanbanEntretienSav.js';
 
 test('colonneDeCarte : demande de contrat hors kanban, pièces commandées dans « À planifier »', () => {
@@ -113,4 +113,30 @@ test('gestesDeFiche : Planifier reste un bouton, retours et statuts automatiques
   assert.deepEqual(gestesDeFiche({ type: 'entretien', statut: 'a_planifier', transitions: ['planifie'], ordre }), {
     boutons: ['planifie'], menu: [],
   });
+});
+
+test('gestesDeFiche : une carte « Pièces commandées » est déjà dans « À planifier », on ne propose pas d\'y passer', () => {
+  const ordre = ['demande', 'devis_envoye', 'pieces_commandees', 'demande_contrat', 'a_planifier', 'planifie', 'realise', 'facture'];
+  const { boutons, menu } = gestesDeFiche({
+    type: 'sav', statut: 'pieces_commandees', transitions: ['a_planifier', 'planifie', 'devis_envoye'], ordre,
+  });
+  assert.deepEqual(boutons, ['planifie']);
+  assert.deepEqual(menu, [{ statut: 'a_planifier', retour: false, sansPieces: true }, { statut: 'devis_envoye', retour: true }]);
+  // Aucun geste ne vise le statut courant
+  for (const statut of ordre) {
+    const g = gestesDeFiche({ type: 'sav', statut, transitions: ordre, ordre });
+    assert.ok(!g.boutons.includes(statut) && !g.menu.some((m) => m.statut === statut), statut);
+  }
+});
+
+test('etatDeFiche : l\'état est écrit, avec ce qu\'on attend', () => {
+  assert.equal(etatDeFiche(null), null);
+  assert.equal(etatDeFiche({ workflow_status: null }), null);
+  assert.deepEqual(etatDeFiche({ intervention_type: 'sav', workflow_status: 'demande' }), { libelle: 'Demande à traiter', ton: 'attente', motif: null });
+  assert.equal(etatDeFiche({ intervention_type: 'sav', workflow_status: 'devis_envoye' }).motif, 'accord du client attendu');
+  // Devis accepté : la carte est affichée « À planifier », jamais « Demande »
+  assert.deepEqual(etatDeFiche({ intervention_type: 'sav', workflow_status: 'pieces_commandees' }), { libelle: 'À planifier', ton: 'attente', motif: 'pièces à commander' });
+  assert.equal(etatDeFiche({ intervention_type: 'sav', workflow_status: 'planifie', parts_order_status: 'commande' }).motif, 'pièces commandées, pas encore reçues');
+  assert.deepEqual(etatDeFiche({ intervention_type: 'sav', workflow_status: 'a_planifier', parts_order_status: 'recu' }), { libelle: 'À planifier', ton: 'info', motif: null });
+  assert.equal(etatDeFiche({ intervention_type: 'entretien', workflow_status: 'facture' }).libelle, 'Encaissé');
 });

@@ -10,6 +10,7 @@
 import { ListeChoix } from '@/components/ui/liste-choix';
 import { DateInput } from '@/components/ui/date-input';
 import { useMemo, useState } from 'react';
+import { CalqueModal } from '@/components/ui/calque-modal';
 import { X, FileText, Loader2, Send, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -119,9 +120,8 @@ export function RapportSavDialog({ item, equipements = [], referentiel, membres 
       : !email.enabled ? INVOICE_EMAIL_REASONS[email.reason] : null;
 
   return (
-    <>
-      <div className="fixed inset-0 bg-black/50 z-[60]" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby="rapport-sav-titre" className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[61] w-[calc(100%-2rem)] max-w-xl bg-white rounded-xl shadow-2xl max-h-[calc(100vh-2rem)] flex flex-col">
+    <CalqueModal onClose={onClose} z="z-[60]" titreId="rapport-sav-titre" className="bg-black/50">
+      <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[61] w-[calc(100%-2rem)] max-w-xl bg-white rounded-xl shadow-2xl max-h-[calc(100vh-2rem)] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b">
           <div className="flex items-center gap-2 min-w-0">
             <div className="h-8 w-8 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
@@ -266,7 +266,7 @@ export function RapportSavDialog({ item, equipements = [], referentiel, membres 
           </div>
         </div>
       </div>
-    </>
+    </CalqueModal>
   );
 }
 

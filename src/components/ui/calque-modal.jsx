@@ -7,6 +7,8 @@
  * - un seul calque à la fois : les calques ouverts forment une pile, seul celui du dessus
  *   réagit à Échap et au fond, et ceux d'en dessous sont masqués (le catalogue ouvert sur un
  *   devis cache le devis : plus deux « Annuler » l'un sur l'autre) ;
+ * - clavier : à l'ouverture le focus entre dans le calque (il restait dans la page derrière),
+ *   Tab boucle dans le calque, et le focus revient à l'élément d'origine à la fermeture ;
  * - Échap déjà traité par une couche Radix (liste, calendrier, confirmation) est ignoré
  *   (`e.defaultPrevented`), comme l'exige toute fenêtre maison (CLAUDE.md).
  *
@@ -32,6 +34,8 @@ const pileStore = {
   lire: () => pile,
 };
 
+const FOCUSABLES = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 const FOND_PAR_DEFAUT = 'flex items-center justify-center bg-black/40 p-4';
 
 /**
@@ -47,6 +51,21 @@ export function CalqueModal({ onClose, titreId, z = 'z-50', className, fermerAuF
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const appuiSurFond = useRef(false);
+  const fondRef = useRef(null);
+
+  // Focus : entre dans le calque à l'ouverture (sauf si un champ l'a déjà pris), revient à
+  // l'élément d'origine à la fermeture.
+  useEffect(() => {
+    const origine = document.activeElement;
+    const fond = fondRef.current;
+    const minuteur = setTimeout(() => {
+      if (fond && !fond.contains(document.activeElement)) fond.focus({ preventScroll: true });
+    }, 0);
+    return () => {
+      clearTimeout(minuteur);
+      if (origine instanceof HTMLElement && document.contains(origine)) origine.focus({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => {
     pile = [...pile, id];
@@ -71,11 +90,28 @@ export function CalqueModal({ onClose, titreId, z = 'z-50', className, fermerAuF
 
   return (
     <div
+      ref={fondRef}
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        // Tab boucle dans le calque. Une couche ouverte ailleurs (liste, calendrier Radix) gère la sienne.
+        if (e.key !== 'Tab' || !auDessus) return;
+        const fond = fondRef.current;
+        if (!fond || !fond.contains(document.activeElement)) return;
+        const cibles = [...fond.querySelectorAll(FOCUSABLES)].filter((el) => el.offsetParent !== null);
+        if (cibles.length === 0) { e.preventDefault(); return; }
+        const premier = cibles[0];
+        const dernier = cibles[cibles.length - 1];
+        if (e.shiftKey && (document.activeElement === premier || document.activeElement === fond)) {
+          e.preventDefault(); dernier.focus();
+        } else if (!e.shiftKey && document.activeElement === dernier) {
+          e.preventDefault(); premier.focus();
+        }
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titreId}
       aria-hidden={auDessus ? undefined : true}
-      className={cn('fixed inset-0', z, className ?? FOND_PAR_DEFAUT, auDessus ? 'visible' : 'invisible')}
+      className={cn('fixed inset-0 outline-none', z, className ?? FOND_PAR_DEFAUT, auDessus ? 'visible' : 'invisible')}
       onMouseDown={(e) => { appuiSurFond.current = e.target === e.currentTarget; }}
       onClick={(e) => {
         const surFond = appuiSurFond.current && e.target === e.currentTarget;

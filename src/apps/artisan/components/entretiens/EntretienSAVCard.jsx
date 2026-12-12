@@ -85,7 +85,7 @@ function PartsOrderBadge({ status }) {
   };
 
   return (
-    <span className={`text-caption font-medium px-1.5 py-0.5 rounded ${colorMap[status] || 'bg-secondary-100 text-secondary-600'}`}>
+    <span className={`shrink-0 text-caption font-medium px-1.5 py-0.5 rounded ${colorMap[status] || 'bg-secondary-100 text-secondary-600'}`}>
       {config.label}
     </span>
   );
@@ -110,7 +110,7 @@ function libelleInvitation(inv) {
   return parts.length ? parts.join(' · ') : null;
 }
 
-export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation = null, canRanger = true }) {
+export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation = null, canRanger = true, zone = null }) {
   const [smsLoading, setSmsLoading] = useState(false);
   const [smsSent, setSmsSent] = useState(item.sms_avis_sent === true);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
@@ -307,7 +307,8 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
       }}
       className="relative w-full h-[112px] text-left bg-white rounded-lg border border-secondary-200 shadow-sm hover:shadow-md transition-all overflow-hidden group cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500"
     >
-      {item.workflow_status === 'a_planifier' && canRanger && (
+      {/* Ranger = entretien seulement : une demande SAV s'annule depuis sa fiche, avec confirmation */}
+      {item.workflow_status === 'a_planifier' && canRanger && type !== 'sav' && (
         <button
           type="button"
           onClick={handleRanger}
@@ -361,10 +362,16 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
 
           {/* Ligne 3 : type + repères, sur une seule ligne */}
           <div className="mt-1.5 flex items-center gap-1.5 min-w-0 overflow-hidden whitespace-nowrap">
-            <span className={`text-caption font-semibold px-1.5 py-0.5 rounded shrink-0 ${config.bgClass}`}>
-              {config.label}
-            </span>
+            {/* Dans le kanban SAV tout est du SAV : le type ne se répète pas (place aux libellés entiers) */}
+            {!(zone === 'sav' && type === 'sav') && (
+              <span className={`text-caption font-semibold px-1.5 py-0.5 rounded shrink-0 ${config.bgClass}`}>
+                {config.label}
+              </span>
+            )}
             <SAVUrgencyBadge item={item} />
+            {type === 'sav' && item.parts_order_status && (
+              <PartsOrderBadge status={item.parts_order_status} />
+            )}
             {item.tags?.includes('Web') && (
               <span className="text-caption font-semibold px-1.5 py-0.5 rounded bg-secondary-100 text-secondary-600 shrink-0">
                 Web
@@ -401,9 +408,6 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
               <span className="text-caption font-semibold px-1.5 py-0.5 rounded bg-st-attente-bg text-st-attente shrink-0" title="Demande ouverte à la suite d'un entretien (certificat)">
                 Suite d&apos;entretien
               </span>
-            )}
-            {type === 'sav' && item.parts_order_status && (
-              <PartsOrderBadge status={item.parts_order_status} />
             )}
             {item.call_count > 0 && (
               <span className="text-xs flex items-center gap-0.5 text-st-attente shrink-0"

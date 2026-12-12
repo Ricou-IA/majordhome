@@ -36,6 +36,8 @@ import { SAVInterventionFaiteModal } from './SAVInterventionFaiteModal';
 import {
   colonneDeCarte, statutViseParDepot, zoneDeCarte, planifiableAvecEntretien, COLONNES_PAR_ZONE,
 } from '@/lib/kanbanEntretienSav';
+import { refusStatutManuel } from '@/lib/savDevis';
+import { QUOTE_STATUSES } from '@services/devis.service';
 // CertificatsEntretienModal retiré — section certificats intégrée dans EntretienSAVModal
 
 // ============================================================================
@@ -210,6 +212,16 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
       return;
     }
 
+    // Devis fléché sur la carte : son statut fait foi. Pas de « Devis envoyé » ni d'« accepté »
+    // noté à la main tant que le devis n'en est pas là (recette 2026-12-12, D9).
+    const cibleDevis = newStatus === 'devis_envoye' ? 'envoye' : (newStatus === 'pieces_commandees' ? 'accepte' : null);
+    const refus = cibleDevis ? refusStatutManuel(item, cibleDevis) : null;
+    if (refus) {
+      const libelle = QUOTE_STATUSES.find((s) => s.value === refus.statut)?.label || refus.statut;
+      toast.error(`${refus.numero} est « ${libelle} » : changez son statut depuis la fiche, la carte suivra`);
+      return;
+    }
+
     // Dispatcher selon la transition cible
     if (newStatus === 'devis_envoye' && oldStatus === 'demande') {
       setPendingTransition({ item, oldStatus, newStatus, type: 'quote' });
@@ -305,8 +317,9 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
       item={item} onClick={setSelectedItem} onRefresh={refresh} orgId={orgId}
       invitation={invitationsParContrat.get(item.effective_contract_id || item.contract_id) || null}
       canRanger={effectiveRole !== 'technicien'}
+      zone={zone}
     />
-  ), [refresh, orgId, invitationsParContrat, effectiveRole]);
+  ), [refresh, orgId, invitationsParContrat, effectiveRole, zone]);
 
   if (isLoading) {
     return (

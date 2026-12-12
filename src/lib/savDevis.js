@@ -31,6 +31,35 @@ export function montantDevisSav(item) {
   return Number(item?.devis_amount) || 0;
 }
 
+/**
+ * Le statut de devis se note-t-il à la main sur la carte ? Seulement quand aucun devis
+ * Majord'home n'y est fléché (devis fait hors de l'outil, dans Pennylane par exemple). Dès
+ * qu'un devis fléché existe, SON statut fait foi : sinon la carte disait « Devis envoyé » avec
+ * un devis encore en brouillon (recette 2026-12-12, D9).
+ * @param {{ sav_quotes?: Array<object> | null } | null | undefined} item
+ * @returns {boolean}
+ */
+export function devisManuelPermis(item) {
+  return !(Array.isArray(item?.sav_quotes) && item.sav_quotes.length > 0);
+}
+
+const RANG_DEVIS = { envoye: 1, accepte: 2 };
+
+/**
+ * Refus de noter à la main « envoyé » ou « accepté » sur une carte dont le devis fléché n'en
+ * est pas là (dépôt d'une carte dans « Devis envoyé » ou « À planifier »). null = rien à refuser.
+ * @param {{ sav_quotes?: Array<object> | null } | null | undefined} item
+ * @param {'envoye' | 'accepte'} cible
+ * @returns {{ numero: string, statut: string } | null} devis qui s'y oppose
+ */
+export function refusStatutManuel(item, cible) {
+  if (devisManuelPermis(item)) return null;
+  const reference = devisDeReference(item.sav_quotes);
+  if (!reference) return null; // tous refusés : la carte se traite à la main
+  if ((RANG_DEVIS[reference.status] || 0) >= (RANG_DEVIS[cible] || 0)) return null;
+  return { numero: reference.quote_number || 'Devis', statut: reference.status || 'brouillon' };
+}
+
 const STATUT_CARTE = { envoye: 'envoye', accepte: 'accepte', refuse: 'refuse' };
 
 /**

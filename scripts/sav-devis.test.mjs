@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { devisDeReference, montantDevisSav, effetDevisSurCarte, leadDepuisCarteSav } from '../src/lib/savDevis.js';
+import { devisDeReference, montantDevisSav, effetDevisSurCarte, leadDepuisCarteSav, devisManuelPermis, refusStatutManuel } from '../src/lib/savDevis.js';
 
 const q = (extra = {}) => ({ id: 'q', status: 'brouillon', total_ht: 100, created_at: '2026-11-09T10:00:00Z', ...extra });
 
@@ -72,4 +72,20 @@ test('leadDepuisCarteSav : sans prénom / nom séparés, le nom complet sert de 
   const lead = leadDepuisCarteSav({ client_id: 'cli-2', client_name: 'SCI DES TILLEULS' });
   assert.equal(lead.last_name, 'SCI DES TILLEULS');
   assert.equal(lead.first_name, '');
+});
+
+test('devisManuelPermis : le statut se note à la main seulement sans devis fléché', () => {
+  assert.equal(devisManuelPermis(null), true);
+  assert.equal(devisManuelPermis({ sav_quotes: [] }), true);
+  assert.equal(devisManuelPermis({ sav_quotes: [q()] }), false);
+});
+
+test('refusStatutManuel : pas de carte « Devis envoyé » avec un devis fléché en brouillon', () => {
+  assert.equal(refusStatutManuel({ sav_quotes: null }, 'envoye'), null);
+  assert.deepEqual(refusStatutManuel({ sav_quotes: [q({ quote_number: 'DEV-2026-0105' })] }, 'envoye'), { numero: 'DEV-2026-0105', statut: 'brouillon' });
+  assert.equal(refusStatutManuel({ sav_quotes: [q({ status: 'envoye' })] }, 'envoye'), null);
+  assert.deepEqual(refusStatutManuel({ sav_quotes: [q({ status: 'envoye' })] }, 'accepte'), { numero: 'Devis', statut: 'envoye' });
+  assert.equal(refusStatutManuel({ sav_quotes: [q({ status: 'accepte' })] }, 'envoye'), null);
+  // Tous refusés : plus de devis de référence, la carte se traite à la main
+  assert.equal(refusStatutManuel({ sav_quotes: [q({ status: 'refuse' })] }, 'envoye'), null);
 });

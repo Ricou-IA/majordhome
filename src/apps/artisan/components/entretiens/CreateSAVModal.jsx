@@ -10,7 +10,8 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
-import { X, Search, Loader2, Wrench, User, CalendarPlus } from 'lucide-react';
+import { X, Search, Loader2, Wrench, User, CalendarPlus, AlertTriangle } from 'lucide-react';
+import { CalqueModal } from '@/components/ui/calque-modal';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEntretienSAVMutations } from '@hooks/useEntretienSAV';
@@ -48,7 +49,7 @@ function useClientSearch(orgId, searchTerm) {
         const term = `%${safe}%`;
         const { data } = await supabase
           .from('majordhome_clients')
-          .select('id, display_name, first_name, last_name, postal_code, city, phone, project_id, has_active_contract')
+          .select('id, display_name, first_name, last_name, postal_code, city, phone, project_id, has_active_contract, client_number')
           .eq('org_id', orgId)
           .or(`display_name.ilike.${term},postal_code.ilike.${term},city.ilike.${term}`)
           .order('display_name')
@@ -98,6 +99,10 @@ export function CreateSAVModal({
   const [description, setDescription] = useState(prefillDescription);
   const [urgence, setUrgence] = useState(SAV_URGENCE_DEFAUT);
   const [planCard, setPlanCard] = useState(null); // carte créée, ouverte sur la planification
+  // Demande SAV déjà ouverte pour ce client (recette 2026-12-12, C8) : id de la carte, null = aucune.
+  const [demandeOuverte, setDemandeOuverte] = useState(null);
+  const [doublonAccepte, setDoublonAccepte] = useState(false);
+  const [carteExistante, setCarteExistante] = useState(null); // « Ouvrir la demande existante »
   const searchRef = useRef(null);
 
   const { results, isSearching } = useClientSearch(orgId, searchTerm);
@@ -109,6 +114,24 @@ export function CreateSAVModal({
     }
   }, [isOpen, prefillClient]);
 
+  // Le client a-t-il déjà une demande en cours ? Même lecture que le RDV SAV du planning.
+  // Lecture en échec : on ne bloque pas la création (la demande d'un client au téléphone prime).
+  const clientId = selectedClient?.id || null;
+  useEffect(() => {
+    setDemandeOuverte(null);
+    setDoublonAccepte(false);
+    if (!isOpen || !clientId) return undefined;
+    let actif = true;
+    savService.getOpenSavCardId(clientId).then(({ data }) => { if (actif) setDemandeOuverte(data || null); });
+    return () => { actif = false; };
+  }, [isOpen, clientId]);
+
+  const ouvrirExistante = async () => {
+    const { data: card, error } = await savService.getCardById(demandeOuverte);
+    if (error || !card) { toast.error('La demande existante n’a pas pu être ouverte'); return; }
+    setCarteExistante(card);
+  };
+
   // Reset on close
   useEffect(() => {
     if (!isOpen) {
@@ -117,6 +140,7 @@ export function CreateSAVModal({
       setDescription(prefillDescription);
       setUrgence(SAV_URGENCE_DEFAUT);
       setPlanCard(null);
+      setCarteExistante(null);
     }
   }, [isOpen, prefillClient, prefillDescription]);
 
@@ -186,11 +210,21 @@ export function CreateSAVModal({
   if (planCard) {
     return <EntretienSAVModal item={planCard} initialScheduling onClose={onClose} />;
   }
+  if (carteExistante) {
+    return <EntretienSAVModal item={carteExistante} onClose={onClose} />;
+  }
+
+  const doublonARegler = !!demandeOuverte && !doublonAccepte;
+  const creationFermee = !selectedClient || !description.trim() || isCreatingSAV || doublonARegler;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh]">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+    <CalqueModal
+      onClose={onClose}
+      titreId="nouveau-sav-titre"
+      // Un clic sur le fond ne ferme plus une demande en cours de saisie
+      fermerAuFond={!description.trim()}
+      className="flex items-start justify-center pt-[10vh] bg-black/50"
+    >
 
       {/* Contenu */}
       <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col">
@@ -200,11 +234,12 @@ export function CreateSAVModal({
             <div className="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center">
               <Wrench className="w-4 h-4 text-orange-600" />
             </div>
-            <h2 className="text-base font-semibold text-secondary-900">Nouvelle demande SAV</h2>
+            <h2 id="nouveau-sav-titre" className="text-base font-semibold text-secondary-900">Nouvelle demande SAV</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Fermer"
             className="p-2 text-secondary-400 hover:text-secondary-600 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
@@ -223,7 +258,7 @@ export function CreateSAVModal({
                   <div>
                     <p className="text-sm font-medium text-secondary-900">{selectedClient.display_name}</p>
                     <p className="text-xs text-secondary-500">
-                      {[selectedClient.postal_code, selectedClient.city].filter(Boolean).join(' ')}
+                      {[selectedClient.client_number, selectedClient.postal_code, selectedClient.city].filter(Boolean).join(' · ')}
                     </p>
                   </div>
                 </div>
@@ -240,6 +275,22 @@ export function CreateSAVModal({
                   </button>
                 )}
               </div>
+              {doublonARegler && (
+                <div role="alert" className="rounded-lg border border-st-attente bg-st-attente-bg px-3 py-2 space-y-2">
+                  <p className="flex items-start gap-2 text-sm text-secondary-900">
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-st-attente" aria-hidden="true" />
+                    Ce client a déjà une demande SAV en cours.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={ouvrirExistante} className="px-3 py-1.5 text-sm font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors">
+                      Ouvrir la demande existante
+                    </button>
+                    <button type="button" onClick={() => setDoublonAccepte(true)} className="px-3 py-1.5 text-sm font-medium rounded-lg border border-secondary-300 bg-white text-secondary-700 hover:bg-secondary-50 transition-colors">
+                      Créer quand même
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-2">
@@ -274,7 +325,8 @@ export function CreateSAVModal({
                     >
                       <p className="text-sm font-medium text-secondary-900">{client.display_name}</p>
                       <p className="text-xs text-secondary-500">
-                        {[client.postal_code, client.city].filter(Boolean).join(' ')}
+                        {/* N° de client : départage les homonymes (C9) */}
+                        {[client.client_number, client.postal_code, client.city].filter(Boolean).join(' · ')}
                         {client.has_active_contract && (
                           <span className="ml-2 text-green-600 font-medium">Contrat actif</span>
                         )}
@@ -293,7 +345,7 @@ export function CreateSAVModal({
           {/* Description */}
           <div className="space-y-2">
             <label className="block text-sm font-medium text-secondary-700">
-              Description du problème <span className="text-red-400">*</span>
+              Description du problème <span className="font-normal text-secondary-500">(obligatoire)</span>
             </label>
             <textarea
               value={description}
@@ -326,7 +378,7 @@ export function CreateSAVModal({
             <button
               type="button"
               onClick={() => handleSubmit(true)}
-              disabled={!selectedClient || !description.trim() || isCreatingSAV}
+              disabled={creationFermee}
               title="Créer la demande et poser le RDV tout de suite"
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-orange-700 bg-white border border-orange-300 rounded-lg hover:bg-orange-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -337,7 +389,7 @@ export function CreateSAVModal({
           <button
             type="button"
             onClick={() => handleSubmit(false)}
-            disabled={!selectedClient || !description.trim() || isCreatingSAV}
+            disabled={creationFermee}
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-orange-600 rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isCreatingSAV ? (
@@ -349,7 +401,7 @@ export function CreateSAVModal({
           </button>
         </div>
       </div>
-    </div>
+    </CalqueModal>
   );
 }
 

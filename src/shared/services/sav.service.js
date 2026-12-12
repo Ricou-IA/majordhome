@@ -505,17 +505,24 @@ export const savService = {
       await supabase
         .from('majordhome_interventions')
         .delete()
-        .eq('parent_id', interventionId);
+        .eq('parent_id', interventionId)
+        .neq('intervention_type', 'sav');
 
-      const { error } = await supabase
+      // Entretien seulement : une demande SAV porte description, urgence, devis et pièces, elle
+      // ne se « range » pas (recette 2026-12-12) — elle s'annule, avec confirmation.
+      const { data, error } = await supabase
         .from('majordhome_interventions')
         .delete()
-        .eq('id', interventionId);
+        .eq('id', interventionId)
+        .neq('intervention_type', 'sav')
+        .select('id');
 
       if (error) {
         logger.error('[sav] deleteEntretienCard error:', error);
         return { error };
       }
+      // Un refus de la base (droits) n'est pas une erreur PostgREST : 0 ligne supprimée.
+      if (!data?.length) return { error: { code: 'non_supprimee', message: 'Carte non supprimée' } };
       return { error: null };
     } catch (err) {
       logger.error('[sav] deleteEntretienCard error:', err);

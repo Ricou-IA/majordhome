@@ -10,6 +10,7 @@
 
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { CalqueModal } from '@/components/ui/calque-modal';
 import { X, Search, Loader2, Check, Unlink } from 'lucide-react';
 import { useEquipmentModelsForBrand } from '@hooks/useEquipmentModels';
 import { classerModeles, filtrerModeles } from '@/lib/catalogue/nomenclature';
@@ -54,11 +55,11 @@ export default function EquipmentModelPicker({ equipment, currentModelId = null,
   const saisi = [equipment?.brand, equipment?.model].filter(Boolean).join(' ') || 'marque et modèle non renseignés';
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40" role="dialog" aria-modal="true" aria-label="Choisir le modèle fabricant">
+    <CalqueModal onClose={onClose} z="z-[70]" titreId="choix-modele-titre" fermerAuFond={false} className="flex items-center justify-center bg-black/40">
       <div className="bg-white rounded-xl shadow-xl w-full max-w-xl max-h-[88vh] flex flex-col m-4">
         <div className="flex items-start justify-between gap-3 px-5 py-3 border-b">
           <div className="min-w-0">
-            <h3 className="text-base font-semibold text-secondary-900">Choisir le modèle fabricant</h3>
+            <h3 id="choix-modele-titre" className="text-base font-semibold text-secondary-900">Choisir le modèle fabricant</h3>
             <p className="text-xs text-secondary-500 truncate">Équipement saisi : {saisi}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1 hover:bg-secondary-100 rounded" aria-label="Fermer"><X className="w-5 h-5 text-secondary-500" /></button>
@@ -122,7 +123,7 @@ export default function EquipmentModelPicker({ equipment, currentModelId = null,
           <button type="button" onClick={onClose} className="btn-secondary btn-sm">Fermer</button>
         </div>
       </div>
-    </div>,
+    </CalqueModal>,
     document.body,
   );
 }

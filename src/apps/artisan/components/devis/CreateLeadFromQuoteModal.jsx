@@ -22,6 +22,7 @@ import { ListeChoix } from '@/components/ui/liste-choix';
 import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { X, Plus, ChevronDown } from 'lucide-react';
+import { CalqueModal } from '@/components/ui/calque-modal';
 import { useAuth } from '@contexts/AuthContext';
 import { useLeadCommercials, useLeadSources, useLeadStatuses } from '@hooks/useLeads';
 import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
@@ -225,7 +226,7 @@ export function CreateLeadFromQuoteModal({ quote = null, quotes = null, clientId
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <CalqueModal onClose={onClose} fermerAuFond={false}>
       <div className="bg-white rounded-xl shadow-xl w-full max-w-md">
         <div className="flex items-center justify-between p-4 border-b border-secondary-200">
           <div>
@@ -236,7 +237,7 @@ export function CreateLeadFromQuoteModal({ quote = null, quotes = null, clientId
               {first.customer_name || 'Client inconnu'} · {formatEuro(totalHt)}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="p-1 rounded hover:bg-secondary-100">
+          <button type="button" onClick={onClose} aria-label="Fermer" className="p-1 rounded hover:bg-secondary-100">
             <X className="w-5 h-5 text-secondary-500" />
           </button>
         </div>
@@ -337,7 +338,7 @@ export function CreateLeadFromQuoteModal({ quote = null, quotes = null, clientId
         }}
         onCancel={() => setDuplicateCandidates(null)}
       />
-    </div>
+    </CalqueModal>
   );
 }
 

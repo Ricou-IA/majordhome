@@ -148,7 +148,10 @@ const AVANCEES_AU_MENU_SAV = ['a_planifier', 'pieces_commandees'];
  * @param {string} p.statut  statut réel de la carte
  * @param {string[]} p.transitions  statuts atteignables (`getTransitions`)
  * @param {string[]} p.ordre  statuts dans l'ordre du registre des colonnes
- * @returns {{ boutons: string[], menu: Array<{ statut: string, retour: boolean }> }}
+ * Une carte « Pièces commandées » est DÉJÀ affichée dans « À planifier » : on ne propose pas
+ * d'y « passer » (recette 2026-12-12, D11). Le même changement de statut se dit pour ce qu'il
+ * fait : `sansPieces` = aucune pièce à attendre, la bande n'est plus hachurée.
+ * @returns {{ boutons: string[], menu: Array<{ statut: string, retour: boolean, sansPieces?: boolean }> }}
  */
 export function gestesDeFiche({ type, statut, transitions = [], ordre = [] }) {
   const rang = (s) => ordre.indexOf(s);
@@ -161,10 +164,44 @@ export function gestesDeFiche({ type, statut, transitions = [], ordre = [] }) {
     if (type === 'entretien' && t === 'realise') continue;
     if (type === 'sav' && t === 'devis_envoye') continue;
     if (r === ici) continue;
+    if (type === 'sav' && statut === 'pieces_commandees' && t === 'a_planifier') {
+      menu.push({ statut: t, retour: false, sansPieces: true });
+      continue;
+    }
     if (type === 'sav' && AVANCEES_AU_MENU_SAV.includes(t)) menu.push({ statut: t, retour: false });
     else boutons.push(t);
   }
   return { boutons, menu };
+}
+
+const ETATS_FICHE = {
+  demande: { libelle: 'Demande à traiter', ton: 'attente' },
+  devis_envoye: { libelle: 'Devis envoyé', ton: 'attente', motif: 'accord du client attendu' },
+  pieces_commandees: { libelle: 'À planifier', ton: 'info' },
+  demande_contrat: { libelle: 'Demande de contrat', ton: 'attente', motif: 'contrat à signer' },
+  a_planifier: { libelle: 'À planifier', ton: 'info' },
+  planifie: { libelle: 'Planifié', ton: 'info' },
+  realise: { libelle: 'Réalisé', ton: 'ok' },
+  facture: { libelle: 'Encaissé', ton: 'neutre' },
+};
+
+/**
+ * État d'une carte écrit en toutes lettres pour l'en-tête de la fiche (recette 2026-12-12, D1 :
+ * un point de couleur seul, rouge pour une carte « À planifier »). Le libellé est celui de la
+ * colonne où la carte est affichée ; le motif dit ce qu'on attend.
+ * @param {{ intervention_type?: string, workflow_status?: (string|null), parts_order_status?: (string|null) } | null | undefined} item
+ * @returns {{ libelle: string, ton: 'neutre'|'info'|'ok'|'attente'|'alerte', motif: string | null } | null}
+ */
+export function etatDeFiche(item) {
+  const base = ETATS_FICHE[item?.workflow_status];
+  if (!base) return null;
+  let motif = base.motif || null;
+  let { ton } = base;
+  if (piecesEnAttente(item)) {
+    motif = item.parts_order_status === 'commande' ? 'pièces commandées, pas encore reçues' : 'pièces à commander';
+    ton = 'attente';
+  }
+  return { libelle: base.libelle, ton, motif };
 }
 
 /**

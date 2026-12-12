@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { MenuActions } from '@/components/ui/menu-actions';
+import { CalqueModal } from '@/components/ui/calque-modal';
+import { StatusPill } from '@/components/ui/status-pill';
 import { anomaliesDeCarte } from '@/lib/certificatAnomalies';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -71,8 +73,8 @@ import { SAVModelPartsSection } from './SAVModelPartsSection';
 import { CertificatsSection } from './CertificatsSection';
 import { PhotoPlaqueAnomalie } from './PhotoPlaqueAnomalie';
 import { logger } from '@lib/logger';
-import { statutApresAjoutEntretien, statutApresPiecesRecues, gestesDeFiche } from '@/lib/kanbanEntretienSav';
-import { effetDevisSurCarte } from '@/lib/savDevis';
+import { statutApresAjoutEntretien, statutApresPiecesRecues, gestesDeFiche, etatDeFiche } from '@/lib/kanbanEntretienSav';
+import { effetDevisSurCarte, devisManuelPermis } from '@/lib/savDevis';
 
 // ============================================================================
 // CONSTANTES
@@ -135,6 +137,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   const [showRapport, setShowRapport] = useState(false); // fenêtre « Rapport d'intervention » (SAV réalisé)
   const [confirmAnnuler, setConfirmAnnuler] = useState(false); // « Annuler la demande » (SAV, org_admin)
   const [annulation, setAnnulation] = useState(false);
+  const [confirmAbandon, setConfirmAbandon] = useState(false); // fermeture avec une saisie non enregistrée
 
   // --- Certificats multi-équipements ---
   const isEntretien = item?.intervention_type === 'entretien';
@@ -198,8 +201,11 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
     if (notes !== (item.report_notes || '')) return true;
     if (savDesc !== (item.sav_description || '')) return true;
     if (partsOrder !== (item.parts_order_status || null)) return true;
-    if (devisAmount !== (item.devis_amount || null)) return true;
-    if (devisStatus !== (item.devis_status || null)) return true;
+    // Devis fléché sur la carte : montant et statut ne se notent plus à la main
+    if (devisManuelPermis(item)) {
+      if (devisAmount !== (item.devis_amount || null)) return true;
+      if (devisStatus !== (item.devis_status || null)) return true;
+    }
     if (urgence !== urgenceDe(item)) return true;
     return false;
   }, [notes, savDesc, partsOrder, devisAmount, devisStatus, urgence, item]);
@@ -209,7 +215,9 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
 
   const type = item.intervention_type;
   const typeConfig = TYPE_LABELS[type] || TYPE_LABELS.entretien;
-  const statusConfig = getStatusConfig(type, item.workflow_status);
+  const etat = etatDeFiche(item);
+  // Devis fléché sur la carte : son statut fait foi, plus de statut noté à la main (D9)
+  const devisManuel = devisManuelPermis(item);
   const canEditSAV = can('sav', 'edit') || can('entretiens', 'edit');
   const _canCreateSAV = can('sav', 'create');
   // Anomalies relevées sur les certificats de la carte (source = certificat, agrégé par la vue)
@@ -313,10 +321,10 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
         if (partsOrder !== (item.parts_order_status || null)) {
           fields.parts_order_status = partsOrder;
         }
-        if (devisAmount !== (item.devis_amount || null)) {
+        if (devisManuel && devisAmount !== (item.devis_amount || null)) {
           fields.devis_amount = devisAmount;
         }
-        if (devisStatus !== (item.devis_status || null)) {
+        if (devisManuel && devisStatus !== (item.devis_status || null)) {
           fields.devis_status = devisStatus;
         }
         if (urgence !== urgenceDe(item)) {
@@ -347,8 +355,8 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
       if (apresDevis && !apresPieces) {
         await updateWorkflowStatus(item.id, apresDevis);
         toast.success(apresDevis === 'devis_envoye'
-          ? 'Enregistré — devis envoyé'
-          : 'Enregistré — devis accepté, pièces à commander');
+          ? 'Enregistré — devis noté envoyé'
+          : 'Enregistré — devis noté accepté : la carte attend les pièces');
         workflowChanged = true;
       }
 
@@ -427,7 +435,8 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
     }
   };
 
-  // "Ranger" la carte (À planifier) depuis la fiche : suppression + undo toast.
+  // "Ranger" une carte d'ENTRETIEN (À planifier) depuis la fiche : suppression + undo toast.
+  // Jamais une demande SAV : elle s'annule, avec confirmation (menu « … »).
   // Miroir du bouton Archive de EntretienSAVCard — le contrat redevient
   // planifiable dans l'outil secteur (il sort de plannedContractIds).
   const handleRanger = async () => {
@@ -495,10 +504,11 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   });
   const libelleDe = (statut) => (KANBAN_COLUMNS.find((c) => c.value === statut) || getStatusConfig(type, statut))?.label || statut;
   const actionsDuMenu = [
-    ...transitionsAuMenu.map(({ statut, retour }) => ({
+    ...transitionsAuMenu.map(({ statut, retour, sansPieces }) => ({
       label: retour && statut === 'a_planifier' && item.workflow_status === 'planifie'
         ? 'Déplanifier (retire le RDV du planning)'
-        : `${retour ? 'Revenir à' : 'Passer en'} « ${libelleDe(statut)} »`,
+        : sansPieces ? 'Aucune pièce à attendre'
+          : `${retour ? 'Revenir à' : 'Passer en'} « ${libelleDe(statut)} »`,
       icon: retour ? ArrowLeft : ArrowRight,
       disabled: isUpdatingStatus,
       onClick: () => handleTransition(statut),
@@ -510,6 +520,12 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
       onClick: () => setConfirmAnnuler(true),
     },
   ];
+
+  // Fermer (✕, Échap, clic sur le fond) : jamais une saisie perdue sans le dire (D6)
+  const demanderFermeture = () => {
+    if (isDirty) setConfirmAbandon(true);
+    else onClose();
+  };
 
   // Planifier = la fenêtre unique « Nouveau RDV », rattachée à cette carte (type figé)
   if (showScheduling) {
@@ -537,21 +553,20 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-8 pb-8">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-
+    <CalqueModal onClose={demanderFermeture} titreId="fiche-sav-titre" className="flex items-start justify-center pt-8 pb-8 bg-black/50">
       {/* Contenu */}
       <div className={`relative bg-white rounded-xl shadow-2xl w-full max-h-[calc(100vh-4rem)] flex flex-col ${isSav ? (atelierOuvert ? 'max-w-[calc(100vw-2rem)]' : 'max-w-4xl') : 'max-w-lg'} ${MODAL_PANEL_PHONE}`}>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b">
           <div className="flex items-center gap-3 min-w-0">
-            <span
-              className="w-3 h-3 rounded-full shrink-0"
-              style={{ backgroundColor: statusConfig.color }}
-            />
-            <div className="min-w-0 flex items-center gap-2">
-              <h2 className="text-base font-semibold text-secondary-900 truncate">{name}</h2>
+            <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 id="fiche-sav-titre" className="text-base font-semibold text-secondary-900 truncate">{name}</h2>
+              {/* État écrit en toutes lettres, avec ce qu'on attend (D1) */}
+              {etat && (
+                <StatusPill tone={etat.ton}>
+                  {etat.libelle}{etat.motif ? ` · ${etat.motif}` : ''}
+                </StatusPill>
+              )}
               <span className={`text-xs font-semibold px-2 py-0.5 rounded ${typeConfig.bgClass}`}>
                 {typeConfig.label}
               </span>
@@ -565,7 +580,9 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={demanderFermeture}
+            aria-label="Fermer"
+            title="Fermer"
             className="p-2 text-secondary-400 hover:text-secondary-600 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
@@ -711,7 +728,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                   onAmountChange={setDevisAmount}
                   onStatusChange={setDevisStatus}
                   disabled={!canEditSAV || clotureSeule}
-                  hideAmount={(item.sav_quotes?.length || 0) > 0}
+                  manuel={devisManuel}
                 >
                   {/* Devis créés depuis la fiche, fléchés vers la carte (jamais dans le pipeline) */}
                   <SAVLinkedQuotes
@@ -846,8 +863,8 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                 {/* Retours en arrière, statuts automatiques et annulation : menu « … » */}
                 <MenuActions actions={actionsDuMenu} align="start" />
 
-                {/* Ranger (À planifier uniquement) : retire la carte du kanban, undo via toast */}
-                {item.workflow_status === 'a_planifier' && !clotureSeule && (
+                {/* Ranger (entretien À planifier uniquement) : retire la carte du kanban, undo via toast */}
+                {item.workflow_status === 'a_planifier' && !isSav && !clotureSeule && (
                   <button
                     type="button"
                     onClick={handleRanger}
@@ -860,8 +877,8 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                   </button>
                 )}
 
-                {/* Lien de prise de RDV (À planifier, contrat requis) : page client de l'auto-RDV */}
-                {item.workflow_status === 'a_planifier' && contractId && !clotureSeule && (
+                {/* Lien de prise de RDV (À planifier, contrat requis) : page client de l'auto-RDV d'ENTRETIEN — pas sur un SAV seul */}
+                {item.workflow_status === 'a_planifier' && contractId && (!isSav || includesEntretien) && !clotureSeule && (
                   <button
                     type="button"
                     onClick={handleCopierLien}
@@ -945,6 +962,17 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
       </div>
 
       <ConfirmDialog
+        open={confirmAbandon}
+        onOpenChange={(o) => { if (!o) setConfirmAbandon(false); }}
+        title="Abandonner les modifications ?"
+        description="Ce que vous avez saisi sur cette fiche n’est pas enregistré."
+        confirmLabel="Abandonner"
+        cancelLabel="Continuer la saisie"
+        variant="default"
+        onConfirm={() => { setConfirmAbandon(false); onClose(); }}
+      />
+
+      <ConfirmDialog
         open={confirmAnnuler}
         onOpenChange={(o) => { if (!o) setConfirmAnnuler(false); }}
         title="Annuler la demande SAV"
@@ -973,7 +1001,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
           onDone={() => { onUpdated?.(); onClose(); }}
         />
       )}
-    </div>
+    </CalqueModal>
   );
 }
 
