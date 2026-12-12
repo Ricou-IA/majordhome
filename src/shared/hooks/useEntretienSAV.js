@@ -72,7 +72,7 @@ export function useEntretienSAV(orgId) {
     () => (baseItems || []).filter((it) => it.intervention_type === 'sav' && it.lead_id).map((it) => it.lead_id),
     [baseItems],
   );
-  const { etats: etatsProjets } = useEtatsProjets(orgId, leadIds);
+  const { etats: etatsProjets, isLoading: projetsEnChargement } = useEtatsProjets(orgId, leadIds);
 
   const itemsWithCalls = useMemo(
     () => (baseItems || []).map((it) => {
@@ -90,7 +90,10 @@ export function useEntretienSAV(orgId) {
 
   return {
     items: itemsWithCalls,
-    isLoading,
+    // Les projets reliés se lisent juste après la liste : tant qu'ils chargent, le kanban attend
+    // (recette 2026-12-12, B1 : « 76 éléments » puis 72). Lecture en échec : les cartes restent
+    // montrées, état « inconnu », jamais masquées.
+    isLoading: isLoading || projetsEnChargement,
     error,
     refresh: refetch,
   };

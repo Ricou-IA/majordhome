@@ -11,7 +11,9 @@
  * non archivé, Supprimer définitivement si administrateur (les deux ouvrent la
  * confirmation de ClientDetail).
  *
- * Une seule action principale : « Nouveau RDV » (la plus à droite). « Modifier »
+ * Une seule action principale : « Nouveau RDV » (la plus à droite). « Nouveau SAV » est un
+ * bouton visible, secondaire (Eric 2026-12-12 : il était caché dans « … », à côté de
+ * « Supprimer définitivement »). « Modifier »
  * ouvre le panneau latéral de ClientDetail, qui porte son propre « Enregistrer ».
  * ============================================================================
  */
@@ -76,8 +78,6 @@ export function EnTeteFicheClient({
   const rdvPossible = canCreateAppointment && !isArchived;
 
   const actionsMenu = [
-    canCreateSAV && !isArchived && { label: 'Nouveau SAV', icon: LifeBuoy, onClick: onNouveauSav },
-    { separateur: true },
     isAdmin && !isArchived && onFusionner && { label: 'Fusionner un doublon…', icon: GitMerge, onClick: onFusionner },
     !isArchived && { label: 'Archiver', icon: Archive, onClick: onArchiver },
     { separateur: true },
@@ -177,6 +177,12 @@ export function EnTeteFicheClient({
             <Pencil aria-hidden="true" />
             Modifier
           </Button>
+          {canCreateSAV && !isArchived && (
+            <Button type="button" variant="secondary" className={tactile} onClick={onNouveauSav} title="Ouvrir une demande SAV pour ce client">
+              <LifeBuoy aria-hidden="true" />
+              Nouveau SAV
+            </Button>
+          )}
           {rdvPossible && (
             <Button type="button" variant="primary" className={tactile} onClick={onNouveauRdv} title="Créer un nouveau RDV pour ce client">
               <CalendarPlus aria-hidden="true" />
