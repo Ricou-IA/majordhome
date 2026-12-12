@@ -51,7 +51,7 @@
   Attendu : en-tête de l'entreprise, chapitres, lignes et totaux identiques au PDF ; aucun prix d'achat ; « Télécharger le devis (PDF) » ouvre le même PDF.
   Vérification : `opened_at` renseigné.
 
-- [ ] _Partiel_ 2026-12-13 **C6. Devis modifié sans renvoi.** Refus constaté par Eric (capture), anomalie R2 sur le message : à retester.
+- [x] 2026-12-13 **C6 (R2). Devis modifié sans renvoi.** Retest : capture d'Eric, la page de DEV-2026-0107 affiche « Ce devis est en cours de mise à jour », sans devis ni réponse. Lu en base : aucune réponse écrite, devis « envoyé ». Première passe : Refus constaté par Eric (capture), anomalie R2 sur le message : à retester.
   Saisir : laisser la page du client ouverte ; dans l'application, changer une désignation du devis et enregistrer ; sur la page, accepter et signer.
   Attendu : refus « Ce devis a été mis à jour » ; la fenêtre du bureau dit « modifié depuis l'envoi ».
   Vérification : `reponse` toujours vide.
