@@ -1,0 +1,247 @@
+// ⚠️ COPIE GÉNÉRÉE par scripts/sync-tournee-engine.mjs depuis src/lib/mensualisation.js — ne pas éditer.
+// src/lib/mensualisation.js
+// ============================================================================
+// Règles PURES de la mensualisation du contrat d'entretien (prélèvement mensuel
+// par GoCardless). Aucune dépendance, aucun import : ce fichier est copié tel
+// quel vers supabase/functions/_shared/ (scripts/sync-tournee-engine.mjs).
+// Spec : docs/superpowers/specs/2026-12-12-mensualisation-entretien-gocardless-design.md
+//
+// Montants : TOUS en centimes entiers. Seule enCentimes() convertit des euros.
+// Dates : chaînes 'AAAA-MM-JJ'. « Aujourd'hui » est toujours le jour de Paris.
+// ============================================================================
+
+export const ETATS_MENSUALISATION = ['en_attente_mandat', 'active', 'en_defaut', 'resiliee', 'terminee', 'abandonnee'];
+export const ETATS_ECHEANCE = ['prevue', 'soumise', 'confirmee', 'versee', 'echouee', 'annulee', 'rejetee', 'reglee_hors_prelevement'];
+/** États qui comptent comme payés (solde dû, fin de mensualisation). */
+export const ETATS_PAYES = ['confirmee', 'versee', 'reglee_hors_prelevement'];
+
+export const TEXTE_ENGAGEMENT_DEFAUT =
+  "Vous vous engagez pour l'année {{ANNEE}}. Si un prélèvement est annulé, le reste de l'année reste dû.";
+
+const JOUR_PRELEVEMENT_DEFAUT = 10;
+const DELAI_PREMIER_PRELEVEMENT_DEFAUT = 7;
+
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+// ── Dates (jour de Paris, arithmétique en UTC pour éviter tout décalage d'heure d'été) ──
+
+const formatParis = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+/** Jour de Paris d'un instant, 'AAAA-MM-JJ'. */
+export function jourDeParis(instant = new Date()) {
+  return formatParis.format(instant);
+}
+
+/** Année de Paris d'un instant. */
+export function anneeDeParis(instant = new Date()) {
+  return Number(jourDeParis(instant).slice(0, 4));
+}
+
+const deux = (n) => String(n).padStart(2, '0');
+
+function lireDate(texte) {
+  const [a, m, j] = String(texte).split('-').map(Number);
+  return { a, m, j };
+}
+
+function ajouterJours(texte, n) {
+  const { a, m, j } = lireDate(texte);
+  const d = new Date(Date.UTC(a, m - 1, j + n));
+  return `${d.getUTCFullYear()}-${deux(d.getUTCMonth() + 1)}-${deux(d.getUTCDate())}`;
+}
+
+/** Première date de prélèvement estimée avant la signature : adhésion + délai. */
+export function premiereDateEstimee(dateAdhesion, delaiJours) {
+  return ajouterJours(dateAdhesion, Number(delaiJours) || 0);
+}
+
+// ── Montants ──
+
+/** Euros (nombre ou texte, virgule acceptée) → centimes entiers ; invalide ou négatif → 0. */
+export function enCentimes(montantEuros) {
+  const n = typeof montantEuros === 'string' ? Number(montantEuros.trim().replace(',', '.')) : Number(montantEuros);
+  if (montantEuros === null || montantEuros === undefined || !Number.isFinite(n) || n < 0) return 0;
+  // toPrecision écarte le bruit binaire (1.005 * 100 = 100.49999999999999).
+  return Math.round(Number((n * 100).toPrecision(15)));
+}
+
+function formaterMontant(centimes) {
+  const euros = String(Math.floor(centimes / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${euros},${deux(centimes % 100)} €`;
+}
+
+// ── Réglages ──
+
+/**
+ * Réglages de l'organisation, lus dans settings.mensualisation (clés snake_case du cahier § 7).
+ * `maintenant` sert uniquement à l'année par défaut (testabilité).
+ */
+export function reglagesMensualisation(settings, maintenant = new Date()) {
+  const m = settings?.mensualisation && typeof settings.mensualisation === 'object' ? settings.mensualisation : {};
+  const annee = Number.isInteger(m.annee) ? m.annee : anneeDeParis(maintenant);
+  const jour = Number(m.jour_prelevement);
+  const delai = Number(m.delai_premier_prelevement_jours);
+  const texte = typeof m.texte_engagement === 'string' && m.texte_engagement.trim() ? m.texte_engagement : TEXTE_ENGAGEMENT_DEFAUT;
+  const limite = typeof m.date_limite_adhesion === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date_limite_adhesion)
+    ? m.date_limite_adhesion
+    : `${annee}-11-30`;
+  return {
+    enabled: m.enabled === true,
+    annee,
+    jourPrelevement: Number.isFinite(jour) && m.jour_prelevement !== null && m.jour_prelevement !== ''
+      ? Math.min(28, Math.max(1, Math.floor(jour)))
+      : JOUR_PRELEVEMENT_DEFAUT,
+    delaiPremierPrelevementJours: Number.isFinite(delai) && delai >= 0 && m.delai_premier_prelevement_jours !== null && m.delai_premier_prelevement_jours !== ''
+      ? Math.floor(delai)
+      : DELAI_PREMIER_PRELEVEMENT_DEFAUT,
+    montantAnnuelMinimumCentimes: enCentimes(m.montant_annuel_minimum),
+    texteEngagement: texte,
+    dateLimiteAdhesion: limite,
+  };
+}
+
+// ── Échéancier ──
+
+/**
+ * Échéancier de l'année (cahier § 6). N = mois civils de l'adhésion à décembre, mois d'adhésion compris.
+ * Échéance 1 = première date possible ; k ≥ 2 = `jour` du (k−1)ᵉ mois après l'adhésion, repoussé au
+ * lendemain de la précédente si elle ne lui est pas strictement postérieure. floor(total / N) partout,
+ * le reste des centimes sur l'échéance 1.
+ */
+export function calculerEcheancier({ totalCentimes, dateAdhesion, premiereDatePossible, jour, annee }) {
+  if (!Number.isInteger(totalCentimes) || totalCentimes <= 0) return { ok: false, code: 'total_invalide' };
+  const adhesion = lireDate(dateAdhesion);
+  if (adhesion.a !== annee) return { ok: false, code: 'hors_annee' };
+  const n = 12 - adhesion.m + 1;
+  const part = Math.floor(totalCentimes / n);
+  if (part < 1) return { ok: false, code: 'montant_trop_faible' };
+
+  const echeances = [{ rang: 1, date: premiereDatePossible, montantCentimes: part + (totalCentimes - part * n) }];
+  for (let k = 2; k <= n; k += 1) {
+    const prevue = `${annee}-${deux(adhesion.m + k - 1)}-${deux(jour)}`;
+    const precedente = echeances[k - 2].date;
+    echeances.push({
+      rang: k,
+      date: prevue > precedente ? prevue : ajouterJours(precedente, 1),
+      montantCentimes: part,
+    });
+  }
+  return { ok: true, echeances };
+}
+
+/**
+ * Chaîne canonique et déterministe de l'offre montrée au client (montant, année, échéancier, texte).
+ * Pas de hachage ici : l'edge la hache en SHA-256.
+ */
+export function empreinteOffre({ totalCentimes, annee, echeances, texteEngagement }) {
+  const lignes = (echeances || []).map((e) => `${e.rang}|${e.date}|${e.montantCentimes}`).join(';');
+  return `mensualisation/v1\nannee=${annee}\ntotal=${totalCentimes}\nechéances=${lignes}\ntexte=${texteEngagement}`;
+}
+
+/** Une ligne par échéance, « 10 février : 17,75 € », pour l'e-mail. */
+export function formatEcheancierTexte(echeances) {
+  return (echeances || []).map((e) => {
+    const { m, j } = lireDate(e.date);
+    return `${j === 1 ? '1er' : j} ${MOIS[m - 1]} : ${formaterMontant(e.montantCentimes)}`;
+  }).join('\n');
+}
+
+// ── Offre ouverte ? ──
+
+/** L'offre est-elle ouverte pour ce contrat ? Premier refus dans l'ordre du cahier. */
+export function offreOuverte({ reglages, gocardlessActif, contrat, mensualisationVivante, entretienFactureCetteAnnee, clientEmail, aujourdhui }) {
+  const refus = (code) => ({ ok: false, code });
+  if (reglages?.enabled !== true || gocardlessActif !== true) return refus('non_ouvert');
+  if (aujourdhui > reglages.dateLimiteAdhesion) return refus('offre_fermee');
+  if (contrat?.status !== 'active') return refus('contrat_inactif');
+  const montant = enCentimes(contrat?.amount);
+  if (montant <= 0) return refus('montant_absent');
+  if (montant < (reglages.montantAnnuelMinimumCentimes || 0)) return refus('sous_le_minimum');
+  if (entretienFactureCetteAnnee === true) return refus('deja_facture');
+  if (typeof clientEmail !== 'string' || !clientEmail.trim()) return refus('email_manquant');
+  if (mensualisationVivante === true) return refus('deja_mensualise');
+  return { ok: true };
+}
+
+// ── Événements GoCardless et états d'échéance ──
+
+const EFFETS = {
+  'billing_requests/fulfilled': { cible: 'finaliser' },
+  'payments/confirmed': { cible: 'echeance', etat: 'confirmee' },
+  'payments/paid_out': { cible: 'echeance', etat: 'versee' },
+  'payments/failed': { cible: 'echeance', etat: 'echouee' },
+  'payments/charged_back': { cible: 'echeance', etat: 'rejetee' },
+  'payments/cancelled': { cible: 'echeance', etat: 'annulee' },
+  'mandates/cancelled': { cible: 'mensualisation', etat: 'resiliee' },
+  'mandates/failed': { cible: 'mensualisation', etat: 'resiliee' },
+  'mandates/expired': { cible: 'mensualisation', etat: 'resiliee' },
+  'subscriptions/cancelled': { cible: 'aucun' },
+  'subscriptions/finished': { cible: 'aucun' },
+  'instalment_schedules/created': { cible: 'rattacher' },
+  'instalment_schedules/creation_failed': { cible: 'mensualisation', etat: 'en_defaut' },
+  'instalment_schedules/errored': { cible: 'mensualisation', etat: 'en_defaut' },
+  'instalment_schedules/cancelled': { cible: 'mensualisation', etat: 'resiliee' },
+};
+
+/** Effet d'un événement GoCardless (cahier § 6). Inconnu → aucun. */
+export function effetEvenement(evenement) {
+  const effet = EFFETS[`${evenement?.resource_type}/${evenement?.action}`];
+  return effet ? { ...effet } : { cible: 'aucun' };
+}
+
+const TRANSITIONS = {
+  prevue: ['soumise', 'confirmee', 'versee', 'echouee', 'annulee'],
+  soumise: ['confirmee', 'versee', 'echouee', 'annulee'],
+  confirmee: ['versee', 'rejetee'],
+  echouee: ['soumise', 'confirmee', 'reglee_hors_prelevement'],
+  rejetee: ['reglee_hors_prelevement'],
+  annulee: [],
+  versee: [],
+  reglee_hors_prelevement: [],
+};
+
+/** Jamais de recul : `versee` et `reglee_hors_prelevement` sont finales. */
+export function transitionEcheancePermise(de, vers) {
+  return (TRANSITIONS[de] || []).includes(vers);
+}
+
+/** Solde dû = montant annuel − somme des échéances payées. */
+export function soldeDuCentimes(totalCentimes, echeances) {
+  const paye = (echeances || [])
+    .filter((e) => ETATS_PAYES.includes(e.etat))
+    .reduce((s, e) => s + e.montantCentimes, 0);
+  return Math.max(0, totalCentimes - paye);
+}
+
+// ── Messages (au client, en français, sans nom de société) ──
+
+export const MESSAGES_MENSUALISATION = {
+  // Offre
+  non_ouvert: "Le paiement en plusieurs fois n'est pas proposé pour le moment.",
+  offre_fermee: "Le paiement en plusieurs fois n'est plus proposé cette année. Contactez-nous pour en parler.",
+  contrat_inactif: "Votre contrat d'entretien n'est plus en cours : le paiement en plusieurs fois n'est pas possible. Contactez-nous.",
+  montant_absent: "Nous ne pouvons pas calculer vos mensualités pour ce contrat. Contactez-nous.",
+  sous_le_minimum: "Le montant de votre contrat est trop faible pour être réglé en plusieurs fois. Contactez-nous.",
+  deja_facture: "Votre entretien de cette année est déjà facturé : le paiement en plusieurs fois n'est plus possible. Contactez-nous.",
+  email_manquant: "Nous n'avons pas d'adresse e-mail pour votre dossier. Contactez-nous pour la renseigner.",
+  deja_mensualise: "Vous avez déjà choisi de régler votre entretien en plusieurs fois.",
+  // Calcul de l'échéancier
+  total_invalide: "Le montant de votre contrat est invalide. Contactez-nous.",
+  hors_annee: "Cette date ne correspond pas à l'année de votre contrat. Contactez-nous.",
+  montant_trop_faible: "Le montant de votre contrat est trop faible pour être réparti sur les mois restants. Contactez-nous.",
+  // Edge
+  invalid_token: "Ce lien n'est pas valide. Vérifiez que vous avez copié l'adresse en entier ou contactez-nous.",
+  signature_mismatch: "La vérification de l'envoi a échoué. Réessayez, ou contactez-nous si le problème continue.",
+  token_expired: "Ce lien a expiré. Contactez-nous pour en recevoir un nouveau.",
+  secret_non_configure: "Le paiement en plusieurs fois n'est pas encore disponible. Contactez-nous.",
+  too_many_requests: "Trop de demandes en peu de temps. Patientez quelques instants puis réessayez.",
+  action_inconnue: "Cette demande n'est pas reconnue. Rechargez la page puis réessayez.",
+  nom_requis: "Merci d'indiquer votre nom pour valider votre accord.",
+  accord_requis: "Merci de cocher la case pour confirmer votre accord.",
+  offre_modifiee: "L'offre a changé depuis votre dernière visite. Rechargez la page pour la relire avant de valider.",
+  gocardless_indisponible: "Le service de prélèvement ne répond pas pour le moment. Réessayez dans quelques minutes.",
+  mandat_incomplet: "Votre autorisation de prélèvement n'a pas été terminée. Vous pouvez recommencer depuis cette page.",
+  erreur_interne: "Une erreur est survenue de notre côté. Réessayez dans quelques instants ou contactez-nous.",
+};
