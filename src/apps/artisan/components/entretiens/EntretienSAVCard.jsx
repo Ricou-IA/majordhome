@@ -15,6 +15,8 @@
 import { useState } from 'react';
 import { MapPin, Wrench, ClipboardCheck, Euro, MessageSquare, Archive, Phone, PhoneForwarded, Receipt, Undo2, Mail, AlertTriangle, Camera, FileText } from 'lucide-react';
 import { RepereCarte, RepereBouton, RangeeReperes } from '../shared/RepereCarte';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { isMobileFR } from '@/lib/phoneUtils';
 import { piecesEnAttente } from '@/lib/kanbanEntretienSav';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -116,6 +118,7 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [sendEmailOpen, setSendEmailOpen] = useState(false);
+  const [avisOpen, setAvisOpen] = useState(false); // confirmation avant le SMS d'avis (Eric 2026-12-12)
   const { isTeamLeaderOrAbove } = useAuth();
   const pennylaneEnabled = usePennylaneEnabled();
   const { settings } = useOrgSettings();
@@ -241,6 +244,7 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
 
   const handleAvis = async () => {
     if (smsSent) return;
+    setAvisOpen(false);
     setSmsLoading(true);
     const { data, error } = await savService.sendAvisRequest({
       interventionId: item.id,
@@ -279,6 +283,9 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
       toast.error(invoiceErrorMessage(err, 'Le rejeu de l’export a échoué'), { duration: 15000 });
     }
   };
+
+  // Numéros qui recevront le SMS d'avis : les mobiles de la fiche (même règle que l'envoi)
+  const numerosAvis = [item.client_phone, item.client_phone_secondary].filter((n) => n && isMobileFR(n));
 
   const titreFacture = item.invoice_id
     ? (isHubMode ? 'Facture émise — ouvrir le PDF' : 'Facture créée sur Pennylane')
@@ -447,7 +454,7 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
                     repere={{ etat: 'a_faire', libelle: 'Avis', titre: 'Envoyer une demande d\'avis au client par SMS' }}
                     icone={MessageSquare}
                     enCours={smsLoading}
-                    onClick={handleAvis}
+                    onClick={() => setAvisOpen(true)}
                   />
                 )}
                 {isTeamLeaderOrAbove && needsExportRetry && pennylaneEnabled && (
@@ -521,6 +528,22 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
               onCreated={() => onRefresh?.()}
             />
           )}
+        </div>
+      )}
+      {avisOpen && (
+        <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <ConfirmDialog
+            open={avisOpen}
+            onOpenChange={(o) => { if (!o) setAvisOpen(false); }}
+            title="Demander un avis par SMS ?"
+            description={numerosAvis.length
+              ? `Un SMS part tout de suite à ${name} (${numerosAvis.join(', ')}).`
+              : `Un SMS part tout de suite à ${name}.`}
+            confirmLabel="Envoyer le SMS"
+            cancelLabel="Ne pas envoyer"
+            variant="default"
+            onConfirm={handleAvis}
+          />
         </div>
       )}
       {cancelOpen && (
