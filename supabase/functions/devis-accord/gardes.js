@@ -17,6 +17,9 @@ export function cheminPdfEnvoi(orgId, quoteId, envoiId) {
   return `${orgId}/envois/${quoteId}/${envoiId}.pdf`.toLowerCase();
 }
 
+/** Version de la mise en page du devis signé (2 : accord posé dans la zone « Bon pour accord » du devis). */
+export const VERSION_PDF_ACCORD = 2;
+
 /**
  * Chemin du PDF du devis signé (PDF envoyé + page d'accord). Toujours DÉRIVÉ, jamais reçu.
  * @param {string} orgId organisation du devis
@@ -26,7 +29,7 @@ export function cheminPdfEnvoi(orgId, quoteId, envoiId) {
  */
 export function cheminPdfAccord(orgId, quoteId, envoiId) {
   if (![orgId, quoteId, envoiId].every((v) => typeof v === 'string' && UUID_RE.test(v))) return null;
-  return `${orgId}/accords/${quoteId}/${envoiId}.pdf`.toLowerCase();
+  return `${orgId}/accords/${quoteId}/${envoiId}-v${VERSION_PDF_ACCORD}.pdf`.toLowerCase();
 }
 
 /**

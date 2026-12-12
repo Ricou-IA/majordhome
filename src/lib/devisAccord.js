@@ -366,7 +366,7 @@ export function pdfSur(texte) {
 /**
  * Ce qu'écrit la page d'accord ajoutée au devis envoyé, une fois le devis accepté en ligne.
  * @param {{ numero?: string, entreprise?: string, signataire?: string, reponduAt?: string, mention?: string, sha256?: string }} p
- * @returns {{ titre: string, lignes: string[] } | null} null sans signataire ou sans date lisible
+ * @returns {{ zone: string[], titre: string, lignes: string[] } | null} null sans signataire ou sans date lisible
  */
 export function texteAccordPdf({ numero, entreprise, signataire, reponduAt, mention, sha256 } = {}) {
   const nom = pdfSur(signataire);
@@ -375,7 +375,13 @@ export function texteAccordPdf({ numero, entreprise, signataire, reponduAt, ment
   const quand = new Intl.DateTimeFormat('fr-FR', {
     timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
   }).format(date).replace(/^1 /, '1er ');
+  const court = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  }).format(date).replace(',', '').replace(/\s+/g, ' ');
+  const [jour, heure] = court.split(' ');
   return {
+    // Posé dans la zone de signature du devis quand elle se retrouve dans le PDF (sinon : page d'accord ajoutée)
+    zone: [pdfSur(`Le ${jour} à ${heure}`), nom],
     titre: pdfSur(mention) || 'Bon pour accord',
     lignes: [
       pdfSur(`Devis ${numero || ''}${entreprise ? ` - ${entreprise}` : ''}`),

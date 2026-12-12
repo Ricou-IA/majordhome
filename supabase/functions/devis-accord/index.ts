@@ -335,18 +335,19 @@ async function actionNoter(req: Request, body: Json): Promise<Response> {
 async function archiverAccord(ctx: Contexte, accord: LigneAccord): Promise<string | null> {
   try {
     if (accord.reponse !== "accepte" || accord.origine !== "client_en_ligne") return null;
-    if (accord.accord_pdf_path) return accord.accord_pdf_path;
-    if (!accord.pdf_path || !accord.envoi_id || !accord.signature_png) return null;
+    if (!accord.pdf_path || !accord.envoi_id || !accord.signature_png) return accord.accord_pdf_path;
     const chemin = cheminPdfAccord(ctx.devis.org_id, ctx.devis.id, accord.envoi_id);
+    // Déjà fabriqué dans la mise en page courante : rien à refaire (une version antérieure est refaite).
+    if (chemin && accord.accord_pdf_path === chemin) return chemin;
     const texte = texteAccordPdf({
       numero: ctx.devis.quote_number, entreprise: String(ctx.settings.brand_name || ""),
       signataire: accord.signataire_nom ?? "", reponduAt: accord.repondu_at ?? "",
       mention: String((accord.photo as Json | null)?.signature || ""), sha256: accord.pdf_sha256 ?? "",
     });
     const envoye = await lirePdf(accord.pdf_path);
-    if (!chemin || !texte || !envoye || !empreinteConforme(accord.pdf_sha256, await sha256Hex(envoye))) return null;
-    const signe = await apposerAccord(envoye, texte, accord.signature_png);
-    if (!signe) return null;
+    if (!chemin || !texte || !envoye || !empreinteConforme(accord.pdf_sha256, await sha256Hex(envoye))) return accord.accord_pdf_path;
+    const signe = await apposerAccord(envoye, texte, accord.signature_png, String((accord.photo as Json | null)?.signature || ""));
+    if (!signe) return accord.accord_pdf_path;
     const admin = getAdminClient();
     const depot = await admin.storage.from(BUCKET).upload(chemin, signe, { contentType: "application/pdf", upsert: true });
     if (depot.error) { console.error("[devis-accord] dépôt du devis signé", depot.error.message); return null; }

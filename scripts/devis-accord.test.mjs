@@ -248,6 +248,8 @@ test('texteAccordPdf : la page d\'accord dit qui, quand, sur quel document, en c
   assert.match(texte, new RegExp('a'.repeat(64)));
   // Rien que la police standard d'un PDF ne sache écrire (sinon la page ne se fabrique pas)
   for (const c of t.titre + texte) assert.ok(c === '\n' || c.codePointAt(0) <= 0xff || '€’‘“”–—…œŒ'.includes(c), `caractère ${c}`);
+  // Dans la zone « Bon pour accord » du devis : la date et le nom, en court
+  assert.deepEqual(t.zone, ['Le 12/12/2026 à 22:21', 'Zoé Müller ? ??']);
   assert.equal(pdfSur('a\u202fb\u00a0c → d'), 'a b c ? d');
   // Sans date lisible ni nom : pas de page (on ne signe pas un document sans signataire)
   assert.equal(texteAccordPdf({ numero: 'D', signataire: ' ', reponduAt: '2026-12-12T21:21:20Z' }), null);

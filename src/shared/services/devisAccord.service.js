@@ -96,12 +96,13 @@ export const devisAccordService = {
     let chemin = pdf.chemin;
     let repli = false;
     let fabrique = false;
-    if (pdf.signe && !accord.accord_pdf_path) {
+    // Toujours demandé à l'edge : elle rend le devis signé courant, et refait celui d'une mise en page antérieure.
+    if (pdf.signe) {
       try {
         const res = await invoquer({ action: 'pdf_signe', org_id: orgId, quote_id: quoteId });
-        if (res?.pdf_path) { chemin = res.pdf_path; fabrique = true; } else repli = true;
+        if (res?.pdf_path) { chemin = res.pdf_path; fabrique = res.pdf_path !== accord.accord_pdf_path; } else repli = !accord.accord_pdf_path;
       } catch {
-        repli = true;
+        repli = !accord.accord_pdf_path; // un devis signé déjà archivé reste servi
       }
     }
     const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(chemin, 3600);
