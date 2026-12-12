@@ -182,6 +182,10 @@ test('disponibilité de l\'envoi : e-mail et lien, chacun sa raison', () => {
   const repondu = disponibiliteEnvoi({ quote: devis(), lines: lignes, client, moduleCommunication: true, maintenant, accord: { reponse: 'accepte' } });
   assert.equal(repondu.lien.raison, 'deja_repondu');
 
+  // Devis accepté à la main avant ce parcours (aucun enregistrement d'accord) : on ne le renvoie pas au client.
+  const dejaAccepte = disponibiliteEnvoi({ quote: devis({ status: 'accepte' }), lines: lignes, client, moduleCommunication: true, maintenant });
+  assert.equal(dejaAccepte.email.raison, 'deja_repondu');
+
   const sansLigne = disponibiliteEnvoi({ quote: devis(), lines: [], client, moduleCommunication: true, maintenant });
   assert.equal(sansLigne.lien.raison, 'devis_vide');
 });

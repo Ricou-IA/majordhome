@@ -336,7 +336,8 @@ export function lignesAChiffrer(lines) {
 export function disponibiliteEnvoi({ quote, lines, client, moduleCommunication = false, accord = null, maintenant = new Date() } = {}) {
   const ferme = (/** @type {string} */ raison) => ({ email: { ouvert: false, raison }, lien: { ouvert: false, raison } });
   if (!quote?.intervention_id) return ferme('devis_hors_perimetre');
-  if (accord?.reponse) return ferme('deja_repondu');
+  // Réponse enregistrée, ou devis déjà accepté / refusé à la main avant ce parcours : plus rien à envoyer.
+  if (accord?.reponse || quote.status === 'accepte' || quote.status === 'refuse') return ferme('deja_repondu');
   const produits = (lines || []).filter((l) => l.line_type !== 'section_title');
   if (produits.length === 0) return ferme('devis_vide');
   if (lignesAChiffrer(lines)) return ferme('lignes_a_chiffrer');
