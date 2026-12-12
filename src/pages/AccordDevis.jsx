@@ -36,19 +36,19 @@ export default function AccordDevis() {
   const [reponse, setReponse] = useState(REPONSE_VIERGE);
   const maj = (patch) => { setRefus(null); setReponse((r) => ({ ...r, ...patch })); };
 
-  /** Relit le devis. `true` si la page a pu s'afficher. */
+  /** Relit le devis. Rend ce que l'edge a rendu, ou null si la page n'a pas pu s'afficher. */
   const charger = useCallback(async () => {
     setEtat('chargement');
     const { ok, json } = await appelerEdge(EDGE, { token });
     if (!ok || !json?.data) {
       setErreur(json?.error || 'indisponible');
       setEtat('erreur');
-      return false;
+      return null;
     }
     setDevis(json.data);
     setReponse((r) => ({ ...r, signataire_nom: r.signataire_nom || json.data.photo?.client?.nom || '' }));
     setEtat('lecture');
-    return true;
+    return json.data;
   }, [token]);
 
   useEffect(() => { charger(); }, [charger]);
@@ -77,10 +77,10 @@ export default function AccordDevis() {
     if (status === 409 && code === 'devis_modifie') {
       // Le devis a été renvoyé ou modifié : le client relit la version à jour, rien n'est renvoyé tout seul.
       const relu = await charger();
-      if (relu) {
-        setReponse((r) => ({ ...REPONSE_VIERGE, signataire_nom: r.signataire_nom }));
-        setRefus('Ce devis a été mis à jour. Relisez-le avant de répondre.');
-      }
+      if (relu) setReponse((r) => ({ ...REPONSE_VIERGE, signataire_nom: r.signataire_nom }));
+      // Une nouvelle version a été envoyée : elle est affichée, à relire. Sinon (devis en cours de mise à jour),
+      // la page le dit elle-même et ne propose plus de réponse.
+      if (relu?.etat === 'a_repondre') setRefus('Ce devis a été mis à jour. Relisez-le avant de répondre.');
       return;
     }
     if (status === 409 && code === 'deja_repondu') { await charger(); return; } // répondu entre-temps : on réaffiche l'enregistré
@@ -117,6 +117,12 @@ export default function AccordDevis() {
       {affiche && devis.etat === 'expire' && (
         <PageMessage icone={Clock} titre="Ce devis n’est plus valable.">
           Contactez-nous : nous vous en adresserons un nouveau.
+        </PageMessage>
+      )}
+
+      {affiche && devis.etat === 'en_revision' && (
+        <PageMessage icone={Clock} titre="Ce devis est en cours de mise à jour.">
+          Nous vous envoyons la nouvelle version. Il n’y a rien à faire pour l’instant.
         </PageMessage>
       )}
 

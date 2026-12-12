@@ -268,6 +268,14 @@ BEGIN
   UPDATE majordhome.quotes SET subject = 'Autre objet' WHERE id = q_modif;
   r := public.quote_accord_repondre(q_modif, jsonb_build_object('envoi_id', e1, 'reponse', 'refuse'));
   IF r ->> 'code' IS DISTINCT FROM 'devis_modifie' THEN RAISE EXCEPTION 'réponse sur un devis à l''objet changé acceptée : %', r; END IF;
+  -- 20261216_4 : le contexte dit que le devis en base n'est plus celui qui a été envoyé
+  IF (public.quote_accord_contexte(q_modif, false) ->> 'contenu_a_jour') IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'contexte : devis modifié non signalé (%)', public.quote_accord_contexte(q_modif, false) -> 'contenu_a_jour';
+  END IF;
+  IF (public.quote_accord_contexte(q_planif, false) ->> 'contenu_a_jour') IS DISTINCT FROM 'true'
+     OR (public.quote_accord_contexte(q_note, false) -> 'contenu_a_jour') IS DISTINCT FROM 'null'::jsonb THEN
+    RAISE EXCEPTION 'contexte : devis à jour ou jamais envoyé mal dit';
+  END IF;
   PERFORM public.quote_accord_envoyer(q_modif, jsonb_build_object('envoi_id', e1, 'canal', 'lien',
         'pdf_path', v_org || '/envois/' || q_modif || '/' || e1 || '.pdf', 'pdf_sha256', v_sha, 'photo', v_photo,
         'total_ttc_centimes', 12000, 'lien_exp', v_exp), v_admin);

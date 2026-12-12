@@ -17,6 +17,8 @@
 - Client « ESSAI Recette », CLI-20568 (`ee47ee39-1348-450d-aae8-c2ffa380ca38`), à l'adresse d'Eric.
 - Demande SAV `f2dcd9da-300d-4dd4-a9d0-8f681014bdae`, en « Demande ».
 - Devis DEV-2026-0106 (`e482d9f9-cd18-48cf-a280-2820b24725d4`), brouillon, 12,00 € TTC.
+- Devis DEV-2026-0107 (`55b19adc-207a-4170-bfff-827a2ef26634`) et DEV-2026-0108 (`46f4a369-b2da-43f0-bc51-3add52aa9133`), brouillons, 24,00 € TTC, créés le 2026-12-13 pour C6, C13 et C8.
+- Fiche PUDEBAT ERIC : devis DEV-2026-0105 (créé par Eric lors d'une recette précédente), accepté en ligne puis modifié avant la correction R1.
 
 ## Préalable
 
@@ -49,7 +51,7 @@
   Attendu : en-tête de l'entreprise, chapitres, lignes et totaux identiques au PDF ; aucun prix d'achat ; « Télécharger le devis (PDF) » ouvre le même PDF.
   Vérification : `opened_at` renseigné.
 
-- [ ] **C6. Devis modifié sans renvoi.**
+- [ ] _Partiel_ 2026-12-13 **C6. Devis modifié sans renvoi.** Refus constaté par Eric (capture), anomalie R2 sur le message : à retester.
   Saisir : laisser la page du client ouverte ; dans l'application, changer une désignation du devis et enregistrer ; sur la page, accepter et signer.
   Attendu : refus « Ce devis a été mis à jour » ; la fenêtre du bureau dit « modifié depuis l'envoi ».
   Vérification : `reponse` toujours vide.
@@ -89,6 +91,8 @@
 - **A5 (Eric, 2026-12-12).** Fenêtre de lecture du devis ouverte par « Envoyer » : « cette étape ne sert pas à grand-chose, on peut le faire directement dans le cadre de modification du devis ». Corrigé : « Envoyer », « Modifier » et le bouton principal de la fiche ouvrent directement la saisie du devis, dont le pied porte « Enregistrer », « Copier le lien » et « Envoyer au client » (enregistre puis envoie). Même chose à la création d'un devis SAV. La ligne elle-même ouvre encore la fiche du devis (lecture, accord, menu « … »).
 
 - **R1 (Eric, 2026-12-12).** « Une modification postérieure à la signature est possible et crée une confusion : on dirait que la validation est faite après la modification. » Constaté en base sur DEV-2026-0105 : accepté en ligne à 23:03:32 UTC pour 55,00 € TTC, lignes réécrites à 23:04:17 (66,00 € TTC) depuis une saisie restée ouverte ; la preuve (photo, PDF, empreinte) n'était pas touchée, mais la fiche affichait « Accepté · 60 € HT ». Corrigé : migration `20261216_3` (appliquée après un essai annulé réussi), le contenu d'un devis qui porte une réponse est figé en base (en-tête lu par le client et lignes), refus `devis_avec_reponse` ; la saisie le dit (« Le client a déjà répondu à ce devis »). Le devis d'essai DEV-2026-0105 garde son contenu modifié (donnée d'essai).
+
+- **R2 (Eric, 2026-12-13).** C6 sur DEV-2026-0107 : la réponse est bien refusée, mais « le refus n'est pas clair, ça n'affiche pas la nouvelle version » (la page redit « relisez-le » en montrant l'ancienne version, sans issue). Corrigé : migration `20261216_4` (le contexte dit si le devis envoyé est encore à jour), l'edge rend l'état `en_revision`, la page écrit « Ce devis est en cours de mise à jour. Nous vous envoyons la nouvelle version. » et ne propose plus de réponse ni l'ancien devis.
 
 ## Retest des corrections
 

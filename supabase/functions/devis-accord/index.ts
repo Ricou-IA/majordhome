@@ -86,6 +86,8 @@ interface Contexte {
   carte: { id: string; workflow_status: string | null; devis_status: string | null } | null;
   settings: Json;
   accord: LigneAccord | null;
+  /** Le devis en base est encore celui qui a été envoyé ; null = jamais envoyé. */
+  contenu_a_jour?: boolean | null;
 }
 
 // ── Outils ────────────────────────────────────────────────────────────────
@@ -372,10 +374,12 @@ async function actionPdfSigne(req: Request, body: Json): Promise<Response> {
 // ── Actions du client ─────────────────────────────────────────────────────
 
 /** Où en est le devis pour le client. */
-function etatPourPage(accord: LigneAccord): "a_repondre" | "accepte" | "refuse" | "expire" {
+function etatPourPage(accord: LigneAccord, aJour: boolean | null | undefined): "a_repondre" | "accepte" | "refuse" | "expire" | "en_revision" {
   if (accord.reponse === "accepte") return "accepte";
   if (accord.reponse === "refuse") return "refuse";
   if ((Number(accord.lien_exp) || 0) < Math.floor(Date.now() / 1000)) return "expire";
+  // Modifié par le bureau depuis l'envoi, pas encore renvoyé : on ne montre pas une version qui ne s'accepte plus.
+  if (aJour === false) return "en_revision";
   return "a_repondre";
 }
 
@@ -389,6 +393,13 @@ async function actionLire(req: Request, token: string): Promise<Response> {
   // Jamais envoyé (ou envoi disparu) : rien à montrer.
   if (!accord || (!accord.envoi_id && !accord.reponse)) return refuser(req, "devis_modifie");
 
+  const etat = etatPourPage(accord, ctx.contenu_a_jour);
+  if (etat === "en_revision") {
+    return reussir(req, {
+      entreprise: entreprisePourPage(ctx.settings), numero: ctx.devis.quote_number, photo: null,
+      envoi_id: accord.envoi_id, pdf_url: null, pdf_signe: false, etat, reponse: null,
+    });
+  }
   // Devis accepté en ligne : c'est le devis signé qui se télécharge (fabriqué ici s'il manque encore).
   const signe = await archiverAccord(ctx, accord);
   const cheminPdf = signe ?? accord.pdf_path;
@@ -404,7 +415,7 @@ async function actionLire(req: Request, token: string): Promise<Response> {
     envoi_id: accord.envoi_id,
     pdf_url: pdfUrl,
     pdf_signe: !!signe && !!pdfUrl,
-    etat: etatPourPage(accord),
+    etat,
     reponse: accord.reponse ? {
       reponse: accord.reponse,
       repondu_at: accord.repondu_at,
