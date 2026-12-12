@@ -3,7 +3,8 @@
  * ============================================================================
  * Section devis dans la modale SAV.
  * En tête (children) : les devis créés depuis la fiche et fléchés vers la carte (SAVLinkedQuotes).
- * Montant + statut notés à la main : seulement pour un devis fait hors de l'outil (`manuel`).
+ * Statut noté à la main : seulement pour un devis fait hors de l'outil (`manuel`). Le montant ne se
+ * saisit plus (Eric 2026-12-12 : inutile) ; un montant déjà noté reste lu par la carte.
  * Dès qu'un devis est fléché sur la carte, son statut fait foi et rien ne se note ici
  * (recette 2026-12-12 : carte « Devis envoyé » avec un devis en brouillon).
  * Les callbacks de changement de statut déclenchent aussi les transitions
@@ -20,9 +21,7 @@ import { DEVIS_STATUSES } from '@services/sav.service';
 const ACTIF = 'bg-secondary-800 text-white border-secondary-800';
 
 export function SAVDevisSection({
-  devisAmount,
   devisStatus,
-  onAmountChange,
   onStatusChange,
   disabled = false,
   manuel = true,
@@ -41,21 +40,7 @@ export function SAVDevisSection({
       {children}
 
       {manuel && (
-        <div className="flex flex-wrap items-center gap-2" title="Devis fait hors de l'outil : son montant et où il en est. Rien n'est envoyé au client.">
-          <div className="relative w-32">
-            <input
-              type="number"
-              aria-label="Montant HT du devis fait hors de l'outil"
-              value={devisAmount || ''}
-              onChange={(e) => onAmountChange?.(e.target.value ? Number(e.target.value) : null)}
-              disabled={disabled}
-              placeholder="Montant HT"
-              min="0"
-              step="0.01"
-              className="w-full px-3 py-1.5 pr-7 border border-secondary-300 rounded-lg text-sm tabular-nums focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none disabled:opacity-50 disabled:bg-secondary-50"
-            />
-            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-secondary-400">€</span>
-          </div>
+        <div className="flex flex-wrap items-center gap-2" title="Devis fait hors de l'outil : où il en est. Rien n'est envoyé au client.">
           {DEVIS_STATUSES.map((s) => {
             const isActive = devisStatus === s.value;
             return (

@@ -9,34 +9,27 @@
  * ============================================================================
  */
 
-import { Package, Check, Clock } from 'lucide-react';
+import { Package, Check } from 'lucide-react';
 import { PARTS_ORDER_STATUSES } from '@services/sav.service';
 
-const STATUS_ICONS = {
-  commande: { Icon: Clock, color: 'text-amber-500' },
-  recu:     { Icon: Check, color: 'text-green-500' },
-};
+// Même gabarit que les statuts du devis : c'est le mot et la coche qui disent l'état, pas la couleur.
+const ACTIF = 'bg-secondary-800 text-white border-secondary-800';
 
 function StatusButton({ statusValue, currentStatus, onChange, disabled }) {
   const config = PARTS_ORDER_STATUSES.find(s => s.value === statusValue);
-  const iconConfig = STATUS_ICONS[statusValue];
-  if (!config || !iconConfig) return null;
-
+  if (!config) return null;
   const isActive = currentStatus === statusValue;
-  const { Icon, color } = iconConfig;
-
   return (
     <button
       type="button"
       onClick={() => onChange(isActive ? null : statusValue)}
       disabled={disabled}
-      className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all disabled:opacity-50 ${
-        isActive
-          ? 'border-secondary-400 bg-secondary-50 shadow-sm'
-          : 'border-secondary-200 bg-white hover:bg-secondary-50'
+      aria-pressed={isActive}
+      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all disabled:opacity-50 ${
+        isActive ? ACTIF : 'bg-white text-secondary-600 border-secondary-200 hover:bg-secondary-50'
       }`}
     >
-      <Icon className={`w-4 h-4 ${isActive ? color : 'text-secondary-400'}`} />
+      {isActive && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
       {config.label}
     </button>
   );
@@ -52,7 +45,7 @@ export function SAVPartsSection({ partsOrderStatus, onChange, disabled = false, 
         </h3>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {PARTS_ORDER_STATUSES.map((status) => (
           <StatusButton
             key={status.value}

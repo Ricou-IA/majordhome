@@ -137,7 +137,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   const [notes, setNotes] = useState(item?.report_notes || '');
   const [savDesc, setSavDesc] = useState(item?.sav_description || '');
   const [partsOrder, setPartsOrder] = useState(item?.parts_order_status || null);
-  const [devisAmount, setDevisAmount] = useState(item?.devis_amount || null);
+  const [devisAmount] = useState(item?.devis_amount || null); // plus saisi (Eric 2026-12-12), lu pour le résumé
   const [devisStatus, setDevisStatus] = useState(item?.devis_status || null);
   const [includesEntretien, setIncludesEntretien] = useState(item?.includes_entretien || false);
   const [urgence, setUrgence] = useState(() => urgenceDe(item)); // SAV uniquement (null sinon)
@@ -873,9 +873,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                       ouvert={sectionsOuvertes.devis} onToggle={() => basculerSection('devis')}
                     >
                     <SAVDevisSection
-                      devisAmount={devisAmount}
                       devisStatus={devisStatus}
-                      onAmountChange={setDevisAmount}
                       onStatusChange={setDevisStatus}
                       disabled={!canEditSAV || clotureSeule}
                       manuel={devisManuel}
