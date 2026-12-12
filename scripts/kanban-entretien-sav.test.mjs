@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   colonneDeCarte, piecesEnAttente, statutViseParDepot, zoneDeCarte, COLONNES_PAR_ZONE,
-  statutApresAjoutEntretien, statutApresPiecesRecues, planifiableAvecEntretien, resumeSav,
+  statutApresAjoutEntretien, statutApresPiecesRecues, planifiableAvecEntretien, resumeSav, gestesDeFiche,
 } from '../src/lib/kanbanEntretienSav.js';
 
 test('colonneDeCarte : demande de contrat hors kanban, pièces commandées dans « À planifier »', () => {
@@ -90,4 +90,27 @@ test('resumeSav : ne compte que les cartes du kanban SAV, pièces commandées av
   ];
   assert.deepEqual(resumeSav(items), { demandes: 2, devis: 1, aPlanifier: 2, planifies: 1 });
   assert.deepEqual(resumeSav(null), { demandes: 0, devis: 0, aPlanifier: 0, planifies: 0 });
+});
+
+test('gestesDeFiche : Planifier reste un bouton, retours et statuts automatiques au menu', () => {
+  const ordre = ['demande', 'devis_envoye', 'pieces_commandees', 'demande_contrat', 'a_planifier', 'planifie', 'realise', 'facture'];
+  const sav = (statut, transitions) => gestesDeFiche({ type: 'sav', statut, transitions, ordre });
+  assert.deepEqual(sav('demande', ['devis_envoye', 'pieces_commandees', 'a_planifier', 'planifie']), {
+    boutons: ['planifie'],
+    menu: [{ statut: 'pieces_commandees', retour: false }, { statut: 'a_planifier', retour: false }],
+  });
+  assert.deepEqual(sav('devis_envoye', ['pieces_commandees', 'demande', 'planifie']), {
+    boutons: ['planifie'],
+    menu: [{ statut: 'pieces_commandees', retour: false }, { statut: 'demande', retour: true }],
+  });
+  assert.deepEqual(sav('planifie', ['realise', 'a_planifier']), {
+    boutons: ['realise'], menu: [{ statut: 'a_planifier', retour: true }],
+  });
+  // Statut hors colonnes (aucun ici) et entretien : « Réalisé » passe par le certificat
+  assert.deepEqual(gestesDeFiche({ type: 'entretien', statut: 'planifie', transitions: ['realise', 'a_planifier'], ordre }), {
+    boutons: [], menu: [{ statut: 'a_planifier', retour: true }],
+  });
+  assert.deepEqual(gestesDeFiche({ type: 'entretien', statut: 'a_planifier', transitions: ['planifie'], ordre }), {
+    boutons: ['planifie'], menu: [],
+  });
 });

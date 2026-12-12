@@ -133,6 +133,40 @@ export function planifiableAvecEntretien(item) {
     && ['demande', 'devis_envoye'].includes(item.workflow_status);
 }
 
+/** Avancées d'un SAV qui ne sont pas des gestes : le statut y suit les pièces et le devis. */
+const AVANCEES_AU_MENU_SAV = ['a_planifier', 'pieces_commandees'];
+
+/**
+ * Pied de la fiche : ce qui reste un bouton, ce qui va au menu « … » (Eric 2026-12-12 :
+ * « toutes les étapes sont un peu lourdes »). Boutons = les gestes qui font avancer le
+ * travail (Planifier, Réalisé, Encaissé) ; menu = les retours en arrière et, pour un SAV,
+ * les changements de statut que les pièces et le devis font déjà tout seuls.
+ * Écartés comme avant : « Réalisé » d'un entretien (le certificat le fait), l'avancée
+ * « Devis envoyé » d'un SAV (le devis le fait).
+ * @param {object} p
+ * @param {'sav'|'entretien'} p.type
+ * @param {string} p.statut  statut réel de la carte
+ * @param {string[]} p.transitions  statuts atteignables (`getTransitions`)
+ * @param {string[]} p.ordre  statuts dans l'ordre du registre des colonnes
+ * @returns {{ boutons: string[], menu: Array<{ statut: string, retour: boolean }> }}
+ */
+export function gestesDeFiche({ type, statut, transitions = [], ordre = [] }) {
+  const rang = (s) => ordre.indexOf(s);
+  const ici = Math.max(0, rang(statut));
+  const boutons = [];
+  const menu = [];
+  for (const t of transitions) {
+    const r = rang(t);
+    if (r !== -1 && r < ici) { menu.push({ statut: t, retour: true }); continue; }
+    if (type === 'entretien' && t === 'realise') continue;
+    if (type === 'sav' && t === 'devis_envoye') continue;
+    if (r === ici) continue;
+    if (type === 'sav' && AVANCEES_AU_MENU_SAV.includes(t)) menu.push({ statut: t, retour: false });
+    else boutons.push(t);
+  }
+  return { boutons, menu };
+}
+
 /**
  * Ce qui attend dans le SAV, pour le sous-titre de la page : cartes du kanban SAV seulement.
  * @param {Array<object> | null | undefined} items  toutes les cartes (entretiens compris)

@@ -27,6 +27,7 @@ import {
   ExternalLink, Calendar, Check, UserPlus, Archive, Link2, AlertTriangle, Zap, CheckCircle2, Trash2,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { MenuActions } from '@/components/ui/menu-actions';
 import { anomaliesDeCarte } from '@/lib/certificatAnomalies';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -70,7 +71,7 @@ import { SAVModelPartsSection } from './SAVModelPartsSection';
 import { CertificatsSection } from './CertificatsSection';
 import { PhotoPlaqueAnomalie } from './PhotoPlaqueAnomalie';
 import { logger } from '@lib/logger';
-import { statutApresAjoutEntretien, statutApresPiecesRecues } from '@/lib/kanbanEntretienSav';
+import { statutApresAjoutEntretien, statutApresPiecesRecues, gestesDeFiche } from '@/lib/kanbanEntretienSav';
 import { effetDevisSurCarte } from '@/lib/savDevis';
 
 // ============================================================================
@@ -86,7 +87,16 @@ const TYPE_LABELS = {
 // COMPOSANT PRINCIPAL
 // ============================================================================
 
-export function EntretienSAVModal({ item, onClose, onUpdated, initialScheduling = false }) {
+export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialScheduling = false }) {
+  // La fiche reste ouverte après un changement de statut (Eric 2026-12-12 : chaque étape la
+  // fermait). Certains écrans passent une carte lue une fois : le statut qu'on vient d'écrire
+  // prime jusqu'à ce que la carte reçue change.
+  const [statutEcrit, setStatutEcrit] = useState(null);
+  useEffect(() => { setStatutEcrit(null); }, [carte?.id, carte?.workflow_status]);
+  const item = useMemo(
+    () => (statutEcrit && carte ? { ...carte, workflow_status: statutEcrit } : carte),
+    [carte, statutEcrit],
+  );
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { organization } = useAuth();
@@ -231,8 +241,8 @@ export function EntretienSAVModal({ item, onClose, onUpdated, initialScheduling 
             ? `Carte remise à planifier · ${deleted} RDV supprimé${deleted > 1 ? 's' : ''} du planning`
             : 'Carte remise à planifier',
         );
+        setStatutEcrit(newStatus);
         onUpdated?.();
-        onClose();
       } catch {
         // Toast d'erreur déjà émis par la mutation (useEntretienSAVMutations)
       }
@@ -241,9 +251,9 @@ export function EntretienSAVModal({ item, onClose, onUpdated, initialScheduling 
 
     try {
       await updateWorkflowStatus(item.id, newStatus);
+      setStatutEcrit(newStatus);
       toast.success('Statut mis à jour');
       onUpdated?.();
-      onClose();
     } catch {
       toast.error('Erreur de transition');
     }
@@ -479,27 +489,27 @@ export function EntretienSAVModal({ item, onClose, onUpdated, initialScheduling 
   const clotureSeule = limiteALaCloture(item, effectiveRole);
   const allTransitions = clotureSeule ? [] : getTransitions(type, item.workflow_status);
 
-  const currentColumn = KANBAN_COLUMNS.find(c => c.value === item.workflow_status);
-  const currentOrder = currentColumn
-    ? KANBAN_COLUMNS.indexOf(currentColumn)
-    : 0;
-
-  const backTransitions = allTransitions.filter((t) => {
-    const col = KANBAN_COLUMNS.find(c => c.value === t);
-    if (!col) return false; // Pas de retour vers des statuts hors-Kanban
-    return KANBAN_COLUMNS.indexOf(col) < currentOrder;
+  // Boutons = les gestes qui font avancer ; retours et statuts automatiques = menu « … ».
+  const { boutons: forwardTransitions, menu: transitionsAuMenu } = gestesDeFiche({
+    type, statut: item.workflow_status, transitions: allTransitions, ordre: KANBAN_COLUMNS.map((c) => c.value),
   });
-
-  const forwardTransitions = allTransitions.filter((t) => {
-    // Bloquer transition → réalisé pour entretiens (certificat obligatoire)
-    if (type === 'entretien' && t === 'realise') return false;
-    // SAV : « Devis envoyé » suit le devis (créé depuis la fiche, statut reporté sur la carte), plus un bouton
-    if (type === 'sav' && t === 'devis_envoye') return false;
-    const col = KANBAN_COLUMNS.find(c => c.value === t);
-    // Statut hors-Kanban (ex: facturé) = toujours forward
-    if (!col) return true;
-    return KANBAN_COLUMNS.indexOf(col) > currentOrder;
-  });
+  const libelleDe = (statut) => (KANBAN_COLUMNS.find((c) => c.value === statut) || getStatusConfig(type, statut))?.label || statut;
+  const actionsDuMenu = [
+    ...transitionsAuMenu.map(({ statut, retour }) => ({
+      label: retour && statut === 'a_planifier' && item.workflow_status === 'planifie'
+        ? 'Déplanifier (retire le RDV du planning)'
+        : `${retour ? 'Revenir à' : 'Passer en'} « ${libelleDe(statut)} »`,
+      icon: retour ? ArrowLeft : ArrowRight,
+      disabled: isUpdatingStatus,
+      onClick: () => handleTransition(statut),
+    })),
+    { separateur: true },
+    peutAnnulerDemande && {
+      label: 'Annuler la demande', icon: Trash2, danger: true,
+      disabled: isUpdatingStatus || annulation,
+      onClick: () => setConfirmAnnuler(true),
+    },
+  ];
 
   // Planifier = la fenêtre unique « Nouveau RDV », rattachée à cette carte (type figé)
   if (showScheduling) {
@@ -833,24 +843,8 @@ export function EntretienSAVModal({ item, onClose, onUpdated, initialScheduling 
             {/* Une seule ligne : retours et rangement à gauche, Enregistrer puis les avancées à droite */}
             {canEditSAV && (
               <div className="flex items-center gap-2 flex-wrap">
-                {/* Retour arrière à gauche */}
-                {backTransitions.map((targetStatus) => {
-                  const col = KANBAN_COLUMNS.find(c => c.value === targetStatus)
-                    || getStatusConfig(type, targetStatus);
-                  if (!col) return null;
-                  return (
-                    <button
-                      key={targetStatus}
-                      type="button"
-                      onClick={() => handleTransition(targetStatus)}
-                      disabled={isUpdatingStatus}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-secondary-300 text-secondary-500 bg-white transition-colors hover:shadow-sm hover:bg-secondary-100 disabled:opacity-50"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      {col.label}
-                    </button>
-                  );
-                })}
+                {/* Retours en arrière, statuts automatiques et annulation : menu « … » */}
+                <MenuActions actions={actionsDuMenu} align="start" />
 
                 {/* Ranger (À planifier uniquement) : retire la carte du kanban, undo via toast */}
                 {item.workflow_status === 'a_planifier' && !clotureSeule && (
@@ -877,19 +871,6 @@ export function EntretienSAVModal({ item, onClose, onUpdated, initialScheduling 
                   >
                     {lienBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />}
                     Lien de RDV client
-                  </button>
-                )}
-
-                {peutAnnulerDemande && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmAnnuler(true)}
-                    disabled={isUpdatingStatus || annulation}
-                    title="Supprimer cette demande SAV"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Annuler la demande
                   </button>
                 )}
 
