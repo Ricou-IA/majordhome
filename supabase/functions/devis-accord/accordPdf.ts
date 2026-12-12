@@ -68,7 +68,8 @@ export async function apposerAccord(
 ): Promise<Uint8Array | null> {
   const image = octetsDeLaSignature(signaturePng);
   if (!image) return null;
-  const zone = await trouverZone(pdfEnvoye, libelleZone);
+  // Lire la couche texte coûte du calcul : au-delà de 3 Mo (devis à lourdes annexes), la page d'accord est ajoutée.
+  const zone = pdfEnvoye.length <= 3_000_000 ? await trouverZone(pdfEnvoye, libelleZone) : null;
   const doc = await PDFDocument.load(pdfEnvoye);
   const gras = await doc.embedFont(StandardFonts.HelveticaBold);
   const normal = await doc.embedFont(StandardFonts.Helvetica);
