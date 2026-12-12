@@ -150,7 +150,7 @@ function effetSurCarte(ctx: Contexte, status: string): Json | null {
 type Garde = { ok: true; ctx: Contexte; userId: string } | { ok: false; response: Response };
 
 /** Seule garde du bureau : membre de l'org, droit de modifier les devis, devis SAV de cette org. */
-async function gardeBureau(req: Request, body: Json): Promise<Garde> {
+async function gardeBureau(req: Request, body: Json, droitRequis: "edit" | "view" = "edit"): Promise<Garde> {
   const orgId = String(body.org_id || "");
   const quoteId = String(body.quote_id || "");
   if (!UUID_RE.test(orgId) || !UUID_RE.test(quoteId)) return { ok: false, response: refuser(req, "devis_inconnu", 400) };
@@ -163,7 +163,7 @@ async function gardeBureau(req: Request, body: Json): Promise<Garde> {
     global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const droit = await user.rpc("user_can", { p_org_id: orgId, p_resource: "devis", p_action: "edit" });
+  const droit = await user.rpc("user_can", { p_org_id: orgId, p_resource: "devis", p_action: droitRequis });
   if (droit.error) {
     return { ok: false, response: jsonResponse({ data: null, error: sanitizeError(droit.error, "droits illisibles") }, 500, req) };
   }
@@ -359,6 +359,15 @@ async function archiverAccord(ctx: Contexte, accord: LigneAccord): Promise<strin
   }
 }
 
+/** Devis signé demandé par le bureau (droit de voir les devis) : fabriqué s'il manque encore. */
+async function actionPdfSigne(req: Request, body: Json): Promise<Response> {
+  const g = await gardeBureau(req, body, "view");
+  if (!g.ok) return g.response;
+  const chemin = g.ctx.accord ? await archiverAccord(g.ctx, g.ctx.accord) : null;
+  if (!chemin) return refuser(req, "pdf_signe_indisponible");
+  return reussir(req, { pdf_path: chemin });
+}
+
 // ── Actions du client ─────────────────────────────────────────────────────
 
 /** Où en est le devis pour le client. */
@@ -463,6 +472,7 @@ Deno.serve(async (req: Request) => {
       case "envoyer": return await actionEnvoyer(req, body);
       case "lien": return await actionLien(req, body);
       case "noter": return await actionNoter(req, body);
+      case "pdf_signe": return await actionPdfSigne(req, body);
       case "repondre": return await actionRepondre(req, body);
       default: return refuser(req, "action_inconnue", 400);
     }

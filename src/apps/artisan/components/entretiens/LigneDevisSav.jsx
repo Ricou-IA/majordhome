@@ -9,7 +9,6 @@ import { toast } from 'sonner';
 import { formatEuro, formatDateShortFR } from '@/lib/utils';
 import { gestesLigneDevis } from '@/lib/savDevis';
 import { useDevisAccord } from '@hooks/useDevisAccord';
-import { devisAccordService } from '@services/devisAccord.service';
 import { QUOTE_STATUSES } from '@services/devis.service';
 
 const GESTE = 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-secondary-700 hover:bg-secondary-100 hover:text-secondary-900 transition-colors';
@@ -21,14 +20,14 @@ const GESTE = 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-
  * @param {(mode?: 'edition') => void} props.onOuvrir ouvre la fenêtre du devis (en modification si demandé)
  */
 export function LigneDevisSav({ quote, peutModifier, onOuvrir }) {
-  const { accord, isLoading, error } = useDevisAccord(quote.id);
+  const { accord, isLoading, error, ouvrirPdf: ouvrir } = useDevisAccord(quote.id);
   const gestes = gestesLigneDevis({ quote, accord: isLoading || error ? undefined : (accord ?? null), peutModifier });
   const statut = QUOTE_STATUSES.find((s) => s.value === quote.status);
 
   const ouvrirPdf = async () => {
-    const { data: url, error: err } = await devisAccordService.urlPdfEnvoi(gestes.pdf.chemin);
-    if (err || !url) { toast.error('Le PDF est introuvable'); return; }
-    window.open(url, '_blank', 'noopener');
+    const res = await ouvrir();
+    if (!res.ok) toast.error('Le PDF est introuvable');
+    else if (res.repli) toast.info('Le devis signé n’a pas pu être préparé : voici le devis tel qu’envoyé.');
   };
 
   return (

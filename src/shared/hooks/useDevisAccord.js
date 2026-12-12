@@ -76,5 +76,17 @@ export function useDevisAccord(quoteId, { detail = false } = {}) {
   /** @param {{ reponse: 'accepte'|'refuse', motif: string, commentaire?: string }} note */
   const noter = (note) => sousVerrou('note', () => unwrapResult(devisAccordService.noter({ orgId, quoteId, note })));
 
-  return { accord: data ?? null, isLoading, error, envoyerAuClient, obtenirLien, noter, enCours };
+  /**
+   * Ouvre le PDF du devis envoyé : le devis signé après un accord en ligne, sinon le PDF tel qu'envoyé.
+   * @returns {Promise<{ ok: boolean, repli?: boolean }>} `repli` : le devis signé n'a pas pu être préparé
+   */
+  const ouvrirPdf = async () => {
+    const { data: lien, error: err } = await devisAccordService.urlPdfDeLAccord({ orgId, quoteId, accord: data });
+    if (err || !lien?.url) return { ok: false };
+    window.open(lien.url, '_blank', 'noopener');
+    if (lien.fabrique) relire();
+    return { ok: true, repli: lien.repli };
+  };
+
+  return { accord: data ?? null, isLoading, error, envoyerAuClient, obtenirLien, noter, ouvrirPdf, enCours };
 }

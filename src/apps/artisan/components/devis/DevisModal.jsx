@@ -288,7 +288,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {estSav && (
-            <BlocAccord etat={etatEnvoi} accord={envoi.accord} isLoading={envoi.isLoading} error={envoi.error} dansPennylane={pennylaneEnabled && !!quote.pennylane_quote_id} />
+            <BlocAccord etat={etatEnvoi} accord={envoi.accord} isLoading={envoi.isLoading} error={envoi.error} dansPennylane={pennylaneEnabled && !!quote.pennylane_quote_id} onOuvrirPdf={envoi.ouvrirPdf} />
           )}
 
           {/* Client */}

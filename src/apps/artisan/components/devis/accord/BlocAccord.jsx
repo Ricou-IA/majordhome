@@ -9,7 +9,7 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { Squelette } from '@/components/ui/squelette';
 import { MOTIFS_ACCORD_BUREAU } from '@/lib/devisAccord';
 import { formatDateTimeFR } from '@/lib/utils';
-import { devisAccordService } from '@services/devisAccord.service';
+import { pdfDeLAccord } from '@/lib/savDevis';
 
 const libelleMotif = (motif) => MOTIFS_ACCORD_BUREAU.find((m) => m.value === motif)?.label || '';
 
@@ -21,7 +21,7 @@ const libelleMotif = (motif) => MOTIFS_ACCORD_BUREAU.find((m) => m.value === mot
  * @param {unknown} props.error
  * @param {boolean} [props.dansPennylane] le devis est aussi dans Pennylane (son statut n'y suit pas l'accord)
  */
-export function BlocAccord({ etat, accord, isLoading, error, dansPennylane = false }) {
+export function BlocAccord({ etat, accord, isLoading, error, dansPennylane = false, onOuvrirPdf }) {
   const [details, setDetails] = useState(false);
 
   if (isLoading) return <Squelette className="h-16 w-full rounded-lg" />;
@@ -33,9 +33,9 @@ export function BlocAccord({ etat, accord, isLoading, error, dansPennylane = fal
 
   const ouvrirPdf = async () => {
     // Devis accepté en ligne : le devis signé (PDF envoyé + page d'accord), sinon le PDF tel qu'envoyé.
-    const { data: url, error: err } = await devisAccordService.urlPdfEnvoi(accord.accord_pdf_path || accord.pdf_path);
-    if (err || !url) { toast.error('Le PDF est introuvable'); return; }
-    window.open(url, '_blank', 'noopener');
+    const res = await onOuvrirPdf?.();
+    if (!res?.ok) toast.error('Le PDF est introuvable');
+    else if (res.repli) toast.info('Le devis signé n’a pas pu être préparé : voici le devis tel qu’envoyé.');
   };
 
   const repondu = etat === 'accepte' || etat === 'refuse';
@@ -90,7 +90,7 @@ export function BlocAccord({ etat, accord, isLoading, error, dansPennylane = fal
       <div className="flex flex-wrap items-center gap-3">
         {accord.pdf_path && (
           <button type="button" onClick={ouvrirPdf} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700">
-            <FileText className="w-4 h-4" /> {accord.accord_pdf_path ? 'Devis signé (PDF)' : 'Devis envoyé (PDF)'}
+            <FileText className="w-4 h-4" /> {pdfDeLAccord(accord)?.libelle} (PDF)
           </button>
         )}
         {repondu && !parLeBureau && (accord.ip || accord.user_agent || accord.pdf_sha256) && (

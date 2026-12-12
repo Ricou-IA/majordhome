@@ -68,6 +68,7 @@ const MESSAGES = Object.freeze({
   token_expired: 'Ce lien a expiré. Demandez-en un nouveau à votre installateur.',
   too_many_requests: 'Trop de tentatives. Réessayez dans une heure.',
   // envoi par le bureau
+  pdf_signe_indisponible: 'Le devis signé n’a pas pu être préparé.',
   sans_email: 'Le client n’a pas d’adresse e-mail : copiez le lien pour l’envoyer autrement.',
   lignes_a_chiffrer: 'Des lignes sont encore à 0 € : chiffrez-les avant l’envoi.',
   devis_vide: 'Ce devis n’a aucune ligne.',

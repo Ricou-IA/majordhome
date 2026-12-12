@@ -11,6 +11,7 @@
 import { supabase } from '@/lib/supabaseClient';
 import { withErrorHandling } from '@lib/serviceHelpers';
 import { messageAccord } from '@/lib/devisAccord';
+import { pdfDeLAccord } from '@/lib/savDevis';
 
 const BUCKET = 'quotes';
 
@@ -83,12 +84,31 @@ export const devisAccordService = {
   noter: ({ orgId, quoteId, note }) =>
     withErrorHandling(() => invoquer({ action: 'noter', org_id: orgId, quote_id: quoteId, note }), 'devisAccord.noter'),
 
-  /** Lien d'une heure vers le PDF tel qu'il a été envoyé au client. */
-  urlPdfEnvoi: (pdfPath) => withErrorHandling(async () => {
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(pdfPath, 3600);
+  /**
+   * Lien d'une heure vers le PDF à montrer pour un devis envoyé (`pdfDeLAccord`) : le devis signé après
+   * un accord en ligne (fabriqué par l'edge s'il manque encore), sinon le PDF tel qu'envoyé.
+   * `repli` : le devis signé était attendu mais n'a pas pu être préparé, c'est le PDF envoyé qui est rendu.
+   * @returns {Promise<{ data: { url: string, repli: boolean, fabrique: boolean } | null, error: object | null }>}
+   */
+  urlPdfDeLAccord: ({ orgId, quoteId, accord }) => withErrorHandling(async () => {
+    const pdf = pdfDeLAccord(accord);
+    if (!pdf) return null;
+    let chemin = pdf.chemin;
+    let repli = false;
+    let fabrique = false;
+    if (pdf.signe && !accord.accord_pdf_path) {
+      try {
+        const res = await invoquer({ action: 'pdf_signe', org_id: orgId, quote_id: quoteId });
+        if (res?.pdf_path) { chemin = res.pdf_path; fabrique = true; } else repli = true;
+      } catch {
+        repli = true;
+      }
+    }
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(chemin, 3600);
     if (error) throw error;
-    return data?.signedUrl || null;
-  }, 'devisAccord.urlPdfEnvoi'),
+    return data?.signedUrl ? { url: data.signedUrl, repli, fabrique } : null;
+  }, 'devisAccord.urlPdfDeLAccord'),
+
 };
 
 export default devisAccordService;

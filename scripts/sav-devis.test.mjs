@@ -108,10 +108,18 @@ test('gestesLigneDevis : ce que la ligne du devis offre sur la fiche SAV', async
     { envoyer: 'Envoyer', modifier: true, pdf: null });
   // Envoyé, sans réponse : renvoyer, modifier, PDF tel qu'envoyé
   assert.deepEqual(gestesLigneDevis({ quote: q({ status: 'envoye' }), accord: { pdf_path: 'a/envois/b/c.pdf' }, peutModifier: true }),
-    { envoyer: 'Renvoyer', modifier: true, pdf: { chemin: 'a/envois/b/c.pdf', libelle: 'PDF envoyé' } });
+    { envoyer: 'Renvoyer', modifier: true, pdf: { chemin: 'a/envois/b/c.pdf', libelle: 'Devis envoyé', signe: false } });
   // Accepté en ligne : figé, le devis signé prime
-  assert.deepEqual(gestesLigneDevis({ quote: q({ status: 'accepte' }), accord: { reponse: 'accepte', pdf_path: 'p', accord_pdf_path: 's' }, peutModifier: true }),
-    { envoyer: null, modifier: false, pdf: { chemin: 's', libelle: 'Devis signé' } });
+  assert.deepEqual(gestesLigneDevis({ quote: q({ status: 'accepte' }), accord: { reponse: 'accepte', origine: 'client_en_ligne', pdf_path: 'p', accord_pdf_path: 's' }, peutModifier: true }),
+    { envoyer: null, modifier: false, pdf: { chemin: 's', libelle: 'Devis accepté', signe: true } });
+  // Accepté en ligne, devis signé pas encore fabriqué : même libellé, il se fabrique à la demande (chemin de l'envoi en repli)
+  assert.deepEqual(gestesLigneDevis({ quote: q({ status: 'accepte' }), accord: { reponse: 'accepte', origine: 'client_en_ligne', pdf_path: 'p' }, peutModifier: false }).pdf,
+    { chemin: 'p', libelle: 'Devis accepté', signe: true });
+  // Accord noté par le bureau, ou refus : il n'existe pas de devis signé, on montre ce qui a été envoyé
+  assert.deepEqual(gestesLigneDevis({ quote: q({ status: 'accepte' }), accord: { reponse: 'accepte', origine: 'bureau', pdf_path: 'p' }, peutModifier: true }).pdf,
+    { chemin: 'p', libelle: 'Devis envoyé', signe: false });
+  assert.deepEqual(gestesLigneDevis({ quote: q({ status: 'refuse' }), accord: { reponse: 'refuse', origine: 'client_en_ligne', pdf_path: 'p' }, peutModifier: true }).pdf,
+    { chemin: 'p', libelle: 'Devis envoyé', signe: false });
   // Sans droit de modifier : lecture seule
   assert.deepEqual(gestesLigneDevis({ quote: q(), accord: null, peutModifier: false }), { envoyer: null, modifier: false, pdf: null });
   // Suivi de l'envoi inconnu (chargement, échec) : aucun geste d'envoi, on ne devine pas

@@ -107,15 +107,28 @@ export function leadDepuisCarteSav(item) {
  * archivé. Un devis qui porte une réponse (ou déjà accepté / refusé) est figé. `accord` : l'enregistrement
  * de l'envoi, `null` = jamais envoyé, `undefined` = inconnu (chargement, échec) ⇒ aucun geste proposé.
  * @param {{ quote: { status?: string|null }, accord: object|null|undefined, peutModifier: boolean }} p
- * @returns {{ envoyer: 'Envoyer'|'Renvoyer'|null, modifier: boolean, pdf: { chemin: string, libelle: string } | null }}
+ * `pdf.signe` : c'est le devis signé (PDF envoyé + page d'accord) qui est attendu ; `chemin` est alors le
+ * devis signé s'il est déjà archivé, sinon le PDF de l'envoi en repli (le devis signé se fabrique à la demande).
+ * @returns {{ envoyer: 'Envoyer'|'Renvoyer'|null, modifier: boolean, pdf: { chemin: string, libelle: string, signe: boolean } | null }}
  */
+/**
+ * Le PDF à proposer pour un devis envoyé : « Devis accepté » (signé) après un accord donné en ligne,
+ * « Devis envoyé » sinon (en attente, refusé, ou accord noté par le bureau : rien n'a été signé).
+ * @param {object | null | undefined} accord
+ * @returns {{ chemin: string, libelle: string, signe: boolean } | null}
+ */
+export function pdfDeLAccord(accord) {
+  const chemin = accord?.accord_pdf_path || accord?.pdf_path;
+  if (!chemin) return null;
+  const signe = accord.reponse === 'accepte' && accord.origine === 'client_en_ligne';
+  return { chemin: signe ? chemin : accord.pdf_path || chemin, libelle: signe ? 'Devis accepté' : 'Devis envoyé', signe };
+}
+
 export function gestesLigneDevis({ quote, accord, peutModifier }) {
   if (accord === undefined) return { envoyer: null, modifier: false, pdf: null };
   const statut = quote?.status || 'brouillon';
   const enCours = !accord?.reponse && (statut === 'brouillon' || statut === 'envoye');
-  const pdf = accord?.accord_pdf_path
-    ? { chemin: accord.accord_pdf_path, libelle: 'Devis signé' }
-    : accord?.pdf_path ? { chemin: accord.pdf_path, libelle: 'PDF envoyé' } : null;
+  const pdf = pdfDeLAccord(accord);
   const ouvert = enCours && peutModifier === true;
   return { envoyer: ouvert ? (accord?.pdf_path ? 'Renvoyer' : 'Envoyer') : null, modifier: ouvert, pdf };
 }
