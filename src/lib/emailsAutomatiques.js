@@ -21,6 +21,7 @@ import { DEFAULT_INVOICE_EMAIL } from './invoiceEmailTemplate.js';
 import { DEFAULT_AUTO_RDV_EMAIL, DEFAULT_AUTO_RDV_CONFIRMATION_EMAIL } from './autoRdvEmailTemplates.js';
 import { DEFAULT_PV_RECEPTION_EMAIL, DEFAULT_PV_LEVEE_EMAIL } from './pvReception.js';
 import { DEFAULT_RAPPORT_SAV_EMAIL } from './rapportSav.js';
+import { DEFAULT_DEVIS_ENVOI_EMAIL } from './devisAccord.js';
 import { DEFAULT_DPE_RAPPORT_EMAIL } from './dpeRapportEmailTemplate.js';
 import { DEFAULT_LEAD_WELCOME_EMAIL } from './leadWelcomeEmail.js';
 import { DEFAULT_PROPOSITION_CONTRAT_EMAIL, DEFAULT_CONTRAT_SIGNE_EMAIL } from './contratEmailTemplates.js';
@@ -110,6 +111,13 @@ export const EMAILS_AUTOMATIQUES = Object.freeze([
     'Utilisé par « Envoyer au client » de la fenêtre Rapport d’intervention d’une demande SAV réalisée : le rapport part en pièce jointe.',
     { '{{CLIENT_NAME}}': 'Jean Dupont', '{{DATE_INTERVENTION}}': '21/11/2026', '{{APPAREIL}}': 'votre poêle à granulés' },
     { module: 'entretiens' }),
+  entree(DEFAULT_DEVIS_ENVOI_EMAIL,
+    'Envoyer un devis au client',
+    'Utilisé par « Envoyer au client » de la fenêtre d’un devis : le devis part en pièce jointe, avec un lien pour l’accepter ou le refuser en ligne.',
+    {
+      '{{CLIENT_NAME}}': 'Jean Dupont', '{{QUOTE_NUMBER}}': 'D-2026-0123', '{{QUOTE_SUBJECT}}': 'remplacement de la bougie d’allumage',
+      '{{QUOTE_AMOUNT}}': '480,00 € TTC', '{{VALIDITY_DATE}}': '12 janvier 2027', '{{LIEN}}': LIEN_EXEMPLE,
+    }),
   entree(DEFAULT_DPE_RAPPORT_EMAIL,
     'Envoyer l’analyse MonsieurDPE du logement au client',
     'Utilisé par « Envoyer le rapport au client » de la fiche client : le PDF de l’analyse complète part en pièce jointe.',
