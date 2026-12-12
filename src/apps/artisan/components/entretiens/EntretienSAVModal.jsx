@@ -23,8 +23,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   X, Loader2, ArrowLeft, ArrowRight, Save,
-  User, Phone, ClipboardCheck, Wrench, Mail, FileText,
-  ExternalLink, Calendar, Check, UserPlus, Archive, Link2, AlertTriangle, Zap, CheckCircle2, Trash2,
+  Phone, ClipboardCheck, Wrench, Mail, FileText,
+  ExternalLink, Calendar, Check, UserPlus, Archive, Link2, AlertTriangle, CheckCircle2, Trash2,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { MenuActions } from '@/components/ui/menu-actions';
@@ -257,7 +257,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   const equipementsSousContrat = idsSousContrat ? equipementsClient.filter((eq) => idsSousContrat.has(eq.id)) : [];
   const autresEquipements = idsSousContrat ? equipementsClient.filter((eq) => !idsSousContrat.has(eq.id)) : equipementsClient;
   // SAV : colonnes flex (gap, pas space-y) pour que `mt-auto` cale description et notes en bas
-  const colonneClass = item.intervention_type === 'sav' ? 'flex flex-col gap-6' : 'space-y-6';
+  const colonneClass = item.intervention_type === 'sav' ? 'flex flex-col gap-4' : 'space-y-6';
 
   // --- Handlers ---
   const handleTransition = async (newStatus) => {
@@ -637,9 +637,12 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                   {etat.libelle}{etat.motif ? ` · ${etat.motif}` : ''}
                 </StatusPill>
               )}
-              <span className={`text-xs font-semibold px-2 py-0.5 rounded ${typeConfig.bgClass}`}>
-                {typeConfig.label}
-              </span>
+              {/* Le type ne s'écrit que pour un entretien : une fiche SAV le dit par ses étapes */}
+              {!isSav && (
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded ${typeConfig.bgClass}`}>
+                  {typeConfig.label}
+                </span>
+              )}
               <SAVUrgencyBadge item={{ ...item, sav_urgency: urgence }} taille="fiche" />
               {type === 'sav' && includesEntretien && (
                 <span className="text-xs font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-700">
@@ -648,6 +651,16 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
               )}
             </div>
           </div>
+          {item.client_id && (
+            <button
+              type="button"
+              onClick={handleOpenClient}
+              className="ml-auto mr-1 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-primary-700 hover:bg-secondary-100 transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Fiche client
+            </button>
+          )}
           <button
             type="button"
             onClick={demanderFermeture}
@@ -659,62 +672,66 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
           </button>
         </div>
 
-        {/* Étapes en mots, puis ce qu'il faut faire maintenant (SAV) */}
+        {/* Une ligne (SAV) : les étapes en mots, depuis quand la demande attend, et le seul bouton principal.
+            Sans bouton à cliquer, l'action s'écrit (« Envoyer le devis au client ») ; l'attente est déjà dans l'en-tête. */}
         {etapes.length > 0 && (
-          <ol className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 pt-3 text-xs">
-            {etapes.map((e) => (
-              <li
-                key={e.cle}
-                aria-current={e.etat === 'en_cours' ? 'step' : undefined}
-                className={`inline-flex items-center gap-1 pb-0.5 border-b-2 ${
-                  e.etat === 'en_cours' ? 'border-secondary-900 font-semibold text-secondary-900'
-                    : e.etat === 'passee' ? 'border-transparent text-secondary-600' : 'border-transparent text-secondary-400'
-                }`}
-              >
-                {e.etat === 'passee' ? <Check className="w-3 h-3" aria-label="fait" /> : <span>{e.numero}</span>}
-                {e.libelle}
-              </li>
-            ))}
-          </ol>
-        )}
-        {action && (
-          <div className="mx-5 mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-secondary-200 bg-secondary-50 px-3 py-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs text-secondary-500">Prochaine action{attente ? ` · demande reçue ${attente}` : ''}</p>
-              <p className="text-sm font-semibold text-secondary-900">{action.libelle}</p>
-            </div>
-            {canEditSAV && clotureSeule && (
-              <Button size="sm" variant={varianteAction} onClick={() => setShowCloture(true)} disabled={isUpdatingStatus}>
-                <CheckCircle2 /> Intervention faite
-              </Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pt-3">
+            <ol className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              {etapes.map((e) => (
+                <li
+                  key={e.cle}
+                  aria-current={e.etat === 'en_cours' ? 'step' : undefined}
+                  className={`inline-flex items-center gap-1 pb-0.5 border-b-2 ${
+                    e.etat === 'en_cours' ? 'border-secondary-900 font-semibold text-secondary-900'
+                      : e.etat === 'passee' ? 'border-transparent text-secondary-600' : 'border-transparent text-secondary-400'
+                  }`}
+                >
+                  {e.etat === 'passee' ? <Check className="w-3 h-3" aria-label="fait" /> : <span>{e.numero}</span>}
+                  {e.libelle}
+                </li>
+              ))}
+            </ol>
+            {action && (
+              <span className="text-xs text-secondary-600">
+                {[!action.geste && !action.attente ? action.libelle : null, attente].filter(Boolean).join(' · ')}
+              </span>
             )}
-            {canEditSAV && !clotureSeule && action.geste === 'pieces' && (
+            {action && (
               <>
-                <Button size="sm" variant="secondary" onClick={() => handleTransition('a_planifier')} disabled={isUpdatingStatus || isSavingFields}>
-                  Aucune pièce à commander
-                </Button>
-                <Button size="sm" variant={varianteAction} onClick={() => handlePieces('commande')} disabled={isUpdatingStatus || isSavingFields}>
-                  <Check /> Pièces commandées
-                </Button>
+          {canEditSAV && clotureSeule && (
+            <Button size="sm" variant={varianteAction} onClick={() => setShowCloture(true)} disabled={isUpdatingStatus}>
+              <CheckCircle2 /> Intervention faite
+            </Button>
+          )}
+          {canEditSAV && !clotureSeule && action.geste === 'pieces' && (
+            <>
+              <Button size="sm" variant="secondary" onClick={() => handleTransition('a_planifier')} disabled={isUpdatingStatus || isSavingFields}>
+                Aucune pièce à commander
+              </Button>
+              <Button size="sm" variant={varianteAction} onClick={() => handlePieces('commande')} disabled={isUpdatingStatus || isSavingFields}>
+                <Check /> Pièces commandées
+              </Button>
+            </>
+          )}
+          {canEditSAV && !clotureSeule && action.geste === 'pieces_recues' && (
+            <Button size="sm" variant={varianteAction} onClick={() => handlePieces('recu')} disabled={isUpdatingStatus || isSavingFields}>
+              <Check /> Pièces reçues
+            </Button>
+          )}
+          {canEditSAV && !clotureSeule && statutDuGeste && gestePermis && (
+            <Button size="sm" variant={varianteAction} onClick={() => handleTransition(statutDuGeste)} disabled={isUpdatingStatus}>
+              {action.geste === 'planifier' ? <><Calendar /> Planifier</>
+                : action.geste === 'realise' ? <><CheckCircle2 /> Intervention faite</>
+                  : <><Check /> Encaissé</>}
+            </Button>
+          )}
               </>
-            )}
-            {canEditSAV && !clotureSeule && action.geste === 'pieces_recues' && (
-              <Button size="sm" variant={varianteAction} onClick={() => handlePieces('recu')} disabled={isUpdatingStatus || isSavingFields}>
-                <Check /> Pièces reçues
-              </Button>
-            )}
-            {canEditSAV && !clotureSeule && statutDuGeste && gestePermis && (
-              <Button size="sm" variant={varianteAction} onClick={() => handleTransition(statutDuGeste)} disabled={isUpdatingStatus}>
-                {action.geste === 'planifier' ? <><Calendar /> Planifier</>
-                  : action.geste === 'realise' ? <><CheckCircle2 /> Intervention faite</>
-                    : <><Check /> Encaissé</>}
-              </Button>
             )}
           </div>
         )}
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           <>
               {/* SAV : deux colonnes (client, urgence, problème | devis, pièces, notes) — pas d'ascenseur sur un écran de bureau */}
               <div className={isSav ? 'space-y-6 md:space-y-0 md:grid md:grid-cols-2 md:gap-x-8' : 'space-y-6'}>
@@ -722,22 +739,6 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
               <div className={colonneClass}>
               {/* Infos client */}
               <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm text-secondary-700">
-                  <User className="w-4 h-4 text-secondary-400" />
-                  <span>{name}</span>
-                  {/* Lien vers la fiche client */}
-                  {item.client_id && (
-                    <button
-                      type="button"
-                      onClick={handleOpenClient}
-                      className="ml-auto -my-1.5 -mr-2 inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-sm text-blue-600 hover:text-blue-700 hover:bg-secondary-100 font-medium transition-colors"
-                      title="Ouvrir la fiche client"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Fiche client
-                    </button>
-                  )}
-                </div>
                 {(item.client_postal_code || item.client_city) && (
                   <AdresseItineraire
                     adresse={formaterAdresse({ address: item.client_address, postalCode: item.client_postal_code, city: item.client_city })}
@@ -817,27 +818,23 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
 
               {/* Degré d'urgence (SAV uniquement) */}
               {type === 'sav' && (
-                <div className="space-y-3">
-                  <h3 className="text-sm font-semibold text-secondary-500 uppercase tracking-wider flex items-center gap-2">
-                    <Zap className="w-4 h-4" />
-                    Degré d&apos;urgence
-                  </h3>
+                <div role="group" aria-label="Degré d'urgence">
                   <SAVUrgencySelect value={urgence} onChange={setUrgence} disabled={!canEditSAV || clotureSeule} />
                 </div>
               )}
 
               {/* Description SAV */}
               {type === 'sav' && (
-                <div className="space-y-3 md:mt-auto">
+                <div className="space-y-2 md:mt-auto">
                   <h3 className="text-sm font-semibold text-secondary-500 uppercase tracking-wider flex items-center gap-2">
                     <Wrench className="w-4 h-4" />
-                    Description du problème
+                    Problème
                   </h3>
                   <FormField>
                     <TextArea
                       value={savDesc}
                       onChange={canEditSAV ? setSavDesc : undefined}
-                      placeholder="Description du problème..."
+                      placeholder="Ce que le client signale"
                       rows={3}
                       disabled={!canEditSAV}
                     />
@@ -852,11 +849,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
               {/* Chiffrage (SAV) : pièces identifiées, devis et accord, commande et réception — un seul bloc, dans l'ordre */}
               {type === 'sav' && (
                 <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-secondary-500 uppercase tracking-wider flex items-center gap-2">
-                    <FileText className="w-4 h-4" />
-                    Chiffrage
-                  </h3>
-                  <div className="rounded-lg border border-secondary-200 divide-y divide-secondary-200">
+                  <div aria-label="Chiffrage" className="rounded-lg border border-secondary-200 divide-y divide-secondary-200">
                     {equipementsClient.length > 0 && (
                       <SectionChiffrage
                         id="pieces" numero={1} titre="Pièces de l’appareil" resume={resumes.pieces}
@@ -977,12 +970,14 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
               )}
 
               {/* Notes */}
-              <div className={`space-y-3 ${isSav ? 'md:mt-auto' : ''}`}>
-                <h3 className="text-sm font-semibold text-secondary-500 uppercase tracking-wider flex items-center gap-2">
+              <div className={`space-y-2 ${isSav ? 'md:mt-auto' : ''}`}>
+                <h3
+                  className="text-sm font-semibold text-secondary-500 uppercase tracking-wider flex items-center gap-2"
+                  title="Visibles dans la fiche client, jamais par le client"
+                >
                   <FileText className="w-4 h-4" />
                   Notes internes
                 </h3>
-                <p className="text-xs text-secondary-400">Visibles dans la fiche client (Notes internes)</p>
                 <FormField>
                   <TextArea
                     value={notes}

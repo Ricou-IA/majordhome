@@ -41,53 +41,40 @@ export function SAVDevisSection({
       {children}
 
       {manuel && (
-      <div className="space-y-2">
-      <p className="text-xs text-secondary-500">Devis fait hors de l&apos;outil : notez ici son montant et où il en est.</p>
-      <div className="flex items-center gap-3">
-        {/* Montant (devis fait hors de l'outil) */}
-        <div className="flex-1">
-          <label className="block text-xs text-secondary-500 mb-1">Montant HT</label>
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-2" title="Devis fait hors de l'outil : son montant et où il en est. Rien n'est envoyé au client.">
+          <div className="relative w-32">
             <input
               type="number"
+              aria-label="Montant HT du devis fait hors de l'outil"
               value={devisAmount || ''}
               onChange={(e) => onAmountChange?.(e.target.value ? Number(e.target.value) : null)}
               disabled={disabled}
-              placeholder="0.00"
+              placeholder="Montant HT"
               min="0"
               step="0.01"
-              className="w-full px-3 py-2 pr-8 border border-secondary-300 rounded-lg text-sm tabular-nums focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:opacity-50 disabled:bg-secondary-50"
+              className="w-full px-3 py-1.5 pr-7 border border-secondary-300 rounded-lg text-sm tabular-nums focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none disabled:opacity-50 disabled:bg-secondary-50"
             />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-secondary-400">€</span>
+            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-secondary-400">€</span>
           </div>
+          {DEVIS_STATUSES.map((s) => {
+            const isActive = devisStatus === s.value;
+            return (
+              <button
+                key={s.value}
+                type="button"
+                onClick={() => onStatusChange?.(isActive ? null : s.value)}
+                disabled={disabled}
+                aria-pressed={isActive}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all disabled:opacity-50 ${
+                  isActive ? ACTIF : 'bg-white text-secondary-600 border-secondary-200 hover:bg-secondary-50'
+                }`}
+              >
+                {isActive && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
+                {s.label}
+              </button>
+            );
+          })}
         </div>
-
-        {/* Statut noté à la main : rien n'est envoyé au client */}
-        <div className="flex-1">
-          <span className="block text-xs text-secondary-500 mb-1">Marquer comme</span>
-          <div className="flex flex-wrap gap-1.5">
-            {DEVIS_STATUSES.map((s) => {
-              const isActive = devisStatus === s.value;
-              return (
-                <button
-                  key={s.value}
-                  type="button"
-                  onClick={() => onStatusChange?.(isActive ? null : s.value)}
-                  disabled={disabled}
-                  aria-pressed={isActive}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all disabled:opacity-50 ${
-                    isActive ? ACTIF : 'bg-white text-secondary-600 border-secondary-200 hover:bg-secondary-50'
-                  }`}
-                >
-                  {isActive && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
-                  {s.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-      </div>
       )}
     </div>
   );

@@ -340,7 +340,7 @@ export function etapesDeFiche(item) {
 export function sectionsChiffrage(item) {
   const statut = item?.workflow_status;
   return {
-    pieces: statut === 'demande',
+    pieces: false, // repliée sur son résumé : la fiche tient sans ascenseur (Eric 2026-12-12)
     devis: statut === 'demande' || statut === 'devis_envoye',
     commande: piecesEnAttente(item),
   };

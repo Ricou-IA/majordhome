@@ -225,7 +225,7 @@ test('etatDeFiche : l\'état est écrit, avec ce qu\'on attend', () => {
   const sav = (o) => ({ intervention_type: 'sav', ...o });
 
   test('sectionsChiffrage : ouvertes selon l’étape', () => {
-    assert.deepEqual(sectionsChiffrage(sav({ workflow_status: 'demande' })), { pieces: true, devis: true, commande: false });
+    assert.deepEqual(sectionsChiffrage(sav({ workflow_status: 'demande' })), { pieces: false, devis: true, commande: false });
     assert.deepEqual(sectionsChiffrage(sav({ workflow_status: 'devis_envoye' })), { pieces: false, devis: true, commande: false });
     assert.deepEqual(sectionsChiffrage(sav({ workflow_status: 'pieces_commandees' })), { pieces: false, devis: false, commande: true });
     assert.deepEqual(sectionsChiffrage(sav({ workflow_status: 'a_planifier', parts_order_status: 'commande' })).commande, true);
