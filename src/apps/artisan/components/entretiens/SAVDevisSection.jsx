@@ -26,14 +26,17 @@ export function SAVDevisSection({
   onStatusChange,
   disabled = false,
   manuel = true,
+  sansTitre = false,
   children = null,
 }) {
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold text-secondary-500 uppercase tracking-wider flex items-center gap-2">
-        <FileText className="w-4 h-4" />
-        Devis
-      </h3>
+      {!sansTitre && (
+        <h3 className="text-sm font-semibold text-secondary-500 uppercase tracking-wider flex items-center gap-2">
+          <FileText className="w-4 h-4" />
+          Devis
+        </h3>
+      )}
 
       {children}
 

@@ -329,3 +329,46 @@ export function etapesDeFiche(item) {
     ...e, numero: i + 1, etat: i < ici ? 'passee' : i === ici ? 'en_cours' : 'a_venir',
   }));
 }
+
+/**
+ * Bloc « Chiffrage » de la fiche SAV : quelles sections sont ouvertes à l'arrivée, selon
+ * l'étape (les autres sont repliées sur leur résumé d'une ligne).
+ * @param {object | null | undefined} item
+ * @returns {{ pieces: boolean, devis: boolean, commande: boolean }}
+ */
+export function sectionsChiffrage(item) {
+  const statut = item?.workflow_status;
+  return {
+    pieces: statut === 'demande',
+    devis: statut === 'demande' || statut === 'devis_envoye',
+    commande: piecesEnAttente(item),
+  };
+}
+
+const LIBELLES_DEVIS = {
+  brouillon: 'brouillon', envoye: 'envoyé', accepte: 'accepté', refuse: 'refusé', expire: 'expiré',
+};
+
+/**
+ * Résumé d'une ligne de chaque section du bloc « Chiffrage ». `nbPieces` inconnu (null) ⇒ pas
+ * de résumé des pièces, jamais « aucune ».
+ * @param {object | null | undefined} item
+ * @param {{ nbPieces?: (number|null) }} [contexte]
+ * @returns {{ pieces: string | null, devis: string, commande: string }}
+ */
+export function resumesChiffrage(item, { nbPieces = null } = {}) {
+  const pieces = nbPieces == null ? null
+    : nbPieces === 0 ? 'Aucune pièce identifiée'
+      : `${nbPieces} pièce${nbPieces > 1 ? 's' : ''} identifiée${nbPieces > 1 ? 's' : ''}`;
+  const fleche = devisFleche(item);
+  const nbDevis = Array.isArray(item?.sav_quotes) ? item.sav_quotes.length : 0;
+  let devis = 'Aucun devis';
+  if (fleche) devis = `${fleche.quote_number || 'Devis'} · ${LIBELLES_DEVIS[fleche.status] || fleche.status || 'brouillon'}`;
+  else if (nbDevis > 0) devis = nbDevis > 1 ? 'Devis refusés' : 'Devis refusé';
+  else if (item?.devis_status) devis = `Devis hors de l’outil · ${LIBELLES_DEVIS[item.devis_status] || item.devis_status}`;
+  else if (Number(item?.devis_amount) > 0) devis = 'Devis hors de l’outil';
+  const commande = item?.parts_order_status === 'recu' ? 'Pièces reçues'
+    : item?.parts_order_status === 'commande' ? 'Pièces commandées, pas encore reçues'
+      : item?.workflow_status === 'pieces_commandees' ? 'Pièces à commander' : 'Rien de noté';
+  return { pieces, devis, commande };
+}

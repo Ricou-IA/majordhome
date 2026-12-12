@@ -42,13 +42,15 @@ function StatusButton({ statusValue, currentStatus, onChange, disabled }) {
   );
 }
 
-export function SAVPartsSection({ partsOrderStatus, onChange, disabled = false }) {
+export function SAVPartsSection({ partsOrderStatus, onChange, disabled = false, sansTitre = false }) {
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold text-secondary-500 uppercase tracking-wider flex items-center gap-2">
-        <Package className="w-4 h-4" />
-        Commande pièces
-      </h3>
+      {!sansTitre && (
+        <h3 className="text-sm font-semibold text-secondary-500 uppercase tracking-wider flex items-center gap-2">
+          <Package className="w-4 h-4" />
+          Commande pièces
+        </h3>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {PARTS_ORDER_STATUSES.map((status) => (

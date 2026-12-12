@@ -204,3 +204,33 @@ test('etatDeFiche : l\'état est écrit, avec ce qu\'on attend', () => {
     assert.deepEqual(etapesDeFiche({ intervention_type: 'entretien', workflow_status: 'planifie' }), []);
   });
 }
+
+// ── Bloc « Chiffrage » de la fiche SAV ──
+{
+  const { sectionsChiffrage, resumesChiffrage } = await import('../src/lib/kanbanEntretienSav.js');
+  const sav = (o) => ({ intervention_type: 'sav', ...o });
+
+  test('sectionsChiffrage : ouvertes selon l’étape', () => {
+    assert.deepEqual(sectionsChiffrage(sav({ workflow_status: 'demande' })), { pieces: true, devis: true, commande: false });
+    assert.deepEqual(sectionsChiffrage(sav({ workflow_status: 'devis_envoye' })), { pieces: false, devis: true, commande: false });
+    assert.deepEqual(sectionsChiffrage(sav({ workflow_status: 'pieces_commandees' })), { pieces: false, devis: false, commande: true });
+    assert.deepEqual(sectionsChiffrage(sav({ workflow_status: 'a_planifier', parts_order_status: 'commande' })).commande, true);
+    assert.deepEqual(sectionsChiffrage(sav({ workflow_status: 'planifie' })), { pieces: false, devis: false, commande: false });
+  });
+
+  test('resumesChiffrage : une ligne par section, pièces inconnues = pas de résumé', () => {
+    const r = resumesChiffrage(sav({ workflow_status: 'demande' }));
+    assert.deepEqual(r, { pieces: null, devis: 'Aucun devis', commande: 'Rien de noté' });
+    assert.equal(resumesChiffrage(sav({}), { nbPieces: 0 }).pieces, 'Aucune pièce identifiée');
+    assert.equal(resumesChiffrage(sav({}), { nbPieces: 2 }).pieces, '2 pièces identifiées');
+    assert.equal(
+      resumesChiffrage(sav({ sav_quotes: [{ quote_number: 'DEV-2026-0105', status: 'brouillon', created_at: '2026-12-01' }] })).devis,
+      'DEV-2026-0105 · brouillon',
+    );
+    assert.equal(resumesChiffrage(sav({ sav_quotes: [{ status: 'refuse' }] })).devis, 'Devis refusé');
+    assert.equal(resumesChiffrage(sav({ devis_status: 'envoye', devis_amount: 300 })).devis, 'Devis hors de l’outil · envoyé');
+    assert.equal(resumesChiffrage(sav({ workflow_status: 'pieces_commandees' })).commande, 'Pièces à commander');
+    assert.equal(resumesChiffrage(sav({ parts_order_status: 'commande' })).commande, 'Pièces commandées, pas encore reçues');
+    assert.equal(resumesChiffrage(sav({ parts_order_status: 'recu' })).commande, 'Pièces reçues');
+  });
+}

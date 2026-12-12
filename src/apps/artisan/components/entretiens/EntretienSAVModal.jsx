@@ -71,12 +71,14 @@ import { peutFaireRapportSav } from '@/lib/rapportSav';
 import { SAVLinkedQuotes } from './SAVLinkedQuotes';
 import { SAVProjet } from './SAVProjet';
 import { SAVModelPartsSection } from './SAVModelPartsSection';
+import { SectionChiffrage } from './SectionChiffrage';
+import { useSavPieces } from '@hooks/useSavPieces';
 import { CertificatsSection } from './CertificatsSection';
 import { PhotoPlaqueAnomalie } from './PhotoPlaqueAnomalie';
 import { logger } from '@lib/logger';
 import {
   statutApresAjoutEntretien, statutApresPiecesRecues, gestesDeFiche, etatDeFiche,
-  prochaineAction, joursDAttente, libelleAttente, etapesDeFiche,
+  prochaineAction, joursDAttente, libelleAttente, etapesDeFiche, sectionsChiffrage, resumesChiffrage,
 } from '@/lib/kanbanEntretienSav';
 import { effetDevisSurCarte, devisManuelPermis } from '@/lib/savDevis';
 
@@ -148,6 +150,19 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   const [confirmAnnuler, setConfirmAnnuler] = useState(false); // « Annuler la demande » (SAV, org_admin)
   const [annulation, setAnnulation] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false); // fermeture avec une saisie non enregistrée
+
+  // Bloc « Chiffrage » (SAV) : sections ouvertes selon l'étape, repliées sur leur résumé sinon.
+  // Une étape qui avance ouvre ce qui devient utile, sans refermer ce que la personne a ouvert.
+  const [sectionsOuvertes, setSectionsOuvertes] = useState(() => sectionsChiffrage(item));
+  useEffect(() => {
+    const utiles = sectionsChiffrage(item);
+    setSectionsOuvertes((prev) => ({
+      pieces: prev.pieces || utiles.pieces, devis: prev.devis || utiles.devis, commande: prev.commande || utiles.commande,
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item?.id, item?.workflow_status, item?.parts_order_status]);
+  const basculerSection = (cle) => setSectionsOuvertes((prev) => ({ ...prev, [cle]: !prev[cle] }));
+  const piecesIdentifiees = useSavPieces(item?.intervention_type === 'sav' ? item.id : null);
 
   // --- Certificats multi-équipements ---
   const isEntretien = item?.intervention_type === 'entretien';
@@ -562,6 +577,10 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   const statutDuGeste = STATUT_DU_GESTE[action?.geste] || null;
   const gestePermis = statutDuGeste ? allTransitions.includes(statutDuGeste) : true;
   const boutonsDuPied = isSav ? forwardTransitions.filter((t) => t !== statutDuGeste) : forwardTransitions;
+  const resumes = resumesChiffrage(
+    { ...item, parts_order_status: partsOrder, devis_status: devisManuel ? devisStatus : item.devis_status, devis_amount: devisManuel ? devisAmount : item.devis_amount },
+    { nbPieces: piecesIdentifiees.isLoading || piecesIdentifiees.error ? null : piecesIdentifiees.selections.length },
+  );
   const varianteAction = isDirty ? 'secondary' : 'primary'; // une saisie en cours : « Enregistrer » passe devant
 
   // Fermer (✕, Échap, clic sur le fond) : jamais une saisie perdue sans le dire (D6)
@@ -817,70 +836,93 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
 
               {/* Colonne droite (SAV) : devis d'abord, la commande de pièces en découle */}
               <div className={colonneClass}>
-              {/* Section Devis (SAV uniquement) */}
+              {/* Chiffrage (SAV) : pièces identifiées, devis et accord, commande et réception — un seul bloc, dans l'ordre */}
               {type === 'sav' && (
-                <SAVDevisSection
-                  devisAmount={devisAmount}
-                  devisStatus={devisStatus}
-                  onAmountChange={setDevisAmount}
-                  onStatusChange={setDevisStatus}
-                  disabled={!canEditSAV || clotureSeule}
-                  manuel={devisManuel}
-                >
-                  {/* Devis créés depuis la fiche, fléchés vers la carte (jamais dans le pipeline) */}
-                  <SAVLinkedQuotes
-                    item={item}
-                    canEdit={canEditSAV && !clotureSeule}
-                    onUpdated={onUpdated}
-                    onCardSynced={setDevisStatus}
-                    actions={canEditSAV && !clotureSeule ? (
-                      <>
-                      {/* Entretien fait pendant le passage SAV (début de saison) : la carte passe côté Entretiens */}
-                      <button
-                        type="button"
-                        onClick={handleToggleEntretien}
-                        disabled={isSavingFields || isUpdatingStatus}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border transition-all disabled:opacity-50 ${
-                          includesEntretien
-                            ? 'text-blue-700 bg-blue-100 border-blue-300'
-                            : 'text-blue-700 bg-white border-blue-200 hover:bg-blue-50'
-                        }`}
-                        title={includesEntretien
-                          ? 'Entretien inclus : la carte se suit dans Entretiens — cliquer pour la remettre dans le SAV'
-                          : 'Faire l’entretien pendant le même passage : la carte passe dans Entretiens'}
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-secondary-500 uppercase tracking-wider flex items-center gap-2">
+                    <FileText className="w-4 h-4" />
+                    Chiffrage
+                  </h3>
+                  <div className="rounded-lg border border-secondary-200 divide-y divide-secondary-200">
+                    {equipementsClient.length > 0 && (
+                      <SectionChiffrage
+                        id="pieces" numero={1} titre="Pièces de l’appareil" resume={resumes.pieces}
+                        ouvert={sectionsOuvertes.pieces} onToggle={() => basculerSection('pieces')}
                       >
-                        {includesEntretien ? <Check className="w-4 h-4" /> : <ClipboardCheck className="w-4 h-4" />}
-                        {includesEntretien ? 'Entretien inclus' : 'Ajouter l’entretien'}
-                      </button>
-                      {/* Le SAV débouche sur un remplacement : la demande devient un projet (lead), puis un chantier */}
-                      <SAVProjet item={item} canEdit onUpdated={onUpdated} />
-                      </>
-                    ) : <SAVProjet item={item} canEdit={false} onUpdated={onUpdated} />}
-                  />
-                </SAVDevisSection>
-              )}
-
-              {/* Pièces détachées de l'appareil (vue éclatée, nomenclature, ajout au devis) — SAV uniquement */}
-              {type === 'sav' && (
-                <SAVModelPartsSection
-                  item={item}
-                  equipements={equipementsClient}
-                  referentiel={referentiel}
-                  canEdit={canEditSAV && !clotureSeule}
-                  peutIdentifier={peutIdentifierPieces(item, { role: effectiveRole, canEditSAV, canEditClient: can('clients', 'edit') })}
-                  membres={teamMembers}
-                  onUpdated={onUpdated}
-                  onAtelierChange={setAtelierOuvert}
-                />
-              )}
-
-              {/* Section Pièces (SAV uniquement) — après le devis */}
-              {type === 'sav' && (
-                <SAVPartsSection
-                  partsOrderStatus={partsOrder}
-                  onChange={setPartsOrder}
-                  disabled={!canEditSAV || clotureSeule}
-                />
+                    <SAVModelPartsSection
+                      item={item}
+                      equipements={equipementsClient}
+                      referentiel={referentiel}
+                      canEdit={canEditSAV && !clotureSeule}
+                      peutIdentifier={peutIdentifierPieces(item, { role: effectiveRole, canEditSAV, canEditClient: can('clients', 'edit') })}
+                      membres={teamMembers}
+                      onUpdated={onUpdated}
+                      onAtelierChange={setAtelierOuvert}
+                      sansTitre
+                    />
+                      </SectionChiffrage>
+                    )}
+                    <SectionChiffrage
+                      id="devis" numero={equipementsClient.length > 0 ? 2 : 1} titre="Devis et accord" resume={resumes.devis}
+                      ouvert={sectionsOuvertes.devis} onToggle={() => basculerSection('devis')}
+                    >
+                    <SAVDevisSection
+                      devisAmount={devisAmount}
+                      devisStatus={devisStatus}
+                      onAmountChange={setDevisAmount}
+                      onStatusChange={setDevisStatus}
+                      disabled={!canEditSAV || clotureSeule}
+                      manuel={devisManuel}
+                      sansTitre
+                    >
+                      {/* Devis créés depuis la fiche, fléchés vers la carte (jamais dans le pipeline) */}
+                      <SAVLinkedQuotes
+                        item={item}
+                        canEdit={canEditSAV && !clotureSeule}
+                        onUpdated={onUpdated}
+                        onCardSynced={setDevisStatus}
+                      />
+                    </SAVDevisSection>
+                    </SectionChiffrage>
+                    <SectionChiffrage
+                      id="commande" numero={equipementsClient.length > 0 ? 3 : 2} titre="Commande et réception" resume={resumes.commande}
+                      ouvert={sectionsOuvertes.commande} onToggle={() => basculerSection('commande')}
+                    >
+                    <SAVPartsSection
+                      partsOrderStatus={partsOrder}
+                      onChange={setPartsOrder}
+                      disabled={!canEditSAV || clotureSeule}
+                      sansTitre
+                    />
+                    </SectionChiffrage>
+                  </div>
+                  {/* Autres suites de la demande, hors du bloc : jamais cachées par un repli */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canEditSAV && !clotureSeule ? (
+                    <>
+                    {/* Entretien fait pendant le passage SAV (début de saison) : la carte passe côté Entretiens */}
+                    <button
+                      type="button"
+                      onClick={handleToggleEntretien}
+                      disabled={isSavingFields || isUpdatingStatus}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border transition-all disabled:opacity-50 ${
+                        includesEntretien
+                          ? 'text-blue-700 bg-blue-100 border-blue-300'
+                          : 'text-blue-700 bg-white border-blue-200 hover:bg-blue-50'
+                      }`}
+                      title={includesEntretien
+                        ? 'Entretien inclus : la carte se suit dans Entretiens — cliquer pour la remettre dans le SAV'
+                        : 'Faire l’entretien pendant le même passage : la carte passe dans Entretiens'}
+                    >
+                      {includesEntretien ? <Check className="w-4 h-4" /> : <ClipboardCheck className="w-4 h-4" />}
+                      {includesEntretien ? 'Entretien inclus' : 'Ajouter l’entretien'}
+                    </button>
+                    {/* Le SAV débouche sur un remplacement : la demande devient un projet (lead), puis un chantier */}
+                    <SAVProjet item={item} canEdit onUpdated={onUpdated} />
+                    </>
+                  ) : <SAVProjet item={item} canEdit={false} onUpdated={onUpdated} />}
+                  </div>
+                </div>
               )}
 
               {/* Anomalie constatée sur un certificat (lecture seule : la source reste le certificat) */}

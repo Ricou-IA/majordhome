@@ -46,7 +46,7 @@ const nomEquipement = (eq, referentiel) => [libelleEquipement(eq, referentiel), 
  * @param {() => void} [p.onUpdated] rafraîchir le kanban après la création d'un devis
  * @param {(ouvert: boolean) => void} [p.onAtelierChange] mode atelier ouvert / fermé (la fiche s'élargit)
  */
-export function SAVModelPartsSection({ item, equipements = [], referentiel, canEdit = false, peutIdentifier = false, membres = [], onUpdated, onAtelierChange }) {
+export function SAVModelPartsSection({ item, equipements = [], referentiel, canEdit = false, peutIdentifier = false, membres = [], onUpdated, onAtelierChange, sansTitre = false }) {
   const { can } = useCanAccess();
   const { settings } = useOrgSettings();
   const config = useMemo(() => buildDevisConfig(settings), [settings]);
@@ -147,10 +147,12 @@ export function SAVModelPartsSection({ item, equipements = [], referentiel, canE
 
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-semibold text-secondary-700 uppercase tracking-wider flex items-center gap-2">
-        <Wrench className="w-4 h-4" />
-        Pièces détachées de l&apos;appareil
-      </h3>
+      {!sansTitre && (
+        <h3 className="text-sm font-semibold text-secondary-700 uppercase tracking-wider flex items-center gap-2">
+          <Wrench className="w-4 h-4" />
+          Pièces détachées de l&apos;appareil
+        </h3>
+      )}
       {identifiees}
       {selecteur}
       {liste.length === 1 && equipement && <p className="text-sm text-secondary-600">{nomEquipement(equipement, referentiel)}</p>}
