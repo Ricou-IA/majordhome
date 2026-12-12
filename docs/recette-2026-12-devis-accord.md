@@ -68,7 +68,7 @@
 
 ## Bureau
 
-- [ ] **C9. Noter un accord reçu autrement.**
+- [x] 2026-12-13 **C9. Noter un accord reçu autrement.** Eric : « ça marche », capture : DEV-2026-0109 (créé par lui depuis la fiche, jamais envoyé) « Accepté », sans PDF sous la ligne. Lu en base (`e797d3ee-4a35-4046-a45a-08edcae14683`) : `reponse = accepte` à 23:33:36 UTC, origine `bureau`, motif `telephone`, auteur noté, `quotes.status = accepte`.
   Où : fenêtre d'un devis SAV sans réponse → menu « … ».
   Saisir : Accepté, « Téléphone ».
   Attendu : bloc « Accepté … (noté par le bureau, téléphone) ».
