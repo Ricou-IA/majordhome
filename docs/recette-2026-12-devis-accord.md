@@ -84,6 +84,8 @@
 
 - **A3 (Eric, 2026-12-12).** Ligne du devis de la fiche SAV : « PDF envoyé devrait être remplacé par devis validé quand il est validé : Devis envoyé, Devis accepté. » Corrigé : libellés « Devis envoyé » / « Devis accepté » ; le devis signé se fabrique aussi à la demande du bureau (plus besoin de rouvrir le lien du client).
 
+- **A4 (Eric, 2026-12-12).** Devis signé : « le bon pour accord doit être remplacé dans la zone dédiée » (la première version ajoutait une page à la fin, capture à l'appui). Corrigé et en ligne (`09df3a73`) : date, nom et signature posés dans la zone « Bon pour accord » du devis ; la page ajoutée ne sert plus que si la zone est introuvable. Essayé en local sur le vrai PDF envoyé de DEV-2026-0106.
+
 ## Retest des corrections
 
 - [ ] **C11 (A1). Devis signé.** Rouvrir le lien de l'e-mail du devis DEV-2026-0106 : « Télécharger le devis signé (PDF) » ouvre le devis suivi d'une page « Bon pour accord » avec la signature. Dans l'application, le bloc d'accord propose « Devis signé (PDF) ». Vérification : `accord_pdf_path` renseigné, un objet sous `accords/`.
