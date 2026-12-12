@@ -429,7 +429,7 @@ export function CertificatWizard({
       return;
     }
     queryClient.invalidateQueries({ queryKey: entretienSavKeys.all(organization?.id) });
-    toast.success('Demande SAV créée dans le Kanban Entretien (devis à établir)');
+    toast.success('Demande SAV créée dans le SAV (devis à établir)');
   };
 
   const finaliser = async ({ certId = certificatId, signature = null } = {}) => {

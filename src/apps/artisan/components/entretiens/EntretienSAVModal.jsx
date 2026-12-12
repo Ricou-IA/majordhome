@@ -78,7 +78,7 @@ import { PhotoPlaqueAnomalie } from './PhotoPlaqueAnomalie';
 import { logger } from '@lib/logger';
 import {
   statutApresAjoutEntretien, statutApresPiecesRecues, gestesDeFiche, etatDeFiche,
-  prochaineAction, joursDAttente, libelleAttente, etapesDeFiche, sectionsChiffrage, resumesChiffrage,
+  prochaineAction, joursDAttente, libelleAttente, etapesDeFiche, sectionsChiffrage, resumesChiffrage, libelleOrigine,
 } from '@/lib/kanbanEntretienSav';
 import { effetDevisSurCarte, devisManuelPermis } from '@/lib/savDevis';
 
@@ -95,7 +95,7 @@ const TYPE_LABELS = {
 // COMPOSANT PRINCIPAL
 // ============================================================================
 
-export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialScheduling = false }) {
+export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialScheduling = false, onCreateSAV = null }) {
   // La fiche reste ouverte après un changement de statut (Eric 2026-12-12 : chaque étape la
   // fermait). Certains écrans passent une carte lue une fois : le statut qu'on vient d'écrire
   // prime jusqu'à ce que la carte reçue change.
@@ -244,7 +244,10 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   // Devis fléché sur la carte : son statut fait foi, plus de statut noté à la main (D9)
   const devisManuel = devisManuelPermis(item);
   const canEditSAV = can('sav', 'edit') || can('entretiens', 'edit');
-  const _canCreateSAV = can('sav', 'create');
+  // « Ouvrir un SAV » depuis une carte d'entretien (constaté pendant le passage) : seulement là où
+  // l'écran sait ouvrir la création (kanban), client et contrat repris de la carte.
+  const peutOuvrirSav = isEntretien && !!onCreateSAV && !!item.client_id && can('sav', 'create');
+  const ouvrirSav = (complement = {}) => onCreateSAV({ client: clientDepuisCarte(item), contractId, ...complement });
   // Anomalies relevées sur les certificats de la carte (source = certificat, agrégé par la vue)
   const anomalies = anomaliesDeCarte(item);
 
@@ -738,6 +741,11 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                     className="text-sm text-secondary-500 [&>svg]:text-secondary-400 [&>svg]:h-4 [&>svg]:w-4"
                   />
                 )}
+                {isSav && libelleOrigine(item.sav_origin) && (
+                  <p className="text-sm text-secondary-500">
+                    Origine : <span className="font-medium text-secondary-700">{libelleOrigine(item.sav_origin)}</span>
+                  </p>
+                )}
                 {/* Téléphone et e-mail cliquables (appel / messagerie depuis le téléphone) */}
                 {item.client_phone && (
                   <a href={`tel:${item.client_phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700 w-fit">
@@ -942,6 +950,16 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                         {[a.bilanLabel, a.actionLabel].filter(Boolean).join(' · ')}
                         {a.savId ? ' · Demande SAV créée' : ''}
                       </div>
+                      {peutOuvrirSav && !a.savId && (
+                        <button
+                          type="button"
+                          onClick={() => ouvrirSav({ equipmentId: a.equipmentId, description: a.detail || a.bilanLabel || '', certificatId: a.certificatId })}
+                          className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-secondary-300 text-secondary-800 bg-white hover:bg-secondary-50 transition-colors"
+                        >
+                          <Wrench className="w-3.5 h-3.5" />
+                          Ouvrir un SAV
+                        </button>
+                      )}
                       {/* La photo de la plaque suit la carte (lue sur le certificat) */}
                       {(a.photoPlaquePath || a.action === 'devis') && (
                         <div className="mt-2">
@@ -1027,6 +1045,18 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                   >
                     {lienBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />}
                     Lien de RDV client
+                  </button>
+                )}
+
+                {peutOuvrirSav && (
+                  <button
+                    type="button"
+                    onClick={() => ouvrirSav()}
+                    title="Un problème constaté pendant l'entretien : ouvrir une demande SAV pour ce client"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-secondary-300 text-secondary-800 bg-white transition-colors hover:shadow-sm hover:bg-secondary-50"
+                  >
+                    <Wrench className="w-3.5 h-3.5" />
+                    Ouvrir un SAV
                   </button>
                 )}
 

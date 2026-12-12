@@ -372,3 +372,16 @@ export function resumesChiffrage(item, { nbPieces = null } = {}) {
       : item?.workflow_status === 'pieces_commandees' ? 'Pièces à commander' : 'Rien de noté';
   return { pieces, devis, commande };
 }
+
+/** Origines d'une demande SAV (`interventions.sav_origin`, texte libre en base). */
+export const ORIGINES_SAV = [
+  { value: 'appel_client', label: 'Appel du client' },
+  { value: 'entretien', label: 'Constaté en entretien' },
+  { value: 'autre', label: 'Autre' },
+];
+
+/** Libellé d'une origine ; null quand elle n'est pas renseignée (jamais une origine supposée). */
+export function libelleOrigine(valeur) {
+  if (!valeur) return null;
+  return ORIGINES_SAV.find((o) => o.value === valeur)?.label || valeur;
+}

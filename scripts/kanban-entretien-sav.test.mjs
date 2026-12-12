@@ -234,3 +234,13 @@ test('etatDeFiche : l\'état est écrit, avec ce qu\'on attend', () => {
     assert.equal(resumesChiffrage(sav({ parts_order_status: 'recu' })).commande, 'Pièces reçues');
   });
 }
+
+{
+  const { ORIGINES_SAV, libelleOrigine } = await import('../src/lib/kanbanEntretienSav.js');
+  test('libelleOrigine : en mots, null si non renseignée', () => {
+    assert.deepEqual(ORIGINES_SAV.map((o) => o.value), ['appel_client', 'entretien', 'autre']);
+    assert.equal(libelleOrigine('entretien'), 'Constaté en entretien');
+    assert.equal(libelleOrigine(null), null);
+    assert.equal(libelleOrigine('inconnue'), 'inconnue');
+  });
+}

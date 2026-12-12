@@ -10,7 +10,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
-import { X, Search, Loader2, Wrench, User, CalendarPlus, AlertTriangle } from 'lucide-react';
+import { X, Search, Loader2, Wrench, User, CalendarPlus, AlertTriangle, Check } from 'lucide-react';
 import { CalqueModal } from '@/components/ui/calque-modal';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,6 +22,15 @@ import { SAV_URGENCE_DEFAUT } from '@/lib/savUrgency';
 import { SAVUrgencySelect } from './SAVUrgency';
 import { EntretienSAVModal } from './EntretienSAVModal';
 import { savService } from '@services/sav.service';
+import { equipmentsService } from '@services/equipments.service';
+import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
+import { libelleEquipement } from '@/lib/equipmentReferential';
+import { ORIGINES_SAV } from '@/lib/kanbanEntretienSav';
+
+// Choix actif : le mot et la coche le disent, pas la couleur.
+const CHOIX = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors';
+const CHOIX_ACTIF = 'bg-secondary-800 text-white border-secondary-800';
+const CHOIX_INACTIF = 'bg-white text-secondary-700 border-secondary-300 hover:bg-secondary-50';
 
 // ============================================================================
 // HOOK : RECHERCHE CLIENT
@@ -88,6 +97,8 @@ export function CreateSAVModal({
   // phrase qui annonce la suite (la fenêtre de devis).
   prefillEquipmentId = null,
   prefillDescription = '',
+  // Demande ouverte depuis l'anomalie d'un certificat : la demande y reste reliée (une seule par certificat).
+  prefillCertificatId = null,
   suite = '',
 }) {
   const { organization, user } = useAuth();
@@ -98,6 +109,10 @@ export function CreateSAVModal({
   const [selectedClient, setSelectedClient] = useState(prefillClient);
   const [description, setDescription] = useState(prefillDescription);
   const [urgence, setUrgence] = useState(SAV_URGENCE_DEFAUT);
+  const [origine, setOrigine] = useState(savOrigin);
+  const [equipmentId, setEquipmentId] = useState(prefillEquipmentId);
+  const [appareils, setAppareils] = useState(null); // null = pas encore lus
+  const { index: referentiel } = useEquipmentReferential();
   const [planCard, setPlanCard] = useState(null); // carte créée, ouverte sur la planification
   // Demande SAV déjà ouverte pour ce client (recette 2026-12-12, C8) : id de la carte, null = aucune.
   const [demandeOuverte, setDemandeOuverte] = useState(null);
@@ -126,11 +141,38 @@ export function CreateSAVModal({
     return () => { actif = false; };
   }, [isOpen, clientId]);
 
+  // Appareils du client : l'appareil concerné se choisit, un seul appareil est proposé d'office.
+  useEffect(() => {
+    setAppareils(null);
+    if (!isOpen || !clientId) return undefined;
+    let actif = true;
+    equipmentsService.getClientEquipments(clientId).then(({ data }) => {
+      if (!actif) return;
+      const liste = data || [];
+      setAppareils(liste);
+      setEquipmentId((courant) => {
+        if (courant && liste.some((e) => e.id === courant)) return courant;
+        return liste.length === 1 ? liste[0].id : null;
+      });
+    });
+    return () => { actif = false; };
+  }, [isOpen, clientId]);
+
   const ouvrirExistante = async () => {
     const { data: card, error } = await savService.getCardById(demandeOuverte);
     if (error || !card) { toast.error('La demande existante n’a pas pu être ouverte'); return; }
     setCarteExistante(card);
   };
+
+  // À l'ouverture : ce que l'appelant préremplit (une fenêtre toujours montée ne relit pas ses états initiaux)
+  useEffect(() => {
+    if (!isOpen) return;
+    if (prefillClient) setSelectedClient(prefillClient);
+    setDescription(prefillDescription);
+    setOrigine(savOrigin);
+    setEquipmentId(prefillEquipmentId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   // Reset on close
   useEffect(() => {
@@ -139,10 +181,12 @@ export function CreateSAVModal({
       setSelectedClient(prefillClient);
       setDescription(prefillDescription);
       setUrgence(SAV_URGENCE_DEFAUT);
+      setOrigine(savOrigin);
+      setEquipmentId(prefillEquipmentId);
       setPlanCard(null);
       setCarteExistante(null);
     }
-  }, [isOpen, prefillClient, prefillDescription]);
+  }, [isOpen, prefillClient, prefillDescription, savOrigin, prefillEquipmentId]);
 
   const handleSubmit = async (planifier = false) => {
     if (!selectedClient || !description.trim()) return;
@@ -182,9 +226,10 @@ export function CreateSAVModal({
         clientId: client.id,
         contractId,
         projectId: client.project_id,
-        equipmentId: prefillEquipmentId,
+        equipmentId,
+        sourceCertificatId: prefillCertificatId,
         savDescription: description.trim(),
-        savOrigin,
+        savOrigin: origine,
         savUrgency: urgence,
         createdBy: user?.id,
       });
@@ -341,6 +386,49 @@ export function CreateSAVModal({
               )}
             </div>
           )}
+
+          {/* Appareil concerné (appareils du client) */}
+          {selectedClient && appareils?.length > 0 && (
+            <div className="space-y-2">
+              <span className="block text-sm font-medium text-secondary-700">Appareil concerné</span>
+              <div className="flex flex-wrap gap-2">
+                {appareils.map((eq) => {
+                  const actif = equipmentId === eq.id;
+                  const marqueModele = [eq.brand, eq.model].filter(Boolean).join(' ');
+                  return (
+                    <button
+                      key={eq.id} type="button" aria-pressed={actif}
+                      onClick={() => setEquipmentId(actif ? null : eq.id)}
+                      className={`${CHOIX} ${actif ? CHOIX_ACTIF : CHOIX_INACTIF}`}
+                    >
+                      {actif && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
+                      {libelleEquipement(eq, referentiel)}{marqueModele ? ` · ${marqueModele}` : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Origine de la demande */}
+          <div className="space-y-2">
+            <span className="block text-sm font-medium text-secondary-700">Origine</span>
+            <div className="flex flex-wrap gap-2">
+              {ORIGINES_SAV.map((o) => {
+                const actif = origine === o.value;
+                return (
+                  <button
+                    key={o.value} type="button" aria-pressed={actif}
+                    onClick={() => setOrigine(o.value)}
+                    className={`${CHOIX} ${actif ? CHOIX_ACTIF : CHOIX_INACTIF}`}
+                  >
+                    {actif && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Description */}
           <div className="space-y-2">

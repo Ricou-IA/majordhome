@@ -131,9 +131,9 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
   // HANDLERS — CLICK
   // =========================================================================
 
-  const handleCreateSAVFromEntretien = useCallback(({ client, contractId }) => {
+  const handleCreateSAVFromEntretien = useCallback(({ client, contractId, equipmentId = null, description = '', certificatId = null }) => {
     setSelectedItem(null);
-    setCreateSAVPrefill({ client, contractId, origin: 'entretien' });
+    setCreateSAVPrefill({ client, contractId, equipmentId, description, certificatId, origin: 'entretien' });
     setCreateSAVOpen(true);
   }, []);
 
@@ -402,6 +402,9 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
         prefillClient={createSAVPrefill?.client || null}
         prefillContractId={createSAVPrefill?.contractId || null}
         savOrigin={createSAVPrefill?.origin || 'appel_client'}
+        prefillEquipmentId={createSAVPrefill?.equipmentId || null}
+        prefillDescription={createSAVPrefill?.description || ''}
+        prefillCertificatId={createSAVPrefill?.certificatId || null}
       />
 
       {/* Modales de transition (drag & drop) */}

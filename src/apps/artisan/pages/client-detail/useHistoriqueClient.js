@@ -10,6 +10,7 @@
  * entretien (`estEcritureMecanique`), posées et retirées par la planification.
  */
 
+import { ORIGINES_SAV as ORIGINES } from '@/lib/kanbanEntretienSav';
 import { useMemo, useCallback } from 'react';
 import { useClientActivities, useClientAuditTrail, useClientEquipments } from '@hooks/useClients';
 import { useFichesAbsorbees, useEtatFusionDe } from '@hooks/useClientMerge';
@@ -30,7 +31,7 @@ const STATUTS_TECHNIQUES = new Map([
   ['scheduled', 'Planifié'], ['in_progress', 'En cours'], ['completed', 'Terminé'],
   ['cancelled', 'Annulé'], ['on_hold', 'En attente'], ['no_show', 'Absent'],
 ]);
-const ORIGINES_SAV = new Map([['appel_client', 'Appel du client'], ['entretien', 'Suite d’entretien']]);
+const ORIGINES_SAV = new Map(ORIGINES.map((o) => [o.value, o.label]));
 
 /**
  * @param {string} clientId
