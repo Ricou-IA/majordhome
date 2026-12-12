@@ -242,41 +242,42 @@ function devisFleche(item) {
  * dire qu'il n'y a rien à commander), `pieces_recues`, `realise`, `facture` ; null = rien à
  * cliquer ici (on attend, ou le geste se fait ailleurs : ligne du devis, carte).
  * @param {object | null | undefined} item
- * @returns {{ cle: string, libelle: string, geste: string | null, attente: boolean } | null}
+ * `court` = la même chose en un ou deux mots, pour la carte (Eric 2026-12-12 : « Devis, RDV… pas de blabla »).
+ * @returns {{ cle: string, libelle: string, court: string, geste: string | null, attente: boolean } | null}
  */
 export function prochaineAction(item) {
   if (!item || item.intervention_type !== 'sav') return null;
   const statut = item.workflow_status;
   const projet = item.projet?.etat;
   if ((projet === 'chantier' || projet === 'en_cours') && !['realise', 'facture'].includes(statut)) {
-    return { cle: 'projet', libelle: 'Suivre le projet dans Leads', geste: null, attente: true };
+    return { cle: 'projet', libelle: 'Suivre le projet dans Leads', court: 'Leads', geste: null, attente: true };
   }
   const pieces = item.parts_order_status || null;
-  const planifier = { cle: 'planifier', libelle: 'Poser un RDV', geste: 'planifier', attente: false };
-  const attendrePieces = { cle: 'attendre_pieces', libelle: 'Attendre les pièces', geste: 'pieces_recues', attente: true };
+  const planifier = { cle: 'planifier', libelle: 'Poser un RDV', court: 'RDV', geste: 'planifier', attente: false };
+  const attendrePieces = { cle: 'attendre_pieces', libelle: 'Attendre les pièces', court: 'Attente pièces', geste: 'pieces_recues', attente: true };
   switch (statut) {
     case 'demande': {
       const devis = devisFleche(item);
       if (devis && (!devis.status || devis.status === 'brouillon')) {
-        return { cle: 'envoyer_devis', libelle: 'Envoyer le devis au client', geste: null, attente: false };
+        return { cle: 'envoyer_devis', libelle: 'Envoyer le devis au client', court: 'Envoyer devis', geste: null, attente: false };
       }
       if (pieces === 'commande') return attendrePieces;
-      return { cle: 'traiter', libelle: 'Faire un devis, ou poser un RDV', geste: 'planifier', attente: false };
+      return { cle: 'traiter', libelle: 'Faire un devis, ou poser un RDV', court: 'Devis ou RDV', geste: 'planifier', attente: false };
     }
     case 'devis_envoye':
-      return { cle: 'attendre_accord', libelle: 'Attendre l’accord du client', geste: null, attente: true };
+      return { cle: 'attendre_accord', libelle: 'Attendre l’accord du client', court: 'Attente accord', geste: null, attente: true };
     case 'pieces_commandees':
       if (pieces === 'commande') return attendrePieces;
       if (pieces === 'recu') return planifier;
-      return { cle: 'commander_pieces', libelle: 'Commander les pièces', geste: 'pieces', attente: false };
+      return { cle: 'commander_pieces', libelle: 'Commander les pièces', court: 'Commander pièces', geste: 'pieces', attente: false };
     case 'a_planifier':
       return pieces === 'commande' ? attendrePieces : planifier;
     case 'planifie':
-      return { cle: 'intervenir', libelle: 'Noter l’intervention une fois faite', geste: 'realise', attente: false };
+      return { cle: 'intervenir', libelle: 'Noter l’intervention une fois faite', court: 'Intervention', geste: 'realise', attente: false };
     case 'realise':
       return item.invoice_id || item.invoiced_at
-        ? { cle: 'encaisser', libelle: 'Encaisser', geste: 'facture', attente: false }
-        : { cle: 'facturer', libelle: 'Facturer', geste: null, attente: false };
+        ? { cle: 'encaisser', libelle: 'Encaisser', court: 'Encaisser', geste: 'facture', attente: false }
+        : { cle: 'facturer', libelle: 'Facturer', court: 'Facturer', geste: null, attente: false };
     default:
       return null;
   }

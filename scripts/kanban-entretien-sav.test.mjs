@@ -182,6 +182,20 @@ test('etatDeFiche : l\'état est écrit, avec ce qu\'on attend', () => {
     assert.equal(prochaineAction(sav({ workflow_status: 'realise', projet: { etat: 'chantier' } })).cle, 'facturer');
   });
 
+  test('prochaineAction : le libellé de la carte tient en 16 caractères', () => {
+    const cas = [
+      { workflow_status: 'demande' }, { workflow_status: 'demande', sav_quotes: [{ status: 'brouillon' }] },
+      { workflow_status: 'devis_envoye' }, { workflow_status: 'pieces_commandees' },
+      { workflow_status: 'a_planifier' }, { workflow_status: 'a_planifier', parts_order_status: 'commande' },
+      { workflow_status: 'planifie' }, { workflow_status: 'realise' }, { workflow_status: 'realise', invoiced_at: 'x' },
+      { workflow_status: 'demande', projet: { etat: 'en_cours' } },
+    ];
+    cas.forEach((c) => {
+      const a = prochaineAction(sav(c));
+      assert.ok(a.court && a.court.length <= 16, `${a.cle} : ${a.court}`);
+    });
+  });
+
   test('motifAttente : en mots, null quand rien n’attend', () => {
     assert.equal(motifAttente(sav({ workflow_status: 'devis_envoye' })), 'accord du client attendu');
     assert.equal(motifAttente(sav({ workflow_status: 'pieces_commandees' })), 'pièces à commander');

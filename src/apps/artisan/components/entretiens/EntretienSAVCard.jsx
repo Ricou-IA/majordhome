@@ -305,9 +305,6 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
   // SAV : ce qu'il faut faire maintenant, et depuis quand la demande attend (ligne du bas)
   const action = prochaineAction(item);
   const attente = libelleAttente(joursDAttente(item));
-  const descriptionSav = type === 'sav' ? (item.sav_description || '').trim() : '';
-  const legendeDate = type === 'sav' && item.workflow_status !== 'facture'
-    ? ((item.has_active_rdv && item.next_rdv_date) || item.scheduled_date ? 'RDV' : 'reçue') : null;
 
   return (
     <div
@@ -340,7 +337,6 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
         >
           <span className="text-sm font-bold leading-none tabular-nums">{dayNum}</span>
           <span className="text-caption uppercase leading-tight mt-0.5">{monthShort}</span>
-          {legendeDate && <span className="text-caption leading-tight mt-0.5">{legendeDate}</span>}
         </div>
 
         {/* Contenu : quatre lignes, la dernière collée en bas */}
@@ -369,9 +365,8 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
           {/* Ligne 2 : Code postal + ville */}
           <div className="mt-0.5 flex items-center gap-1.5 text-xs leading-4 text-secondary-500">
             <MapPin className="w-3 h-3 text-secondary-400 flex-shrink-0" />
-            <span className="truncate" title={descriptionSav || undefined}>
+            <span className="truncate">
               {[item.client_postal_code, item.client_city].filter(Boolean).join(' ') || '—'}
-              {descriptionSav ? ` · ${descriptionSav}` : ''}
             </span>
           </div>
 
@@ -503,11 +498,12 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
             ) : action ? (
               <span
                 className="flex items-center gap-1 text-xs min-w-0"
-                title={devisFleche
-                  ? `${devisFleche.quote_number || 'Devis'} · ${QUOTE_STATUSES.find((s) => s.value === devisFleche.status)?.label || devisFleche.status}`
-                  : undefined}
+                title={[
+                  action.libelle,
+                  devisFleche && `${devisFleche.quote_number || 'Devis'} · ${QUOTE_STATUSES.find((s) => s.value === devisFleche.status)?.label || devisFleche.status}`,
+                ].filter(Boolean).join(' — ')}
               >
-                <span className="truncate font-medium text-secondary-800">{action.libelle}</span>
+                <span className="truncate font-medium text-secondary-800">{action.court}</span>
                 {attente && <span className="shrink-0 text-secondary-500">· {attente}</span>}
               </span>
             ) : devisFleche ? (
