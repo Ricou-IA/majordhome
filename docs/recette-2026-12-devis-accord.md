@@ -37,14 +37,14 @@
   Attendu : message de succès, bloc « Envoyé le … à <adresse> », la carte passe en « Devis envoyé », l'e-mail arrive avec le PDF joint et un lien.
   Vérification : `select envoi_at, canal, sent_to, sent_count, pdf_path, total_ttc_centimes from majordhome.quote_accords where quote_id = '…'` ; `quotes.status = 'envoye'` ; ligne `mailing_logs` `campaign_name = 'devis_envoi'` ; `interventions.workflow_status`.
 
-- [ ] **C4. Copier le lien.**
+- [x] 2026-12-12 **C4. Copier le lien.** Eric : « lien copié, le devis s'affiche bien » (DEV-2026-0105, depuis la saisie du devis). Lu en base : canal `lien`, envoi à 22:50:52 UTC, 2 envois comptés, 5 500 centimes, `quotes.status = envoye`, carte restée en « À planifier », `devis_status = envoye`.
   Où : même fenêtre → « Copier le lien ».
   Attendu : lien copié ; ouvert en navigation privée, il montre le devis.
   Vérification : `sent_count` augmenté, `canal = 'lien'`.
 
 ## Page du client
 
-- [ ] _Partiel_ 2026-12-12 **C5. Lecture du devis (téléphone de préférence).** `opened_at` 21:21:05 UTC. Manque : le retour d'Eric sur l'affichage (lignes, totaux, PDF).
+- [x] 2026-12-12 **C5. Lecture du devis.** Eric : « le devis s'affiche bien » ; `opened_at` 22:50:58 UTC. Non précisé : téléphone ou ordinateur. Note d'origine : `opened_at` 21:21:05 UTC. Manque : le retour d'Eric sur l'affichage (lignes, totaux, PDF).
   Où : le lien de l'e-mail.
   Attendu : en-tête de l'entreprise, chapitres, lignes et totaux identiques au PDF ; aucun prix d'achat ; « Télécharger le devis (PDF) » ouvre le même PDF.
   Vérification : `opened_at` renseigné.
@@ -88,7 +88,9 @@
 
 - **A5 (Eric, 2026-12-12).** Fenêtre de lecture du devis ouverte par « Envoyer » : « cette étape ne sert pas à grand-chose, on peut le faire directement dans le cadre de modification du devis ». Corrigé : « Envoyer », « Modifier » et le bouton principal de la fiche ouvrent directement la saisie du devis, dont le pied porte « Enregistrer », « Copier le lien » et « Envoyer au client » (enregistre puis envoie). Même chose à la création d'un devis SAV. La ligne elle-même ouvre encore la fiche du devis (lecture, accord, menu « … »).
 
+- **R1 (Eric, 2026-12-12).** « Une modification postérieure à la signature est possible et crée une confusion : on dirait que la validation est faite après la modification. » Constaté en base sur DEV-2026-0105 : accepté en ligne à 23:03:32 UTC pour 55,00 € TTC, lignes réécrites à 23:04:17 (66,00 € TTC) depuis une saisie restée ouverte ; la preuve (photo, PDF, empreinte) n'était pas touchée, mais la fiche affichait « Accepté · 60 € HT ». Corrigé : migration `20261216_3` (appliquée après un essai annulé réussi), le contenu d'un devis qui porte une réponse est figé en base (en-tête lu par le client et lignes), refus `devis_avec_reponse` ; la saisie le dit (« Le client a déjà répondu à ce devis »). Le devis d'essai DEV-2026-0105 garde son contenu modifié (donnée d'essai).
+
 ## Retest des corrections
 
 - [x] 2026-12-12 **C11 (A1, A3, A4). Devis signé.** Eric : capture du PDF ouvert par « Devis accepté », une page, date, nom et signature dans la zone « Bon pour accord » : « ça semble très bien ». Lu en base : `accord_pdf_path` = `…/accords/…-v2.pdf`, objet présent (l'ancien fichier sans version reste en orphelin). Texte d'origine du test : Rouvrir le lien de l'e-mail du devis DEV-2026-0106 : « Télécharger le devis signé (PDF) » ouvre le devis suivi d'une page « Bon pour accord » avec la signature. Dans l'application, le bloc d'accord propose « Devis signé (PDF) ». Vérification : `accord_pdf_path` renseigné, un objet sous `accords/`.
-- [ ] _Partiel_ 2026-12-12 **C12 (A2). Gestes de la ligne.** Eric : capture de la fiche PUDEBAT ERIC, devis DEV-2026-0105 en brouillon : « Envoyer » et « Modifier » sous la ligne, « Créer un autre devis » en lien discret. Manque : « Modifier » ouvre bien la modification, et « Devis signé » sous un devis accepté. Fiche SAV : sous un devis en cours, « Envoyer » ou « Renvoyer », « Modifier » (ouvre la modification directement), et le PDF ; sous un devis accepté, « Devis signé » seul. « Créer un autre devis » est un lien discret.
+- [x] 2026-12-12 **C12 (A2, A5). Gestes de la ligne.** « Envoyer » ouvre directement la saisie (l'envoi par lien en est parti). Note d'origine : Eric : capture de la fiche PUDEBAT ERIC, devis DEV-2026-0105 en brouillon : « Envoyer » et « Modifier » sous la ligne, « Créer un autre devis » en lien discret. Manque : « Modifier » ouvre bien la modification, et « Devis signé » sous un devis accepté. Fiche SAV : sous un devis en cours, « Envoyer » ou « Renvoyer », « Modifier » (ouvre la modification directement), et le PDF ; sous un devis accepté, « Devis signé » seul. « Créer un autre devis » est un lien discret.

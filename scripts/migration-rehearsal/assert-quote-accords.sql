@@ -122,6 +122,7 @@ BEGIN
     (q_envoye, v_org, 'ESSAI-ACCORD-4', v_client, NULL,             'brouillon', 100, 120.00, NULL),
     (q_note,   v_org, 'ESSAI-ACCORD-5', v_client, v_carte_note,     'brouillon', 100, 120.00, NULL),
     (q_expire, v_org, 'ESSAI-ACCORD-6', v_client, NULL,             'brouillon', 100, 120.00, NULL);
+  INSERT INTO majordhome.quote_lines (quote_id, sort_order, designation, quantity, unit_price_ht) VALUES (q_ok, 0, 'Ligne d''essai', 1, 400);
 
   -- ── Contexte : rien d'interne ne sort ────────────────────────────────────
   r := public.quote_accord_contexte(q_ok, false);
@@ -213,6 +214,31 @@ BEGIN
     RAISE EXCEPTION 'devis répondu supprimé';
   EXCEPTION WHEN others THEN IF SQLERRM <> 'devis_avec_reponse' THEN RAISE; END IF;
   END;
+  -- 20261216_3 : le contenu d'un devis qui porte une réponse ne se modifie plus (ni en-tête, ni lignes)
+  BEGIN
+    UPDATE majordhome.quotes SET subject = 'Après la signature', total_ttc = 999 WHERE id = q_ok;
+    RAISE EXCEPTION 'contenu d''un devis répondu modifié';
+  EXCEPTION WHEN others THEN IF SQLERRM <> 'devis_avec_reponse' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO majordhome.quote_lines (quote_id, sort_order, designation, quantity, unit_price_ht) VALUES (q_ok, 9, 'Ajout après la signature', 1, 10);
+    RAISE EXCEPTION 'ligne ajoutée à un devis répondu';
+  EXCEPTION WHEN others THEN IF SQLERRM <> 'devis_avec_reponse' THEN RAISE; END IF;
+  END;
+  BEGIN
+    UPDATE majordhome.quote_lines SET unit_price_ht = 60 WHERE quote_id = q_ok;
+    IF FOUND THEN RAISE EXCEPTION 'ligne d''un devis répondu modifiée'; END IF;
+  EXCEPTION WHEN others THEN IF SQLERRM <> 'devis_avec_reponse' THEN RAISE; END IF;
+  END;
+  BEGIN
+    DELETE FROM majordhome.quote_lines WHERE quote_id = q_ok;
+    IF FOUND THEN RAISE EXCEPTION 'ligne d''un devis répondu supprimée'; END IF;
+  EXCEPTION WHEN others THEN IF SQLERRM <> 'devis_avec_reponse' THEN RAISE; END IF;
+  END;
+  -- Ce qui n'est pas son contenu reste modifiable : suivi Pennylane, rattachement d'article d'une ligne
+  UPDATE majordhome.quotes SET pennylane_synced_at = now() WHERE id = q_ok;
+  UPDATE majordhome.quote_lines SET catalog_item_id = NULL, supplier_id = NULL WHERE quote_id = q_ok;
+
   -- Le chemin du document archivé reste posable, sous le dossier de l'organisation seulement
   r := public.quote_accord_archiver(q_ok, 'ailleurs/accords/x.pdf');
   IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides' THEN RAISE EXCEPTION 'archivage hors dossier accepté : %', r; END IF;

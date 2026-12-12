@@ -190,7 +190,10 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
       return q;
     } catch (err) {
       logger.error('[CreateDevisModal] édition', err);
-      toast.error(err?.message || 'Erreur lors de l\x27enregistrement du devis');
+      // Le client a répondu entre-temps (fenêtre restée ouverte) : la base refuse, rien n'a été modifié.
+      toast.error(/devis_avec_reponse/.test(err?.message || '')
+        ? 'Le client a déjà répondu à ce devis : il ne se modifie plus. Créez un autre devis.'
+        : err?.message || 'Erreur lors de l\x27enregistrement du devis');
       return null;
     } finally { setEnregistrement(false); }
   };
