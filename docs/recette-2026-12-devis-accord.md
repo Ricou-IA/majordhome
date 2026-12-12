@@ -1,6 +1,7 @@
 # Recette — devis envoyé au client et accord en ligne (devis SAV)
 
-- Adresse : https://majordhome.vercel.app — commit déployé `cdc90675`.
+- Adresse : https://majordhome.vercel.app — commit déployé `cdc90675` au départ, `52c73450` à la fin.
+- **Recette close le 2026-12-13** : C1 à C13 validés ; remarques A1 à A6 et anomalies R1, R2 corrigées et en ligne. Non revu à l'écran : le bouton « Noter la réponse » (A6).
 - Compte : celui d'Eric (administrateur de Mayer). Aucun compte de test.
 - Légende : `[x]` validé, `[!]` anomalie, `[-]` non testable ou écarté (avec la raison).
 - Un test à la fois ; chaque point est coché après le retour d'Eric et la lecture en base.
@@ -12,7 +13,11 @@
 - Secret du lien : repli sur `MDH_AUTO_RDV_SECRET` (aucun secret posé).
 - Rien n'a été vu dans un navigateur ; aucun e-mail n'est parti.
 
-## Données d'essai (créées en base le 2026-12-12 à la demande d'Eric, à supprimer après la recette)
+## Données d'essai (créées le 2026-12-12 à la demande d'Eric) — SUPPRIMÉES le 2026-12-13
+
+Supprimés sur la demande d'Eric, en une transaction (protections `accord_fige`, `devis_avec_reponse` et contenu figé relevées puis remises, contrôlées actives après coup) : les cinq devis DEV-2026-0105 à 0109 avec leurs lignes et leurs accords, la fiche « ESSAI Recette », sa demande SAV, son projet, sa ligne de journal d'envoi, et les 14 PDF (`envois/`, `accords/`). La fiche PUDEBAT ERIC et sa demande SAV, antérieures à la recette, sont conservées. Restent : les lignes du journal d'audit (ajout seul) et le numéro de client CLI-20568, consommé.
+
+Ce qui avait été créé :
 
 - Client « ESSAI Recette », CLI-20568 (`ee47ee39-1348-450d-aae8-c2ffa380ca38`), à l'adresse d'Eric.
 - Demande SAV `f2dcd9da-300d-4dd4-a9d0-8f681014bdae`, en « Demande ».
