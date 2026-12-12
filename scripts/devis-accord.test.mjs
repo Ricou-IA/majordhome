@@ -198,7 +198,7 @@ test('lignes à chiffrer : seul un produit à 0 € bloque', () => {
 
 test('chaque code a un message, un code inconnu a le repli', () => {
   for (const code of ['deja_repondu', 'devis_modifie', 'devis_expire', 'sans_email', 'lignes_a_chiffrer', 'pdf_absent', 'pdf_invalide',
-    'pdf_trop_lourd', 'photo_incoherente', 'module_ferme', 'devis_hors_perimetre', 'envoi_non_note', 'nom_requis', 'accord_requis',
+    'pdf_trop_lourd', 'photo_incoherente', 'module_ferme', 'devis_hors_perimetre', 'nom_requis', 'accord_requis',
     'signature_requise', 'motif_requis', 'invalid_token', 'token_expired', 'too_many_requests', 'secret_non_configure', 'not_authorized',
     'devis_avec_reponse', 'devis_inconnu', 'devis_vide', 'reponse_requise', 'signature_mismatch', 'action_inconnue', 'envoi_echoue',
     'expediteur_absent', 'resend_non_configure']) {

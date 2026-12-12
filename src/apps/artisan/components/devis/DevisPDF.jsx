@@ -52,7 +52,9 @@ const s = StyleSheet.create({
   mentionText: { marginTop: 12, fontSize: 9, fontWeight: 'bold', color: '#374151' },
   signatureBox: { marginTop: 24, flexDirection: 'row', justifyContent: 'flex-end' },
   signatureZone: { width: 200, padding: 12, borderWidth: 1, borderColor: '#d1d5db', borderRadius: 4 },
-  signatureLabel: { fontSize: 8, fontWeight: 'bold', color: '#6b7280', marginBottom: 30 },
+  // 54 de haut sous le libellé : la place de la date, du nom et d'une signature lisible, posés là après un accord
+  // en ligne (edge devis-accord, accordPdf.ts : la zone est mesurée dans le PDF, pas supposée).
+  signatureLabel: { fontSize: 8, fontWeight: 'bold', color: '#6b7280', marginBottom: 54 },
   signatureLine: { borderTopWidth: 0.5, borderTopColor: '#9ca3af', paddingTop: 4, fontSize: 8, color: '#9ca3af' },
   footer: { position: 'absolute', bottom: 25, left: 40, right: 40, fontSize: 7, color: '#9ca3af', textAlign: 'center', borderTopWidth: 0.5, borderTopColor: '#e5e7eb', paddingTop: 8 },
 });

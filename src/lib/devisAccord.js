@@ -34,7 +34,7 @@ export const DEFAULT_DEVIS_ENVOI_EMAIL = Object.freeze({
 export const ACCORD_LIEN_MAX_JOURS = 90;
 export const ACCORD_MOTIF_MAX = 500;
 /** Poids maximal du PDF envoyé (plafond des pièces jointes). */
-export const ACCORD_PDF_MAX_OCTETS = 35 * 1024 * 1024;
+export const ACCORD_PDF_MAX_OCTETS = 10 * 1024 * 1024; // limite du compartiment `quotes` (20260827_3)
 
 const SIGNATURE_MIN = 200;
 const PREFIXE_PNG = 'data:image/png;base64,';
@@ -75,11 +75,10 @@ const MESSAGES = Object.freeze({
   module_ferme: 'L’envoi d’e-mails n’est pas ouvert pour votre entreprise : copiez le lien pour l’envoyer autrement.',
   pdf_absent: 'Le PDF du devis n’a pas été trouvé. Réessayez.',
   pdf_invalide: 'Le PDF du devis est illisible. Réessayez.',
-  pdf_trop_lourd: 'Le PDF du devis dépasse 35 Mo : copiez le lien pour l’envoyer autrement.',
+  pdf_trop_lourd: 'Le PDF du devis dépasse 10 Mo avec ses annexes : retirez des annexes avant de l’envoyer.',
   photo_incoherente: 'Le devis a changé pendant l’envoi. Réessayez.',
   expediteur_absent: 'L’adresse d’expédition des e-mails n’est pas renseignée (Paramètres → E-mails & SMS).',
-  envoi_echoue: 'L’e-mail n’a pas pu partir.',
-  envoi_non_note: 'L’e-mail est parti, mais son envoi n’a pas pu être noté : renvoyez le devis.',
+  envoi_echoue: 'L’e-mail n’est pas parti. Le devis est prêt à être lu : renvoyez-le, ou copiez le lien.',
   not_authorized: 'Vous n’avez pas le droit de modifier les devis.',
   secret_non_configure: 'Le lien de réponse n’est pas configuré sur le serveur.',
   resend_non_configure: 'L’envoi d’e-mails n’est pas configuré sur le serveur.',

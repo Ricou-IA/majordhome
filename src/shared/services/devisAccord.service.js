@@ -10,7 +10,7 @@
 
 import { supabase } from '@/lib/supabaseClient';
 import { withErrorHandling } from '@lib/serviceHelpers';
-import { messageAccord } from '@/lib/devisAccord';
+import { messageAccord, ACCORD_PDF_MAX_OCTETS } from '@/lib/devisAccord';
 import { pdfDeLAccord } from '@/lib/savDevis';
 
 const BUCKET = 'quotes';
@@ -67,6 +67,8 @@ export const devisAccordService = {
    */
   deposerPdfEnvoi: (orgId, quoteId, envoiId, blob) => withErrorHandling(async () => {
     const chemin = `${orgId}/envois/${quoteId}/${envoiId}.pdf`.toLowerCase();
+    // Le compartiment refuse au-delà : le dire en clair avant le dépôt (le stockage ne rend qu'un message technique).
+    if (blob.size > ACCORD_PDF_MAX_OCTETS) throw new Error(messageAccord('pdf_trop_lourd'));
     const { error } = await supabase.storage.from(BUCKET).upload(chemin, blob, { contentType: 'application/pdf', upsert: false });
     if (error) throw error;
     return chemin;

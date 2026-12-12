@@ -289,6 +289,11 @@ async function actionEnvoyer(req: Request, body: Json): Promise<Response> {
     { ...brandingReplacements(b), ...valeursHtml, "{{LIEN}}": e.lien },
   );
 
+  // L'envoi est noté AVANT que l'e-mail parte : le lien que reçoit le client ouvre toujours la version qu'il a en
+  // pièce jointe. Si l'e-mail ne part pas ensuite, le bureau le lit (le lien, lui, est valable : il peut le copier).
+  const refusNote = await noterEnvoi(req, ctx, e, "email", email, g.userId);
+  if (refusNote) return refusNote;
+
   const res = await sendResendEmail(RESEND_API_KEY, {
     from: b.fromName ? `${b.fromName} <${b.fromEmail}>` : b.fromEmail,
     to: [email], replyTo: b.replyTo || undefined, subject, html,
@@ -304,13 +309,9 @@ async function actionEnvoyer(req: Request, body: Json): Promise<Response> {
     error_message: res.ok ? null : (res.message || `resend_${res.status}`),
   });
   if (logErr) console.error("[devis-accord] mailing_logs :", logErr);
-  if (!res.ok) return refuser(req, "envoi_echoue", 502, { detail: res.message || `resend_${res.status}` });
-
-  // L'e-mail est parti : si l'envoi ne peut pas être noté, le dire (le lien reçu ne répondra pas).
-  const refus = await noterEnvoi(req, ctx, e, "email", email, g.userId);
-  if (refus) {
-    console.error("[devis-accord] e-mail parti, envoi non noté pour le devis", ctx.devis.id);
-    return refuser(req, "envoi_non_note", 500);
+  if (!res.ok) {
+    console.error("[devis-accord] e-mail non parti pour le devis", ctx.devis.id, res.message || `resend_${res.status}`);
+    return refuser(req, "envoi_echoue", 502);
   }
   return reussir(req, { sent_to: email, lien: e.lien });
 }
