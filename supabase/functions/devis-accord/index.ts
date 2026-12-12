@@ -313,7 +313,7 @@ async function actionNoter(req: Request, body: Json): Promise<Response> {
   if (!g.ok) return g.response;
   const v = validerNoteBureau(body.note);
   if (!v.ok) return refuser(req, v.code);
-  if (g.ctx.accord?.reponse) return refuser(req, "deja_repondu");
+  if (g.ctx.accord?.reponse || ["accepte", "refuse"].includes(String(g.ctx.devis.status))) return refuser(req, "deja_repondu");
   const { data, error } = await getAdminClient().rpc("quote_accord_noter", {
     p_quote_id: g.ctx.devis.id,
     p_note: { ...v.valeur, effet_carte: effetSurCarte(g.ctx, v.valeur.reponse) },

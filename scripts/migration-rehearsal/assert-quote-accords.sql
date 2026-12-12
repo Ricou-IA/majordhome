@@ -59,6 +59,14 @@ BEGIN
   ] LOOP
     IF has_function_privilege('service_role', f, 'EXECUTE') IS NOT TRUE THEN RAISE EXCEPTION '% non exécutable par service_role', f; END IF;
   END LOOP;
+  -- Le PDF d'un envoi ne se remplace ni ne se supprime depuis l'application (il fait preuve)
+  IF (SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
+        AND policyname IN ('quotes_envois_no_update', 'quotes_envois_no_delete') AND permissive = 'RESTRICTIVE') <> 2 THEN
+    RAISE EXCEPTION 'règles restrictives du dossier envois absentes';
+  END IF;
+  IF has_function_privilege('authenticated', 'majordhome.quote_accord_empreinte(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'quote_accord_empreinte exécutable par authenticated';
+  END IF;
   RAISE NOTICE 'assert-quote-accords A (structure, droits) : OK';
 END $$;
 
@@ -223,6 +231,20 @@ BEGIN
   PERFORM public.quote_accord_envoyer(q_modif, jsonb_build_object('envoi_id', e1, 'canal', 'lien',
         'pdf_path', v_org || '/envois/' || q_modif || '/' || e1 || '.pdf', 'pdf_sha256', v_sha, 'photo', v_photo,
         'total_ttc_centimes', 12000, 'lien_exp', v_exp), v_admin);
+  -- Contenu changé à total égal (objet, puis une ligne) : le client n'a pas lu cette version
+  UPDATE majordhome.quotes SET subject = 'Autre objet' WHERE id = q_modif;
+  r := public.quote_accord_repondre(q_modif, jsonb_build_object('envoi_id', e1, 'reponse', 'refuse'));
+  IF r ->> 'code' IS DISTINCT FROM 'devis_modifie' THEN RAISE EXCEPTION 'réponse sur un devis à l''objet changé acceptée : %', r; END IF;
+  PERFORM public.quote_accord_envoyer(q_modif, jsonb_build_object('envoi_id', e1, 'canal', 'lien',
+        'pdf_path', v_org || '/envois/' || q_modif || '/' || e1 || '.pdf', 'pdf_sha256', v_sha, 'photo', v_photo,
+        'total_ttc_centimes', 12000, 'lien_exp', v_exp), v_admin);
+  INSERT INTO majordhome.quote_lines (quote_id, sort_order, designation, quantity, unit_price_ht) VALUES (q_modif, 1, 'Pièce ajoutée', 1, 0);
+  r := public.quote_accord_repondre(q_modif, jsonb_build_object('envoi_id', e1, 'reponse', 'refuse'));
+  IF r ->> 'code' IS DISTINCT FROM 'devis_modifie' THEN RAISE EXCEPTION 'réponse sur un devis aux lignes changées acceptée : %', r; END IF;
+  -- Renvoyé tel qu'il est maintenant : la réponse repasse le contrôle du contenu (elle bute ensuite sur le total)
+  PERFORM public.quote_accord_envoyer(q_modif, jsonb_build_object('envoi_id', e1, 'canal', 'lien',
+        'pdf_path', v_org || '/envois/' || q_modif || '/' || e1 || '.pdf', 'pdf_sha256', v_sha, 'photo', v_photo,
+        'total_ttc_centimes', 12000, 'lien_exp', v_exp), v_admin);
   UPDATE majordhome.quotes SET total_ttc = 150 WHERE id = q_modif;
   r := public.quote_accord_repondre(q_modif, jsonb_build_object('envoi_id', e1, 'reponse', 'refuse'));
   IF r ->> 'code' IS DISTINCT FROM 'devis_modifie' THEN RAISE EXCEPTION 'réponse sur un devis au total changé acceptée : %', r; END IF;
@@ -233,6 +255,12 @@ BEGIN
         'total_ttc_centimes', 12000, 'lien_exp', extract(epoch FROM now())::bigint - 10), v_admin);
   r := public.quote_accord_repondre(q_expire, jsonb_build_object('envoi_id', e1, 'reponse', 'refuse'));
   IF r ->> 'code' IS DISTINCT FROM 'devis_expire' THEN RAISE EXCEPTION 'réponse après expiration acceptée : %', r; END IF;
+
+  -- ── Devis déjà accepté à la main (avant ce parcours) : ni note, ni réponse ─
+  UPDATE majordhome.quotes SET status = 'accepte' WHERE id = q_expire;
+  r := public.quote_accord_noter(q_expire, jsonb_build_object('reponse', 'refuse', 'motif', 'telephone'), v_admin);
+  IF r ->> 'code' IS DISTINCT FROM 'deja_repondu' THEN RAISE EXCEPTION 'devis déjà accepté noté refusé : %', r; END IF;
+  IF (SELECT status FROM majordhome.quotes WHERE id = q_expire) <> 'accepte' THEN RAISE EXCEPTION 'statut d''un devis déjà accepté modifié'; END IF;
 
   -- ── Devis seulement envoyé : se supprime, sa ligne part avec lui ─────────
   PERFORM public.quote_accord_envoyer(q_envoye, jsonb_build_object('envoi_id', e1, 'canal', 'lien',

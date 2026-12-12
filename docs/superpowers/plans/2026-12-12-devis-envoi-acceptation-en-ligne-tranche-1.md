@@ -322,3 +322,12 @@ Document « Devis accepté » archivé et avis au bureau par e-mail (tranche 2 ;
 ## Écart assumé par rapport au cahier
 
 Le cahier (D6) dit que l'ancien lien affiche « devis mis à jour ». Ici le jeton désigne le devis, pas l'envoi : un ancien lien ouvre **la dernière version envoyée**. Seule une page restée ouverte sur l'ancienne version voit sa réponse refusée, puis se recharge. Le client ne peut donc jamais accepter une version périmée, et il n'a pas à retrouver le bon e-mail.
+
+## Après la relecture d'ensemble (2026-12-12)
+
+- **Contenu du devis** : `quote_accords.contenu_md5` (fonction `majordhome.quote_accord_empreinte`) est pris à l'envoi et recalculé à la réponse. Un devis modifié sans être renvoyé, même à total égal, est refusé `devis_modifie` (décision D6 du cahier ; le plan ne comparait que le total).
+- **PDF d'un envoi** : règles Storage restrictives `quotes_envois_no_update` / `_no_delete` : il ne se remplace ni ne se supprime depuis l'application.
+- **Devis déjà accepté ou refusé à la main** : ni note du bureau, ni réponse en ligne (`deja_repondu`), en base et dans l'edge.
+- **Ordre de mise en ligne** : migration, puis edge, puis le site. Jamais le site d'abord.
+- Laissé tel quel : e-mail parti mais envoi non noté lors d'un renvoi (`envoi_non_note`), compartiment `quotes` plafonné à 10 Mo, messages des erreurs 500 de l'edge, seconde écriture de la carte par l'écran (mêmes valeurs), adresse IP prise dans `x-forwarded-for`, auteur absent du journal d'audit pour ces écritures.
+

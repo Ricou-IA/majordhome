@@ -32,6 +32,7 @@ CREATE TABLE majordhome.quote_accords (
   pdf_sha256          text CHECK (pdf_sha256 IS NULL OR pdf_sha256 ~ '^[0-9a-f]{64}$'),
   photo               jsonb,
   total_ttc_centimes  bigint,
+  contenu_md5         text,   -- empreinte du contenu du devis à l'envoi (quote_accord_empreinte)
   lien_exp            bigint,
   -- réponse
   reponse             text CHECK (reponse IN ('accepte', 'refuse')),
@@ -226,6 +227,30 @@ $$;
 
 -- Note l'envoi d'un devis (e-mail parti ou lien copié). `p_envoi` =
 -- { envoi_id, canal, sent_to, pdf_path, pdf_sha256, photo, total_ttc_centimes, lien_exp, effet_carte }.
+-- Empreinte de ce que le client lit : objet, validité, commentaire, conditions, remise, total et
+-- lignes dans l'ordre. Prise à l'envoi, recalculée à la réponse : un devis modifié sans être renvoyé
+-- (même à total égal) ne s'accepte pas par l'ancien lien. Ni prix d'achat ni note interne n'y entrent.
+-- L'id des lignes n'y entre pas non plus : l'écran supprime et recrée les lignes à chaque enregistrement.
+CREATE FUNCTION majordhome.quote_accord_empreinte(p_quote_id uuid)
+RETURNS text
+LANGUAGE sql
+STABLE
+SET search_path = majordhome, public
+AS $$
+  SELECT md5(
+    (SELECT concat_ws(chr(31), COALESCE(q.subject, ''), COALESCE(q.validity_date::text, ''), COALESCE(q.commentaire, ''),
+                      COALESCE(q.conditions, ''), COALESCE(q.global_discount_percent, 0)::text, COALESCE(q.total_ttc, 0)::text)
+       FROM majordhome.quotes q WHERE q.id = p_quote_id)
+    || chr(30) ||
+    COALESCE((SELECT string_agg(concat_ws(chr(31), l.sort_order::text, l.line_type, l.designation, COALESCE(l.description, ''),
+                                          COALESCE(l.reference, ''), l.quantity::text, l.unit, l.unit_price_ht::text, l.tva_rate::text,
+                                          l.discount_percent::text, l.hide_prices::text, l.show_specs::text,
+                                          array_to_string(l.caracteristiques, chr(29))),
+                                chr(30) ORDER BY l.sort_order, l.line_type, l.designation, l.quantity, l.unit_price_ht)
+                FROM majordhome.quote_lines l WHERE l.quote_id = p_quote_id), ''));
+$$;
+REVOKE ALL ON FUNCTION majordhome.quote_accord_empreinte(uuid) FROM PUBLIC, anon, authenticated;
+
 CREATE FUNCTION public.quote_accord_envoyer(p_quote_id uuid, p_envoi jsonb, p_user_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -276,15 +301,15 @@ BEGIN
 
   INSERT INTO majordhome.quote_accords AS a
     (quote_id, org_id, envoi_id, envoi_at, envoi_par, canal, sent_to, sent_count, opened_at, pdf_path, pdf_sha256,
-     photo, total_ttc_centimes, lien_exp)
+     photo, total_ttc_centimes, contenu_md5, lien_exp)
   VALUES
     (p_quote_id, v_quote.org_id, v_envoi, now(), p_user_id, v_canal, NULLIF(btrim(p_envoi ->> 'sent_to'), ''), 1, NULL,
-     v_path, v_sha, p_envoi -> 'photo', v_total, (p_envoi ->> 'lien_exp')::bigint)
+     v_path, v_sha, p_envoi -> 'photo', v_total, majordhome.quote_accord_empreinte(p_quote_id), (p_envoi ->> 'lien_exp')::bigint)
   ON CONFLICT (quote_id) DO UPDATE SET
     envoi_id = EXCLUDED.envoi_id, envoi_at = EXCLUDED.envoi_at, envoi_par = EXCLUDED.envoi_par, canal = EXCLUDED.canal,
     sent_to = EXCLUDED.sent_to, sent_count = a.sent_count + 1, opened_at = NULL, pdf_path = EXCLUDED.pdf_path,
     pdf_sha256 = EXCLUDED.pdf_sha256, photo = EXCLUDED.photo, total_ttc_centimes = EXCLUDED.total_ttc_centimes,
-    lien_exp = EXCLUDED.lien_exp, updated_at = now();
+    contenu_md5 = EXCLUDED.contenu_md5, lien_exp = EXCLUDED.lien_exp, updated_at = now();
 
   -- Un devis déjà accepté ou refusé autrement garde son statut : seul un brouillon ou un devis envoyé bouge.
   UPDATE majordhome.quotes SET status = 'envoye', sent_at = now(), updated_at = now()
@@ -346,9 +371,14 @@ BEGIN
   IF v_accord.reponse IS NOT NULL THEN
     RETURN jsonb_build_object('ok', false, 'code', 'deja_repondu');
   END IF;
-  -- Le client répond à la version qu'il a lue : renvoyé ou modifié depuis ⇒ refus.
+  -- Devis déjà accepté ou refusé autrement (à la main, avant ce parcours) : plus de réponse en ligne.
+  IF v_quote.status IN ('accepte', 'refuse') THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'deja_repondu');
+  END IF;
+  -- Le client répond à la version qu'il a lue : renvoyé ou modifié depuis (total ou contenu) ⇒ refus.
   IF (v_accord.envoi_id::text = (p_reponse ->> 'envoi_id')) IS NOT TRUE
-     OR (v_accord.total_ttc_centimes = round(COALESCE(v_quote.total_ttc, 0) * 100)::bigint) IS NOT TRUE THEN
+     OR (v_accord.total_ttc_centimes = round(COALESCE(v_quote.total_ttc, 0) * 100)::bigint) IS NOT TRUE
+     OR (v_accord.contenu_md5 = majordhome.quote_accord_empreinte(p_quote_id)) IS NOT TRUE THEN
     RETURN jsonb_build_object('ok', false, 'code', 'devis_modifie');
   END IF;
   IF (v_accord.lien_exp >= extract(epoch FROM v_at)::bigint) IS NOT TRUE THEN
@@ -408,7 +438,8 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'devis_inconnu');
   END IF;
   SELECT a.reponse INTO v_reponse FROM majordhome.quote_accords a WHERE a.quote_id = p_quote_id FOR UPDATE;
-  IF v_reponse IS NOT NULL THEN
+  -- Réponse déjà enregistrée, ou devis déjà accepté / refusé à la main avant ce parcours : rien à noter.
+  IF v_reponse IS NOT NULL OR v_quote.status IN ('accepte', 'refuse') THEN
     RETURN jsonb_build_object('ok', false, 'code', 'deja_repondu');
   END IF;
 
@@ -461,3 +492,14 @@ GRANT EXECUTE ON FUNCTION public.quote_accord_envoyer(uuid, jsonb, uuid) TO serv
 GRANT EXECUTE ON FUNCTION public.quote_accord_repondre(uuid, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.quote_accord_noter(uuid, jsonb, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.quote_accord_archiver(uuid, text) TO service_role;
+
+-- Le PDF d'un envoi fait preuve : depuis l'application il se dépose une fois (chemin neuf à chaque envoi),
+-- il ne se remplace ni ne se supprime. Règles RESTRICTIVES : elles ne changent rien aux autres objets du
+-- compartiment (PDF courant du devis `${org}/${devis}.pdf`). service_role n'est pas concerné.
+DROP POLICY IF EXISTS quotes_envois_no_update ON storage.objects;
+CREATE POLICY quotes_envois_no_update ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated, anon
+  USING (NOT (bucket_id = 'quotes' AND (storage.foldername(name))[2] = 'envois'))
+  WITH CHECK (NOT (bucket_id = 'quotes' AND (storage.foldername(name))[2] = 'envois'));
+DROP POLICY IF EXISTS quotes_envois_no_delete ON storage.objects;
+CREATE POLICY quotes_envois_no_delete ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated, anon
+  USING (NOT (bucket_id = 'quotes' AND (storage.foldername(name))[2] = 'envois'));

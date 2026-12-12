@@ -57,7 +57,8 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
   const { client } = useClient(quote?.client_id);
   const pennylaneEnabled = usePennylaneEnabled();
   // Envoi au client et accord en ligne (devis fléchés SAV) : enregistrement lu ici, écrit par l'edge seule.
-  const envoi = useDevisAccord(quoteId, { detail: true });
+  // Rien n'est lu pour un devis hors SAV : ce parcours ne le concerne pas.
+  const envoi = useDevisAccord(quote?.intervention_id ? quoteId : null, { detail: true });
   const { can } = useCanAccess();
 
   const [pdfLoading, setPdfLoading] = useState(false);

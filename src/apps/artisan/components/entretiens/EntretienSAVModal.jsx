@@ -592,6 +592,9 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   );
   const varianteAction = isDirty ? 'secondary' : 'primary'; // une saisie en cours : « Enregistrer » passe devant
   const effacerDevisAOuvrir = () => setDevisAOuvrir(null);
+  const boutonEnvoiDevis = canEditSAV && !clotureSeule && action?.geste === 'envoyer_devis' && !!action.devisId && can('devis', 'view');
+  // L'action s'écrit en mots quand il n'y a rien à cliquer (pas de geste, ou bouton d'envoi fermé à cette personne)
+  const actionEnMots = !!action && !action.attente && (!action.geste || (action.geste === 'envoyer_devis' && !boutonEnvoiDevis));
 
   // Fermer (✕, Échap, clic sur le fond) : jamais une saisie perdue sans le dire (D6)
   const demanderFermeture = () => {
@@ -695,7 +698,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
             </ol>
             {action && (
               <span className="text-xs text-secondary-600">
-                {[!action.geste && !action.attente ? action.libelle : null, attente].filter(Boolean).join(' · ')}
+                {[actionEnMots ? action.libelle : null, attente].filter(Boolean).join(' · ')}
               </span>
             )}
             {action && (
@@ -720,7 +723,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
               <Check /> Pièces reçues
             </Button>
           )}
-          {canEditSAV && !clotureSeule && action.geste === 'envoyer_devis' && action.devisId && can('devis', 'view') && (
+          {boutonEnvoiDevis && (
             <Button size="sm" variant={varianteAction} onClick={() => setDevisAOuvrir(action.devisId)}>
               <Send /> Envoyer le devis
             </Button>
