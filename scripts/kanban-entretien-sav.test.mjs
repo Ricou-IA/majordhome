@@ -140,3 +140,67 @@ test('etatDeFiche : l\'état est écrit, avec ce qu\'on attend', () => {
   assert.deepEqual(etatDeFiche({ intervention_type: 'sav', workflow_status: 'a_planifier', parts_order_status: 'recu' }), { libelle: 'À planifier', ton: 'info', motif: null });
   assert.equal(etatDeFiche({ intervention_type: 'entretien', workflow_status: 'facture' }).libelle, 'Encaissé');
 });
+
+// ── Lot 2 de la recette SAV du 2026-12-12 : prochaine action, attente, étapes ──
+{
+  const { prochaineAction, motifAttente, joursDAttente, libelleAttente, etapesDeFiche } = await import('../src/lib/kanbanEntretienSav.js');
+  const sav = (o) => ({ intervention_type: 'sav', ...o });
+
+  test('prochaineAction : rien pour un entretien', () => {
+    assert.equal(prochaineAction({ intervention_type: 'entretien', workflow_status: 'a_planifier' }), null);
+  });
+
+  test('prochaineAction : une demande se chiffre ou se planifie ; devis en brouillon = à envoyer', () => {
+    assert.equal(prochaineAction(sav({ workflow_status: 'demande' })).geste, 'planifier');
+    const a = prochaineAction(sav({ workflow_status: 'demande', sav_quotes: [{ status: 'brouillon', created_at: '2026-12-01' }] }));
+    assert.equal(a.cle, 'envoyer_devis');
+    assert.equal(a.geste, null);
+  });
+
+  test('prochaineAction : devis envoyé = on attend, aucun bouton', () => {
+    const a = prochaineAction(sav({ workflow_status: 'devis_envoye' }));
+    assert.deepEqual([a.cle, a.geste, a.attente], ['attendre_accord', null, true]);
+  });
+
+  test('prochaineAction : devis accepté = pièces à trancher, puis attente, puis RDV', () => {
+    assert.equal(prochaineAction(sav({ workflow_status: 'pieces_commandees' })).geste, 'pieces');
+    assert.equal(prochaineAction(sav({ workflow_status: 'pieces_commandees', parts_order_status: 'commande' })).geste, 'pieces_recues');
+    assert.equal(prochaineAction(sav({ workflow_status: 'pieces_commandees', parts_order_status: 'recu' })).geste, 'planifier');
+    assert.equal(prochaineAction(sav({ workflow_status: 'a_planifier' })).geste, 'planifier');
+    assert.equal(prochaineAction(sav({ workflow_status: 'a_planifier', parts_order_status: 'commande' })).cle, 'attendre_pieces');
+  });
+
+  test('prochaineAction : planifié, réalisé, encaissé, projet', () => {
+    assert.equal(prochaineAction(sav({ workflow_status: 'planifie' })).geste, 'realise');
+    assert.deepEqual(
+      [prochaineAction(sav({ workflow_status: 'realise' })).cle, prochaineAction(sav({ workflow_status: 'realise' })).geste],
+      ['facturer', null],
+    );
+    assert.equal(prochaineAction(sav({ workflow_status: 'realise', invoiced_at: '2026-12-01' })).geste, 'facture');
+    assert.equal(prochaineAction(sav({ workflow_status: 'facture' })), null);
+    assert.equal(prochaineAction(sav({ workflow_status: 'devis_envoye', projet: { etat: 'en_cours' } })).cle, 'projet');
+    assert.equal(prochaineAction(sav({ workflow_status: 'realise', projet: { etat: 'chantier' } })).cle, 'facturer');
+  });
+
+  test('motifAttente : en mots, null quand rien n’attend', () => {
+    assert.equal(motifAttente(sav({ workflow_status: 'devis_envoye' })), 'accord du client attendu');
+    assert.equal(motifAttente(sav({ workflow_status: 'pieces_commandees' })), 'pièces à commander');
+    assert.equal(motifAttente(sav({ workflow_status: 'a_planifier' })), null);
+  });
+
+  test('joursDAttente : jours pleins depuis la création, sans objet une fois planifiée', () => {
+    const now = new Date(2026, 11, 12, 9, 0);
+    assert.equal(joursDAttente(sav({ workflow_status: 'demande', created_at: new Date(2026, 10, 25, 18, 0).toISOString() }), now), 17);
+    assert.equal(joursDAttente(sav({ workflow_status: 'demande', created_at: new Date(2026, 11, 12, 8, 0).toISOString() }), now), 0);
+    assert.equal(joursDAttente(sav({ workflow_status: 'planifie', created_at: '2026-11-25' }), now), null);
+    assert.equal(joursDAttente(sav({ workflow_status: 'demande' }), now), null);
+    assert.deepEqual([libelleAttente(null), libelleAttente(0), libelleAttente(1), libelleAttente(17)], [null, 'aujourd’hui', 'depuis hier', 'depuis 17 j']);
+  });
+
+  test('etapesDeFiche : une seule étape en cours ; pièces commandées = À planifier', () => {
+    const e = etapesDeFiche(sav({ workflow_status: 'pieces_commandees' }));
+    assert.deepEqual(e.map((x) => x.etat), ['passee', 'passee', 'en_cours', 'a_venir', 'a_venir']);
+    assert.equal(etapesDeFiche(sav({ workflow_status: 'facture' })).every((x) => x.etat === 'passee'), true);
+    assert.deepEqual(etapesDeFiche({ intervention_type: 'entretien', workflow_status: 'planifie' }), []);
+  });
+}

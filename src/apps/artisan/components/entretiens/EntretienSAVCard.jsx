@@ -17,7 +17,7 @@ import { MapPin, Wrench, ClipboardCheck, Euro, MessageSquare, Archive, Phone, Ph
 import { RepereCarte, RepereBouton, RangeeReperes } from '../shared/RepereCarte';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { isMobileFR } from '@/lib/phoneUtils';
-import { piecesEnAttente } from '@/lib/kanbanEntretienSav';
+import { piecesEnAttente, prochaineAction, joursDAttente, libelleAttente, motifAttente } from '@/lib/kanbanEntretienSav';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatEuro } from '@/lib/utils';
@@ -302,6 +302,12 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
   // SAV dont les pièces ne sont pas reçues : bande hachurée, comme la pose provisoire d'un chantier.
   const attentePieces = piecesEnAttente(item);
   const projetMention = mentionProjet(item.projet);
+  // SAV : ce qu'il faut faire maintenant, et depuis quand la demande attend (ligne du bas)
+  const action = prochaineAction(item);
+  const attente = libelleAttente(joursDAttente(item));
+  const descriptionSav = type === 'sav' ? (item.sav_description || '').trim() : '';
+  const legendeDate = type === 'sav' && item.workflow_status !== 'facture'
+    ? ((item.has_active_rdv && item.next_rdv_date) || item.scheduled_date ? 'RDV' : 'reçue') : null;
 
   return (
     <div
@@ -330,10 +336,11 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
         <div
           className={`w-12 flex-shrink-0 flex flex-col items-center justify-center py-2 text-white ${item.workflow_status === 'facture' ? 'bg-secondary-400' : config.stripeClass}`}
           style={attentePieces ? HACHURE_PIECES : undefined}
-          title={attentePieces ? 'Pièces commandées, pas encore reçues' : undefined}
+          title={attentePieces ? `En attente : ${motifAttente(item) || 'pièces'}` : undefined}
         >
           <span className="text-sm font-bold leading-none">{dayNum}</span>
           <span className="text-caption uppercase leading-tight mt-0.5">{monthShort}</span>
+          {legendeDate && <span className="text-caption leading-tight mt-0.5">{legendeDate}</span>}
         </div>
 
         {/* Contenu : quatre lignes, la dernière collée en bas */}
@@ -362,8 +369,9 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
           {/* Ligne 2 : Code postal + ville */}
           <div className="mt-0.5 flex items-center gap-1.5 text-xs leading-4 text-secondary-500">
             <MapPin className="w-3 h-3 text-secondary-400 flex-shrink-0" />
-            <span className="truncate">
+            <span className="truncate" title={descriptionSav || undefined}>
               {[item.client_postal_code, item.client_city].filter(Boolean).join(' ') || '—'}
+              {descriptionSav ? ` · ${descriptionSav}` : ''}
             </span>
           </div>
 
@@ -491,6 +499,16 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
               <span className="inline-flex min-w-0 items-center gap-1 px-2 py-0.5 bg-st-info text-white text-xs font-medium rounded-md whitespace-nowrap">
                 <ClipboardCheck className="w-3 h-3 shrink-0" />
                 <span className="truncate">Certificat à faire</span>
+              </span>
+            ) : action ? (
+              <span
+                className="flex items-center gap-1 text-xs min-w-0"
+                title={devisFleche
+                  ? `${devisFleche.quote_number || 'Devis'} · ${QUOTE_STATUSES.find((s) => s.value === devisFleche.status)?.label || devisFleche.status}`
+                  : undefined}
+              >
+                <span className="truncate font-medium text-secondary-800">{action.libelle}</span>
+                {attente && <span className="shrink-0 text-secondary-500">· {attente}</span>}
               </span>
             ) : devisFleche ? (
               <span className="flex items-center gap-1 text-xs text-secondary-600 min-w-0">

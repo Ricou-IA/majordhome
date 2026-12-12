@@ -219,3 +219,113 @@ export function resumeSav(items) {
   });
   return resume;
 }
+
+/**
+ * Ce qu'on attend sur la carte, en mots (pièces, accord du devis) ; null = rien.
+ * @param {object | null | undefined} item
+ * @returns {string | null}
+ */
+export function motifAttente(item) {
+  return etatDeFiche(item)?.motif ?? null;
+}
+
+/** Devis fléché de référence : le plus récent non refusé (même règle que `devisDeReference`). */
+function devisFleche(item) {
+  const quotes = Array.isArray(item?.sav_quotes) ? item.sav_quotes : [];
+  const tries = [...quotes].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  return tries.find((q) => q.status !== 'refuse') || null;
+}
+
+/**
+ * Prochaine action d'une demande SAV, lue par la fiche (bandeau) et la carte (ligne du bas).
+ * `geste` = le seul bouton principal de la fiche : `planifier`, `pieces` (noter la commande, ou
+ * dire qu'il n'y a rien à commander), `pieces_recues`, `realise`, `facture` ; null = rien à
+ * cliquer ici (on attend, ou le geste se fait ailleurs : ligne du devis, carte).
+ * @param {object | null | undefined} item
+ * @returns {{ cle: string, libelle: string, geste: string | null, attente: boolean } | null}
+ */
+export function prochaineAction(item) {
+  if (!item || item.intervention_type !== 'sav') return null;
+  const statut = item.workflow_status;
+  const projet = item.projet?.etat;
+  if ((projet === 'chantier' || projet === 'en_cours') && !['realise', 'facture'].includes(statut)) {
+    return { cle: 'projet', libelle: 'Suivre le projet dans Leads', geste: null, attente: true };
+  }
+  const pieces = item.parts_order_status || null;
+  const planifier = { cle: 'planifier', libelle: 'Poser un RDV', geste: 'planifier', attente: false };
+  const attendrePieces = { cle: 'attendre_pieces', libelle: 'Attendre les pièces', geste: 'pieces_recues', attente: true };
+  switch (statut) {
+    case 'demande': {
+      const devis = devisFleche(item);
+      if (devis && (!devis.status || devis.status === 'brouillon')) {
+        return { cle: 'envoyer_devis', libelle: 'Envoyer le devis au client', geste: null, attente: false };
+      }
+      if (pieces === 'commande') return attendrePieces;
+      return { cle: 'traiter', libelle: 'Faire un devis, ou poser un RDV', geste: 'planifier', attente: false };
+    }
+    case 'devis_envoye':
+      return { cle: 'attendre_accord', libelle: 'Attendre l’accord du client', geste: null, attente: true };
+    case 'pieces_commandees':
+      if (pieces === 'commande') return attendrePieces;
+      if (pieces === 'recu') return planifier;
+      return { cle: 'commander_pieces', libelle: 'Commander les pièces', geste: 'pieces', attente: false };
+    case 'a_planifier':
+      return pieces === 'commande' ? attendrePieces : planifier;
+    case 'planifie':
+      return { cle: 'intervenir', libelle: 'Noter l’intervention une fois faite', geste: 'realise', attente: false };
+    case 'realise':
+      return item.invoice_id || item.invoiced_at
+        ? { cle: 'encaisser', libelle: 'Encaisser', geste: 'facture', attente: false }
+        : { cle: 'facturer', libelle: 'Facturer', geste: null, attente: false };
+    default:
+      return null;
+  }
+}
+
+const STATUTS_EN_ATTENTE = ['demande', 'devis_envoye', 'pieces_commandees', 'a_planifier'];
+
+/**
+ * Depuis combien de jours une demande pas encore planifiée attend (depuis sa création) ;
+ * null = sans objet (planifiée, réalisée) ou date inconnue.
+ * @param {{ workflow_status?: (string|null), created_at?: (string|null) } | null | undefined} item
+ * @param {Date} [maintenant]
+ * @returns {number | null}
+ */
+export function joursDAttente(item, maintenant = new Date()) {
+  if (!item?.created_at || !STATUTS_EN_ATTENTE.includes(item.workflow_status)) return null;
+  const debut = new Date(item.created_at);
+  if (Number.isNaN(debut.getTime())) return null;
+  const jour = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.max(0, Math.round((jour(maintenant) - jour(debut)) / 86400000));
+}
+
+/** « depuis 17 j », « depuis hier », « aujourd'hui » ; null si sans objet. */
+export function libelleAttente(jours) {
+  if (jours == null) return null;
+  if (jours === 0) return 'aujourd’hui';
+  if (jours === 1) return 'depuis hier';
+  return `depuis ${jours} j`;
+}
+
+const ETAPES_SAV = [
+  { cle: 'demande', libelle: 'Demande' },
+  { cle: 'devis_envoye', libelle: 'Devis' },
+  { cle: 'a_planifier', libelle: 'À planifier' },
+  { cle: 'planifie', libelle: 'Planifié' },
+  { cle: 'realise', libelle: 'Réalisé' },
+];
+
+/**
+ * Étapes d'une demande SAV pour l'en-tête de la fiche (mêmes mots que les colonnes).
+ * @param {{ intervention_type?: string, workflow_status?: (string|null) } | null | undefined} item
+ * @returns {Array<{ cle: string, numero: number, libelle: string, etat: 'passee'|'en_cours'|'a_venir' }>}
+ */
+export function etapesDeFiche(item) {
+  if (!item || item.intervention_type !== 'sav') return [];
+  const statut = item.workflow_status === 'pieces_commandees' ? 'a_planifier' : item.workflow_status;
+  const ici = statut === 'facture' ? ETAPES_SAV.length : ETAPES_SAV.findIndex((e) => e.cle === statut);
+  if (ici === -1) return [];
+  return ETAPES_SAV.map((e, i) => ({
+    ...e, numero: i + 1, etat: i < ici ? 'passee' : i === ici ? 'en_cours' : 'a_venir',
+  }));
+}

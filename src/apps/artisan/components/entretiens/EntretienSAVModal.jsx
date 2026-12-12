@@ -30,6 +30,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { MenuActions } from '@/components/ui/menu-actions';
 import { CalqueModal } from '@/components/ui/calque-modal';
 import { StatusPill } from '@/components/ui/status-pill';
+import { Button } from '@/components/ui/button';
 import { anomaliesDeCarte } from '@/lib/certificatAnomalies';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -73,7 +74,10 @@ import { SAVModelPartsSection } from './SAVModelPartsSection';
 import { CertificatsSection } from './CertificatsSection';
 import { PhotoPlaqueAnomalie } from './PhotoPlaqueAnomalie';
 import { logger } from '@lib/logger';
-import { statutApresAjoutEntretien, statutApresPiecesRecues, gestesDeFiche, etatDeFiche } from '@/lib/kanbanEntretienSav';
+import {
+  statutApresAjoutEntretien, statutApresPiecesRecues, gestesDeFiche, etatDeFiche,
+  prochaineAction, joursDAttente, libelleAttente, etapesDeFiche,
+} from '@/lib/kanbanEntretienSav';
 import { effetDevisSurCarte, devisManuelPermis } from '@/lib/savDevis';
 
 // ============================================================================
@@ -94,11 +98,17 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   // fermait). Certains écrans passent une carte lue une fois : le statut qu'on vient d'écrire
   // prime jusqu'à ce que la carte reçue change.
   const [statutEcrit, setStatutEcrit] = useState(null);
+  const [piecesEcrites, setPiecesEcrites] = useState(undefined); // idem pour la commande de pièces notée depuis le bandeau
   useEffect(() => { setStatutEcrit(null); }, [carte?.id, carte?.workflow_status]);
-  const item = useMemo(
-    () => (statutEcrit && carte ? { ...carte, workflow_status: statutEcrit } : carte),
-    [carte, statutEcrit],
-  );
+  useEffect(() => { setPiecesEcrites(undefined); }, [carte?.id, carte?.parts_order_status]);
+  const item = useMemo(() => {
+    if (!carte || (!statutEcrit && piecesEcrites === undefined)) return carte;
+    return {
+      ...carte,
+      ...(statutEcrit ? { workflow_status: statutEcrit } : null),
+      ...(piecesEcrites !== undefined ? { parts_order_status: piecesEcrites } : null),
+    };
+  }, [carte, statutEcrit, piecesEcrites]);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { organization } = useAuth();
@@ -371,6 +381,24 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
     }
   };
 
+  // Bandeau « Prochaine action » : la commande de pièces se note d'un clic, sans passer par Enregistrer.
+  const handlePieces = async (valeur) => {
+    try {
+      await updateFields(item.id, { parts_order_status: valeur });
+      setPartsOrder(valeur);
+      setPiecesEcrites(valeur);
+      const statut = valeur === 'recu' ? statutApresPiecesRecues(item) : null;
+      if (statut) {
+        await updateWorkflowStatus(item.id, statut);
+        setStatutEcrit(statut);
+      }
+      toast.success(valeur === 'recu' ? 'Pièces reçues : la demande est à planifier' : 'Pièces notées commandées');
+      onUpdated?.();
+    } catch {
+      toast.error('Impossible d’enregistrer la commande de pièces');
+    }
+  };
+
   // « Ajouter l'entretien » : enregistré tout de suite. La carte quitte le kanban du SAV et se
   // suit côté Entretiens (Eric 2026-11-25) ; une demande pas encore traitée y arrive « À planifier ».
   // Le montant du contrat n'est plus ajouté au devis : la carte l'additionne déjà à l'affichage.
@@ -513,6 +541,11 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
       disabled: isUpdatingStatus,
       onClick: () => handleTransition(statut),
     })),
+    !clotureSeule && peutCloturerSansPlanifier(item) && {
+      label: 'Intervention déjà faite', icon: CheckCircle2,
+      disabled: isUpdatingStatus,
+      onClick: () => setShowCloture(true),
+    },
     { separateur: true },
     peutAnnulerDemande && {
       label: 'Annuler la demande', icon: Trash2, danger: true,
@@ -520,6 +553,16 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
       onClick: () => setConfirmAnnuler(true),
     },
   ];
+
+  // Prochaine action (SAV) : un seul bouton principal, dans le bandeau sous l'en-tête.
+  const action = prochaineAction(item);
+  const etapes = etapesDeFiche(item);
+  const attente = libelleAttente(joursDAttente(item));
+  const STATUT_DU_GESTE = { planifier: 'planifie', realise: 'realise', facture: 'facture' };
+  const statutDuGeste = STATUT_DU_GESTE[action?.geste] || null;
+  const gestePermis = statutDuGeste ? allTransitions.includes(statutDuGeste) : true;
+  const boutonsDuPied = isSav ? forwardTransitions.filter((t) => t !== statutDuGeste) : forwardTransitions;
+  const varianteAction = isDirty ? 'secondary' : 'primary'; // une saisie en cours : « Enregistrer » passe devant
 
   // Fermer (✕, Échap, clic sur le fond) : jamais une saisie perdue sans le dire (D6)
   const demanderFermeture = () => {
@@ -588,6 +631,60 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Étapes en mots, puis ce qu'il faut faire maintenant (SAV) */}
+        {etapes.length > 0 && (
+          <ol className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 pt-3 text-xs">
+            {etapes.map((e) => (
+              <li
+                key={e.cle}
+                aria-current={e.etat === 'en_cours' ? 'step' : undefined}
+                className={`inline-flex items-center gap-1 pb-0.5 border-b-2 ${
+                  e.etat === 'en_cours' ? 'border-secondary-900 font-semibold text-secondary-900'
+                    : e.etat === 'passee' ? 'border-transparent text-secondary-600' : 'border-transparent text-secondary-400'
+                }`}
+              >
+                {e.etat === 'passee' ? <Check className="w-3 h-3" aria-label="fait" /> : <span>{e.numero}</span>}
+                {e.libelle}
+              </li>
+            ))}
+          </ol>
+        )}
+        {action && (
+          <div className="mx-5 mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-secondary-200 bg-secondary-50 px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-secondary-500">Prochaine action{attente ? ` · demande reçue ${attente}` : ''}</p>
+              <p className="text-sm font-semibold text-secondary-900">{action.libelle}</p>
+            </div>
+            {canEditSAV && clotureSeule && (
+              <Button size="sm" variant={varianteAction} onClick={() => setShowCloture(true)} disabled={isUpdatingStatus}>
+                <CheckCircle2 /> Intervention faite
+              </Button>
+            )}
+            {canEditSAV && !clotureSeule && action.geste === 'pieces' && (
+              <>
+                <Button size="sm" variant="secondary" onClick={() => handleTransition('a_planifier')} disabled={isUpdatingStatus || isSavingFields}>
+                  Aucune pièce à commander
+                </Button>
+                <Button size="sm" variant={varianteAction} onClick={() => handlePieces('commande')} disabled={isUpdatingStatus || isSavingFields}>
+                  <Check /> Pièces commandées
+                </Button>
+              </>
+            )}
+            {canEditSAV && !clotureSeule && action.geste === 'pieces_recues' && (
+              <Button size="sm" variant={varianteAction} onClick={() => handlePieces('recu')} disabled={isUpdatingStatus || isSavingFields}>
+                <Check /> Pièces reçues
+              </Button>
+            )}
+            {canEditSAV && !clotureSeule && statutDuGeste && gestePermis && (
+              <Button size="sm" variant={varianteAction} onClick={() => handleTransition(statutDuGeste)} disabled={isUpdatingStatus}>
+                {action.geste === 'planifier' ? <><Calendar /> Planifier</>
+                  : action.geste === 'realise' ? <><CheckCircle2 /> Intervention faite</>
+                    : <><Check /> Encaissé</>}
+              </Button>
+            )}
+          </div>
+        )}
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
@@ -907,26 +1004,12 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                   {isSavingFields ? 'Enregistrement...' : 'Enregistrer'}
                 </button>
 
-                {/* SAV traité sans planification : clôture + inscription au planning après coup */}
-                {peutCloturerSansPlanifier(item) && (
-                  <button
-                    type="button"
-                    onClick={() => setShowCloture(true)}
-                    disabled={isUpdatingStatus}
-                    title="Le technicien est déjà intervenu : clôturer et inscrire l'intervention au planning"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-emerald-600 text-emerald-700 bg-emerald-50 transition-colors hover:shadow-sm hover:bg-emerald-100 disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Intervention faite
-                  </button>
-                )}
-
                 {/* SAV réalisé : rapport d'une page remis au client (édition, archive, e-mail) */}
                 {peutFaireRapportSav(item) && (
                   <button
                     type="button"
                     onClick={() => setShowRapport(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-blue-600 text-blue-700 bg-white transition-colors hover:shadow-sm hover:bg-blue-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-secondary-300 text-secondary-800 bg-white transition-colors hover:shadow-sm hover:bg-secondary-50"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     Rapport d&apos;intervention
@@ -934,7 +1017,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                 )}
 
                 {/* Avancer à droite */}
-                {forwardTransitions.map((targetStatus) => {
+                {boutonsDuPied.map((targetStatus) => {
                   const col = KANBAN_COLUMNS.find(c => c.value === targetStatus)
                     || getStatusConfig(type, targetStatus);
                   if (!col) return null;
@@ -944,8 +1027,8 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                       type="button"
                       onClick={() => handleTransition(targetStatus)}
                       disabled={isUpdatingStatus}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors hover:shadow-sm disabled:opacity-50"
-                      style={{
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors hover:shadow-sm disabled:opacity-50 ${isSav ? 'border-secondary-300 text-secondary-800 bg-white hover:bg-secondary-50' : ''}`}
+                      style={isSav ? undefined : {
                         borderColor: col.color,
                         color: col.color,
                         backgroundColor: `${col.color}08`,
