@@ -56,7 +56,7 @@ export function SAVDevisSection({
               placeholder="0.00"
               min="0"
               step="0.01"
-              className="w-full px-3 py-2 pr-8 border border-secondary-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:opacity-50 disabled:bg-secondary-50"
+              className="w-full px-3 py-2 pr-8 border border-secondary-300 rounded-lg text-sm tabular-nums focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:opacity-50 disabled:bg-secondary-50"
             />
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-secondary-400">€</span>
           </div>

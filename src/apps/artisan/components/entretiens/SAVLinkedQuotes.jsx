@@ -96,7 +96,7 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
                   {statut && (
                     <span className={`shrink-0 text-[11px] font-medium px-2 py-0.5 rounded border ${statut.color}`}>{statut.label}</span>
                   )}
-                  <span className="shrink-0 text-sm font-semibold text-secondary-900">{formatEuro(Number(quote.total_ht) || 0)} HT</span>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums text-secondary-900">{formatEuro(Number(quote.total_ht) || 0)} HT</span>
                 </button>
               </li>
             );

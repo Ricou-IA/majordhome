@@ -725,7 +725,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                     <button
                       type="button"
                       onClick={handleOpenClient}
-                      className="ml-auto inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-medium transition-colors"
+                      className="ml-auto -my-1.5 -mr-2 inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-sm text-blue-600 hover:text-blue-700 hover:bg-secondary-100 font-medium transition-colors"
                       title="Ouvrir la fiche client"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -748,13 +748,13 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                 )}
                 {/* Téléphone et e-mail cliquables (appel / messagerie depuis le téléphone) */}
                 {item.client_phone && (
-                  <a href={`tel:${item.client_phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700 w-fit">
+                  <a href={`tel:${item.client_phone.replace(/[^\d+]/g, '')}`} className="flex min-h-6 items-center gap-2 text-sm text-blue-600 hover:text-blue-700 w-fit tabular-nums">
                     <Phone className="w-4 h-4 text-secondary-400" />
                     <span>{item.client_phone}</span>
                   </a>
                 )}
                 {item.client_email && (
-                  <a href={`mailto:${item.client_email}`} className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700 w-fit break-all">
+                  <a href={`mailto:${item.client_email}`} className="flex min-h-6 items-center gap-2 text-sm text-blue-600 hover:text-blue-700 w-fit break-all">
                     <Mail className="w-4 h-4 text-secondary-400" />
                     <span>{item.client_email}</span>
                   </a>
@@ -769,7 +769,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                       <FileText className="w-4 h-4 text-secondary-400" />
                       <span>Contrat {item.contract_number}</span>
                       {item.contract_amount > 0 && (
-                        <span className="ml-auto text-sm font-semibold text-emerald-700">
+                        <span className="ml-auto text-sm font-semibold tabular-nums text-emerald-700">
                           {formatEuro(item.contract_amount)}
                         </span>
                       )}

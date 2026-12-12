@@ -23,6 +23,26 @@ const champ = 'w-full px-3 py-2 border border-secondary-300 rounded-lg text-sm f
 
 const libelleDuree = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}`);
 
+const DEUX = (n) => String(n).padStart(2, '0');
+const HEURES = Array.from({ length: 24 }, (_, h) => DEUX(h));
+
+/** Heure sur 24 h (« 12 h 15 ») : un champ `time` natif suit la langue du navigateur et affiche « 12:15 PM ». */
+function HeureDebut({ id, value, onChange }) {
+  const [h = '08', m = '00'] = String(value || '').split(':');
+  const minutes = Array.from(new Set([...Array.from({ length: 12 }, (_, i) => DEUX(i * 5)), m])).sort();
+  return (
+    <div className="flex items-center gap-1.5">
+      <select id={id} aria-label="Heure de début" value={h} onChange={(e) => onChange(`${e.target.value}:${m}`)} className={`${champ} tabular-nums`}>
+        {HEURES.map((x) => <option key={x} value={x}>{x}</option>)}
+      </select>
+      <span className="text-sm text-secondary-600">h</span>
+      <select aria-label="Minutes" value={m} onChange={(e) => onChange(`${h}:${e.target.value}`)} className={`${champ} tabular-nums`}>
+        {minutes.map((x) => <option key={x} value={x}>{x}</option>)}
+      </select>
+    </div>
+  );
+}
+
 /**
  * @param {{ item: object, onClose: () => void, onDone?: () => void }} props
  */
@@ -96,7 +116,7 @@ export function SAVInterventionFaiteModal({ item, onClose, onDone }) {
             </div>
             <div>
               <label htmlFor="sif-heure" className="block text-sm font-medium text-secondary-700 mb-1.5">Début</label>
-              <input id="sif-heure" type="time" step="300" value={saisie.startTime} onChange={(e) => set('startTime')(e.target.value)} className={champ} />
+              <HeureDebut id="sif-heure" value={saisie.startTime} onChange={set('startTime')} />
             </div>
             <div className="col-span-2 sm:col-span-1">
               <label htmlFor="sif-duree" className="block text-sm font-medium text-secondary-700 mb-1.5">Durée</label>

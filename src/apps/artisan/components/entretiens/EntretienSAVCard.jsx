@@ -338,7 +338,7 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
           style={attentePieces ? HACHURE_PIECES : undefined}
           title={attentePieces ? `En attente : ${motifAttente(item) || 'pièces'}` : undefined}
         >
-          <span className="text-sm font-bold leading-none">{dayNum}</span>
+          <span className="text-sm font-bold leading-none tabular-nums">{dayNum}</span>
           <span className="text-caption uppercase leading-tight mt-0.5">{monthShort}</span>
           {legendeDate && <span className="text-caption leading-tight mt-0.5">{legendeDate}</span>}
         </div>
@@ -353,12 +353,12 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
             {(amount > 0 || Number(item.parts_total_ttc) > 0) && (
               <span className="flex items-baseline gap-1 flex-shrink-0">
                 {amount > 0 && (
-                  <span className="text-xs font-semibold text-secondary-900">
+                  <span className="text-xs font-semibold tabular-nums text-secondary-900">
                     {formatEuro(amount)}
                   </span>
                 )}
                 {Number(item.parts_total_ttc) > 0 && (
-                  <span className="text-caption font-medium text-st-attente" title="Pièces de rechange (à facturer en plus)">
+                  <span className="text-caption font-medium tabular-nums text-st-attente" title="Pièces de rechange (à facturer en plus)">
                     +{formatEuro(Number(item.parts_total_ttc))}
                   </span>
                 )}
