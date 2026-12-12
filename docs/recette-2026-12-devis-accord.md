@@ -94,6 +94,8 @@
 
 - **R2 (Eric, 2026-12-13).** C6 sur DEV-2026-0107 : la réponse est bien refusée, mais « le refus n'est pas clair, ça n'affiche pas la nouvelle version » (la page redit « relisez-le » en montrant l'ancienne version, sans issue). Corrigé : migration `20261216_4` (le contexte dit si le devis envoyé est encore à jour), l'edge rend l'état `en_revision`, la page écrit « Ce devis est en cours de mise à jour. Nous vous envoyons la nouvelle version. » et ne propose plus de réponse ni l'ancien devis.
 
+- **A6 (Eric, 2026-12-13).** C9 : « cliquer sur les … n'est pas intuitif ». Corrigé : « Noter la réponse » est un bouton visible sous la ligne d'un devis en cours (fiche SAV) et dans le pied de la fiche du devis ; l'entrée du menu « … » est retirée.
+
 ## Retest des corrections
 
 - [x] 2026-12-12 **C11 (A1, A3, A4). Devis signé.** Eric : capture du PDF ouvert par « Devis accepté », une page, date, nom et signature dans la zone « Bon pour accord » : « ça semble très bien ». Lu en base : `accord_pdf_path` = `…/accords/…-v2.pdf`, objet présent (l'ancien fichier sans version reste en orphelin). Texte d'origine du test : Rouvrir le lien de l'e-mail du devis DEV-2026-0106 : « Télécharger le devis signé (PDF) » ouvre le devis suivi d'une page « Bon pour accord » avec la signature. Dans l'application, le bloc d'accord propose « Devis signé (PDF) ». Vérification : `accord_pdf_path` renseigné, un objet sous `accords/`.

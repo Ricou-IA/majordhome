@@ -429,9 +429,6 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
             actions={[
               { label: 'Dupliquer', icon: Copy, onClick: handleDuplicate },
               { label: 'Enregistrer en devis type', icon: BookmarkPlus, onClick: () => setShowTemplateForm(!showTemplateForm) },
-              // Accord donné par téléphone ou sur papier : noté avec son motif, jamais comme une signature du client.
-              ...(estSav && !repondu && peutModifierDevis && !envoi.isLoading && !envoi.error
-                ? [{ label: 'Noter un accord reçu autrement', icon: CheckCircle, onClick: () => setNoterAccord(true) }] : []),
               // Un devis qui porte la réponse du client ne se supprime plus (la base le refuse aussi).
               ...(repondu ? [] : [
                 { separateur: true },
@@ -508,7 +505,14 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
                 Modifier
               </button>
             )}
-            {/* Devis SAV : la réponse vient du client (lien) ou se note avec son motif (menu « … ») */}
+            {/* Devis SAV : la réponse vient du client (lien), ou se note avec son motif quand elle est arrivée
+                par téléphone ou sur papier — bouton visible (Eric 2026-12-13 : « les … ne sont pas intuitifs »),
+                jamais présentée comme une signature du client. */}
+            {estSav && !repondu && peutModifierDevis && !envoi.isLoading && !envoi.error && (
+              <button type="button" onClick={() => setNoterAccord(true)} className="btn-secondary btn-sm" title="Le client a répondu par téléphone, sur papier ou par e-mail">
+                <CheckCircle className="w-4 h-4 mr-1" /> Noter la réponse
+              </button>
+            )}
             {estSav && peutModifierDevis && (
               <EnvoiClient
                 etat={etatEnvoi} devis={devisPourEnvoi} client={client} accord={envoi.accord}

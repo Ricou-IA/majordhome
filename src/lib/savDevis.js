@@ -109,7 +109,7 @@ export function leadDepuisCarteSav(item) {
  * @param {{ quote: { status?: string|null }, accord: object|null|undefined, peutModifier: boolean }} p
  * `pdf.signe` : c'est le devis signé (PDF envoyé + page d'accord) qui est attendu ; `chemin` est alors le
  * devis signé s'il est déjà archivé, sinon le PDF de l'envoi en repli (le devis signé se fabrique à la demande).
- * @returns {{ envoyer: 'Envoyer'|'Renvoyer'|null, modifier: boolean, pdf: { chemin: string, libelle: string, signe: boolean } | null }}
+ * @returns {{ envoyer: 'Envoyer'|'Renvoyer'|null, modifier: boolean, noter: boolean, pdf: { chemin: string, libelle: string, signe: boolean } | null }}
  */
 /**
  * Le PDF à proposer pour un devis envoyé : « Devis accepté » (signé) après un accord donné en ligne,
@@ -125,11 +125,12 @@ export function pdfDeLAccord(accord) {
 }
 
 export function gestesLigneDevis({ quote, accord, peutModifier }) {
-  if (accord === undefined) return { envoyer: null, modifier: false, pdf: null };
+  if (accord === undefined) return { envoyer: null, modifier: false, noter: false, pdf: null };
   const statut = quote?.status || 'brouillon';
   const enCours = !accord?.reponse && (statut === 'brouillon' || statut === 'envoye');
   const pdf = pdfDeLAccord(accord);
   const ouvert = enCours && peutModifier === true;
-  return { envoyer: ouvert ? (accord?.pdf_path ? 'Renvoyer' : 'Envoyer') : null, modifier: ouvert, pdf };
+  // `noter` : la réponse du client reçue autrement (téléphone, papier…), notée par le bureau avec son motif.
+  return { envoyer: ouvert ? (accord?.pdf_path ? 'Renvoyer' : 'Envoyer') : null, modifier: ouvert, noter: ouvert, pdf };
 }
 

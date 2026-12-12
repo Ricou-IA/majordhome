@@ -4,7 +4,9 @@
  * Ce qui est offert vient de `gestesLigneDevis` (src/lib/savDevis.js). Envoyer et Modifier ouvrent
  * directement la saisie du devis (lignes modifiables, envoi dans le pied) ; la ligne ouvre la fiche du devis.
  */
-import { FileText, Mail, Pencil, Download } from 'lucide-react';
+import { useState } from 'react';
+import { FileText, Mail, Pencil, Download, CheckCircle } from 'lucide-react';
+import { NoterAccordDialog } from '../devis/accord/NoterAccordDialog';
 import { toast } from 'sonner';
 import { formatEuro, formatDateShortFR } from '@/lib/utils';
 import { gestesLigneDevis } from '@/lib/savDevis';
@@ -18,9 +20,11 @@ const GESTE = 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-
  * @param {object} props.quote
  * @param {boolean} props.peutModifier droit de modifier la carte ET les devis
  * @param {(mode?: 'edition') => void} props.onOuvrir ouvre la fenêtre du devis (en modification si demandé)
+ * @param {() => void} [props.onNote] une réponse reçue autrement vient d'être notée
  */
-export function LigneDevisSav({ quote, peutModifier, onOuvrir }) {
-  const { accord, isLoading, error, ouvrirPdf: ouvrir } = useDevisAccord(quote.id);
+export function LigneDevisSav({ quote, peutModifier, onOuvrir, onNote }) {
+  const { accord, isLoading, error, ouvrirPdf: ouvrir, noter } = useDevisAccord(quote.id);
+  const [noterReponse, setNoterReponse] = useState(false);
   const gestes = gestesLigneDevis({ quote, accord: isLoading || error ? undefined : (accord ?? null), peutModifier });
   const statut = QUOTE_STATUSES.find((s) => s.value === quote.status);
 
@@ -55,7 +59,7 @@ export function LigneDevisSav({ quote, peutModifier, onOuvrir }) {
         )}
         <span className="shrink-0 text-sm font-semibold tabular-nums text-secondary-900">{formatEuro(Number(quote.total_ht) || 0)} HT</span>
       </button>
-      {(gestes.envoyer || gestes.modifier || gestes.pdf) && (
+      {(gestes.envoyer || gestes.modifier || gestes.noter || gestes.pdf) && (
         <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
           {gestes.envoyer && (
             <button type="button" className={GESTE} onClick={() => onOuvrir('edition')}>
@@ -67,12 +71,20 @@ export function LigneDevisSav({ quote, peutModifier, onOuvrir }) {
               <Pencil className="w-3.5 h-3.5" /> Modifier
             </button>
           )}
+          {gestes.noter && (
+            <button type="button" className={GESTE} onClick={() => setNoterReponse(true)} title="Le client a répondu par téléphone, sur papier ou par e-mail">
+              <CheckCircle className="w-3.5 h-3.5" /> Noter la réponse
+            </button>
+          )}
           {gestes.pdf && (
             <button type="button" className={GESTE} onClick={ouvrirPdf}>
               <Download className="w-3.5 h-3.5" /> {gestes.pdf.libelle}
             </button>
           )}
         </div>
+      )}
+      {noterReponse && (
+        <NoterAccordDialog numero={quote.quote_number} onClose={() => setNoterReponse(false)} onNoter={noter} onNote={() => onNote?.()} />
       )}
     </li>
   );

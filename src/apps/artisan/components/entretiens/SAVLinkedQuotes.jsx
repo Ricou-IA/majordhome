@@ -90,7 +90,7 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
         <ul className="rounded-lg border border-secondary-200 divide-y divide-secondary-100">
           {quotes.map((quote) => (
             <LigneDevisSav
-              key={quote.id} quote={quote} peutModifier={peutModifier}
+              key={quote.id} quote={quote} peutModifier={peutModifier} onNote={() => onUpdated?.()}
               onOuvrir={(mode) => { setEdition(mode === 'edition'); setOpenQuoteId(quote.id); }}
             />
           ))}
