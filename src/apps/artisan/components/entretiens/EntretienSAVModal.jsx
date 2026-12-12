@@ -428,15 +428,20 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
       if (statut) await updateWorkflowStatus(item.id, statut);
       setIncludesEntretien(ajoute);
       onUpdated?.();
+      // En haut de l'écran : en bas à droite, ce message (large, avec un bouton) recouvrait
+      // les boutons du pied de la fiche restée ouverte (recette 2026-12-12, D13).
+      const position = 'top-center';
       if (!ajoute) {
-        toast.success('Entretien retiré : la carte revient dans le SAV');
+        toast.success('Entretien retiré : la carte revient dans le SAV', { position });
       } else if (!contractId && item.client_id) {
         toast.success('Entretien ajouté : la carte est passée dans Entretiens', {
+          position,
           description: 'Ce client n’a pas de contrat d’entretien.',
           action: { label: 'Créer le contrat', onClick: () => navigate(`/clients/${item.client_id}?onglet=contrat`) },
         });
       } else {
         toast.success('Entretien ajouté : la carte est passée dans Entretiens', {
+          position,
           action: { label: 'Voir', onClick: () => navigate('/entretiens') },
         });
       }
