@@ -8,6 +8,7 @@
  * ============================================================================
  */
 
+import { lignesAChiffrer } from '@/lib/devisAccord';
 import { supabase } from '@/lib/supabaseClient';
 import { DEFAULT_FAMILLES, buildDevisConfig, sectionsParDefaut, categoriesPourSection, tauxTvaLigne } from '@/lib/devisConfig.js';
 import { logger } from '@lib/logger';
@@ -83,7 +84,7 @@ export const UNPRICED_LINES_MESSAGE = 'Des lignes produit sont encore à 0 € :
  * @returns {boolean}
  */
 export function hasUnpricedLines(lines) {
-  return (lines || []).some((l) => l.line_type === 'product' && !(Number(l.unit_price_ht) > 0));
+  return lignesAChiffrer(lines); // seule définition : src/lib/devisAccord.js (partagée avec l'envoi au client)
 }
 
 export const devisService = {

@@ -32,6 +32,16 @@ import { ConfirmDialog } from '@components/ui/confirm-dialog';
 import { CalqueModal } from '@/components/ui/calque-modal';
 import { MenuActions } from '@/components/ui/menu-actions';
 import BoutonFicheChantier, { MentionPlanPennylane, MentionMoteurAnterieur } from './metre/BoutonFicheChantier';
+import { useDevisAccord } from '@hooks/useDevisAccord';
+import { useCanAccess } from '@hooks/usePermissions';
+import { etatAccord, photoDuDevis } from '@/lib/devisAccord';
+import { buildDevisDocumentModel } from '@/lib/devisDocumentModel.js';
+import { buildCompanyInfo } from '@/lib/orgBranding';
+import { invoicingSettings } from '@/lib/invoiceDocumentModel.js';
+import { moduleActif } from '@/lib/modules.js';
+import { EnvoiClient } from './accord/EnvoiClient';
+import { BlocAccord } from './accord/BlocAccord';
+import { NoterAccordDialog } from './accord/NoterAccordDialog';
 
 export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, onEdit }) {
   const { organization, user } = useAuth();
@@ -46,6 +56,9 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
   } = useDevisMutations(leadId);
   const { client } = useClient(quote?.client_id);
   const pennylaneEnabled = usePennylaneEnabled();
+  // Envoi au client et accord en ligne (devis fléchés SAV) : enregistrement lu ici, écrit par l'edge seule.
+  const envoi = useDevisAccord(quoteId, { detail: true });
+  const { can } = useCanAccess();
 
   const [pdfLoading, setPdfLoading] = useState(false);
   const [confirmPdfAChiffrer, setConfirmPdfAChiffrer] = useState(false); // PDF client avec une ligne à 0 €
@@ -54,6 +67,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
   const [edition, setEdition] = useState(false); // fenêtre de devis en mode édition, ouverte par « Modifier »
   const [completion, setCompletion] = useState(null); // { client, champs } : fiche client à compléter avant l'envoi Pennylane
   const [rafraichissement, setRafraichissement] = useState(false); // « Rafraîchir les prix » en cours
+  const [noterAccord, setNoterAccord] = useState(false); // « Noter un accord reçu autrement »
 
   if (loadingQuote || loadingLines) {
     return (
@@ -76,6 +90,16 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
   const isEnvoye = quote.status === 'envoye';
   // un devis de lead sans fiche client part quand même : la fiche est créée depuis le lead à l'envoi (useDevisMutations)
   const sansClient = !client && !quote.lead_id;
+  // Tranche 1 : l'envoi au client et la preuve d'accord ne concernent que les devis fléchés sur une demande SAV.
+  const estSav = !!quote.intervention_id;
+  const devisPourEnvoi = { quote, lines, totals, settings, devisConfig };
+  // Ce que le client lirait aujourd'hui, comparé à ce qu'il a reçu (« modifié depuis l'envoi »).
+  const photoCourante = estSav && envoi.accord?.envoi_at && !envoi.accord?.reponse
+    ? photoDuDevis(buildDevisDocumentModel({ quote, lines, totals, company: buildCompanyInfo(settings), config: devisConfig, invoicing: invoicingSettings(settings) }), quote)
+    : null;
+  const etatEnvoi = etatAccord({ accord: envoi.accord, photoCourante });
+  const repondu = !!envoi.accord?.reponse;
+  const peutModifierDevis = can('devis', 'edit');
 
   const handleAccept = async () => {
     try {
@@ -204,35 +228,11 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
   const handleGeneratePdf = async () => {
     try {
       setPdfLoading(true);
-      // Dynamic import to avoid loading react-pdf until needed
-      const { generateDevisPdfBlob } = await import('./DevisPDF');
+      // Chaîne unique « devis → PDF avec annexes », partagée avec l'envoi au client (devisPdfExport.js)
+      const { genererPdfDevis } = await import('./devisPdfExport');
       const { devisService } = await import('@services/devis.service');
-      const { buildCompanyInfo } = await import('@/lib/orgBranding');
-      const { buildDevisDocumentModel } = await import('@/lib/devisDocumentModel.js');
-      const { invoicingSettings } = await import('@/lib/invoiceDocumentModel.js');
-      // Une seule source : le modèle de document (même rendu que l'aperçu de Settings → Devis)
-      const model = buildDevisDocumentModel({
-        quote, lines, totals, company: buildCompanyInfo(settings),
-        config: devisConfig, invoicing: invoicingSettings(settings),
-      });
-
-      // annexes : fiche technique de chaque équipement puis brochure de l'entreprise (devisAnnexes.js)
-      const { annexesDevis, articlesEquipement } = await import('@/lib/devisAnnexes.js');
-      const { typeChapitre } = await import('@/lib/devisConfig.js');
-      const { catalogItemsService } = await import('@services/catalogItems.service');
-      const { joindreAnnexes } = await import('./devisAnnexesExport');
-      const typeDe = (titre) => typeChapitre(devisConfig, null, titre);
-      const { data: documents, error: errDocs } = await catalogItemsService.getDocumentsArticles(orgId, articlesEquipement(lines, typeDe));
-      if (errDocs) toast.info('Fiches techniques introuvables : le devis part sans elles');
-      const annexes = annexesDevis({ lines, typeDe, documents: documents || [], brochure: devisConfig.brochure });
-      // plan du conduit (métré de fumisterie enregistré) : juste après le devis, avant les fiches techniques
-      const { genererPlanConduit } = await import('./metre/planConduitExport');
-      const plan = await genererPlanConduit({ orgId, quote, settings, variante: 'offre' });
-      if (plan.raison === 'erreur') toast.info(`Plan du conduit non joint : ${plan.message}`);
-      if (plan.logoManquant) toast.info('Logo de l’entreprise illisible : le plan du conduit part sans logo');
-      const insertions = plan.blob ? [{ label: 'Plan du conduit', blob: plan.blob }] : [];
-      const { blob, ignorees } = await joindreAnnexes(await generateDevisPdfBlob(model), annexes, insertions);
-      if (ignorees.length) toast.info(`Annexe${ignorees.length > 1 ? 's' : ''} non jointe${ignorees.length > 1 ? 's' : ''} : ${ignorees.join(', ')}`);
+      const { blob, avertissements } = await genererPdfDevis({ orgId, quote, lines, totals, settings, devisConfig });
+      avertissements.forEach((a) => toast.info(a));
       const result = await devisService.uploadQuotePdf(quoteId, blob, orgId);
       if (result?.error) throw result.error;
 
@@ -286,6 +286,10 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {estSav && (
+            <BlocAccord etat={etatEnvoi} accord={envoi.accord} isLoading={envoi.isLoading} error={envoi.error} dansPennylane={pennylaneEnabled && !!quote.pennylane_quote_id} />
+          )}
+
           {/* Client */}
           <div className="bg-secondary-50 rounded-lg p-4 space-y-2">
             <h3 className="text-xs font-semibold text-secondary-400 uppercase">Client</h3>
@@ -424,8 +428,14 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
             actions={[
               { label: 'Dupliquer', icon: Copy, onClick: handleDuplicate },
               { label: 'Enregistrer en devis type', icon: BookmarkPlus, onClick: () => setShowTemplateForm(!showTemplateForm) },
-              { separateur: true },
-              { label: 'Supprimer le devis', icon: Trash2, danger: true, disabled: isDeleting, onClick: () => setShowDeleteConfirm(true) },
+              // Accord donné par téléphone ou sur papier : noté avec son motif, jamais comme une signature du client.
+              ...(estSav && !repondu && peutModifierDevis && !envoi.isLoading && !envoi.error
+                ? [{ label: 'Noter un accord reçu autrement', icon: CheckCircle, onClick: () => setNoterAccord(true) }] : []),
+              // Un devis qui porte la réponse du client ne se supprime plus (la base le refuse aussi).
+              ...(repondu ? [] : [
+                { separateur: true },
+                { label: 'Supprimer le devis', icon: Trash2, danger: true, disabled: isDeleting, onClick: () => setShowDeleteConfirm(true) },
+              ]),
             ]}
           />
 
@@ -452,7 +462,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
               <button
                 onClick={handlePush}
                 disabled={isPushing || sansClient || unpriced}
-                className="btn-primary btn-sm"
+                className={estSav ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
                 title={sansClient ? 'Lier un client au devis avant l\'envoi' : unpriced ? UNPRICED_LINES_MESSAGE : client ? 'Créer le devis dans Pennylane et le rattacher au lead' : 'Créer la fiche client depuis le lead, puis le devis dans Pennylane'}
               >
                 {isPushing ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Send className="w-4 h-4 mr-1" />}
@@ -486,7 +496,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
               </button>
             )}
             {/* Modifier le devis (brouillon ou envoyé ; un devis accepté ou refusé est figé) */}
-            {(isBrouillon || isEnvoye) && (
+            {(isBrouillon || isEnvoye) && !repondu && (
               <button
                 onClick={() => {
                   if (onEdit) onEdit(quoteId); else setEdition(true);
@@ -497,7 +507,16 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
                 Modifier
               </button>
             )}
-            {isEnvoye && (
+            {/* Devis SAV : la réponse vient du client (lien) ou se note avec son motif (menu « … ») */}
+            {estSav && peutModifierDevis && (
+              <EnvoiClient
+                etat={etatEnvoi} devis={devisPourEnvoi} client={client} accord={envoi.accord}
+                moduleCommunication={moduleActif(settings, 'communication')}
+                envoyerAuClient={envoi.envoyerAuClient} obtenirLien={envoi.obtenirLien} enCours={envoi.enCours}
+                onEnvoye={() => onStatusChange?.()}
+              />
+            )}
+            {isEnvoye && !estSav && (
               <>
                 <button onClick={handleRefuse} className="btn-secondary btn-sm text-red-600 hover:bg-red-50">
                   <XCircle className="w-4 h-4 mr-1" /> Refusé
@@ -531,6 +550,15 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
           champs={completion.champs}
           onClose={() => setCompletion(null)}
           onComplete={(clientComplet) => { setCompletion(null); envoyerDansPennylane(clientComplet); }}
+        />
+      )}
+
+      {noterAccord && (
+        <NoterAccordDialog
+          numero={quote.quote_number}
+          onClose={() => setNoterAccord(false)}
+          onNoter={envoi.noter}
+          onNote={() => onStatusChange?.()}
         />
       )}
 

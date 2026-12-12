@@ -481,6 +481,9 @@ export const devisKeys = {
   byLead: (orgId, leadId) => [...devisKeys.all(orgId), 'byLead', leadId],
   byClient: (orgId, clientId) => [...devisKeys.all(orgId), 'byClient', clientId],
   byIntervention: (orgId, interventionId) => [...devisKeys.all(orgId), 'byIntervention', interventionId],
+  // envoi au client et accord en ligne (majordhome_quote_accords) ; `accordDetail` porte signature et photo
+  accord: (orgId, quoteId) => [...devisKeys.all(orgId), 'accord', quoteId],
+  accordDetail: (orgId, quoteId) => [...devisKeys.all(orgId), 'accord-detail', quoteId],
 };
 
 // --- Fumisterie (assistant devis fumisterie) ---

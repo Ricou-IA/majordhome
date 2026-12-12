@@ -1,0 +1,94 @@
+/**
+ * devisAccord.service.js - Majord'home Artisan
+ * ============================================================================
+ * Envoi d'un devis au client et accord en ligne (edge `devis-accord`, table
+ * `majordhome.quote_accords`). Le bureau envoie le devis, copie le lien ou note un accord
+ * reçu autrement ; il LIT l'enregistrement mais ne l'écrit jamais : seule l'edge le fait.
+ * Spec : docs/superpowers/specs/2026-12-12-devis-envoi-acceptation-en-ligne-design.md
+ * ============================================================================
+ */
+
+import { supabase } from '@/lib/supabaseClient';
+import { withErrorHandling } from '@lib/serviceHelpers';
+import { messageAccord } from '@/lib/devisAccord';
+
+const BUCKET = 'quotes';
+
+/**
+ * Appelle l'edge. Une réponse non-2xx porte un CODE (`error`) : il devient `err.code`,
+ * et `err.message` est le texte à afficher (`messageAccord`).
+ */
+async function invoquer(body) {
+  const { data, error } = await supabase.functions.invoke('devis-accord', { body });
+  if (!error) return data?.data ?? null;
+  let code = null;
+  let detail = null;
+  try {
+    const corps = await error.context?.json?.();
+    code = corps?.error || null;
+    detail = corps?.detail || null;
+  } catch {
+    // Corps non JSON : on garde le message brut.
+  }
+  const err = new Error(messageAccord(code, detail || error.message || 'Le serveur n’a pas répondu'));
+  err.code = code;
+  throw err;
+}
+
+export const devisAccordService = {
+  /** Envoi et réponse d'un devis, sans la signature ni les détails techniques. `null` si jamais envoyé. */
+  getAccord: (orgId, quoteId) => withErrorHandling(async () => {
+    const { data, error } = await supabase
+      .from('majordhome_quote_accords')
+      .select('*')
+      .eq('org_id', orgId)
+      .eq('quote_id', quoteId)
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }, 'devisAccord.getAccord'),
+
+  /** Tout l'enregistrement (photo envoyée, signature, adresse IP) : pour la fenêtre du devis. */
+  getDetail: (orgId, quoteId) => withErrorHandling(async () => {
+    const { data, error } = await supabase
+      .from('majordhome_quote_accord_detail')
+      .select('*')
+      .eq('org_id', orgId)
+      .eq('quote_id', quoteId)
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }, 'devisAccord.getDetail'),
+
+  /**
+   * Dépose le PDF d'un envoi sous son chemin propre (jamais remplacé : un envoi = un fichier).
+   * L'edge dérive le même chemin de son côté et relit le fichier.
+   */
+  deposerPdfEnvoi: (orgId, quoteId, envoiId, blob) => withErrorHandling(async () => {
+    const chemin = `${orgId}/envois/${quoteId}/${envoiId}.pdf`.toLowerCase();
+    const { error } = await supabase.storage.from(BUCKET).upload(chemin, blob, { contentType: 'application/pdf', upsert: false });
+    if (error) throw error;
+    return chemin;
+  }, 'devisAccord.deposerPdfEnvoi'),
+
+  /** E-mail au client avec le lien et le PDF joint. → `{ sent_to, lien }` */
+  envoyer: ({ orgId, quoteId, envoiId, photo }) =>
+    withErrorHandling(() => invoquer({ action: 'envoyer', org_id: orgId, quote_id: quoteId, envoi_id: envoiId, photo }), 'devisAccord.envoyer'),
+
+  /** Rend le lien sans rien envoyer (SMS, WhatsApp à la main) ; l'envoi est noté. → `{ lien }` */
+  lien: ({ orgId, quoteId, envoiId, photo }) =>
+    withErrorHandling(() => invoquer({ action: 'lien', org_id: orgId, quote_id: quoteId, envoi_id: envoiId, photo }), 'devisAccord.lien'),
+
+  /** Accord ou refus reçu autrement qu'en ligne. `note` = `{ reponse, motif, commentaire }` */
+  noter: ({ orgId, quoteId, note }) =>
+    withErrorHandling(() => invoquer({ action: 'noter', org_id: orgId, quote_id: quoteId, note }), 'devisAccord.noter'),
+
+  /** Lien d'une heure vers le PDF tel qu'il a été envoyé au client. */
+  urlPdfEnvoi: (pdfPath) => withErrorHandling(async () => {
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(pdfPath, 3600);
+    if (error) throw error;
+    return data?.signedUrl || null;
+  }, 'devisAccord.urlPdfEnvoi'),
+};
+
+export default devisAccordService;
