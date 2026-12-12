@@ -72,6 +72,12 @@ const LIBELLES = Object.freeze({
   DATE_RDV: 'Date du rendez-vous',
   DEMI_JOURNEE: 'Demi-journée',
   TECHNICIEN: 'Technicien',
+  // Devis envoyé au client
+  QUOTE_NUMBER: 'Numéro du devis',
+  QUOTE_SUBJECT: 'Objet du devis',
+  QUOTE_AMOUNT: 'Montant du devis',
+  VALIDITY_DATE: 'Date de validité du devis',
+  LIEN: 'Lien de réponse au devis',
   // Chantier, SAV, DPE
   OBJET: 'Objet des travaux',
   LIEN_PV: 'Lien de signature du PV',

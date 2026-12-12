@@ -89,3 +89,14 @@ test('refusStatutManuel : pas de carte « Devis envoyé » avec un devis fléch�
   // Tous refusés : plus de devis de référence, la carte se traite à la main
   assert.equal(refusStatutManuel({ sav_quotes: [q({ status: 'refuse' })] }, 'envoye'), null);
 });
+
+test('effetDevisSurCarte : une carte planifiée ou réalisée ne change jamais de colonne (accord en ligne)', () => {
+  assert.deepEqual(effetDevisSurCarte({ workflow_status: 'planifie', devis_status: 'envoye' }, q({ status: 'accepte' })),
+    { devisStatus: 'accepte', workflow: null });
+  assert.deepEqual(effetDevisSurCarte({ workflow_status: 'realise', devis_status: 'envoye' }, q({ status: 'accepte' })),
+    { devisStatus: 'accepte', workflow: null });
+  assert.deepEqual(effetDevisSurCarte({ workflow_status: 'pieces_commandees', devis_status: 'accepte' }, q({ status: 'envoye' })),
+    { devisStatus: 'envoye', workflow: null });
+  assert.deepEqual(effetDevisSurCarte({ workflow_status: 'devis_envoye', devis_status: 'envoye' }, q({ status: 'refuse' })),
+    { devisStatus: 'refuse', workflow: null });
+});

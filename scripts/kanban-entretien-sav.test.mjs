@@ -154,7 +154,16 @@ test('etatDeFiche : l\'état est écrit, avec ce qu\'on attend', () => {
     assert.equal(prochaineAction(sav({ workflow_status: 'demande' })).geste, 'planifier');
     const a = prochaineAction(sav({ workflow_status: 'demande', sav_quotes: [{ status: 'brouillon', created_at: '2026-12-01' }] }));
     assert.equal(a.cle, 'envoyer_devis');
-    assert.equal(a.geste, null);
+    // Le bouton de la fiche ouvre la fenêtre du devis : l'envoi au client se fait là (une seule voie d'envoi).
+    assert.equal(a.geste, 'envoyer_devis');
+    assert.equal(a.devisId, undefined); // devis sans id connu : rien à ouvrir
+    const b = prochaineAction(sav({ workflow_status: 'demande', sav_quotes: [
+      { id: 'q-ancien', status: 'brouillon', created_at: '2026-11-01' }, { id: 'q-recent', status: 'brouillon', created_at: '2026-12-01' },
+    ] }));
+    assert.equal(b.devisId, 'q-recent');
+    assert.ok(b.court.length <= 16);
+    // Une carte déjà planifiée garde son action, même avec un devis en brouillon
+    assert.equal(prochaineAction(sav({ workflow_status: 'planifie', sav_quotes: [{ id: 'q', status: 'brouillon', created_at: '2026-12-01' }] })).cle, 'intervenir');
   });
 
   test('prochaineAction : devis envoyé = on attend, aucun bouton', () => {

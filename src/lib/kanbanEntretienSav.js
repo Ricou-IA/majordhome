@@ -239,11 +239,12 @@ function devisFleche(item) {
 /**
  * Prochaine action d'une demande SAV, lue par la fiche (bandeau) et la carte (ligne du bas).
  * `geste` = le seul bouton principal de la fiche : `planifier`, `pieces` (noter la commande, ou
- * dire qu'il n'y a rien à commander), `pieces_recues`, `realise`, `facture` ; null = rien à
+ * dire qu'il n'y a rien à commander), `pieces_recues`, `realise`, `facture`, `envoyer_devis` (ouvre
+ * la fenêtre du devis `devisId`, où il s'envoie au client) ; null = rien à
  * cliquer ici (on attend, ou le geste se fait ailleurs : ligne du devis, carte).
  * @param {object | null | undefined} item
  * `court` = la même chose en un ou deux mots, pour la carte (Eric 2026-12-12 : « Devis, RDV… pas de blabla »).
- * @returns {{ cle: string, libelle: string, court: string, geste: string | null, attente: boolean } | null}
+ * @returns {{ cle: string, libelle: string, court: string, geste: string | null, attente: boolean, devisId?: string } | null}
  */
 export function prochaineAction(item) {
   if (!item || item.intervention_type !== 'sav') return null;
@@ -259,7 +260,7 @@ export function prochaineAction(item) {
     case 'demande': {
       const devis = devisFleche(item);
       if (devis && (!devis.status || devis.status === 'brouillon')) {
-        return { cle: 'envoyer_devis', libelle: 'Envoyer le devis au client', court: 'Envoyer devis', geste: null, attente: false };
+        return { cle: 'envoyer_devis', libelle: 'Envoyer le devis au client', court: 'Envoyer devis', geste: 'envoyer_devis', attente: false, devisId: devis.id };
       }
       if (pieces === 'commande') return attendrePieces;
       return { cle: 'traiter', libelle: 'Faire un devis, ou poser un RDV', court: 'Devis ou RDV', geste: 'planifier', attente: false };

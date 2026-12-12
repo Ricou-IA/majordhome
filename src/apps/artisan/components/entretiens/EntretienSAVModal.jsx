@@ -24,7 +24,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   X, Loader2, ArrowLeft, ArrowRight, Save,
   Phone, ClipboardCheck, Wrench, Mail, FileText,
-  ExternalLink, Calendar, Check, UserPlus, Archive, Link2, AlertTriangle, CheckCircle2, Trash2,
+  ExternalLink, Calendar, Check, UserPlus, Archive, Link2, AlertTriangle, CheckCircle2, Trash2, Send,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { MenuActions } from '@/components/ui/menu-actions';
@@ -146,6 +146,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   // État planification
   const [showScheduling, setShowScheduling] = useState(initialScheduling); // ouverte sur l'assistant après « Créer et planifier »
   const [showCloture, setShowCloture] = useState(false); // fenêtre « Intervention faite » (SAV sans planification)
+  const [devisAOuvrir, setDevisAOuvrir] = useState(null); // « Envoyer le devis » : ouvre la fenêtre du devis
   const [showRapport, setShowRapport] = useState(false); // fenêtre « Rapport d'intervention » (SAV réalisé)
   const [confirmAnnuler, setConfirmAnnuler] = useState(false); // « Annuler la demande » (SAV, org_admin)
   const [annulation, setAnnulation] = useState(false);
@@ -590,6 +591,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
     { nbPieces: piecesIdentifiees.isLoading || piecesIdentifiees.error ? null : piecesIdentifiees.selections.length },
   );
   const varianteAction = isDirty ? 'secondary' : 'primary'; // une saisie en cours : « Enregistrer » passe devant
+  const effacerDevisAOuvrir = () => setDevisAOuvrir(null);
 
   // Fermer (✕, Échap, clic sur le fond) : jamais une saisie perdue sans le dire (D6)
   const demanderFermeture = () => {
@@ -716,6 +718,11 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
           {canEditSAV && !clotureSeule && action.geste === 'pieces_recues' && (
             <Button size="sm" variant={varianteAction} onClick={() => handlePieces('recu')} disabled={isUpdatingStatus || isSavingFields}>
               <Check /> Pièces reçues
+            </Button>
+          )}
+          {canEditSAV && !clotureSeule && action.geste === 'envoyer_devis' && action.devisId && can('devis', 'view') && (
+            <Button size="sm" variant={varianteAction} onClick={() => setDevisAOuvrir(action.devisId)}>
+              <Send /> Envoyer le devis
             </Button>
           )}
           {canEditSAV && !clotureSeule && statutDuGeste && gestePermis && (
@@ -885,6 +892,8 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                         canEdit={canEditSAV && !clotureSeule}
                         onUpdated={onUpdated}
                         onCardSynced={setDevisStatus}
+                        devisAOuvrir={devisAOuvrir}
+                        onDevisOuvert={effacerDevisAOuvrir}
                       />
                     </SAVDevisSection>
                     </SectionChiffrage>

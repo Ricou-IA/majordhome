@@ -4,12 +4,13 @@
  *
  * Le devis est créé avec la fenêtre de devis habituelle, fléché vers la carte
  * (`quotes.intervention_id`) et rattaché au client : aucun lead n'est créé, et un devis fléché
- * SAV n'entre jamais dans le pipeline commercial. Un changement de statut du devis (envoi
- * Pennylane, accepté, refusé) est reporté sur la carte par `effetDevisSurCarte` — mêmes règles
- * que les boutons Envoyé / Accepté / Refusé de la fiche.
+ * SAV n'entre jamais dans le pipeline commercial. Le devis s'envoie au client depuis sa fenêtre
+ * (e-mail ou lien) ; sa réponse, donnée en ligne, met à jour le devis ET la carte côté serveur
+ * (edge `devis-accord`). Ici, `effetDevisSurCarte` ne sert plus que de filet après un changement
+ * fait à l'écran (envoi dans Pennylane) : mêmes règles, et rien n'est écrit si la carte y est déjà.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FilePlus2, FileText, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -30,8 +31,10 @@ import DevisModal from '../devis/DevisModal';
  * @param {() => void} [props.onUpdated] rafraîchir le kanban (montant et statut de la carte)
  * @param {(devisStatus: string) => void} [props.onCardSynced] statut de devis reporté sur la carte
  * @param {import('react').ReactNode} [props.actions] autres gestes posés sur la ligne de « Créer un devis » (« Ajouter l'entretien »)
+ * @param {string | null} [props.devisAOuvrir] devis à ouvrir, demandé par la fiche (bouton « Envoyer le devis »)
+ * @param {() => void} [props.onDevisOuvert] la demande d'ouverture a été prise en compte
  */
-export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced, actions = null }) {
+export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced, actions = null, devisAOuvrir = null, onDevisOuvert }) {
   const { can } = useCanAccess();
   // Le détail d'un devis (prix, marge) suit le droit « devis.view » : un technicien ne l'a pas par défaut.
   const peutVoir = can('devis', 'view');
@@ -41,6 +44,14 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
   const [openQuoteId, setOpenQuoteId] = useState(null);
 
   const peutCreer = canEdit && can('devis', 'create');
+
+  // La fiche demande l'ouverture d'un devis (bouton « Envoyer le devis ») : l'envoi au client se fait
+  // dans la fenêtre du devis, seule voie d'envoi.
+  useEffect(() => {
+    if (!devisAOuvrir) return;
+    if (peutVoir) setOpenQuoteId(devisAOuvrir);
+    onDevisOuvert?.();
+  }, [devisAOuvrir, peutVoir, onDevisOuvert]);
 
   // Reporte sur la carte le statut du devis qui vient de changer. Le devis est relu en base :
   // la fenêtre de devis ne dit pas ce qui a changé, et il peut avoir été supprimé.
@@ -90,7 +101,8 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
                     </span>
                     <span className="block text-xs text-secondary-400">
                       {formatDateShortFR(quote.created_at)}
-                      {quote.pennylane_quote_id ? ' · envoyé dans Pennylane' : ''}
+                      {quote.sent_at ? ` · envoyé le ${formatDateShortFR(quote.sent_at)}` : ''}
+                      {quote.pennylane_quote_id ? ' · dans Pennylane' : ''}
                     </span>
                   </span>
                   {statut && (
