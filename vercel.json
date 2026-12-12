@@ -15,6 +15,13 @@
       ]
     },
     {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "app.arpet.ai" }],
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
       "source": "/(.*).map",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex" },

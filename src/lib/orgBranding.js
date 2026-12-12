@@ -12,8 +12,26 @@
 
 import { resolveRgeCertifications } from './companyDocuments.js';
 
-// portal_url est une constante app (singleton) tant qu'on n'a pas de sous-domaines par org.
-const APP_PORTAL_URL = 'https://majordhome.vercel.app';
+// portal_url est une constante app (singleton) tant qu'on n'a pas de sous-domaines par org :
+// jamais lue depuis les réglages de l'organisation, jamais `window.location.origin` (l'adresse
+// doit être la même quel que soit le domaine par lequel on arrive). Elle se règle par
+// `VITE_APP_URL` (Vercel) ; sans variable, l'adresse historique.
+const ADRESSE_PAR_DEFAUT = 'https://majordhome.vercel.app';
+
+/**
+ * Adresse de l'application, sans barre finale. Valeur vide ou absente ⇒ adresse par défaut.
+ * @param {string|undefined|null} valeur
+ * @returns {string}
+ */
+export function adresseApplication(valeur) {
+  const propre = String(valeur ?? '').trim().replace(/\/+$/, '');
+  return propre || ADRESSE_PAR_DEFAUT;
+}
+
+// `import.meta.env` n'existe que sous Vite ; sous node (tests, scripts) on lit l'environnement.
+const APP_PORTAL_URL = adresseApplication(
+  import.meta.env?.VITE_APP_URL ?? globalThis.process?.env?.VITE_APP_URL,
+);
 
 const NEUTRAL_DEFAULTS = {
   name: 'Votre entreprise',
