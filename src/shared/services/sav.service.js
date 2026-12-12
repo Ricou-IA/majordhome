@@ -125,9 +125,11 @@ const ENTRETIEN_TRANSITIONS = {
   facture:     ['realise'],
 };
 
+// Une demande se planifie à toute étape (Eric 2026-12-12 : « impossible de poser un RDV
+// facilement ») : devis en attente ou pièces pas commandées n'empêchent pas de dater le passage.
 const SAV_TRANSITIONS = {
-  demande:           ['devis_envoye', 'pieces_commandees', 'a_planifier'],
-  devis_envoye:      ['pieces_commandees', 'demande'],
+  demande:           ['devis_envoye', 'pieces_commandees', 'a_planifier', 'planifie'],
+  devis_envoye:      ['pieces_commandees', 'demande', 'planifie'],
   pieces_commandees: ['a_planifier', 'planifie', 'devis_envoye'],
   a_planifier:       ['planifie'],
   planifie:          ['realise', 'a_planifier'],

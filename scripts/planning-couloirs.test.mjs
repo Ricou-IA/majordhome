@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ordreDesCouloirs, placerEnCouloirs, classeDeCouloir, cssDesCouloirs, minutesDe,
+  couloirsParJour, personneAuPoint, personneDuClic,
 } from '../src/lib/planningCouloirs.js';
 
 const bloc = (id, personne, debut, fin, jour = '2026-11-16') => ({ id, personne, debut, fin, jour });
@@ -108,4 +109,37 @@ test('minutesDe', () => {
   assert.equal(minutesDe('08:40:00'), 520);
   assert.equal(minutesDe('17:00'), 1020);
   assert.equal(minutesDe(null), null);
+});
+
+test('couloirsParJour : les personnes du jour, dans l\'ordre des couloirs affichés', () => {
+  const c = couloirsParJour([
+    bloc('l', 'ludovic', 480, 540),
+    bloc('a', 'antoine', 600, 660),
+    bloc('l2', 'ludovic', 840, 900),
+    bloc('x', null, 480, 540),
+    bloc('p', 'philippe', 480, 540, '2026-11-17'),
+  ], ORDRE);
+  assert.deepEqual(c.get('2026-11-16'), ['antoine', 'ludovic', null]);
+  assert.deepEqual(c.get('2026-11-17'), ['philippe']);
+  assert.equal(c.get('2026-11-18'), undefined);
+});
+
+test('personneAuPoint : le couloir sous le clic', () => {
+  const jour = ['antoine', 'lucas', 'ludovic', 'mohammed'];
+  assert.equal(personneAuPoint(jour, 0.1), 'antoine');
+  assert.equal(personneAuPoint(jour, 0.6), 'ludovic');
+  assert.equal(personneAuPoint(jour, 1), 'mohammed');
+  assert.equal(personneAuPoint(jour, -0.1), null);
+  assert.equal(personneAuPoint(jour, 1.2), null);
+  assert.equal(personneAuPoint([], 0.5), null);
+  assert.equal(personneAuPoint(['antoine', null], 0.9), null);
+});
+
+test('personneDuClic : le couloir, sinon la seule personne filtrée, sinon personne', () => {
+  assert.equal(personneDuClic(['antoine', 'ludovic'], 0.7, []), 'ludovic');
+  // Jour vide ou vue Mois : la personne du filtre si elle est seule
+  assert.equal(personneDuClic(undefined, 0.5, ['ludovic']), 'ludovic');
+  assert.equal(personneDuClic(['antoine'], null, ['ludovic']), 'ludovic');
+  assert.equal(personneDuClic(undefined, 0.5, ['antoine', 'ludovic']), null);
+  assert.equal(personneDuClic(undefined, 0.5, []), null);
 });

@@ -69,6 +69,63 @@ function sousColonnes(blocs) {
   return places;
 }
 
+/** Couloirs d'un jour dans l'ordre d'affichage (seule définition de cet ordre). */
+function trierCouloirs(cles, ordre) {
+  const rangDe = new Map(ordre.map((cle, i) => [cle, i]));
+  const rang = (c) => (rangDe.has(c) ? rangDe.get(c) : (c === SANS_PERSONNE ? Infinity : ordre.length));
+  return cles.sort((a, b) => {
+    const ra = rang(a);
+    const rb = rang(b);
+    if (ra !== rb) return ra < rb ? -1 : 1;
+    return a.localeCompare(b);
+  });
+}
+
+/**
+ * Personnes qui ont un couloir, jour par jour, de gauche à droite (même ordre que
+ * `placerEnCouloirs`). Le couloir des blocs sans personne vaut `null`.
+ * @param {Array<{ jour: string, personne: (string|null) }>} blocs
+ * @param {string[]} ordre
+ * @returns {Map<string, Array<string|null>>}
+ */
+export function couloirsParJour(blocs = [], ordre = []) {
+  const parJour = new Map();
+  for (const b of blocs) {
+    if (!parJour.has(b.jour)) parJour.set(b.jour, new Set());
+    parJour.get(b.jour).add(b.personne || SANS_PERSONNE);
+  }
+  const res = new Map();
+  for (const [jour, cles] of parJour) {
+    res.set(jour, trierCouloirs([...cles], ordre).map((c) => (c === SANS_PERSONNE ? null : c)));
+  }
+  return res;
+}
+
+/**
+ * Personne dont le couloir contient un point du jour (clic dans le vide du planning).
+ * @param {Array<string|null>} couloirs couloirs du jour, de gauche à droite
+ * @param {number} ratio position horizontale dans le jour, de 0 (bord gauche) à 1
+ * @returns {string|null} clé de profil ; null sans couloir, hors du jour ou couloir sans personne
+ */
+export function personneAuPoint(couloirs, ratio) {
+  if (!couloirs?.length || !(ratio >= 0) || ratio > 1) return null;
+  return couloirs[Math.min(couloirs.length - 1, Math.floor(ratio * couloirs.length))] ?? null;
+}
+
+/**
+ * Personne visée par un clic dans le vide : celle du couloir cliqué ; à défaut (jour
+ * sans couloir, vue Mois), la seule personne affichée quand le filtre n'en garde qu'une.
+ * @param {Array<string|null>|undefined} couloirs couloirs du jour cliqué
+ * @param {number|null} ratio position horizontale du clic dans le jour (null si inconnue)
+ * @param {string[]} [filtre] clés de profil retenues par le filtre d'équipe
+ * @returns {string|null} clé de profil
+ */
+export function personneDuClic(couloirs, ratio, filtre = []) {
+  const auPoint = ratio === null ? null : personneAuPoint(couloirs, ratio);
+  if (auPoint) return auPoint;
+  return filtre.length === 1 ? filtre[0] : null;
+}
+
 /**
  * Place horizontale de chaque bloc.
  * @param {Array<{ id: string, jour: string, debut: number, fin: number, personne: (string|null) }>} blocs
@@ -78,7 +135,6 @@ function sousColonnes(blocs) {
  *   largeur du jour (gauche = distance au bord gauche, droite = distance au bord droit)
  */
 export function placerEnCouloirs(blocs = [], ordre = []) {
-  const rangDe = new Map(ordre.map((cle, i) => [cle, i]));
   const parJour = new Map();
   for (const b of blocs) {
     const cle = b.personne || SANS_PERSONNE;
@@ -91,12 +147,7 @@ export function placerEnCouloirs(blocs = [], ordre = []) {
 
   const places = new Map();
   for (const jour of parJour.values()) {
-    const couloirs = [...jour.keys()].sort((a, b) => {
-      const ra = rangDe.has(a) ? rangDe.get(a) : (a === SANS_PERSONNE ? Infinity : ordre.length);
-      const rb = rangDe.has(b) ? rangDe.get(b) : (b === SANS_PERSONNE ? Infinity : ordre.length);
-      if (ra !== rb) return ra < rb ? -1 : 1;
-      return a.localeCompare(b);
-    });
+    const couloirs = trierCouloirs([...jour.keys()], ordre);
     const n = couloirs.length;
     couloirs.forEach((cle, i) => {
       const sous = sousColonnes(jour.get(cle));

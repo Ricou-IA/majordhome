@@ -42,7 +42,7 @@ import { usePlanningJournee } from '@hooks/usePlanningJournee';
 import { usePlanningImpression } from '@hooks/usePlanningImpression';
 import { useDeviceClass } from '@hooks/useDeviceClass';
 import { creneauParDefaut, bornesDeGrille, vueDepuisUrl, VUES_PERMISES } from '@/lib/planningGestes';
-import { cssDesCouloirs } from '@/lib/planningCouloirs';
+import { cssDesCouloirs, personneDuClic } from '@/lib/planningCouloirs';
 import { FeuilleDeRoutePanel } from '@/apps/artisan/components/planning/FeuilleDeRoutePanel';
 // Fenêtre de RDV chargée à la demande (267 Ko) : elle retardait le premier affichage du
 // planning alors qu'elle ne s'ouvre qu'au clic. Préchargée en tâche de fond une fois la grille affichée.
@@ -101,6 +101,7 @@ export default function Planning() {
   const {
     appointments,
     events,
+    couloirs,
     isLoading,
     isLoadingTechnicians,
     error,
@@ -141,11 +142,16 @@ export default function Planning() {
   const {
     fenetre, ouvrirCreation, ouvrirEdition, fermer: fermerFenetre, enregistrer, supprimer, annuler, retablir,
   } = usePlanningFenetreRdv({ createAppointment, updateAppointment, deleteAppointment, cancelAppointment, restoreAppointment, appointments });
+  // Clic dans le vide : la ressource planning de la personne du couloir cliqué.
+  const membreDuClic = useCallback((jour, ratio) => {
+    const cle = personneDuClic(couloirs.get(jour), ratio, filters.memberProfileKeys);
+    return (cle && members?.find((m) => m.user_id === cle)?.id) || null;
+  }, [couloirs, filters.memberProfileKeys, members]);
   const {
     surSelection, surClic, surDeplacement, surEtirement, deplacementEnAttente, confirmerDeplacement, annulerDeplacement,
     motifDeplacement, setMotifDeplacement, motifDeplacementValide,
   } = usePlanningGestes({
-    calendarRef, moveAppointment, ouvrirCreation, ouvrirEdition,
+    calendarRef, moveAppointment, ouvrirCreation, ouvrirEdition, membreDuClic,
   });
   // « Nouveau RDV » s'ouvre sur la période affichée (aujourd'hui s'il en fait partie).
   const nouveauRdv = useCallback(
@@ -401,6 +407,8 @@ export default function Planning() {
         appointment={fenetre.appointment}
         defaultDate={fenetre.defaultDate}
         defaultTime={fenetre.defaultTime}
+        defaultMemberId={fenetre.defaultMemberId}
+        defaultDuration={fenetre.defaultDuration}
         members={members}
         orgId={orgId}
         userId={user?.id}

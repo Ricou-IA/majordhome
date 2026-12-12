@@ -44,9 +44,17 @@ test('plageDeVue : en vue Mois la grille déborde, la période reste le mois, pa
 });
 
 test('creneauDeSelection : heure cliquée, ou 9 h pour une journée entière', () => {
-  assert.deepEqual(creneauDeSelection({ start: le(17, 14, 30) }), { defaultDate: '2026-11-17', defaultTime: '14:30' });
+  assert.deepEqual(creneauDeSelection({ start: le(17, 14, 30) }), { defaultDate: '2026-11-17', defaultTime: '14:30', defaultDuration: null });
   // Vue Mois : la sélection commence à minuit local — le jour ne recule pas.
-  assert.deepEqual(creneauDeSelection({ start: le(17), allDay: true }), { defaultDate: '2026-11-17', defaultTime: '09:00' });
+  assert.deepEqual(
+    creneauDeSelection({ start: le(17), end: le(18), allDay: true }),
+    { defaultDate: '2026-11-17', defaultTime: '09:00', defaultDuration: null },
+  );
+});
+
+test('creneauDeSelection : un clic simple laisse la durée au type, un clic-glissé la donne', () => {
+  assert.equal(creneauDeSelection({ start: le(17, 14), end: le(17, 14, 30) }).defaultDuration, null);
+  assert.equal(creneauDeSelection({ start: le(17, 14), end: le(17, 16) }).defaultDuration, 120);
 });
 
 test('creneauParDefaut : aujourd’hui en date locale, 9 h', () => {

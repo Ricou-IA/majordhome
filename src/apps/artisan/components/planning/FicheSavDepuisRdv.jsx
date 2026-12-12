@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { savService } from '@services/sav.service';
-import { appointmentKeys } from '@hooks/cacheKeys';
+import { appointmentKeys, entretienSavKeys } from '@hooks/cacheKeys';
 import { logger } from '@lib/logger';
 import { EntretienSAVModal } from '@/apps/artisan/components/entretiens/EntretienSAVModal';
 
@@ -53,7 +53,10 @@ export function FicheSavDepuisRdv({ interventionId, onClose }) {
         item={carte}
         onClose={onClose}
         onUpdated={() => {
-          if (orgId) queryClient.invalidateQueries({ queryKey: appointmentKeys.all(orgId) });
+          if (!orgId) return;
+          queryClient.invalidateQueries({ queryKey: appointmentKeys.all(orgId) });
+          // La demande affichée dans la fenêtre du RDV suit la fiche qu'on vient de modifier.
+          queryClient.invalidateQueries({ queryKey: entretienSavKeys.all(orgId) });
         }}
       />
     </div>,

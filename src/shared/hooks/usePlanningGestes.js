@@ -26,6 +26,7 @@ import { imprevusService } from '@services/imprevus.service';
  * @param {(id: string, horaire: object) => Promise<unknown>} p.moveAppointment  mutation de useAppointments (rejette sur un refus)
  * @param {(creneau: { defaultDate: string, defaultTime: string }) => void} p.ouvrirCreation  usePlanningFenetreRdv
  * @param {(rdv: object) => void} p.ouvrirEdition
+ * @param {(jour: string, ratio: (number|null)) => (string|null)} [p.membreDuClic]  ressource planning visée par un clic dans le vide
  * @returns {{ surSelection: Function, surClic: Function, surDeplacement: Function, surEtirement: Function,
  *   deplacementEnAttente: (object|null), confirmerDeplacement: Function, annulerDeplacement: Function,
  *   motifDeplacement: { motif: string|null, commentaire: string }, setMotifDeplacement: Function,
@@ -34,12 +35,27 @@ import { imprevusService } from '@services/imprevus.service';
  *   (fenêtre de la page) ; le motif est noté au journal des imprévus. Les autres gestes à la souris
  *   ne demandent rien (réorganiser une tournée ne doit pas être ralenti) : audit_log les trace.
  */
-export function usePlanningGestes({ calendarRef, moveAppointment, ouvrirCreation, ouvrirEdition }) {
-  // Clic dans le vide → créer un RDV sur ce créneau.
+/**
+ * Position horizontale du clic dans son jour, de 0 à 1 (null hors grille horaire : vue Mois).
+ * Mesurée sur la zone où FullCalendar pose les blocs, celle que découpent les couloirs.
+ */
+function ratioDansLeJour(jsEvent, jour) {
+  if (!jsEvent || typeof document === 'undefined') return null;
+  const colonne = document.querySelector(`.fc-timegrid-col[data-date="${jour}"]`);
+  const zone = colonne?.querySelector('.fc-timegrid-col-events') || colonne;
+  const cadre = zone?.getBoundingClientRect();
+  if (!cadre?.width) return null;
+  return (jsEvent.clientX - cadre.left) / cadre.width;
+}
+
+export function usePlanningGestes({ calendarRef, moveAppointment, ouvrirCreation, ouvrirEdition, membreDuClic = null }) {
+  // Clic dans le vide → créer un RDV sur ce créneau, pour la personne du couloir cliqué.
   const surSelection = useCallback((selection) => {
-    ouvrirCreation(creneauDeSelection(selection));
+    const creneau = creneauDeSelection(selection);
+    const defaultMemberId = membreDuClic?.(creneau.defaultDate, ratioDansLeJour(selection.jsEvent, creneau.defaultDate)) || null;
+    ouvrirCreation({ ...creneau, defaultMemberId });
     calendarRef.current?.getApi().unselect();
-  }, [calendarRef, ouvrirCreation]);
+  }, [calendarRef, ouvrirCreation, membreDuClic]);
 
   // Clic sur un RDV → sa fenêtre.
   const surClic = useCallback((clic) => {

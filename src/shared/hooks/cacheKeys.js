@@ -274,6 +274,8 @@ export const entretienSavKeys = {
   list: (orgId) => [...entretienSavKeys.lists(orgId)],
   stats: (orgId) => [...entretienSavKeys.all(orgId), 'stats'],
   children: (orgId, parentId) => [...entretienSavKeys.all(orgId), 'children', parentId],
+  // Une carte lue seule (demande SAV affichée dans la fenêtre de son RDV)
+  card: (orgId, interventionId) => [...entretienSavKeys.all(orgId), 'card', interventionId],
   // État du pipeline des leads reliés à des cartes SAV (devis de remplacement) ; `leadIds` triés
   projets: (orgId, leadIds) => [...entretienSavKeys.all(orgId), 'projets', (leadIds || []).join(',')],
 };

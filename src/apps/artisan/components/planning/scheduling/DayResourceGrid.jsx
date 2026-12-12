@@ -226,7 +226,9 @@ export function DayResourceGrid({
     return slotStartMin < timeToMinutes(hours.start) || slotStartMin >= timeToMinutes(hours.end);
   }, [hoursByMember]);
 
-  // Un créneau est-il occupé (pour bloquer le drag à travers) ?
+  // Un créneau est-il occupé ? Il reste posable (chevauchement voulu sur une journée pleine,
+  // Eric 2026-12-12) : le RDV existant laisse une bande libre à droite de sa colonne, et le
+  // créneau posé dessus s'affiche en ambre (« Conflit »).
   const isOccupied = useCallback((memberId, slotIndex) => {
     const blocks = blocksByMember.get(memberId) || [];
     return blocks.some((b) => slotIndex >= b.startIdx && slotIndex < b.startIdx + b.slotCount);
@@ -255,15 +257,11 @@ export function DayResourceGrid({
   // --- Drag handlers (par colonne membre) ---
   const handleSlotMouseDown = useCallback((e, memberId, slotIndex) => {
     e.preventDefault();
-    if (isOccupied(memberId, slotIndex)) return; // pas d'amorce sur un bloc occupé
     if (fixedDuration) {
       // Bloc contrat : la fin suit la durée, le clic ne pose que le début. Un
-      // bloc qui chevaucherait un RDV ou sortirait de la grille n'est pas posé.
+      // bloc qui sortirait de la grille n'est pas posé ; un chevauchement l'est.
       const numSlots = Math.max(1, Math.ceil(fixedDuration / SLOT_MINUTES));
       if (slotIndex + numSlots > TOTAL_SLOTS) return;
-      for (let i = slotIndex + 1; i < slotIndex + numSlots; i++) {
-        if (isOccupied(memberId, i)) return;
-      }
       const startTime = slotIndexToTime(slotIndex);
       const finMin = START_HOUR * 60 + slotIndex * SLOT_MINUTES + fixedDuration;
       const endTime = `${String(Math.floor(finMin / 60)).padStart(2, '0')}:${String(finMin % 60).padStart(2, '0')}`;
@@ -271,7 +269,7 @@ export function DayResourceGrid({
       return;
     }
     setDragState({ memberId, startIndex: slotIndex, currentIndex: slotIndex });
-  }, [isOccupied, fixedDuration, date, onPlaceSlot]);
+  }, [fixedDuration, date, onPlaceSlot]);
 
   // --- Glisser un RDV existant ---
   const handleBlockMouseDown = useCallback((e, memberId, block) => {
@@ -293,12 +291,8 @@ export function DayResourceGrid({
     if (!dragState) return;
     if (memberId !== dragState.memberId) return; // même colonne uniquement
     if (slotIndex <= dragState.startIndex) return; // vers le bas uniquement
-    // Bloquer l'extension à travers un créneau occupé (on s'arrête au bord)
-    for (let i = dragState.startIndex + 1; i <= slotIndex; i++) {
-      if (isOccupied(memberId, i)) return;
-    }
     setDragState((prev) => ({ ...prev, currentIndex: slotIndex }));
-  }, [dragState, isOccupied, moveState]);
+  }, [dragState, moveState]);
 
   // Journée entière d'une personne (fullDayClick) : ses horaires du jour, ou 08:00–18:00
   // à défaut (même repli que memberWorkingHoursForDate pour un jour sans réglage).
@@ -531,8 +525,8 @@ export function DayResourceGrid({
                   const draftBlock = (draftsByMember.get(m.id) || []).find((b) => b.startIdx === slot.index);
 
                   let cellClass = 'group border-b border-r relative transition-colors';
-                  if (occupied) cellClass += ' cursor-default';
-                  else if (inDrag) cellClass += ' bg-blue-200 cursor-row-resize';
+                  if (inDrag) cellClass += ' bg-blue-200 cursor-row-resize';
+                  else if (occupied) cellClass += ' hover:bg-amber-100 cursor-pointer';
                   else if (off) cellClass += ' bg-secondary-100 hover:bg-blue-50/60 cursor-pointer';
                   else cellClass += ' hover:bg-blue-50 cursor-pointer';
 
@@ -542,6 +536,7 @@ export function DayResourceGrid({
                       onMouseDown={(e) => handleSlotMouseDown(e, m.id, slot.index)}
                       onMouseEnter={() => handleSlotMouseEnter(m.id, slot.index)}
                       className={cellClass}
+                      title={occupied ? `${slot.time} · poser en chevauchement` : undefined}
                       style={{ height: `${SLOT_HEIGHT}px` }}
                     >
                       {/* Heure survolée écrite DANS la case : l'infobulle native s'affichait sous
@@ -558,7 +553,8 @@ export function DayResourceGrid({
                           title={deplacable
                             ? (deplacable.ok ? 'Glisser pour déplacer ce RDV (heure, ou vers une autre personne)' : `${deplacable.raison} : se déplace depuis le planning`)
                             : undefined}
-                          className={`absolute inset-x-0.5 top-0.5 rounded-sm px-1 overflow-hidden z-10 ${
+                          // Bande libre à droite : la case reste cliquable sous un RDV (chevauchement).
+                          className={`absolute left-0.5 right-3 top-0.5 rounded-sm px-1 overflow-hidden z-10 ${
                             deplacable?.ok ? 'cursor-grab active:cursor-grabbing hover:ring-2 hover:ring-blue-400' : 'pointer-events-none'
                           } ${enMouvement ? 'opacity-30' : 'opacity-80'} ${moveState ? 'pointer-events-none' : ''}`}
                           style={{
@@ -621,7 +617,7 @@ export function DayResourceGrid({
         </span>
         <span className="flex items-center gap-1">
           <span className="w-2.5 h-2.5 bg-amber-400 rounded-sm" />
-          Conflit (planif. quand même)
+          Chevauchement (bande à droite d’un RDV)
         </span>
         {onMoveAppointment && (
           <span className="text-secondary-400 italic">Glisser un RDV existant pour le déplacer ·</span>

@@ -68,13 +68,24 @@ export function plageDeVue(info) {
   };
 }
 
+/** Pas de la grille du planning : un clic simple sélectionne un créneau de cette durée. */
+const CRENEAU_CLIC_MINUTES = 30;
+
 /**
  * Créneau proposé à la fenêtre « Nouveau RDV » pour un clic dans le vide.
- * @param {{ start: Date, allDay?: boolean }} selection
- * @returns {{ defaultDate: string, defaultTime: string }}  9 h pour une journée entière (vue Mois)
+ * Un clic simple donne l'heure de début (la durée suivra le type de RDV) ; un
+ * clic-glissé donne aussi la durée voulue par l'opérateur.
+ * @param {{ start: Date, end?: Date, allDay?: boolean }} selection
+ * @returns {{ defaultDate: string, defaultTime: string, defaultDuration: (number|null) }}
+ *   9 h pour une journée entière (vue Mois) ; `defaultDuration` en minutes, null pour un clic simple
  */
-export function creneauDeSelection({ start, allDay = false }) {
-  return { defaultDate: dateLocale(start), defaultTime: allDay ? HEURE_PAR_DEFAUT : heureLocale(start) };
+export function creneauDeSelection({ start, end = null, allDay = false }) {
+  const minutes = !allDay && end ? Math.round((end - start) / 60000) : 0;
+  return {
+    defaultDate: dateLocale(start),
+    defaultTime: allDay ? HEURE_PAR_DEFAUT : heureLocale(start),
+    defaultDuration: minutes > CRENEAU_CLIC_MINUTES ? minutes : null,
+  };
 }
 
 /**

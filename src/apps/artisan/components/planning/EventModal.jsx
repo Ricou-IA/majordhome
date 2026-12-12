@@ -52,6 +52,7 @@ import {
 import { useEventClientLinking } from './useEventClientLinking';
 import { useEventSaveActions } from './useEventSaveActions';
 import { DemandeSavSection } from './DemandeSavSection';
+import { DemandeSavDuRdv } from './DemandeSavDuRdv';
 import { PlannedOrderFields } from './scheduling/PlannedOrderFields';
 import { ParcoursJournee } from './ParcoursJournee';
 import { useCoordonneesRdv } from '@hooks/useCoordonneesRdv';
@@ -76,6 +77,8 @@ import { useImprevusRdv } from './useImprevusRdv';
  * @param {Object|null} props.appointment - Données RDV (mode edit)
  * @param {string|null} props.defaultDate - Date par défaut (mode create, YYYY-MM-DD)
  * @param {string|null} props.defaultTime - Heure par défaut (mode create, HH:MM)
+ * @param {string|null} [props.defaultMemberId] - team_members.id de la personne visée (clic dans son couloir du planning) : le créneau est posé d'office dans sa colonne
+ * @param {number|null} [props.defaultDuration] - durée voulue en minutes (clic-glissé dans le planning) ; null = durée du type
  * @param {Object|null} props.prefillClient - Client à pré-lier (mode create) — pré-remplit les champs et lie le RDV au client
  * @param {Array} props.members - Liste des techniciens
  * @param {string} [props.orgId] - core org_id (pour recherche client/lead)
@@ -101,6 +104,8 @@ export function EventModal({
   appointment = null,
   defaultDate = null,
   defaultTime = null,
+  defaultMemberId = null,
+  defaultDuration = null,
   prefillClient = null,
   members = [],
   orgId,
@@ -660,6 +665,12 @@ export function EventModal({
                   la sélection d'une carte pipeline existante est obligatoire. */}
               {!usesAssistant && sectionClient}
 
+              {/* RDV d'une carte SAV : la demande (problème décrit, urgence) se lit ici, sans
+                  ouvrir la fiche SAV — le RDV ne la porte pas, elle est relue sur la carte. */}
+              {!usesAssistant && isEdit && appointment?.appointment_type === 'service' && appointment?.intervention_id && (
+                <DemandeSavDuRdv orgId={orgId} interventionId={appointment.intervention_id} />
+              )}
+
               {/* Autres jours du RDV (Eric 2026-11-25 : « on n'a que la date du jour ») :
                   installation = jours de pose du client par chantier ; entretien / SAV = RDV
                   de la même carte. Les autres jours s'y suppriment. */}
@@ -699,6 +710,10 @@ export function EventModal({
                     ? (formData.scheduled_date || null)
                     // Création depuis un créneau du calendrier : l'assistant s'ouvre sur ce jour.
                     : (!isEdit ? defaultDate : null)}
+                  // Clic dans le couloir d'une personne du planning : son créneau est déjà posé.
+                  initialSlot={!isEdit && defaultMemberId && defaultDate && defaultTime
+                    ? { memberId: defaultMemberId, date: defaultDate, startTime: defaultTime, duration: defaultDuration }
+                    : null}
                   // Installation : N jours ; Congés : N jours d'absence en une saisie, un clic
                   // sur la personne = sa journée (une partie de journée reste possible au glisser).
                   fullDayClick={isLeave || !!attachContext?.fullDayClick}

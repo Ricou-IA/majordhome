@@ -12,7 +12,11 @@ import { toast } from 'sonner';
 import { logger } from '@lib/logger';
 import { conflitsAuRetablissement } from '@/lib/imprevus';
 
-const FERMEE = Object.freeze({ open: false, mode: 'create', appointment: null, defaultDate: null, defaultTime: null });
+const FERMEE = Object.freeze({
+  open: false, mode: 'create', appointment: null, defaultDate: null, defaultTime: null,
+  // Clic dans le couloir d'une personne / clic-glissé : la personne et la durée voulues.
+  defaultMemberId: null, defaultDuration: null,
+});
 
 /**
  * @param {object} p  mutations de useAppointments (elles rejettent sur un refus)
@@ -23,7 +27,7 @@ const FERMEE = Object.freeze({ open: false, mode: 'create', appointment: null, d
  * @param {object[]} [p.appointments]  RDV de la plage affichée (créneau devenu occupé au rétablissement)
  * @param {(id: string, saisie: { motif: string, commentaire?: string|null }) => Promise<unknown>} p.cancelAppointment  annulation avec motif (src/lib/imprevus.js)
  * @returns {{ fenetre: { open: boolean, mode: 'create'|'edit', appointment: object|null, defaultDate: string|null, defaultTime: string|null },
- *   ouvrirCreation: (creneau: { defaultDate: string, defaultTime: string }) => void, ouvrirEdition: (rdv: object) => void,
+ *   ouvrirCreation: (creneau: { defaultDate: string, defaultTime: string, defaultMemberId?: string|null, defaultDuration?: number|null }) => void, ouvrirEdition: (rdv: object) => void,
  *   fermer: () => void, enregistrer: (formData: object) => Promise<boolean>, supprimer: () => Promise<void>,
  *   annuler: (saisie: { motif: string, commentaire?: string|null }) => Promise<void>,
  *   retablir: (o?: { force?: boolean }) => Promise<{ ok: boolean, conflits?: object[] }> }}
@@ -32,7 +36,10 @@ export function usePlanningFenetreRdv({ createAppointment, updateAppointment, de
   const [fenetre, setFenetre] = useState(FERMEE);
 
   const ouvrirCreation = useCallback((creneau) => {
-    setFenetre({ ...FERMEE, open: true, mode: 'create', defaultDate: creneau.defaultDate, defaultTime: creneau.defaultTime });
+    setFenetre({
+      ...FERMEE, open: true, mode: 'create', defaultDate: creneau.defaultDate, defaultTime: creneau.defaultTime,
+      defaultMemberId: creneau.defaultMemberId || null, defaultDuration: creneau.defaultDuration || null,
+    });
   }, []);
   const ouvrirEdition = useCallback((rdv) => {
     setFenetre({ ...FERMEE, open: true, mode: 'edit', appointment: rdv });

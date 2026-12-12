@@ -24,7 +24,7 @@ import { construireReglages } from '@/lib/tournee/reglages.js';
 import { poseProvisoire } from '@/lib/installOrder';
 import { useLeadCommercials } from '@hooks/useLeads';
 import { planningQueries, dependancesDesRdv } from '@hooks/planningQueries';
-import { ordreDesCouloirs, placerEnCouloirs, classeDeCouloir, minutesDe } from '@/lib/planningCouloirs';
+import { ordreDesCouloirs, placerEnCouloirs, couloirsParJour, classeDeCouloir, minutesDe } from '@/lib/planningCouloirs';
 import {
   buildPersonColorMaps, buildTeamList, expandAppointmentBlocks, estAdaptable, fenetreDe,
   matchesKindFilter, matchesMemberFilter,
@@ -135,8 +135,9 @@ export function useAppointments({ orgId, startDate, endDate } = {}) {
 
   // Convertir en events FullCalendar. Les jours d'installation sont désormais des
   // appointments `installation` natifs (Bloc B stage 4) → plus de merge chantier-slots.
-  const events = useMemo(() => {
-    if (!appointments) return [];
+  // `couloirs` : personnes qui ont un couloir, jour par jour (clic dans le vide → sa personne).
+  const { events, couloirs } = useMemo(() => {
+    if (!appointments) return { events: [], couloirs: new Map() };
 
     const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`;
     const aujourdhui = new Date().toLocaleDateString('fr-CA'); // YYYY-MM-DD, fuseau local
@@ -181,11 +182,15 @@ export function useAppointments({ orgId, startDate, endDate } = {}) {
 
     // Une colonne par personne dans chaque jour, toujours dans le même ordre ; la bande
     // de tolérance suit le premier bloc de son RDV.
-    const places = placerEnCouloirs(aPlacer, ordreDesCouloirs(teamList));
-    return blocsDuCalendrier.map((e) => {
-      const place = places.get(e.id) || (e.extendedProps?.band ? places.get(e.bandOf) : null);
-      return place ? { ...e, classNames: [...(e.classNames || []), classeDeCouloir(place)] } : e;
-    });
+    const ordre = ordreDesCouloirs(teamList);
+    const places = placerEnCouloirs(aPlacer, ordre);
+    return {
+      couloirs: couloirsParJour(aPlacer, ordre),
+      events: blocsDuCalendrier.map((e) => {
+        const place = places.get(e.id) || (e.extendedProps?.band ? places.get(e.bandOf) : null);
+        return place ? { ...e, classNames: [...(e.classNames || []), classeDeCouloir(place)] } : e;
+      }),
+    };
   }, [appointments, enriched, chantierOrders, quotedLeadIds, filters.kinds, filters.showTolerance, filters.showCancelled, selectedRecordIds, colorMaps, teamList, reglages]);
 
   // Mutation : créer un RDV
@@ -308,6 +313,7 @@ export function useAppointments({ orgId, startDate, endDate } = {}) {
     // Données (RDV de la plage, avec technician_ids, non filtrés par personne)
     appointments: enriched,
     events,
+    couloirs,
     isLoading,
     // Liens technicien ↔ RDV en cours de chargement : `technician_ids` est encore vide,
     // personne ne peut être dit « sans intervention » (lignes de charge du Planning).

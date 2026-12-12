@@ -34,7 +34,7 @@ import { patchDeplacement, patchRetour } from '@/lib/deplacementRdv';
 import { logger } from '@lib/logger';
 import { findMemberConflicts } from '@/lib/scheduleConflicts';
 import { fusionnerCreneau, basculerJournee, etatCommande } from '@/lib/installOrder';
-import { formatDateForInput } from '@/lib/utils';
+import { formatDateForInput, computeEndTime } from '@/lib/utils';
 import { dureeImposee } from '@/lib/planningEvents';
 
 /** 60 → « 1 h00 », 90 → « 1 h30 » (même forme que l'ancienne note « Bloc contrat »). */
@@ -84,6 +84,9 @@ function newId() {
  * @param {Function} [props.onSlotsChange] - (slots[]) => void  (mode embedded, doit être stable)
  * @param {string|null} [props.initialDate] - YYYY-MM-DD : jour affiché à l'ouverture
  *   (re-planification → date actuelle du RDV). null → prochain jour ouvré.
+ * @param {{ memberId: string, date: string, startTime: string, duration?: (number|null) }|null} [props.initialSlot]
+ *   créneau déjà choisi par l'opérateur (clic dans le couloir d'une personne du planning) : posé
+ *   à l'ouverture si cette personne a une colonne ; sans durée, il prend celle du type et la suit.
  * @param {boolean} [props.mergeOverlapping] - commande « personnes × jours » (installation,
  *   SAV) : un clic sur une journée qui porte déjà un créneau au même horaire AJOUTE la
  *   personne à ce créneau au lieu d'en créer un second (un jour = un RDV à N techniciens).
@@ -138,6 +141,7 @@ export function SchedulingAssistant({
   allowMoveExisting = false,
   onSlotsChange,
   initialDate = null,
+  initialSlot = null,
   mergeOverlapping = false,
   expectedTeamSize = null,
   expectedDays = null,
@@ -195,7 +199,21 @@ export function SchedulingAssistant({
   }, [commercialMode, fixedAssigneeId, lead?.assigned_user_id, columnMembers]);
 
   const [selectedDate, setSelectedDate] = useState(() => initialDate || defaultStartDate());
-  const [draftSlots, setDraftSlots] = useState([]);
+  // Créneau venu du planning : posé d'office dans la colonne de la personne cliquée (si le
+  // type de RDV lui en donne une). `dureeLibre` = clic simple, la durée suit celle du type.
+  const [draftSlots, setDraftSlots] = useState(() => {
+    if (!initialSlot?.memberId || !columnMembers.some((m) => m.id === initialSlot.memberId)) return [];
+    const duration = initialSlot.duration || fixedDuration || defaultDuration;
+    return [{
+      id: newId(),
+      date: initialSlot.date,
+      startTime: initialSlot.startTime,
+      endTime: computeEndTime(initialSlot.startTime, duration),
+      duration,
+      technicianIds: Array.from(new Set([initialSlot.memberId, ...defaultTechIds])),
+      dureeLibre: !initialSlot.duration,
+    }];
+  });
   const [subject, setSubject] = useState(() => {
     const name = `${lead?.first_name || ''} ${lead?.last_name || ''}`.trim();
     return name ? `${subjectPrefix} - ${name}` : subjectPrefix;
@@ -211,16 +229,28 @@ export function SchedulingAssistant({
   // client choisi, durée du contrat arrivée après la pose), le créneau est faux —
   // on le retire et on le dit. Vécu 2026-10-31 : MAZEL ERIC (2 poêles, 162 min)
   // puis MAZEL PHILIPPE (1 poêle, 90 min) → RDV posé à 162 min.
+  // Exception : le créneau venu d'un clic simple du planning n'a pas de durée choisie —
+  // il garde son heure et sa personne, et prend la nouvelle durée.
+  const dureeDuType = fixedDuration || defaultDuration;
+  const dureePosee = useRef(dureeDuType);
   const fixedDurationPosee = useRef(fixedDuration);
-  const nbCreneaux = useRef(0);
-  nbCreneaux.current = draftSlots.length;
+  const creneauxPoses = useRef(draftSlots);
+  creneauxPoses.current = draftSlots;
   useEffect(() => {
-    if (fixedDurationPosee.current === fixedDuration) return;
+    const fixeChange = fixedDurationPosee.current !== fixedDuration;
+    if (!fixeChange && dureePosee.current === dureeDuType) return;
     fixedDurationPosee.current = fixedDuration;
-    if (nbCreneaux.current === 0) return;
-    setDraftSlots([]);
-    toast.info('Durée du rendez-vous modifiée : reposez le créneau.');
-  }, [fixedDuration]);
+    dureePosee.current = dureeDuType;
+    const avant = creneauxPoses.current;
+    const apres = avant
+      .filter((s) => s.dureeLibre || !fixeChange)
+      .map((s) => (s.dureeLibre
+        ? { ...s, duration: dureeDuType, endTime: computeEndTime(s.startTime, dureeDuType) }
+        : s));
+    if (avant.length === 0 || (!fixeChange && !avant.some((s) => s.dureeLibre))) return;
+    setDraftSlots(apres);
+    if (apres.length < avant.length) toast.info('Durée du rendez-vous modifiée : reposez le créneau.');
+  }, [fixedDuration, dureeDuType]);
 
   // RDV du jour sélectionné (avec technician_ids) pour les colonnes.
   const { dayAppointments: rdvsDuJour } = useTeamDayAvailability(orgId, selectedDate);
