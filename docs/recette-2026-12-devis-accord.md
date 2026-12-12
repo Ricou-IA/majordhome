@@ -61,7 +61,7 @@
   Attendu : « Votre accord est enregistré » ; le lien rouvert montre la même confirmation ; dans l'application, bloc « Accepté le … par … » avec la signature, carte SAV en attente des pièces, plus de « Modifier » ni de « Supprimer ».
   Vérification : `reponse, repondu_at, signataire_nom, origine, ip` ; `quotes.status = 'accepte'`, `accepted_at` ; `interventions.devis_status`, `workflow_status`.
 
-- [ ] **C8. Refus.**
+- [x] 2026-12-13 **C8. Refus.** Eric : capture de la fiche, DEV-2026-0108 « Refusé », PDF « Devis envoyé », pas de bouton Modifier ; DEV-2026-0107 et 0106 « Accepté » avec « Devis accepté ». Lu en base : `reponse = refuse` à 23:30:58 UTC, origine `client_en_ligne`, sans motif saisi, `quotes.status = refuse`, `refused_at` égal ; colonne de la carte inchangée. Remarque : `interventions.devis_status` vaut `refuse` alors que la carte porte deux devis acceptés (le dernier devis répondu l'écrit) ; l'écran lit les devis fléchés, pas ce champ.
   Saisir : sur un second devis d'essai envoyé, « Je refuse ce devis », un motif.
   Attendu : « Votre refus est enregistré » ; la carte revient en « Demande ».
   Vérification : `reponse = 'refuse'`, `motif_refus` ; `quotes.status = 'refuse'`.
