@@ -86,6 +86,8 @@
 
 - **A4 (Eric, 2026-12-12).** Devis signé : « le bon pour accord doit être remplacé dans la zone dédiée » (la première version ajoutait une page à la fin, capture à l'appui). Corrigé et en ligne (`09df3a73`) : date, nom et signature posés dans la zone « Bon pour accord » du devis ; la page ajoutée ne sert plus que si la zone est introuvable. Essayé en local sur le vrai PDF envoyé de DEV-2026-0106.
 
+- **A5 (Eric, 2026-12-12).** Fenêtre de lecture du devis ouverte par « Envoyer » : « cette étape ne sert pas à grand-chose, on peut le faire directement dans le cadre de modification du devis ». Corrigé : « Envoyer », « Modifier » et le bouton principal de la fiche ouvrent directement la saisie du devis, dont le pied porte « Enregistrer », « Copier le lien » et « Envoyer au client » (enregistre puis envoie). Même chose à la création d'un devis SAV. La ligne elle-même ouvre encore la fiche du devis (lecture, accord, menu « … »).
+
 ## Retest des corrections
 
 - [x] 2026-12-12 **C11 (A1, A3, A4). Devis signé.** Eric : capture du PDF ouvert par « Devis accepté », une page, date, nom et signature dans la zone « Bon pour accord » : « ça semble très bien ». Lu en base : `accord_pdf_path` = `…/accords/…-v2.pdf`, objet présent (l'ancien fichier sans version reste en orphelin). Texte d'origine du test : Rouvrir le lien de l'e-mail du devis DEV-2026-0106 : « Télécharger le devis signé (PDF) » ouvre le devis suivi d'une page « Bon pour accord » avec la signature. Dans l'application, le bloc d'accord propose « Devis signé (PDF) ». Vérification : `accord_pdf_path` renseigné, un objet sous `accords/`.

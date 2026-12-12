@@ -28,7 +28,10 @@ import { useMetreDevis } from './useMetreDevis';
 import { useFermetureDevis } from './useFermetureDevis';
 import { useManquesDevis } from './useManquesDevis';
 import { useDevisTypes } from './useDevisTypes';
-import { X, Loader2, Eye, BookmarkPlus } from 'lucide-react';
+import { X, Loader2, Eye, BookmarkPlus, Mail, Link2 } from 'lucide-react';
+import { useEnvoiDepuisSaisie } from './useEnvoiDepuisSaisie';
+import { useCanAccess } from '@hooks/usePermissions';
+import { moduleActif } from '@/lib/modules.js';
 import ApercuDevis from '@/apps/artisan/pages/settings/devis/ApercuDevis';
 import { buildDevisDocumentModel } from '@/lib/devisDocumentModel.js';
 import { quoteApercu } from '@/lib/devisApercu.js';
@@ -55,11 +58,18 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   const { createQuote, isCreating, updateQuote, upsertLines } = useDevisMutations(lead?.id);
   const edition = !!devisAModifier?.quote;
   const [enregistrement, setEnregistrement] = useState(false);
+  const [envoiEnCours, setEnvoiEnCours] = useState(null); // 'email' | 'lien' : enregistrer puis envoyer au client (devis SAV)
+  const { can } = useCanAccess();
   const [importOffre, setImportOffre] = useState(false); // fenêtre « Importer une offre fournisseur » (bouton de l'en-tête)
   const { updateLead } = useLeadMutations();
   // Familles, chapitres, conditions et validité par défaut : Settings → Socle → Devis
   const { settings, isLoading: settingsLoading } = useOrgSettings();
   const devisConfig = useMemo(() => buildDevisConfig(settings), [settings]);
+  // Devis fléché sur une demande SAV : il s'envoie au client depuis cette fenêtre (seule voie : useDevisAccord)
+  const devisSav = !!(interventionId || devisAModifier?.quote?.intervention_id);
+  const envoiSaisie = useEnvoiDepuisSaisie({ quoteId: devisSav && edition ? devisAModifier.quote.id : null, settings, devisConfig });
+  const envoiPossible = devisSav && can('devis', 'edit');
+  const communicationOuverte = moduleActif(settings, 'communication');
 
   // en édition : lignes enregistrées ; une ligne produit sans article ni ligne fournisseur redevient « libre » (éditable)
   const [lines, setLines] = useState(() => (edition
@@ -177,21 +187,22 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
       await metres.appliquerSurDevisModifie(q.id);
       toast.success('Devis modifié');
       if (q.pennylane_quote_id) toast.info('Le devis Pennylane n\x27est pas encore à jour : cliquez « Renvoyer dans Pennylane » sur la fiche du devis');
-      onCreated?.(q);
-      onClose();
+      return q;
     } catch (err) {
       logger.error('[CreateDevisModal] édition', err);
       toast.error(err?.message || 'Erreur lors de l\x27enregistrement du devis');
+      return null;
     } finally { setEnregistrement(false); }
   };
 
-  const handleCreate = async () => {
-    if (signalerManque()) return;
+  /** Enregistre le devis (création ou modification) et le rend ; null si rien n'a été enregistré. */
+  const enregistrer = async () => {
+    if (signalerManque()) return null;
     // Article non chargé / supprimé : la ligne garde ses caractéristiques déjà figées, on prévient sans bloquer le devis
     const nonResolues = lignesNonResolues(lines, articles);
     if (nonResolues > 0) toast.warning(`Caractéristiques non actualisées pour ${nonResolues} ligne${nonResolues > 1 ? 's' : ''}`);
     const figees = figerCaracteristiques(lines, articles, canonicalFieldsForCategory);
-    if (edition) { await handleSaveEdition(figees); return; }
+    if (edition) return handleSaveEdition(figees);
     try {
       const created = await createQuote({
         orgId,
@@ -216,12 +227,40 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
         catch (err) { logger.error('[CreateDevisModal] projet du lead', err); toast.warning('Devis créé, mais le projet du lead n\'a pas pu être renseigné'); }
       }
       toast.success('Devis créé');
-      onCreated?.(created);
-      onClose();
+      return created;
     } catch (err) {
       logger.error('[CreateDevisModal]', err);
       toast.error(err?.message || 'Erreur lors de la création du devis');
+      return null;
     }
+  };
+
+  const handleCreate = async () => {
+    const q = await enregistrer();
+    if (q) { onCreated?.(q); onClose(); }
+  };
+
+  // Devis SAV : enregistrer puis envoyer au client d'un seul geste. Le devis est enregistré quoi qu'il arrive ;
+  // un envoi refusé (pas d'e-mail, ligne à 0 €…) se dit, et la fenêtre se ferme sur le devis enregistré.
+  const enregistrerEtEnvoyer = async (canal) => {
+    if (envoiEnCours) return;
+    setEnvoiEnCours(canal);
+    try {
+      const q = await enregistrer();
+      if (!q) return;
+      try {
+        const res = await envoiSaisie.envoyer(q.id, canal);
+        (res?.avertissements || []).forEach((a) => toast.info(a));
+        if (res && canal === 'lien') {
+          try { await navigator.clipboard.writeText(res.lien); toast.success('Lien copié'); }
+          catch { toast.info(res.lien, { duration: 30000 }); } // presse-papiers refusé : le lien reste lisible
+        } else if (res) toast.success(`Devis envoyé à ${res.sent_to}`);
+      } catch (err) {
+        toast.error(`Devis enregistré, mais non envoyé : ${err?.message || 'réessayez depuis la fiche SAV'}`);
+      }
+      onCreated?.(q);
+      onClose();
+    } finally { setEnvoiEnCours(null); }
   };
 
   return (
@@ -291,9 +330,22 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
             )}
             <button type="button" onClick={() => setApercuOuvert(true)} className="btn-secondary xl:hidden inline-flex items-center gap-1.5"><Eye className="w-4 h-4" aria-hidden="true" />Aperçu</button>
             <button type="button" onClick={demanderFermeture} className="btn-secondary">Annuler</button>
-            <button type="button" onClick={handleCreate} disabled={isCreating || enregistrement} className="btn-primary">
-              {(isCreating || enregistrement) && <Loader2 className="w-4 h-4 animate-spin mr-2" />}{edition ? 'Enregistrer les modifications' : 'Créer le devis'}
+            <button type="button" onClick={handleCreate} disabled={isCreating || enregistrement || !!envoiEnCours} className={envoiPossible ? 'btn-secondary' : 'btn-primary'}>
+              {(isCreating || enregistrement) && !envoiEnCours && <Loader2 className="w-4 h-4 animate-spin mr-2" />}{edition ? 'Enregistrer' : 'Créer le devis'}
             </button>
+            {envoiPossible && (
+              <>
+                <button type="button" onClick={() => enregistrerEtEnvoyer('lien')} disabled={isCreating || enregistrement || !!envoiEnCours}
+                  className="btn-secondary inline-flex items-center gap-1.5" title="Enregistrer, puis copier le lien de réponse à envoyer par SMS ou WhatsApp">
+                  {envoiEnCours === 'lien' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" aria-hidden="true" />}Copier le lien
+                </button>
+                <button type="button" onClick={() => enregistrerEtEnvoyer('email')} disabled={isCreating || enregistrement || !!envoiEnCours || !communicationOuverte}
+                  className="btn-primary inline-flex items-center gap-1.5"
+                  title={communicationOuverte ? 'Enregistrer, puis envoyer le devis par e-mail au client' : 'L’envoi par e-mail n’est pas ouvert pour votre entreprise : copiez le lien.'}>
+                  {envoiEnCours === 'email' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" aria-hidden="true" />}Envoyer au client
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>

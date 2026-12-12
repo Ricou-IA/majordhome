@@ -2,7 +2,7 @@
  * LigneDevisSav.jsx — un devis de la carte SAV : la ligne (ouvre le devis) et ses gestes directs
  * (Eric 2026-12-12 : « des boutons pour avoir le devis directement, le renvoyer et le modifier »).
  * Ce qui est offert vient de `gestesLigneDevis` (src/lib/savDevis.js). Envoyer et Modifier ouvrent
- * la fenêtre du devis : l'envoi au client n'a qu'une voie.
+ * directement la saisie du devis (lignes modifiables, envoi dans le pied) ; la ligne ouvre la fiche du devis.
  */
 import { FileText, Mail, Pencil, Download } from 'lucide-react';
 import { toast } from 'sonner';
@@ -58,7 +58,7 @@ export function LigneDevisSav({ quote, peutModifier, onOuvrir }) {
       {(gestes.envoyer || gestes.modifier || gestes.pdf) && (
         <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
           {gestes.envoyer && (
-            <button type="button" className={GESTE} onClick={() => onOuvrir()}>
+            <button type="button" className={GESTE} onClick={() => onOuvrir('edition')}>
               <Mail className="w-3.5 h-3.5" /> {gestes.envoyer}
             </button>
           )}

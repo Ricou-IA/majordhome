@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useDevisByIntervention } from '@hooks/useDevis';
 import { LigneDevisSav } from './LigneDevisSav';
+import { ModifierDevisSav } from './ModifierDevisSav';
 import { useEntretienSAVMutations } from '@hooks/useEntretienSAV';
 import { devisService } from '@services/devis.service';
 import { KANBAN_COLUMNS } from '@services/sav.service';
@@ -42,17 +43,20 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
   const { updateFields, updateWorkflowStatus } = useEntretienSAVMutations();
   const [showCreate, setShowCreate] = useState(false);
   const [openQuoteId, setOpenQuoteId] = useState(null);
-  const [edition, setEdition] = useState(false); // fenêtre du devis ouverte directement en modification
+  // Devis en cours : « Envoyer » et « Modifier » ouvrent directement la saisie (lignes et envoi au même endroit) ;
+  // la ligne elle-même ouvre la fiche du devis (lecture, accord, menu « … »).
+  const [edition, setEdition] = useState(false);
 
   const peutCreer = canEdit && can('devis', 'create');
+  const peutModifier = canEdit && can('devis', 'edit');
 
   // La fiche demande l'ouverture d'un devis (bouton « Envoyer le devis ») : l'envoi au client se fait
   // dans la fenêtre du devis, seule voie d'envoi.
   useEffect(() => {
     if (!devisAOuvrir) return;
-    if (peutVoir) { setEdition(false); setOpenQuoteId(devisAOuvrir); }
+    if (peutVoir) { setEdition(peutModifier); setOpenQuoteId(devisAOuvrir); }
     onDevisOuvert?.();
-  }, [devisAOuvrir, peutVoir, onDevisOuvert]);
+  }, [devisAOuvrir, peutVoir, peutModifier, onDevisOuvert]);
 
   // Reporte sur la carte le statut du devis qui vient de changer. Le devis est relu en base :
   // la fenêtre de devis ne dit pas ce qui a changé, et il peut avoir été supprimé.
@@ -86,7 +90,7 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
         <ul className="rounded-lg border border-secondary-200 divide-y divide-secondary-100">
           {quotes.map((quote) => (
             <LigneDevisSav
-              key={quote.id} quote={quote} peutModifier={canEdit && can('devis', 'edit')}
+              key={quote.id} quote={quote} peutModifier={peutModifier}
               onOuvrir={(mode) => { setEdition(mode === 'edition'); setOpenQuoteId(quote.id); }}
             />
           ))}
@@ -121,19 +125,24 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
           lead={leadDepuisCarteSav(item)}
           interventionId={item.id}
           onClose={() => setShowCreate(false)}
-          onCreated={(created) => {
-            // Brouillon : la carte ne change pas de colonne, seul son montant suit le devis.
-            onUpdated?.();
-            if (created?.id) { setEdition(false); setOpenQuoteId(created.id); }
-          }}
+          // Créé (et peut-être envoyé depuis la saisie : la carte est alors mise à jour côté serveur) : on relit.
+          onCreated={() => onUpdated?.()}
         />,
         document.body,
       )}
 
-      {openQuoteId && createPortal(
+      {openQuoteId && edition && createPortal(
+        <ModifierDevisSav
+          quoteId={openQuoteId}
+          onClose={() => { setOpenQuoteId(null); onUpdated?.(); }}
+          onEnregistre={() => reporterSurCarte(openQuoteId)}
+        />,
+        document.body,
+      )}
+
+      {openQuoteId && !edition && createPortal(
         <DevisModal
           quoteId={openQuoteId}
-          ouvrirEnEdition={edition}
           onClose={() => { setOpenQuoteId(null); onUpdated?.(); }}
           onStatusChange={() => reporterSurCarte(openQuoteId)}
         />,
