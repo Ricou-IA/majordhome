@@ -11,15 +11,14 @@ import { useAuth } from '@contexts/AuthContext';
 import { useDevisDetail, useDevisLines, useDevisMutations } from '@hooks/useDevis';
 import { computeQuoteTotals, hasUnpricedLines, UNPRICED_LINES_MESSAGE } from '@services/devis.service';
 import DevisStatusBadge from './DevisStatusBadge';
-import DevisTvaSummary from './DevisTvaSummary';
 import CreateDevisModal from './CreateDevisModal';
 import EnregistrerDevisType from './EnregistrerDevisType';
 import CompleterClientPennylaneModal from './CompleterClientPennylaneModal';
 import { champsClientManquantsPourPennylane } from '@/lib/pennylaneCustomerRequirements.js';
-import { formatEuro, formatDateFR } from '@/lib/utils';
+import { formatEuro } from '@/lib/utils';
 import {
   X, CheckCircle, XCircle, Copy, Trash2, Pencil,
-  FileText, Download, Loader2, User, MapPin, Phone, Mail, BookmarkPlus, Send, RefreshCw,
+  FileText, Download, Loader2, BookmarkPlus, Send, RefreshCw,
 } from 'lucide-react';
 import { rafraichirPrixLignes } from '@/lib/devisLigneArticle.js';
 import { useClient } from '@hooks/useClients';
@@ -42,6 +41,7 @@ import { moduleActif } from '@/lib/modules.js';
 import { EnvoiClient } from './accord/EnvoiClient';
 import { BlocAccord } from './accord/BlocAccord';
 import { NoterAccordDialog } from './accord/NoterAccordDialog';
+import { DevisLecture } from './DevisLecture';
 
 export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, onEdit }) {
   const { organization, user } = useAuth();
@@ -291,115 +291,8 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
             <BlocAccord etat={etatEnvoi} accord={envoi.accord} isLoading={envoi.isLoading} error={envoi.error} dansPennylane={pennylaneEnabled && !!quote.pennylane_quote_id} onOuvrirPdf={envoi.ouvrirPdf} />
           )}
 
-          {/* Client */}
-          <div className="bg-secondary-50 rounded-lg p-4 space-y-2">
-            <h3 className="text-xs font-semibold text-secondary-400 uppercase">Client</h3>
-            <div className="grid gap-1.5 text-sm">
-              <div className="flex items-center gap-2">
-                <User className="w-4 h-4 text-secondary-400" />
-                <span className="font-medium">{quote.client_display_name || '—'}</span>
-              </div>
-              {quote.client_address && (
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-secondary-400" />
-                  <span className="text-secondary-600">{[quote.client_address, quote.client_postal_code, quote.client_city].filter(Boolean).join(', ')}</span>
-                </div>
-              )}
-              {quote.client_phone && (
-                <div className="flex items-center gap-2">
-                  <Phone className="w-4 h-4 text-secondary-400" />
-                  <span className="text-secondary-600">{quote.client_phone}</span>
-                </div>
-              )}
-              {quote.client_email && (
-                <div className="flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-secondary-400" />
-                  <span className="text-secondary-600">{quote.client_email}</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Lines table */}
-          <div>
-            <h3 className="text-xs font-semibold text-secondary-400 uppercase mb-2">Lignes</h3>
-            <div className="space-y-1">
-              {lines.map((line, i) => {
-                if (line.line_type === 'section_title') {
-                  // chapitre sans ligne : masqué, comme dans le PDF et l'envoi Pennylane
-                  if (!lines[i + 1] || lines[i + 1].line_type === 'section_title') return null;
-                  // « prix masqués » : comme sur le document, les lignes s'affichent sans prix et le chapitre garde son sous-total
-                  const sousTotalHt = line.hide_prices === true
-                    ? lines.slice(i + 1).reduce((acc, l) => (l.line_type === 'section_title' ? acc : acc + (Number(l.total_ht) || 0)), 0)
-                    : null;
-                  return (
-                    <div key={line.id} className="flex items-center justify-between py-1.5 px-2 bg-secondary-100 rounded text-xs font-semibold text-secondary-600 uppercase tracking-wider">
-                      <span>{line.designation}</span>
-                      {sousTotalHt !== null && (
-                        <span className="normal-case tracking-normal text-secondary-500" title="Les prix de ce chapitre ne sont pas détaillés sur le document">
-                          Prix masqués · sous-total {formatEuro(sousTotalHt)} HT
-                        </span>
-                      )}
-                    </div>
-                  );
-                }
-                // la ligne appartient au dernier chapitre rencontré avant elle
-                const chapitre = [...lines.slice(0, i)].reverse().find((l) => l.line_type === 'section_title');
-                const prixMasques = chapitre?.hide_prices === true;
-                const aChiffrer = line.line_type === 'product' && !(Number(line.unit_price_ht) > 0);
-                return (
-                  <div key={line.id} className="flex items-center justify-between py-1.5 px-2 text-sm border-b border-secondary-100">
-                    <div className="flex-1 min-w-0">
-                      <span className="text-secondary-900">{line.designation}</span>
-                      {line.supplier_name && (
-                        <span className="text-secondary-400 text-xs ml-2">{line.supplier_name}</span>
-                      )}
-                      {aChiffrer && (
-                        <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-medium" title="Ligne à 0 € : à chiffrer avant l'envoi dans Pennylane">À chiffrer</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-4 flex-shrink-0 text-secondary-600">
-                      {prixMasques ? (
-                        <span>{line.quantity} {line.unit || ''}</span>
-                      ) : (
-                        <>
-                          <span>{line.quantity} × {formatEuro(line.unit_price_ht)}{Number(line.discount_percent) > 0 ? ` − ${String(Number(line.discount_percent)).replace(".", ",")} %` : ""}</span>
-                          <span className="font-medium text-secondary-900 w-24 text-right">{formatEuro(line.total_ht)}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Totals */}
-          <DevisTvaSummary totals={totals} globalDiscountPercent={quote.global_discount_percent} />
-
-          {/* Dates */}
-          <div className="flex gap-6 text-sm text-secondary-500">
-            <span>Créé le {formatDateFR(quote.created_at)}</span>
-            {quote.validity_date && <span>Valable jusqu&apos;au {formatDateFR(quote.validity_date)}</span>}
-            {quote.sent_at && <span>Envoyé le {formatDateFR(quote.sent_at)}</span>}
-            {quote.accepted_at && <span>Accepté le {formatDateFR(quote.accepted_at)}</span>}
-          </div>
-
-          {/* Commentaire visible par le client */}
-          {quote.commentaire && (
-            <div>
-              <h3 className="text-xs font-semibold text-secondary-400 uppercase mb-1">Commentaire (visible par le client)</h3>
-              <p className="text-sm text-secondary-700 whitespace-pre-line">{quote.commentaire}</p>
-            </div>
-          )}
-
-          {/* Conditions */}
-          {quote.conditions && (
-            <div>
-              <h3 className="text-xs font-semibold text-secondary-400 uppercase mb-1">Conditions</h3>
-              <p className="text-sm text-secondary-600 whitespace-pre-line">{quote.conditions}</p>
-            </div>
-          )}
+          {/* Client, lignes, totaux, dates, commentaire, conditions */}
+          <DevisLecture quote={quote} lines={lines} totals={totals} />
         </div>
 
         {/* Enregistrer en devis type (formulaire partagé avec la fenêtre « Nouveau devis ») */}

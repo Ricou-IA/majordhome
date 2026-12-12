@@ -67,12 +67,25 @@ const STATUT_CARTE = { envoye: 'envoye', accepte: 'accepte', refuse: 'refuse' };
  * Envoyé / Accepté / Refusé de la fiche : envoyé ⇒ colonne « Devis envoyé » (depuis Demande),
  * accepté ⇒ « Pièces commandées » (depuis Demande ou Devis envoyé), refusé ⇒ la carte ne bouge pas.
  * Un brouillon ou un devis expiré ne change rien. Jamais de retour en arrière.
+ * `devisDeLaCarte` (facultatif) : tous les devis de la carte `{ id, status, created_at }` ; fourni, l'effet suit
+ * le devis de référence après ce changement.
  * @param {{ devis_status?: string | null, workflow_status?: string }} card
- * @param {{ status?: string } | null | undefined} quote
+ * @param {{ id?: string, status?: string, created_at?: string } | null | undefined} quote
+ * @param {Array<{ id?: string, status?: string, created_at?: string }> | null} [devisDeLaCarte]
  * @returns {{ devisStatus: string | null, workflow: string | null }} `null` = rien à écrire
  */
-export function effetDevisSurCarte(card, quote) {
-  const cible = STATUT_CARTE[quote?.status] || null;
+export function effetDevisSurCarte(card, quote, devisDeLaCarte = null) {
+  // Carte à plusieurs devis : c'est le devis de RÉFÉRENCE (le plus récent non refusé) qui parle, pas le dernier
+  // devis qui a bougé — un devis refusé à côté d'un devis accepté ne rend pas la carte « refusée ». Tous refusés ⇒ refusé.
+  let statut = quote?.status;
+  if (Array.isArray(devisDeLaCarte) && quote) {
+    const liste = devisDeLaCarte.some((d) => d.id === quote.id)
+      ? devisDeLaCarte.map((d) => (d.id === quote.id ? { ...d, status: quote.status } : d))
+      : [...devisDeLaCarte, quote];
+    const reference = devisDeReference(liste);
+    statut = reference ? reference.status : 'refuse';
+  }
+  const cible = STATUT_CARTE[statut] || null;
   if (!cible || !card) return { devisStatus: null, workflow: null };
   let workflow = null;
   if (cible === 'envoye' && card.workflow_status === 'demande') workflow = 'devis_envoye';

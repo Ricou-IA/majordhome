@@ -125,3 +125,25 @@ test('gestesLigneDevis : ce que la ligne du devis offre sur la fiche SAV', async
   // Suivi de l'envoi inconnu (chargement, échec) : aucun geste d'envoi, on ne devine pas
   assert.deepEqual(gestesLigneDevis({ quote: q(), accord: undefined, peutModifier: true }), { envoyer: null, modifier: false, noter: false, pdf: null });
 });
+
+test('effetDevisSurCarte : sur une carte à plusieurs devis, c’est le devis de référence qui parle', () => {
+  const accepte = q({ id: 'a', status: 'accepte', created_at: '2026-12-10T10:00:00Z' });
+  const envoye = q({ id: 'b', status: 'envoye', created_at: '2026-12-12T10:00:00Z' });
+  const carte = { workflow_status: 'pieces_commandees', devis_status: 'accepte' };
+  // Un autre devis, plus récent, est refusé : le devis accepté reste la référence, la carte ne dit pas « refusé »
+  assert.deepEqual(effetDevisSurCarte(carte, { id: 'b', status: 'refuse' }, [accepte, envoye]), { devisStatus: null, workflow: null });
+  // Le seul devis non refusé est refusé à son tour : tous refusés ⇒ la carte le dit
+  assert.deepEqual(effetDevisSurCarte({ workflow_status: 'devis_envoye', devis_status: 'envoye' }, { id: 'b', status: 'refuse' },
+    [q({ id: 'a', status: 'refuse', created_at: '2026-12-10T10:00:00Z' }), envoye]), { devisStatus: 'refuse', workflow: null });
+  // Le plus récent est accepté : il devient la référence et fait avancer la carte
+  assert.deepEqual(effetDevisSurCarte({ workflow_status: 'devis_envoye', devis_status: 'envoye' }, { id: 'b', status: 'accepte' }, [accepte, envoye]),
+    { devisStatus: 'accepte', workflow: 'pieces_commandees' });
+  // Un devis plus ancien est accepté alors qu'un plus récent est seulement envoyé : la référence reste le plus récent
+  assert.deepEqual(effetDevisSurCarte({ workflow_status: 'devis_envoye', devis_status: 'envoye' }, { id: 'a', status: 'accepte' },
+    [q({ id: 'a', status: 'envoye', created_at: '2026-12-10T10:00:00Z' }), envoye]), { devisStatus: null, workflow: null });
+  // Devis absent de la liste connue (liste pas encore relue) : il y est ajouté
+  assert.deepEqual(effetDevisSurCarte({ workflow_status: 'demande', devis_status: null }, { id: 'n', status: 'envoye', created_at: '2026-12-13T10:00:00Z' }, []),
+    { devisStatus: 'envoye', workflow: 'devis_envoye' });
+  // Sans liste (appelants historiques) : comportement d'avant
+  assert.deepEqual(effetDevisSurCarte(carte, { status: 'refuse' }), { devisStatus: 'refuse', workflow: null });
+});

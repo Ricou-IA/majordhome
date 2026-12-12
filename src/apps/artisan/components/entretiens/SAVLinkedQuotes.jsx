@@ -63,7 +63,7 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
   const reporterSurCarte = async (quoteId) => {
     const { data: quote, error } = await devisService.getQuoteById(quoteId);
     if (error || !quote) { onUpdated?.(); return; }
-    const { devisStatus, workflow } = effetDevisSurCarte(item, quote);
+    const { devisStatus, workflow } = effetDevisSurCarte(item, quote, quotes);
     if (!devisStatus && !workflow) { onUpdated?.(); return; }
     try {
       if (devisStatus) await updateFields(item.id, { devis_status: devisStatus });

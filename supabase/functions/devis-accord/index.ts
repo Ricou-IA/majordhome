@@ -86,6 +86,8 @@ interface Contexte {
   carte: { id: string; workflow_status: string | null; devis_status: string | null } | null;
   settings: Json;
   accord: LigneAccord | null;
+  /** Tous les devis de la même carte SAV (id, statut, date). */
+  devis_carte?: Array<{ id: string; status: string; created_at: string }>;
   /** Le devis en base est encore celui qui a été envoyé ; null = jamais envoyé. */
   contenu_a_jour?: boolean | null;
 }
@@ -144,7 +146,8 @@ async function lienPour(quoteId: string, exp: number): Promise<string> {
 function effetSurCarte(ctx: Contexte, status: string): Json | null {
   if (!ctx.carte) return null;
   const carte = { devis_status: ctx.carte.devis_status, workflow_status: ctx.carte.workflow_status ?? undefined };
-  return effetDevisSurCarte(carte, { status }) as Json;
+  // Carte à plusieurs devis : l'effet suit le devis de référence après ce changement.
+  return effetDevisSurCarte(carte, { id: ctx.devis.id, status }, Array.isArray(ctx.devis_carte) ? ctx.devis_carte : null) as Json;
 }
 
 // ── Garde des actions du bureau ───────────────────────────────────────────

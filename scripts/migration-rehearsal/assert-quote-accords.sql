@@ -268,6 +268,12 @@ BEGIN
   UPDATE majordhome.quotes SET subject = 'Autre objet' WHERE id = q_modif;
   r := public.quote_accord_repondre(q_modif, jsonb_build_object('envoi_id', e1, 'reponse', 'refuse'));
   IF r ->> 'code' IS DISTINCT FROM 'devis_modifie' THEN RAISE EXCEPTION 'réponse sur un devis à l''objet changé acceptée : %', r; END IF;
+  -- 20261216_5 : le contexte rend les devis de la carte (aucun pour un devis sans carte)
+  IF jsonb_array_length(public.quote_accord_contexte(q_planif, false) -> 'devis_carte') <> 1
+     OR (public.quote_accord_contexte(q_planif, false) -> 'devis_carte' -> 0 ->> 'id') IS DISTINCT FROM q_planif::text
+     OR jsonb_array_length(public.quote_accord_contexte(q_modif, false) -> 'devis_carte') <> 0 THEN
+    RAISE EXCEPTION 'contexte : devis de la carte mal rendus';
+  END IF;
   -- 20261216_4 : le contexte dit que le devis en base n'est plus celui qui a été envoyé
   IF (public.quote_accord_contexte(q_modif, false) ->> 'contenu_a_jour') IS DISTINCT FROM 'false' THEN
     RAISE EXCEPTION 'contexte : devis modifié non signalé (%)', public.quote_accord_contexte(q_modif, false) -> 'contenu_a_jour';
