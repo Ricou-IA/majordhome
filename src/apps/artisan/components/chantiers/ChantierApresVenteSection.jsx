@@ -21,6 +21,7 @@ import {
 } from '@/lib/chantierApresVente';
 import { CreateContractModal } from '../entretiens/CreateContractModal';
 import { BoutonEnvoiProposition } from '../entretiens/EnvoiProposition';
+import { ConfirmerAvisPose } from './ConfirmerAvisPose';
 
 function Ligne({ Icone, titre, etat, fait, children }) {
   return (
@@ -51,6 +52,7 @@ export function ChantierApresVenteSection({ chantier, onUpdated, peutAgir = true
   const [showContractModal, setShowContractModal] = useState(false);
   const [clientForContract, setClientForContract] = useState(null);
   const [loadingContract, setLoadingContract] = useState(false);
+  const [avisOuvert, setAvisOuvert] = useState(false); // confirmation avant le SMS d'avis
 
   const reperes = Object.fromEntries(reperesApresVente(chantier, listes).map((r) => [r.cle, r]));
   const avisBloque = blocageAvis(chantier, listes.avis);
@@ -109,7 +111,7 @@ export function ChantierApresVenteSection({ chantier, onUpdated, peutAgir = true
           {peutAgir && reperes.avis.etat !== 'fait' && (
             <button
               type="button"
-              onClick={handleDemanderAvis}
+              onClick={() => setAvisOuvert(true)}
               disabled={Boolean(avisBloque) || envoiEnCours}
               title={avisBloque || 'Envoie le SMS de demande d\'avis au client'}
               className={BOUTON}
@@ -143,6 +145,8 @@ export function ChantierApresVenteSection({ chantier, onUpdated, peutAgir = true
 
         <Ligne Icone={Receipt} titre="Facturation" etat={reperes.facture.titre} fait={reperes.facture.etat === 'fait'} />
       </div>
+
+      <ConfirmerAvisPose chantier={avisOuvert ? chantier : null} onClose={() => setAvisOuvert(false)} onConfirm={handleDemanderAvis} />
 
       {showContractModal && (
         <CreateContractModal

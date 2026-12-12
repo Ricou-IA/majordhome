@@ -22,6 +22,7 @@ import {
 import { KanbanBoard } from '@/apps/artisan/components/shared/KanbanBoard';
 import { ChantierCard } from './ChantierCard';
 import { ChantierModal } from './ChantierModal';
+import { ConfirmerAvisPose } from './ConfirmerAvisPose';
 
 // ============================================================================
 // COMPOSANT PRINCIPAL
@@ -40,6 +41,7 @@ export function ChantierKanban() {
   const { demanderAvis, envoiEnCoursPour } = useDemanderAvisPose();
 
   const [selectedChantier, setSelectedChantier] = useState(null);
+  const [avisAConfirmer, setAvisAConfirmer] = useState(null); // confirmation avant le SMS d'avis
   // La modale lit le chantier dans la liste FRAÎCHE, pas dans l'instantané du clic :
   // une planification d'installation avance le statut en base (syncCardStateOnCreate)
   // sans fermer la modale, et le CTA « À planifier » restait affiché sur un chantier
@@ -106,11 +108,11 @@ export function ChantierKanban() {
         onClick={setSelectedChantier}
         reperes={apresVente ? reperesApresVente(chantier, listesApresVente) : null}
         avisBlocage={apresVente ? blocageAvis(chantier, listesApresVente.avis) : null}
-        onDemanderAvis={apresVente && peutDemanderAvis ? handleDemanderAvis : undefined}
+        onDemanderAvis={apresVente && peutDemanderAvis ? setAvisAConfirmer : undefined}
         avisEnCours={envoiEnCoursPour === chantier.id}
       />
     );
-  }, [listesApresVente, peutDemanderAvis, handleDemanderAvis, envoiEnCoursPour]);
+  }, [listesApresVente, peutDemanderAvis, envoiEnCoursPour]);
 
   // Sous le titre de chaque colonne : ce que l'étape veut dire.
   const headerExtra = useCallback(
@@ -155,6 +157,7 @@ export function ChantierKanban() {
         </button>
       }
     >
+      <ConfirmerAvisPose chantier={avisAConfirmer} onClose={() => setAvisAConfirmer(null)} onConfirm={handleDemanderAvis} />
       {modalChantier && (
         <ChantierModal
           chantier={modalChantier}
