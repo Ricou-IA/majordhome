@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@contexts/AuthContext';
 import { Building2, Loader2, AlertCircle, CheckCircle, LogOut } from 'lucide-react';
 import { logger } from '@lib/logger';
+import CompteIndisponible from '@/components/CompteIndisponible';
 
 // =============================================================================
 // PAGE JOIN ORGANIZATION
@@ -10,7 +11,7 @@ import { logger } from '@lib/logger';
 
 export default function JoinOrganization() {
   const navigate = useNavigate();
-  const { joinOrganization, signOut, user } = useAuth();
+  const { joinOrganization, signOut, user, organization, chargementEchoue } = useAuth();
 
   // État
   const [inviteCode, setInviteCode] = useState('');
@@ -73,6 +74,13 @@ export default function JoinOrganization() {
   // ===========================================================================
   // RENDER
   // ===========================================================================
+
+  // Déjà membre : l'onglet rouvert sur cette adresse (session restaurée, ancienne
+  // redirection) ne doit pas y rester une fois l'organisation lue.
+  if (organization && !success) return <Navigate to="/" replace />;
+
+  // Organisation illisible : ce n'est pas « aucune organisation ».
+  if (chargementEchoue && !organization) return <CompteIndisponible />;
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-secondary-100 px-4 py-12">

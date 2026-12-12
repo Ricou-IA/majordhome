@@ -5,6 +5,9 @@ import { authService } from '@services/auth.service';
 import { computeEffectiveRole } from '@lib/permissions';
 import { logger } from '@lib/logger';
 import { getMajordhomeOrgId } from '@lib/serviceHelpers';
+import { issueOrganisation, DELAIS_NOUVEL_ESSAI_MS } from '@lib/compteOrganisation';
+
+const attendre = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 const AuthContext = createContext(null);
 
@@ -18,11 +21,15 @@ export function AuthProvider({ children }) {
   const [clientRecord, setClientRecord] = useState(null); // Portail client
   const [loading, setLoading] = useState(true);
   const [initialized, setInitialized] = useState(false);
+  // Organisation illisible (panne réseau, requête interrompue) ≠ « aucune organisation » :
+  // l'écran dit que le compte n'a pas pu être lu au lieu d'envoyer sur « Rejoindre ».
+  const [chargementEchoue, setChargementEchoue] = useState(false);
 
   // Refs de contrôle
   const signInActiveRef = useRef(false);       // Éviter que SIGNED_IN double-charge pendant signIn()
   const signOutTimerRef = useRef(null);        // Debounce SIGNED_OUT (protection alt-tab)
   const chargementsEnVolRef = useRef(new Map()); // userId → promesse du loadUserData en vol
+  const echecUserIdRef = useRef(null);         // userId dont la dernière lecture a échoué (relue au retour du réseau)
 
   // ===========================================================================
   // CHARGEMENT DES DONNÉES UTILISATEUR
@@ -30,10 +37,31 @@ export function AuthProvider({ children }) {
 
   const chargerDonnees = useCallback(async (userId) => {
     try {
-      const [profileResult, orgResult] = await Promise.all([
-        authService.getProfile(userId),
-        authService.getUserOrganization(userId),
-      ]);
+      // Lecture du profil et de l'adhésion ; en cas d'échec (organisation inconnue),
+      // quelques nouveaux essais rapprochés avant de conclure.
+      let profileResult;
+      let orgResult;
+      for (let essai = 0; essai <= DELAIS_NOUVEL_ESSAI_MS.length; essai += 1) {
+        if (essai > 0) await attendre(DELAIS_NOUVEL_ESSAI_MS[essai - 1]);
+        [profileResult, orgResult] = await Promise.all([
+          authService.getProfile(userId),
+          authService.getUserOrganization(userId),
+        ]);
+        const issue = issueOrganisation({
+          profil: profileResult.error ? null : profileResult.profile,
+          adhesion: orgResult,
+        });
+        if (issue !== 'inconnue') break;
+        logger.warn(`[AuthContext] organisation illisible, essai ${essai + 1}/${DELAIS_NOUVEL_ESSAI_MS.length + 1}`);
+      }
+
+      const issue = issueOrganisation({
+        profil: profileResult.error ? null : profileResult.profile,
+        adhesion: orgResult,
+      });
+      const echoue = issue === 'inconnue';
+      echecUserIdRef.current = echoue ? userId : null;
+      setChargementEchoue(echoue);
 
       const userProfile = profileResult.error ? null : profileResult.profile;
       let userOrg = orgResult.error ? null : orgResult.organization;
@@ -46,9 +74,9 @@ export function AuthProvider({ children }) {
         userMembership = retry.membership || userMembership;
       }
 
-      // Client portal : si pas d'org, vérifier si c'est un client
+      // Client portal : si AUCUNE org (lue comme telle), vérifier si c'est un client
       let isClientUser = false;
-      if (!userOrg) {
+      if (!userOrg && !echoue) {
         const clientResult = await authService.getClientRecord(userId);
         if (clientResult.clientRecord) {
           setClientRecord(clientResult.clientRecord);
@@ -78,6 +106,8 @@ export function AuthProvider({ children }) {
       return { isClient: isClientUser };
     } catch (error) {
       logger.error('[AuthContext] loadUserData error:', error);
+      echecUserIdRef.current = userId;
+      setChargementEchoue(true);
       return { isClient: false };
     }
   }, []);
@@ -102,6 +132,8 @@ export function AuthProvider({ children }) {
     setMembership(null);
     setOrgRole(null);
     setClientRecord(null);
+    setChargementEchoue(false);
+    echecUserIdRef.current = null;
     // Sécurité multi-tenant : vider tout le cache React Query au reset
     // (logout ou changement d'identité) pour éviter qu'un user voie les
     // données du précédent via des cache keys qui n'incluent pas org_id.
@@ -236,15 +268,25 @@ export function AuthProvider({ children }) {
 
       // Annuler tout SIGNED_OUT en attente — on revient sur l'onglet
       cancelPendingSignOut();
+      relireApresEchec();
     };
 
+    // Compte resté illisible (réseau coupé) : relu dès que le réseau ou l'onglet revient.
+    function relireApresEchec() {
+      const userId = echecUserIdRef.current;
+      if (!mounted || !userId || chargementsEnVolRef.current.has(userId)) return;
+      loadUserData(userId);
+    }
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', relireApresEchec);
 
     return () => {
       mounted = false;
       cancelPendingSignOut();
       subscription.unsubscribe();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', relireApresEchec);
     };
   }, [loadUserData, resetState]);
 
@@ -347,7 +389,7 @@ export function AuthProvider({ children }) {
 
   const value = {
     user, profile, organization, membership,
-    loading, initialized,
+    loading, initialized, chargementEchoue,
     isAuthenticated, hasOrganization,
     isOrgAdmin, isTeamLeader, isTeamLeaderOrAbove,
     appRole, businessRole, isOrgAdminFromProfile, isCommercialBusiness, canAccessPipeline,

@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@contexts/AuthContext';
 import { ChargementApp } from '@/components/ui/chargement-app';
+import CompteIndisponible from '@/components/CompteIndisponible';
 
 // =============================================================================
 // PROTECTED ROUTE
@@ -29,6 +30,7 @@ export default function ProtectedRoute({
     loading,
     initialized,
     isClient,
+    chargementEchoue,
   } = useAuth();
 
   // ===========================================================================
@@ -71,6 +73,11 @@ export default function ProtectedRoute({
   // Garde-fou multi-tenant : empêche un user orphelin de charger AppLayout
   // et déclencher des requêtes (la RLS protège déjà côté DB, mais on évite
   // une page blanche + des erreurs en chaîne dans le shell).
+
+  // Organisation illisible (panne réseau) : on le dit, on n'envoie pas sur « Rejoindre ».
+  if (requireOrganization && !organization && chargementEchoue) {
+    return <CompteIndisponible />;
+  }
 
   if (requireOrganization && !organization) {
     return (
