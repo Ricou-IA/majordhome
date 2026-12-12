@@ -74,7 +74,7 @@
   Attendu : bloc « Accepté … (noté par le bureau, téléphone) ».
   Vérification : `origine = 'bureau'`, `origine_motif`, `repondu_par`.
 
-- [ ] **C10. Le PV de réception signe toujours.**
+- [x] 2026-12-13 **C10. Le PV de réception signe toujours.** Eric : capture de la page `/pv/…` d'un PV en attente (chantier DJAFOUR) : étape « Votre signature », nom prérempli, cadre « Signez dans ce cadre », bouton « Signer le procès-verbal ». Non validé (voulu), rien à lire en base.
   Où : un lien `/pv/…` existant (page de signature déplacée dans ce lot).
   Attendu : la page s'affiche, le cadre de signature se dessine. Ne pas valider.
   Vérification : rien (affichage seul).
