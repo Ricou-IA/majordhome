@@ -166,6 +166,10 @@ verify_jwt = false
 [functions.chantier-pv]
 verify_jwt = false
 
+# Devis envoyé au client et accord en ligne : page publique (jeton HMAC), actions du bureau gardées dans le code.
+[functions.devis-accord]
+verify_jwt = false
+
 [functions.auto-rdv-cron]
 verify_jwt = false
 

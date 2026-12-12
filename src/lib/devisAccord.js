@@ -206,6 +206,38 @@ export function photoDuDevis(model, quote) {
   };
 }
 
+/** Taille maximale d'une photo sérialisée (un devis de 300 lignes tient largement). */
+export const ACCORD_PHOTO_MAX = 300000;
+
+/**
+ * Repasse une photo REÇUE (du navigateur du bureau) par la liste fermée : toute clé hors liste
+ * disparaît, tout champ devient du texte. C'est ce que l'edge enregistre et sert à la page publique.
+ * `null` si ce n'est pas un objet ou si elle est trop lourde.
+ * @param {any} photo
+ * @returns {ReturnType<typeof photoDuDevis> | null}
+ */
+export function normaliserPhoto(photo) {
+  if (!photo || typeof photo !== 'object' || Array.isArray(photo)) return null;
+  const p = photo;
+  const propre = photoDuDevis({
+    entete: p.entete,
+    emetteur: p.emetteur,
+    objet: { texte: p.objet },
+    intro: { lignes: p.intro },
+    acompte: { lignes: p.acompte },
+    tableau: p.tableau,
+    totaux: { lignes: p.totaux },
+    commentaire: { lignes: p.commentaire },
+    validite: { texte: p.validite },
+    conditions: p.conditions,
+    mention_speciale: { lignes: p.mention_speciale },
+    signature: { libelle: p.signature },
+    pied_de_page: { texte: p.pied_de_page },
+  }, null);
+  propre.client = { nom: texte(p.client?.nom).trim(), adresse: texte(p.client?.adresse).trim() };
+  return JSON.stringify(propre).length > ACCORD_PHOTO_MAX ? null : propre;
+}
+
 /**
  * Total TTC de la photo, en centimes (« 1 234,56 € » → 123456). `null` si la ligne manque.
  * @param {any} photo

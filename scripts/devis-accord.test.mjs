@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   DEVIS_ENVOI_TEMPLATE_KEY, DEFAULT_DEVIS_ENVOI_EMAIL, ACCORD_LIEN_MAX_JOURS, ACCORD_MOTIF_MAX, ACCORD_CODES,
   MOTIFS_ACCORD_BUREAU, messageAccord, validerReponseAccord, validerNoteBureau, photoDuDevis, totalTtcCentimes,
-  photosIdentiques, expirationDuLien, etatAccord, disponibiliteEnvoi, lignesAChiffrer,
+  photosIdentiques, expirationDuLien, etatAccord, disponibiliteEnvoi, lignesAChiffrer, normaliserPhoto,
 } from '../src/lib/devisAccord.js';
 import { PV_SIGNATURE_MAX } from '../src/lib/pvReception.js';
 import { emailAutomatique, variablesDe, VARIABLES_MARQUE } from '../src/lib/emailsAutomatiques.js';
@@ -215,4 +215,16 @@ test('gabarit d\'e-mail : au registre, neutre, prénom jamais seul', () => {
   for (const v of ['{{CLIENT_NAME}}', '{{QUOTE_NUMBER}}', '{{QUOTE_AMOUNT}}', '{{LIEN}}']) assert.ok(variables.includes(v), `${v} absente du texte`);
   assert.ok(!/Mayer/i.test(DEFAULT_DEVIS_ENVOI_EMAIL.html_body));
   assert.ok(!DEFAULT_DEVIS_ENVOI_EMAIL.html_body.includes('{{PRENOM}}'));
+});
+
+test('photo reçue : repassée par la liste fermée, identique si elle est propre', () => {
+  const photo = photoDuDevis(modele(), devis());
+  assert.deepEqual(normaliserPhoto(JSON.parse(JSON.stringify(photo))), photo);
+  const salie = { ...photo, marge: 'SECRET', client: { ...photo.client, email: 'marie@exemple.fr' }, tableau: { ...photo.tableau, chapitres: photo.tableau.chapitres.map((c) => ({ ...c, purchase_price_ht: 61 })) } };
+  const texte = JSON.stringify(normaliserPhoto(salie));
+  assert.ok(!texte.includes('SECRET') && !texte.includes('marie@exemple.fr') && !texte.includes('purchase_price_ht'));
+  assert.equal(normaliserPhoto(null), null);
+  assert.equal(normaliserPhoto([]), null);
+  assert.equal(normaliserPhoto({ objet: 'x'.repeat(300001) }), null);
+  assert.equal(totalTtcCentimes(normaliserPhoto(photo)), 123456);
 });
