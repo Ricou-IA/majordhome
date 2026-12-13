@@ -6,6 +6,12 @@
       "has": [{ "type": "host", "value": "majordhome.vercel.app" }],
       "destination": "https://app.arpet.ai/:path*",
       "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "majordhome.vercel.app" }],
+      "destination": "https://app.arpet.ai/",
+      "permanent": false
     }
   ],
   "rewrites": [

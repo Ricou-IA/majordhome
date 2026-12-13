@@ -62,5 +62,11 @@ test('vercel.json : noindex réservé à app.arpet.ai, en-têtes de sécurité i
     has: [{ type: 'host', value: 'majordhome.vercel.app' }],
     destination: 'https://app.arpet.ai/:path*',
     permanent: false,
+  }, {
+    // La racine seule : « /:path* » ne la prend pas (constaté en ligne le 2026-12-13).
+    source: '/',
+    has: [{ type: 'host', value: 'majordhome.vercel.app' }],
+    destination: 'https://app.arpet.ai/',
+    permanent: false,
   }]);
 });
