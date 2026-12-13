@@ -7,6 +7,7 @@
  * ============================================================================
  */
 
+import { messageErreurRdv } from '@/lib/deplacementRdv';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { logger } from '@lib/logger';
@@ -60,7 +61,7 @@ export function usePlanningFenetreRdv({ createAppointment, updateAppointment, de
       return true;
     } catch (err) {
       logger.error('[Planning] save appointment error:', err);
-      toast.error(creation ? 'Erreur lors de la création du RDV' : 'Erreur lors de la modification du RDV');
+      toast.error(messageErreurRdv(err, creation ? 'Erreur lors de la création du RDV' : 'Erreur lors de la modification du RDV'));
       return false;
     }
   }, [fenetre, createAppointment, updateAppointment, fermer]);
@@ -73,7 +74,7 @@ export function usePlanningFenetreRdv({ createAppointment, updateAppointment, de
       fermer();
     } catch (err) {
       logger.error('[Planning] deleteAppointment error:', err);
-      toast.error('Erreur lors de la suppression');
+      toast.error(messageErreurRdv(err, 'Erreur lors de la suppression'));
     }
   }, [fenetre, deleteAppointment, fermer]);
 
@@ -86,7 +87,7 @@ export function usePlanningFenetreRdv({ createAppointment, updateAppointment, de
       fermer();
     } catch (err) {
       logger.error('[Planning] cancelAppointment error:', err);
-      toast.error('Erreur lors de l\'annulation');
+      toast.error(messageErreurRdv(err, 'Erreur lors de l\'annulation'));
     }
   }, [fenetre, cancelAppointment, fermer]);
 

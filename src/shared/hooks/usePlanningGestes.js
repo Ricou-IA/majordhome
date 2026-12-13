@@ -12,6 +12,7 @@
  * ============================================================================
  */
 
+import { messageErreurRdv } from '@/lib/deplacementRdv';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { logger } from '@lib/logger';
@@ -70,7 +71,7 @@ export function usePlanningGestes({ calendarRef, moveAppointment, ouvrirCreation
     } catch (err) {
       logger.error('[Planning] moveAppointment error:', err);
       info.revert();
-      toast.error(etirement ? 'Erreur lors du redimensionnement' : 'Erreur lors du déplacement');
+      toast.error(messageErreurRdv(err, etirement ? 'Erreur lors du redimensionnement' : 'Erreur lors du déplacement'));
       return false;
     }
   }, [moveAppointment]);

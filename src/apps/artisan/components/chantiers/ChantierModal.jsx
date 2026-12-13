@@ -199,8 +199,8 @@ export function ChantierModal({ chantier, onClose, onUpdated, effectiveRole, can
       onUpdated?.();
       onClose();
     } catch (err) {
-      // Recul refusé : une pose à venir retient la carte, le service dit laquelle.
-      toast.error(err?.code === 'pose_a_venir' ? err.message : 'Erreur de transition');
+      // Recul refusé (pose à venir, chantier facturé) : le service dit pourquoi.
+      toast.error(['pose_a_venir', 'chantier_facture'].includes(err?.code) ? err.message : 'Erreur de transition');
     }
   };
 

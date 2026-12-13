@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   chevauche, fusionnerCreneau, basculerJournee, etatCommande, libelleCommande, joursDepuisRdv,
-  approsRecues, poseProvisoire, refusReculChantier,
+  approsRecues, poseProvisoire, refusReculChantier, refusReculFacture,
 } from '../src/lib/installOrder.js';
 
 // ── chevauche ─────────────────────────────────────────────────────────────
@@ -300,4 +300,20 @@ test('refusReculChantier : avancer (Réceptionné, Facturé) ou rester en Planif
 test('refusReculChantier : sans RDV, rien n’est refusé', () => {
   assert.equal(refusReculChantier('commande_recue', [], '2026-11-02'), null);
   assert.equal(refusReculChantier('commande_recue', null, '2026-11-02'), null);
+});
+
+// ── refusReculFacture ─────────────────────────────────────────────────────
+// MOROY, 2026-12-13 : chantier facturé (jours de pose passés) remis en « À planifier ».
+test('refusReculFacture : un chantier facturé ne revient pas en amont', () => {
+  for (const cible of ['gagne', 'commande_a_faire', 'commande_recue']) {
+    assert.match(refusReculFacture(cible, { chantier_status: 'planification', is_invoiced: true }), /facturé/);
+    assert.match(refusReculFacture(cible, { chantier_status: 'facture', is_invoiced: false }), /facturé/);
+  }
+});
+
+test('refusReculFacture : non facturé, ou cible en aval ⇒ permis', () => {
+  assert.equal(refusReculFacture('commande_recue', { chantier_status: 'planification', is_invoiced: false }), null);
+  assert.equal(refusReculFacture('commande_recue', null), null);
+  assert.equal(refusReculFacture('realise', { chantier_status: 'planification', is_invoiced: true }), null);
+  assert.equal(refusReculFacture('facture', { chantier_status: 'realise', is_invoiced: true }), null);
 });

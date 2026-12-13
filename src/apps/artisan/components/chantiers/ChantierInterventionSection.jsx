@@ -16,6 +16,7 @@ import { useMemo } from 'react';
 import { CalendarDays, Plus, Trash2, Clock, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { etatCommande, joursDepuisRdv, libelleCommande } from '@/lib/installOrder';
+import { messageErreurRdv } from '@/lib/deplacementRdv';
 
 const INACTIVE_STATUSES = new Set(['cancelled', 'no_show']);
 
@@ -71,8 +72,8 @@ export function ChantierInterventionSection({
     try {
       await onDeleteAppointment(appointmentId);
       toast.success('Jour supprimé');
-    } catch {
-      toast.error('Erreur lors de la suppression');
+    } catch (err) {
+      toast.error(messageErreurRdv(err, 'Erreur lors de la suppression'));
     }
   };
 
