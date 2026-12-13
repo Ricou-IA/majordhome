@@ -170,8 +170,10 @@ export async function actionAccepter(req: Request, body: Record<string, unknown>
       successUrl: `${page}?retour=1`, cancelUrl: page, metadata, idempotencyKey,
     });
   let session = await ouvrir(customerId, `mens-session-${id}`);
-  if (!session.ok && session.code === "resource_missing" && connu) {
-    // Client repris supprimé chez Stripe : un client neuf, et UNE seconde tentative avec une autre clé.
+  if (!session.ok && session.code === "resource_missing" && session.param !== "payment_method_configuration" && connu) {
+    // Client repris supprimé chez Stripe : un client neuf, et UNE seconde tentative avec une autre clé. Une
+    // configuration de moyens de paiement introuvable (param payment_method_configuration) est un défaut de réglage :
+    // un client neuf n'y changerait rien, refus direct.
     journal(`client Stripe repris introuvable (mensualisation ${id})`, session.code);
     const cree = await nouveauClient(stripe, id, contrat, client);
     if (!cree.ok) {

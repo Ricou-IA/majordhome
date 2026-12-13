@@ -2,7 +2,8 @@
 // ============================================================================
 // finaliser(admin, mensualisationId) : le client a signé (ou non) son mandat SEPA sur la session Checkout Stripe
 // (mode setup). Appelée par le retour de la page (edge `mensualisation`, action `retour`, et la lecture en
-// `mise_en_place`) ET par le webhook Stripe (`checkout.session.completed`, `setup_intent.succeeded`) : l'un peut
+// `mise_en_place`) ET par le webhook Stripe (`checkout.session.completed` seulement ; aucun autre événement ne
+// l'appelle : un SetupIntent encore en cours fait répondre 500 pour que Stripe rejoue cet événement) : l'un peut
 // arriver avant l'autre, l'un ou l'autre peut être rejoué. Le webhook fait foi ; la page ne fait que rejouer.
 // Passage à Stripe : docs/superpowers/specs/2026-12-13-mensualisation-passage-stripe-design.md
 //

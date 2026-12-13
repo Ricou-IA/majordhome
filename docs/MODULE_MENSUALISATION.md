@@ -53,10 +53,12 @@ paiement ») : test dans `scripts/mensualisation.test.mjs`.
 
 `fetch` vers `https://api.stripe.com`, corps `application/x-www-form-urlencoded`, en-tête
 `Stripe-Version: 2026-09-30.endive` fixé dans le code, délai 20 s. Aucune méthode ne lève : tout échec revient en
-`{ ok: false, status, code, type, message, paymentIntentId }`, la clé purgée de tout message.
+`{ ok: false, status, code, type, message, paymentIntentId, param }` (`param` : paramètre en cause selon Stripe, ou
+null), la clé purgée de tout message.
 - **Un POST sans clé d'idempotence est refusé** avant tout appel. Clés : `mens-client-<id mensualisation>`,
   `mens-session-<id mensualisation>` (et une seule seconde tentative `mens-session-<id>-b` si le client Stripe
-  repris a été supprimé), `mens-echeance-<id échéance>`.
+  repris a été supprimé : `resource_missing` dont le `param` n'est pas `payment_method_configuration` ; une
+  configuration introuvable est un défaut de réglage, refusé sans créer de client), `mens-echeance-<id échéance>`.
 - Jamais `payment_method_types` : toujours `payment_method_configuration` (`pmc_…`).
 - **Adresse de session acceptée seulement en `https` sur `stripe.com` ou un sous-domaine.**
 - **Corps vide sur une réponse 2xx = panne réessayable** (jamais un succès supposé).
@@ -141,8 +143,9 @@ plus aucune ⇒ retour `active` ; toutes payées ⇒ `terminee`.
 
 **État public `mise_en_place`** (page client) : session complète mais SetupIntent encore en cours de validation
 (`processing`) : la ligne reste `en_attente_mandat` avec `stripe_setup_intent_id` noté. La page dit que
-l'autorisation est en cours de validation (jamais « C'est noté ») ; le webhook répond 500 (`mandat_en_cours`) pour
-être rejoué jusqu'à la validation.
+l'autorisation est en cours de validation (jamais « C'est noté ») : **l'edge publique répond 200 avec l'état
+`mise_en_place`** (ce n'est pas une erreur pour le client), **le webhook répond 500** (`mandat_en_cours`) pour que
+Stripe rejoue l'événement jusqu'à la validation.
 
 ## `finaliser` (`_shared/mensualisationFinaliser.ts`)
 
@@ -312,7 +315,9 @@ Chaque code a son message dans `MESSAGES_MENSUALISATION` (tests dans `scripts/me
 `offre_modifiee`, `stripe_indisponible`, `mandat_incomplet`, `mandat_en_cours`, `erreur_interne`.
 
 Les codes internes des RPC (`parametres_invalides`, `deja_liee`, `setup_intent_deja_pose`, `client_different`,
-`echeancier_incoherent`…) sortent en `erreur_interne` (`codePublicRpc`) ; le vrai motif est journalisé.
+`echeancier_incoherent`…) sortent en `erreur_interne` (`codePublicRpc`) ; le vrai motif est journalisé. Exception :
+`deja_resiliee` (nouvelle adhésion refusée par la base après une résiliation dans l'année) sort en `deja_mensualise`
+(409).
 
 ## Ce que la tranche 1 ne fait pas
 
@@ -323,7 +328,8 @@ Les codes internes des RPC (`parametres_invalides`, `deja_liee`, `setup_intent_d
 - **Aucun geste du bureau sur une échéance bloquée** (plus de 10 jours) : elle reste `prevue` ; d'ici la tranche 2,
   SQL à la main, sur accord.
 - Pas de résiliation par le bureau, pas de régularisation d'un impayé (`reglee_hors_prelevement` n'a pas de
-  geste), pas de ré-adhésion après une résiliation dans l'année (le bouton est fermé).
+  geste), pas de ré-adhésion après une résiliation dans l'année (le bouton est fermé, et la base la refuse :
+  `mensualisation_accord_enregistrer` rend `deja_resiliee`, que l'edge traduit en `deja_mensualise`).
 - Pas de lecture des versements (`versee` n'est jamais atteint), pas de remboursement depuis Majord'home.
 - Facture et comptabilité inchangées (tranche 3, selon la réponse du comptable) : la facture d'entretien part pour
   le montant entier.
@@ -414,8 +420,8 @@ Points écrits d'après la documentation, jamais constatés sur l'API :
 
 ## Limites connues de la tranche 1
 
-- **Personne n'est prévenu automatiquement d'une échéance rejetée** ou en échec, hors l'alerte de retard (qui ne
-  concerne que les échéances jamais prélevées).
+- **Personne n'est prévenu automatiquement d'une échéance rejetée** ou en échec, hors les alertes du passage (retard
+  et blocage des échéances jamais prélevées, contrat clos, prélèvement soumis resté sans nouvelle plus de 14 jours).
 - **Mandat signé mais non abouti** (session complète, SetupIntent qui échoue ou mandat inactif, moyen de paiement
   autre que SEPA) : la ligne reste en attente ou le refus est journalisé « à examiner » ; **intervention du bureau**
   nécessaire (rien ne l'y invite à l'écran).
@@ -424,3 +430,19 @@ Points écrits d'après la documentation, jamais constatés sur l'API :
   relance aussi l'envoi à chaque lecture.
 - Un pont de trois jours suivi d'une panne peut faire partir l'alerte de retard un jour trop tôt (retard en jours
   calendaires), sans autre effet.
+- Points relevés par la revue finale et laissés hors de cette tranche (à reprendre avant la tranche 2) :
+  - **I3** (revue finale, `.superpowers/sdd/2026-12-13-mensualisation-passage-stripe/final-review.md`) : rejet,
+    échec, litige, mandat révoqué, deux paiements pour une échéance ne préviennent personne (voir la première limite) ;
+  - **I7** : aucun geste pour arrêter un client, pas de sortie pour une ligne bloquée ni pour un mandat signé non
+    abouti ; la procédure (détacher le moyen de paiement chez Stripe, requêtes SQL de déblocage) reste à écrire et à
+    essayer ;
+  - **I9** : la facture d'entretien part pour le montant entier ; un client mensualisé peut payer deux fois tant que
+    la pastille « Mensualisé » (tranche 2) et la réponse du comptable manquent : pas d'adhésion réelle autre que
+    celle d'Eric d'ici là ;
+  - **`ON DELETE CASCADE`** : supprimer un contrat, un client ou une organisation efface la mensualisation et ses
+    échéances, y compris des prélèvements en cours (`RESTRICT` serait préférable) ;
+  - **l'ancienne session Stripe reste ouverte** quand une ligne en attente est abandonnée pour une offre
+    différente : si le client la signe quand même, `finaliser` refuse la ligne abandonnée (refus journalisé « à
+    examiner ») ; mandat orphelin chez Stripe, sans prélèvement ;
+  - une ligne réelle dont le mandat est signé alors que l'organisation est repassée en Essai n'est pas finalisée
+    (le client du mode Essai ne lit pas la session réelle) : refus journalisé, à reprendre à la main.

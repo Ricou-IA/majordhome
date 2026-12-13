@@ -553,3 +553,16 @@ Deno.test("signatureStripeValide : t non entier, tolérance réglable, v0 ignor�
   // Horloge par défaut : un horodatage ancien est refusé.
   assert(!(await signatureStripeValide(corps, `t=${t - 10_000_000},v1=${await hmacHex(secret, `${t - 10_000_000}.${corps}`)}`, secret)));
 });
+
+Deno.test("erreur : le paramètre en cause (param) est rendu, null s'il est absent", async () => {
+  const { fetchImpl } = fauxFetch(400, {
+    error: { type: "invalid_request_error", code: "resource_missing", param: "payment_method_configuration", message: "No such pmc" },
+  });
+  const r = await creerStripe({ cleRestreinte: CLE, fetchImpl }).lireMandat("mandate_1");
+  assert(!r.ok);
+  assertEquals([r.code, r.param], ["resource_missing", "payment_method_configuration"]);
+  const { fetchImpl: f2 } = fauxFetch(400, { error: { type: "invalid_request_error", code: "resource_missing", message: "x" } });
+  const r2 = await creerStripe({ cleRestreinte: CLE, fetchImpl: f2 }).lireMandat("mandate_1");
+  assert(!r2.ok);
+  assertEquals(r2.param, null);
+});

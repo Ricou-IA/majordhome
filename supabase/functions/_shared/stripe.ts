@@ -11,7 +11,16 @@ export const STRIPE_API_VERSION = "2026-09-30.endive";
 export type StripeMode = "test" | "live";
 export type StripeResultat<T> =
   | { ok: true; data: T }
-  | { ok: false; status: number; code: string; type: string | null; message: string; paymentIntentId: string | null };
+  | {
+    ok: false;
+    status: number;
+    code: string;
+    type: string | null;
+    message: string;
+    paymentIntentId: string | null;
+    /** Paramètre en cause selon Stripe (error.param), ex. "customer" ou "payment_method_configuration". */
+    param?: string | null;
+  };
 
 const BASE = "https://api.stripe.com";
 const DELAI_MS = 20_000;
@@ -38,8 +47,9 @@ function echec(
   message: string,
   type: string | null = null,
   paymentIntentId: string | null = null,
+  param: string | null = null,
 ): StripeResultat<never> {
-  return { ok: false, status, code, type, message, paymentIntentId };
+  return { ok: false, status, code, type, message, paymentIntentId, param };
 }
 
 /** Retire du texte la clé exacte, puis tout motif de clé Stripe (y compris une clé reproduite sous forme échappée). */
@@ -144,7 +154,7 @@ export function creerStripe(opts: { cleRestreinte: string; fetchImpl?: typeof fe
     const type = texte(e?.type);
     const code = texte(e?.code) ?? type ?? `http_${status}`;
     const message = purger(texte(e?.message) ?? `Réponse HTTP ${status}`, cle);
-    return echec(status, code, message, type, idLie(e?.payment_intent));
+    return echec(status, code, message, type, idLie(e?.payment_intent), texte(e?.param));
   }
 
   /**

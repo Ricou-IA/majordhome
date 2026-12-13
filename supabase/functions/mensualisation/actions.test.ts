@@ -144,8 +144,9 @@ function ligneEnAttente(extra: Json = {}): Json {
 
 // ── Stripe simulé ────────────────────────────────────────────────────────────
 
-type Reponse = { ok: true; data: Json } | { ok: false; status: number; code: string; type: string | null; message: string; paymentIntentId: null };
-const refus = (code: string, status = 400): Reponse => ({ ok: false, status, code, type: null, message: code, paymentIntentId: null });
+type Reponse = { ok: true; data: Json } | { ok: false; status: number; code: string; type: string | null; message: string; paymentIntentId: null; param?: string | null };
+const refus = (code: string, status = 400, param: string | null = null): Reponse =>
+  ({ ok: false, status, code, type: null, message: code, paymentIntentId: null, param });
 
 function fauxStripe(files: { session?: Reponse[]; setupIntent?: Reponse[]; creerSession?: Reponse[]; creerClient?: Reponse[] } = {}) {
   const appels: Array<{ methode: string; args: Json }> = [];
@@ -482,4 +483,19 @@ Deno.test("retour : SetupIntent en cours ⇒ 200 et mise_en_place (jamais une er
   });
   const r = await retour(admin, stripe);
   assertEquals([r.status, r.json.data.etat], [200, "mise_en_place"]);
+});
+
+Deno.test("accept : configuration de moyens de paiement introuvable (param pmc) ⇒ aucun client neuf, stripe_indisponible", async () => {
+  const { admin } = fauxAdmin([], { customerConnu: "cus_ancien" });
+  const { stripe, appels } = fauxStripe({ creerSession: [refus("resource_missing", 400, "payment_method_configuration")] });
+  const r = await silencieux(() => accepter(admin, stripe));
+  assertEquals([r.status, r.json.error], [502, "stripe_indisponible"]);
+  assertEquals(appels.map((a) => a.methode), ["creerSessionMandat"]);
+});
+
+Deno.test("accept : client repris introuvable (param customer) ⇒ client neuf, seconde tentative", async () => {
+  const { admin } = fauxAdmin([], { customerConnu: "cus_supprime" });
+  const { stripe, appels } = fauxStripe({ creerSession: [refus("resource_missing", 400, "customer")] });
+  await silencieux(() => accepter(admin, stripe));
+  assertEquals(appels.map((a) => a.methode), ["creerSessionMandat", "creerClient", "creerSessionMandat"]);
 });
