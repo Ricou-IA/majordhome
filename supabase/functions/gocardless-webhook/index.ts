@@ -43,11 +43,6 @@ function dependances(): DepsRequete {
       await admin.rpc("gocardless_apply_event", { p_org_id: o, p_event: event, p_effet: effet }),
     classer: async (o, eventId, effet) =>
       await admin.rpc("gocardless_event_classer", { p_org_id: o, p_event_id: eventId, p_effet: effet }),
-    evenementConsigne: async (o, eventId) => {
-      const { data, error } = await admin.schema("majordhome").from("gocardless_events").select("id")
-        .eq("org_id", o).eq("event_id", eventId).limit(1);
-      return { data: Array.isArray(data) && data.length > 0, error };
-    },
     echeanceDuPaiement: async (o, paymentId) =>
       await admin.from("majordhome_mensualisation_echeances").select("mensualisation_id")
         .eq("org_id", o).eq("gc_payment_id", paymentId).limit(1).maybeSingle(),

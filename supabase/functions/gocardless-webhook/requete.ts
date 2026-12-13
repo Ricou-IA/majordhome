@@ -38,8 +38,10 @@ export async function traiterRequete(deps: DepsRequete, req: Request): Promise<R
   try {
     // Le corps brut, avant toute autre lecture : c'est lui que la signature couvre.
     const brut = await req.text();
-    const org = new URL(req.url).searchParams.get("org") ?? "";
-    if (!UUID_RE.test(org)) return erreur("org_invalide", 400);
+    const brutOrg = new URL(req.url).searchParams.get("org") ?? "";
+    if (!UUID_RE.test(brutOrg)) return erreur("org_invalide", 400);
+    // Forme canonique (minuscules) pour toute la suite : coffre, base, comparaison à la metadata GoCardless.
+    const org = brutOrg.toLowerCase();
 
     const s = await deps.lireSecret(org);
     if (s.erreur) {

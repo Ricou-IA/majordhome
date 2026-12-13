@@ -9,12 +9,13 @@
 //   finaliser         → mensualisation de l'organisation par gc_billing_request_id, finaliser() ;
 //   rattacher         → mensualisation de l'organisation par gc_instalment_schedule_id, paiements rattachés
 //                       (rien chez GoCardless si toutes ses échéances portent déjà un paiement) ;
-//   paiement_inconnu  → au rejeu, sauté si `<id>:rejeu` est déjà consigné ; paiement déjà rattaché dans l'organisation
-//                       ⇒ `<id>:rejeu` appliqué sans GoCardless ; sinon lirePaiement :
+//   paiement_inconnu  → paiement déjà rattaché dans l'organisation ⇒ `<id>:rejeu` appliqué (dédoublonné en base) sans
+//                       GoCardless ; sinon lirePaiement :
 //                         - échéancier d'une mensualisation de l'organisation ⇒ rattachement puis `<id>:rejeu` ;
 //                         - échéancier inconnu dont la metadata GoCardless porte CETTE organisation (échéancier pas encore
 //                           noté) ⇒ finaliser(metadata.mensualisation_id) qui le note, puis rattachement et `<id>:rejeu` ;
-//                           mensualisation introuvable ⇒ échec (représenté) ;
+//                           mensualisation introuvable ⇒ échec (représenté) ; identifiant de mensualisation qui n'est pas
+//                           un uuid ⇒ ignoré (jamais rattachable, ni étranger) ;
 //                         - pas d'échéancier, ou échéancier d'ailleurs ⇒ classé `paiement_etranger` (gocardless_event_classer),
 //                           une fois : le rejeu le saute sans appeler GoCardless ;
 //   paiement_etranger, autre → rien (déjà appliqué en base ; au rejeu : sauté).
@@ -26,6 +27,7 @@
 // Journal : identifiants et codes seulement (jamais le corps, la signature, un secret ni un jeton).
 // ============================================================================
 
+import { UUID_RE } from "../_shared/jetonLien.ts";
 import { effetEvenement } from "../_shared/mensualisation.js";
 import type { GcClient, ResultatFinaliser } from "../_shared/mensualisationFinaliser.ts";
 
@@ -45,8 +47,6 @@ export interface DepsLot {
   appliquer(org: string, event: Json, effet: Json): Promise<Rep<Json>>;
   /** RPC gocardless_event_classer(p_org_id, p_event_id, p_effet) : paiement_inconnu → paiement_etranger. */
   classer(org: string, eventId: string, effet: "paiement_etranger"): Promise<Rep<Json>>;
-  /** L'événement `eventId` est-il consigné pour l'organisation ? */
-  evenementConsigne(org: string, eventId: string): Promise<Rep<boolean>>;
   /** Échéance de l'organisation qui porte déjà ce paiement GoCardless. */
   echeanceDuPaiement(org: string, paymentId: string): Promise<Rep<{ mensualisation_id: string }>>;
   /** RPC mensualisation_rattacher_paiements(p_id, p_paires). */
@@ -289,17 +289,10 @@ export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Pr
     return "ignore";
   }
 
-  async function effetPaiementInconnu(e: Json, effet: Json, rejoue: boolean): Promise<Issue> {
+  async function effetPaiementInconnu(e: Json, effet: Json): Promise<Issue> {
     const paiement = texte(e.links?.payment);
     if (!paiement) return "ignore";
-    if (rejoue) {
-      const fait = await base(deps.evenementConsigne(org, `${e.id}:rejeu`));
-      if (fait.error) {
-        journal("gocardless_events illisible", e.id, codeDe(fait.error));
-        return "echec";
-      }
-      if (fait.data === true) return "ignore";
-    }
+    // Déjà rattaché (par un événement précédent ou un envoi antérieur) : `<id>:rejeu`, dédoublonné en base, sans GoCardless.
     const deja = await base(deps.echeanceDuPaiement(org, paiement));
     if (deja.error) {
       journal("échéance du paiement illisible", e.id, codeDe(deja.error));
@@ -327,10 +320,15 @@ export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Pr
         return "echec";
       }
       lu = s.data;
-      if (s.data.metadata?.org_id !== org) return await classerEtranger(e, paiement);
+      if (String(s.data.metadata?.org_id ?? "").toLowerCase() !== org) return await classerEtranger(e, paiement);
       // Échéancier de cette organisation, pas encore noté : finaliser le note (idempotente).
       const id = texte(s.data.metadata?.mensualisation_id);
-      const cible = id ? await trouver("id", id) : null;
+      if (!id || !UUID_RE.test(id)) {
+        // Jamais rattachable, même représenté : ni 500 sans fin, ni classé étranger (l'échéancier est à nous).
+        journal("échéancier de l'organisation sans identifiant de mensualisation valable", e.id, schedule);
+        return "ignore";
+      }
+      const cible = await trouver("id", id.toLowerCase());
       if (cible === "echec") return "echec";
       if (!cible) {
         journal("échéancier de l'organisation sans mensualisation retrouvée", e.id, schedule);
@@ -370,12 +368,11 @@ export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Pr
       journal("gocardless_apply_event refusé", e.id, r.data?.code);
       return r.data?.code === "parametres_invalides" ? "ignore" : "echec";
     }
-    const rejoue = r.data.nouveau === false;
     switch (String(r.data.effet ?? "")) {
       case "finaliser": return await effetFinaliser(e);
       case "rattacher": return await effetRattacher(e);
-      case "paiement_inconnu": return await effetPaiementInconnu(e, effet, rejoue);
-      default: return rejoue ? "ignore" : "traite";
+      case "paiement_inconnu": return await effetPaiementInconnu(e, effet);
+      default: return r.data.nouveau === false ? "ignore" : "traite";
     }
   }
 

@@ -84,11 +84,6 @@ function fausseBase() {
     return Promise.resolve({ data: { ok: true, deja: false }, error: null });
   };
 
-  const evenementConsigne: DepsLot["evenementConsigne"] = (org, eventId) => {
-    appels.push({ nom: "evenementConsigne", args: { org, eventId } });
-    return Promise.resolve({ data: evenements.has(`${org}/${eventId}`), error: null });
-  };
-
   const echeanceDuPaiement: DepsLot["echeanceDuPaiement"] = (org, paymentId) => {
     appels.push({ nom: "echeanceDuPaiement", args: { org, paymentId } });
     const e = echeances.find((x) => x.org_id === org && x.gc_payment_id === paymentId);
@@ -109,7 +104,7 @@ function fausseBase() {
   };
 
   return {
-    evenements, mensualisations, echeances, appels, pannes, appliquer, classer, evenementConsigne, echeanceDuPaiement, rattacher,
+    evenements, mensualisations, echeances, appels, pannes, appliquer, classer, echeanceDuPaiement, rattacher,
     trouverMensualisation, lireEcheances,
   };
 }
@@ -153,7 +148,6 @@ function deps(b: ReturnType<typeof fausseBase>, gc: GcClient | null, extra: Part
   return {
     appliquer: b.appliquer,
     classer: b.classer,
-    evenementConsigne: b.evenementConsigne,
     echeanceDuPaiement: b.echeanceDuPaiement,
     rattacher: b.rattacher,
     trouverMensualisation: b.trouverMensualisation,
@@ -240,6 +234,16 @@ Deno.test("requête : signature juste ⇒ lot traité, 200 { ok, traites, ignore
   assertEquals(rep.status, 200);
   assertEquals(await rep.json(), { ok: true, traites: 2, ignores: 0 });
   assertEquals(appels, [`secret:${ORG}`, `active:${ORG}`, `lot:${ORG}:2`]);
+});
+
+Deno.test("requête : ?org= en majuscules ⇒ même traitement, organisation canonique en minuscules", async () => {
+  const { d, appels } = depsRequete();
+  const corps = JSON.stringify({ events: [evt("EV1", "payments", "confirmed")] });
+  const url = `https://x.supabase.co/functions/v1/gocardless-webhook?org=${ORG.toUpperCase()}`;
+  const rep = await traiterRequete(d, new Request(url, { method: "POST", body: corps, headers: { "Webhook-Signature": await signer(corps) } }));
+  assertEquals(rep.status, 200);
+  assertEquals(await rep.json(), { ok: true, traites: 1, ignores: 0 });
+  assertEquals(appels, [`secret:${ORG}`, `active:${ORG}`, `lot:${ORG}:1`]);
 });
 
 Deno.test("requête : lot en échec ⇒ 500", async () => {
@@ -491,7 +495,7 @@ Deno.test("lot : échéancier de l'organisation pas encore noté ⇒ finaliser l
 
 Deno.test("lot : échéancier de l'organisation sans mensualisation retrouvée ⇒ échec (500), jamais classé étranger", async () => {
   const b = fausseBase();
-  const { gc } = fauxGc(PAIEMENTS, { metadata: { [SCHEDULE]: { org_id: ORG, mensualisation_id: "inconnue" } } });
+  const { gc } = fauxGc(PAIEMENTS, { metadata: { [SCHEDULE]: { org_id: ORG, mensualisation_id: "00000000-0000-4000-8000-000000000000" } } });
   const d = deps(b, gc);
   const r = await traiterLot(d, ORG, [evt("EV1", "payments", "confirmed", { payment: "PM2" })]);
   assertEquals(r.echec, true);
@@ -516,8 +520,10 @@ Deno.test("lot : lot représenté fait d'événements déjà classés ou rattach
     evt("EV4", "instalment_schedules", "created", { instalment_schedule: SCHEDULE }),
   ]);
   assertEquals(appels, []);
-  assertEquals(r, { echec: false, traites: 2, ignores: 2 });
-  // EV3 : paiement déjà rattaché, son :rejeu est appliqué sans GoCardless.
+  // EV2 : :rejeu redemandé, dédoublonné en base (nouveau:false) ; EV3 : paiement déjà rattaché, :rejeu appliqué.
+  assertEquals(r, { echec: false, traites: 3, ignores: 1 });
+  assertEquals(b.appels.filter((a) => a.nom === "appliquer" && a.args.id === "EV2:rejeu").length, 1);
+  assertEquals(b.evenements.get(`${ORG}/EV2:rejeu`)?.effet, "echeance_confirmee");
   assertEquals(b.evenements.get(`${ORG}/EV3:rejeu`)?.effet, "echeance_confirmee");
   assertEquals(b.echeances[2].etat, "confirmee");
 });
@@ -552,6 +558,34 @@ Deno.test("lot : délai du lot borne aussi la base (appel qui ne répond pas)", 
   const r = await traiterLot(d, ORG, [evt("EV1", "payments", "confirmed", { payment: "PM1" }), evt("EV2", "payments", "confirmed")]);
   assertEquals(r.echec, true);
   assert(Date.now() - debut < 1000);
+});
+
+Deno.test("lot : metadata d'échéancier à l'organisation, identifiant de mensualisation mal formé ⇒ ignoré, ni 500 ni étranger", async () => {
+  const b = fausseBase();
+  const { gc } = fauxGc(PAIEMENTS, { metadata: { [SCHEDULE]: { org_id: ORG.toUpperCase(), mensualisation_id: "pas-un-uuid" } } });
+  const d = deps(b, gc);
+  const r = await traiterLot(d, ORG, [evt("EV1", "payments", "confirmed", { payment: "PM2" })]);
+  assertEquals(r, { echec: false, traites: 0, ignores: 1 });
+  assertEquals(b.evenements.get(`${ORG}/EV1`)?.effet, "paiement_inconnu");
+  assert(!b.appels.some((a) => a.nom === "classer" || (a.nom === "trouver" && a.args.champ === "id")));
+  assertEquals(d.finalises, []);
+});
+
+Deno.test("lot : metadata.org_id en majuscules reconnue comme l'organisation", async () => {
+  const b = fausseBase();
+  avecMensualisation(b);
+  b.mensualisations[0].gc_instalment_schedule_id = null;
+  const { gc } = fauxGc(PAIEMENTS, { metadata: { [SCHEDULE]: { org_id: ORG.toUpperCase(), mensualisation_id: M1 } } });
+  const d = deps(b, gc, {
+    finaliser: (id) => {
+      d.finalises.push(id);
+      b.mensualisations[0].gc_instalment_schedule_id = SCHEDULE;
+      return Promise.resolve({ ok: true, etat: "active" });
+    },
+  });
+  const r = await traiterLot(d, ORG, [evt("EV1", "payments", "confirmed", { payment: "PM2" })]);
+  assertEquals(r, { echec: false, traites: 1, ignores: 0 });
+  assertEquals(d.finalises, [M1]);
 });
 
 // ── Appariement (module pur) ──
