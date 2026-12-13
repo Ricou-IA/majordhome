@@ -11,7 +11,9 @@ const NO_SETTINGS = Object.freeze({});
 /**
  * Hook React Query pour les settings de l'org courante.
  * - settings : objet (vide {} si rien configuré)
- * - save(patch) : merge le patch côté DB, retourne le nouveau settings
+ * - save(patch) : merge le patch côté DB, retourne le nouveau settings ; se résout une fois les settings relus
+ *   (invalidation attendue), pour qu'un formulaire reparte de la valeur fraîche
+ * - relire() : relit les settings en base (refetch attendu) et les retourne ; lève en cas d'échec
  * - isDirty est calculé localement par chaque consumer (form values vs initial)
  *
  * AuthContext utilise useState local (pas React Query) pour l'organization,
@@ -40,7 +42,7 @@ export function useOrgSettings() {
       return data;
     },
     onSuccess: async () => {
-      qc.invalidateQueries({ queryKey: orgSettingsKeys.byOrg(orgId) });
+      await qc.invalidateQueries({ queryKey: orgSettingsKeys.byOrg(orgId) });
       // AuthContext gère organization en useState local — refresh manuel
       // pour que la copie de session (repli pendant le chargement) suive
       await refreshUserData();
@@ -57,6 +59,7 @@ export function useOrgSettings() {
     error: query.error,
     save: mutation.mutateAsync,
     isSaving: mutation.isPending,
+    relire: async () => (await query.refetch({ throwOnError: true })).data ?? {},
   };
 }
 

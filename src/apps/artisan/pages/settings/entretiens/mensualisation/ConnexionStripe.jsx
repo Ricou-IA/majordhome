@@ -3,7 +3,7 @@
 // la clé restreinte et le secret du webhook vivent dans le coffre (ChampSecret), le formulaire n'en porte aucun
 // et ne les réaffiche jamais, même en partie. Règles : cleRestreinteAdmise, secretWebhookAdmis,
 // validerConnexionStripe, modeDeLaCle (src/lib/mensualisation.js). Les secrets ne s'enregistrent que pour le mode
-// déjà enregistré ; la clé restreinte enregistrée fait noter son mode (`secrets_mode`) par l'appelant.
+// déjà enregistré ; l'appelant range le secret et, pour la clé restreinte, note son mode (`secrets_mode`).
 import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -35,10 +35,11 @@ const EVENEMENTS = [
  * @param {boolean} p.secretsPresents  les deux secrets sont au coffre (calculé par l'appelant)
  * @param {boolean} p.etatConnu  l'état des secrets est lu (ni en chargement, ni illisible)
  * @param {'test'|'live'} p.modeEnregistre  mode actuellement enregistré dans les réglages
- * @param {(mode: 'test'|'live'|null) => Promise<void>} p.onCleEnregistree  après l'enregistrement de la clé restreinte
+ * @param {(cle: string, valeur: string, modeCle: 'test'|'live'|null) => Promise<void>} p.onEnregistrerSecret
+ * @param {boolean} p.occupe  un enregistrement (réglages ou secret) est en cours : aucun secret ne part
  */
-export default function ConnexionStripe({ form, set, erreurs, secrets, secretsPresents, etatConnu, modeEnregistre, onCleEnregistree }) {
-  const { orgId, etat, isLoadingEtat, etatError, definir, isDefinissant } = secrets;
+export default function ConnexionStripe({ form, set, erreurs, secrets, secretsPresents, etatConnu, modeEnregistre, onEnregistrerSecret, occupe }) {
+  const { orgId, etat, isLoadingEtat, etatError } = secrets;
   // On peut toujours couper ; on ne peut allumer qu'avec les deux secrets.
   const interrupteurFerme = !form.stripe_enabled && !secretsPresents;
   const raison = etatError
@@ -97,12 +98,9 @@ export default function ConnexionStripe({ form, set, erreurs, secrets, secretsPr
         </div>
         <div>
           <ChampSecret
-            label="Clé restreinte" etat={etat?.restrictedKey} chargement={isLoadingEtat} occupe={isDefinissant}
+            label="Clé restreinte" etat={etat?.restrictedKey} chargement={isLoadingEtat} occupe={occupe}
             valider={(v) => cleRestreinteAdmise(v, form.stripe_mode)} ferme={secretsFermes}
-            onEnregistrer={async (v) => {
-              await definir(CLES_STRIPE.restrictedKey, v);
-              await onCleEnregistree(modeDeLaCle(v));
-            }}
+            onEnregistrer={(v) => onEnregistrerSecret(CLES_STRIPE.restrictedKey, v, modeDeLaCle(v))}
           />
           <p className={HINT_CLASS}>
             Droits de la clé : Clients (écriture), Sessions Checkout (écriture), SetupIntents (lecture), PaymentIntents (écriture),
@@ -110,9 +108,9 @@ export default function ConnexionStripe({ form, set, erreurs, secrets, secretsPr
           </p>
         </div>
         <ChampSecret
-          label="Secret du webhook" etat={etat?.webhookSecret} chargement={isLoadingEtat} occupe={isDefinissant}
+          label="Secret du webhook" etat={etat?.webhookSecret} chargement={isLoadingEtat} occupe={occupe}
           valider={secretWebhookAdmis} ferme={secretsFermes}
-          onEnregistrer={(v) => definir(CLES_STRIPE.webhookSecret, v)}
+          onEnregistrer={(v) => onEnregistrerSecret(CLES_STRIPE.webhookSecret, v, null)}
         />
         <div className="sm:col-span-2">
           <label htmlFor="stripe-webhook-url" className={LABEL_CLASS}>Adresse du webhook à recopier dans Stripe</label>

@@ -39,7 +39,7 @@ function depuisSettings(settings) {
 }
 
 export default function MensualisationTab() {
-  const { settings, save, isSaving, isLoading } = useOrgSettings();
+  const { settings, save, isSaving, isLoading, relire } = useOrgSettings();
   const secrets = useStripeSecrets();
   // Calculé ici seulement, passé à l'écran de connexion. Inconnu tant que l'état est en chargement ou illisible.
   const etatConnu = !secrets.isLoadingEtat && !secrets.etatError && !!secrets.etat;
@@ -48,6 +48,10 @@ export default function MensualisationTab() {
   const [initial, setInitial] = useState(() => depuisSettings({}));
   const initialRef = useRef(initial);
   const [confirmerReel, setConfirmerReel] = useState(false);
+  // Enregistrement d'une clé (coffre puis `secrets_mode`) : le formulaire ne s'enregistre pas pendant ce temps, et
+  // inversement, pour qu'aucune des deux écritures ne renvoie un `stripe` périmé.
+  const [cleEnCours, setCleEnCours] = useState(false);
+  const occupe = isSaving || cleEnCours || secrets.isDefinissant;
 
   // Réglages relus (après un enregistrement, y compris celui de `secrets_mode`) : le formulaire suit, sauf s'il porte
   // des modifications non enregistrées, qu'on ne perd pas.
@@ -101,6 +105,7 @@ export default function MensualisationTab() {
   };
 
   const handleSave = async () => {
+    if (cleEnCours || secrets.isDefinissant) return;
     if (!isValid) {
       toast.error('Corrigez les erreurs avant d’enregistrer.');
       return;
@@ -114,13 +119,22 @@ export default function MensualisationTab() {
     await enregistrer();
   };
 
-  // Clé restreinte rangée au coffre : on retient son mode (déduit du préfixe), jamais la clé.
-  const retenirModeDesCles = async (mode) => {
-    if (!mode) return;
+  // Secret rangé au coffre ; pour la clé restreinte, on retient ensuite son mode (déduit du préfixe), jamais la clé,
+  // à partir des réglages relus en base à cet instant (jamais ceux du clic, qui peuvent être périmés).
+  const enregistrerSecret = async (cle, valeur, modeCle) => {
+    if (isSaving) throw new Error('Enregistrement des réglages en cours : réessayez dans un instant.');
+    setCleEnCours(true);
     try {
-      await save({ stripe: { ...(settings?.stripe || {}), secrets_mode: mode } });
-    } catch (err) {
-      toast.error(`Clé enregistrée, mais son mode n’a pas pu être noté : ${err?.message || 'erreur'}. Réessayez.`);
+      await secrets.definir(cle, valeur);
+      if (!modeCle) return;
+      try {
+        const frais = await relire();
+        await save({ stripe: { ...(frais?.stripe || {}), secrets_mode: modeCle } });
+      } catch (err) {
+        toast.error(`Clé enregistrée, mais son mode n’a pas pu être noté : ${err?.message || 'erreur'}. Réessayez.`);
+      }
+    } finally {
+      setCleEnCours(false);
     }
   };
 
@@ -131,13 +145,15 @@ export default function MensualisationTab() {
       <ConnexionStripe
         form={form} set={set} erreurs={connexion.erreurs} secrets={secrets}
         secretsPresents={secretsPresents} etatConnu={etatConnu}
-        modeEnregistre={initial.stripe_mode} onCleEnregistree={retenirModeDesCles}
+        modeEnregistre={initial.stripe_mode} onEnregistrerSecret={enregistrerSecret} occupe={occupe}
       />
       <OffreMensualisation form={form} set={set} erreurs={erreurs} />
       <TexteEngagement form={form} set={set} erreurs={erreurs} />
       <BarreEnregistrement
         modifie={isDirty} enCours={isSaving} onEnregistrer={handleSave}
-        raison={isDirty ? (isValid ? null : 'Corrigez les champs signalés en rouge') : null}
+        raison={!isDirty ? null
+          : cleEnCours || secrets.isDefinissant ? 'Enregistrement d’une clé en cours…'
+            : isValid ? null : 'Corrigez les champs signalés en rouge'}
         onAnnuler={() => setForm(initial)}
       />
       <ConfirmDialog
