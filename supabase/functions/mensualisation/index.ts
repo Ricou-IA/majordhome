@@ -2,8 +2,8 @@
 // ============================================================================
 // mensualisation — le client règle son contrat d'entretien par prélèvements SEPA mensuels (Stripe)
 // ============================================================================
-// Spec : docs/superpowers/specs/2026-12-12-mensualisation-entretien-gocardless-design.md (§ 4, § 6, § 8)
-// Passage à Stripe : docs/superpowers/specs/2026-12-13-mensualisation-passage-stripe-design.md
+// Spec : docs/superpowers/specs/2026-12-13-mensualisation-passage-stripe-design.md (avenant, fait autorité), et le
+// cahier d'origine du 2026-12-12 qu'il cite (§ 4, § 6, § 8)
 // verify_jwt:false (le client n'a pas de compte) — actions FERMÉES, enveloppe { data, error } :
 //
 // Bureau (JWT, responsable d'équipe ou administrateur, organisation avec settings.stripe.enabled) :

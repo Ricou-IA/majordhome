@@ -1,7 +1,7 @@
 // node --test scripts/mensualisation-edge.test.mjs — edge `mensualisation` : règles pures et alignement des codes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import {
   reponsePublique, validerAccept, etatPublic, statutDuRefus, codePublicRpc, finDuJourParis, NOM_MAX, finaliserARejouer,
 } from '../supabase/functions/mensualisation/gardes.js';
@@ -16,6 +16,9 @@ const EMPREINTE = 'a'.repeat(64);
 const MAINTENANT = new Date('2027-01-15T10:00:00Z');
 
 const cles = (o) => Object.keys(o).sort();
+// Nom de l'ancien prestataire, construit sans l'écrire : le balayage plus bas le cherche dans tout le code livré.
+const ANCIEN = 'go' + 'cardless';
+const RE_ANCIEN = new RegExp(ANCIEN, 'i');
 
 function contexte(extra = {}) {
   return {
@@ -215,8 +218,8 @@ test('statut HTTP d\'un refus', () => {
   assert.equal(statutDuRefus('deja_mensualise'), 409);
   assert.equal(statutDuRefus('mandat_incomplet'), 409);
   assert.equal(statutDuRefus('stripe_indisponible'), 502);
-  // Codes GoCardless retirés : plus de statut dédié.
-  assert.equal(statutDuRefus('gocardless_indisponible'), 400);
+  // Codes de l'ancien prestataire retirés : plus de statut dédié.
+  assert.equal(statutDuRefus(`${ANCIEN}_indisponible`), 400);
   assert.equal(statutDuRefus('echeancier_refuse'), 400);
   assert.equal(statutDuRefus('too_many_requests'), 429);
   assert.equal(statutDuRefus('erreur_interne'), 500);
@@ -251,11 +254,11 @@ test('l\'edge ne prend jamais le montant, l\'organisation ni l\'adresse dans la 
   // Les clés d'idempotence dérivent de la ligne de mensualisation, rien d'autre.
   assert.ok(source.includes('`mens-client-${'), 'clé mens-client-<id>');
   assert.ok(source.includes('`mens-session-${'), 'clé mens-session-<id>');
-  assert.ok(!source.includes('`br-${') && !source.includes('`flow-${'), 'clés GoCardless retirées');
+  assert.ok(!source.includes('`br-${') && !source.includes('`flow-${'), 'clés de l\'ancien prestataire retirées');
   assert.ok(!FINALISER.includes('`is-${'), 'clé is-<id> retirée');
-  // Aucun reste du client GoCardless dans l'edge ni le finaliser.
-  assert.ok(!/gocardless/i.test(source.replace(/^\s*\/\/.*$/gm, '')), 'GoCardless dans le code de l\'edge');
-  assert.ok(!/gocardless/i.test(FINALISER), 'GoCardless dans le finaliser');
+  // Aucun reste du client de l'ancien prestataire dans l'edge ni le finaliser.
+  assert.ok(!RE_ANCIEN.test(source), 'ancien prestataire dans le code de l\'edge');
+  assert.ok(!RE_ANCIEN.test(FINALISER), 'ancien prestataire dans le finaliser');
 });
 
 test('le lien du bureau est refusé pour une mensualisation de l\'année résiliée, comme l\'accord', () => {
@@ -269,7 +272,7 @@ test('l\'edge s\'appuie sur Stripe : réglage stripe.enabled, adresses de retour
   const source = SOURCES_EDGE.join('\n');
   assert.ok(source.includes('(s.stripe as Json)?.enabled === true'), 'sign : organisation avec settings.stripe.enabled');
   assert.ok(source.includes('stripeActif: settings.stripe?.enabled === true'), 'offre ouverte selon settings.stripe.enabled');
-  assert.ok(!source.includes('gocardlessActif'));
+  assert.ok(!source.includes(`${ANCIEN}Actif`));
   assert.ok(source.includes('successUrl: `${page}?retour=1`') && source.includes('cancelUrl: page'), 'adresses de retour');
   assert.ok(source.includes('`mens-session-${id}-b`'), 'seconde tentative de session, une seule');
   assert.ok(source.includes('mandat_url'), 'accept rend mandat_url');
@@ -294,4 +297,22 @@ test('finaliserARejouer : session liée à une ligne en attente, ou ligne active
   for (const etat of ['terminee', 'resiliee', 'abandonnee']) assert.equal(finaliserARejouer(avec({ etat, confirmation_sent_at: null })), false, etat);
   assert.equal(finaliserARejouer(contexte()), false);
   assert.equal(finaliserARejouer(null), false);
+});
+
+test('plus aucune mention de l\'ancien prestataire dans le code livré (src, edges, config, scripts)', () => {
+  // Hors champ : les migrations (20261217_1 appliquée, 20261219_1 qui supprime ses objets), le harnais de répétition
+  // (il vérifie la suppression), les cahiers et les plans de docs/superpowers/.
+  const racine = new URL('../', import.meta.url);
+  const ignores = new Set(['node_modules', 'migration-rehearsal']);
+  const fautifs = [];
+  const parcourir = (rel) => {
+    const chemin = new URL(rel, racine);
+    if (statSync(chemin).isDirectory()) {
+      for (const f of readdirSync(chemin)) if (!ignores.has(f)) parcourir(`${rel}/${f}`);
+      return;
+    }
+    if (RE_ANCIEN.test(rel) || RE_ANCIEN.test(readFileSync(chemin, 'utf8'))) fautifs.push(rel);
+  };
+  for (const rel of ['src', 'supabase/functions', 'supabase/config.toml', 'scripts']) parcourir(rel);
+  assert.deepEqual(fautifs, []);
 });

@@ -2,6 +2,7 @@
 // Spec : cahier d'origine du 2026-12-12 (docs/superpowers/specs/2026-12-12-mensualisation-entretien-*-design.md, § 0 et § 6) et avenant Stripe du 2026-12-13
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   ETATS_MENSUALISATION,
   ETATS_ECHEANCE,
@@ -35,6 +36,12 @@ import {
   validerConnexionStripe,
   modeDeLaCle,
 } from '../src/lib/mensualisation.js';
+import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL } from '../src/lib/mensualisationEmailTemplates.js';
+
+// Aucune société nommée dans ce que le client voit : ni l'entreprise, ni le logiciel, ni le prestataire de paiement
+// (l'ancien est écrit sans son nom, que le balayage de mensualisation-edge.test.mjs cherche partout).
+const ANCIEN = 'go' + 'cardless';
+const SOCIETE_NOMMEE = new RegExp(`majord|mayer|${ANCIEN}|stripe`, 'i');
 
 const echeancier = (o) => calculerEcheancier({ jour: 10, annee: 2027, ...o });
 
@@ -398,10 +405,10 @@ test('chaque code a son message', () => {
     assert.equal(typeof m, 'string', code);
     assert.ok(m.length > 15, code);
     assert.ok(/[.!]$/.test(m), `${code} : phrase terminée`);
-    assert.ok(!/majord|mayer|gocardless|stripe/i.test(m), `${code} : aucune société nommée`);
+    assert.ok(!SOCIETE_NOMMEE.test(m), `${code} : aucune société nommée`);
   }
-  // Codes du parcours GoCardless retirés (passage à Stripe).
-  assert.equal(MESSAGES_MENSUALISATION.gocardless_indisponible, undefined);
+  // Codes du parcours de l'ancien prestataire retirés (passage à Stripe).
+  assert.equal(MESSAGES_MENSUALISATION[`${ANCIEN}_indisponible`], undefined);
   assert.equal(MESSAGES_MENSUALISATION.echeancier_refuse, undefined);
   // Les codes réellement renvoyés par les règles ont un message.
   for (const r of [
@@ -411,6 +418,19 @@ test('chaque code a son message', () => {
   ]) {
     assert.ok(MESSAGES_MENSUALISATION[r.code], r.code);
   }
+});
+
+test('textes vus par le client : aucune société nommée (messages, engagement, e-mail de confirmation, page publique)', () => {
+  for (const [code, m] of Object.entries(MESSAGES_MENSUALISATION)) assert.ok(!SOCIETE_NOMMEE.test(m), `message ${code}`);
+  assert.ok(!SOCIETE_NOMMEE.test(JSON.stringify(MESSAGE_MISE_EN_PLACE)), 'MESSAGE_MISE_EN_PLACE');
+  assert.ok(!SOCIETE_NOMMEE.test(TEXTE_ENGAGEMENT_DEFAUT), 'TEXTE_ENGAGEMENT_DEFAUT');
+  const { subject, html_body: corps } = DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL;
+  assert.ok(!SOCIETE_NOMMEE.test(`${subject} ${corps}`), 'e-mail de confirmation');
+  // Page publique, commentaires retirés : seuls restent le code et les textes affichés.
+  const page = readFileSync(new URL('../src/pages/Mensualisation.jsx', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  assert.ok(page.includes('partenaire de paiement'), 'la page parle du partenaire sans le nommer');
+  assert.ok(!SOCIETE_NOMMEE.test(page), 'page publique Mensualisation.jsx');
 });
 
 test('validerReglagesMensualisation : formulaire correct accepté, champs en erreur nommés', () => {
@@ -546,7 +566,7 @@ test('urlParcoursSure : https et stripe.com (ou sous-domaine) seulement', () => 
   assert.equal(urlParcoursSure('http://checkout.stripe.com/c/pay/cs_test_1'), false);
   assert.equal(urlParcoursSure('https://checkout.stripe.com.exemple.fr/x'), false);
   assert.equal(urlParcoursSure('https://fauxstripe.com/x'), false);
-  assert.equal(urlParcoursSure('https://pay.gocardless.com/flow/x'), false);
+  assert.equal(urlParcoursSure(`https://pay.${ANCIEN}.com/flow/x`), false);
   assert.equal(urlParcoursSure(null), false);
   for (const ko of ['javascript:alert(1)', 'https://evil.tld/?https://checkout.stripe.com', 'https://checkout.stripe.com@evil.tld/x',
     '/c/pay/x', '', undefined, 42, {}]) {

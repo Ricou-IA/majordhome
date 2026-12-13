@@ -456,7 +456,8 @@ export async function executerPassage(deps: DepsPassage, opts: { force?: boolean
     const cle = await cleAlerte(orgId, liste);
     const envoye = await sur(() => deps.envoyerAlerte(orgId, liste, cle));
     if (envoye !== true) {
-      // Rien n'est noté : l'alerte repart au passage suivant (le paiement inattendu reste au journal).
+      // Rien n'est noté : les alertes de retard et de blocage repartent au passage suivant. Un paiement inattendu,
+      // lui, n'est relevé qu'une fois : son alerte n'est PAS renvoyée, seule la ligne du journal en garde la trace.
       for (const x of liste) if (x.motif === "paiement_inattendu") journal("alerte_non_envoyee", { echeance_id: x.id, org_id: orgId });
       continue;
     }

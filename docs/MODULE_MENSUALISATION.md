@@ -1,61 +1,120 @@
-# Module Mensualisation (paiement de l'entretien par prélèvements GoCardless) — tranche 1 « Adhésion »
+# Module Mensualisation (paiement de l'entretien par prélèvements Stripe) — tranche 1 « Adhésion »
 
-Spec : `docs/superpowers/specs/2026-12-12-mensualisation-entretien-gocardless-design.md`.
-Plan : `docs/superpowers/plans/2026-12-12-mensualisation-tranche-1-adhesion.md`.
+Spec : `docs/superpowers/specs/2026-12-13-mensualisation-passage-stripe-design.md` (avenant, **fait autorité**), et
+le cahier d'origine du 2026-12-12 (`docs/superpowers/specs/`) pour tout ce que l'avenant ne change pas.
+Plans : `docs/superpowers/plans/2026-12-13-mensualisation-passage-stripe.md` (passage à Stripe, ses « Questions
+ouvertes » sont à relire par Eric) et le plan d'origine de la tranche 1 (2026-12-12).
 
-**État : rien n'est appliqué ni déployé.** Migration `20261217_1_mensualisation.sql` non appliquée, edges
-`mensualisation` et `gocardless-webhook` non déployées, aucun appel à l'API GoCardless réelle. Voir
+**État : rien n'est appliqué ni déployé.** Migration `20261219_1_mensualisation_stripe.sql` (après `20261217_1`, déjà
+écrite, qu'on ne modifie jamais) non appliquée ; edges `mensualisation`, `mensualisation-echeances`,
+`stripe-mensualisation-webhook` non déployées ; tâche pg_cron non créée ; aucun appel à l'API Stripe réelle. Voir
 « Mise en service » plus bas.
 
 ## À quoi ça sert
 
 Un client sous contrat d'entretien reçoit un lien personnel (`/mensualisation/:token`, copié depuis la fiche du
 contrat par le bureau). Il y lit l'offre (montant annuel du contrat réparti en mensualités jusqu'à la fin de
-l'année), donne son accord, signe un mandat SEPA sur la page hébergée par GoCardless, puis revient sur la page.
-Le serveur crée alors l'échéancier chez GoCardless (Instalment Schedule), enregistre les échéances et envoie un
-e-mail de confirmation. Chaque événement de paiement reçu de GoCardless est consigné dans Majord'home.
+l'année), donne son accord, signe un mandat SEPA sur une **session Checkout Stripe en mode enregistrement**
+(`mode=setup`), puis revient sur la page. Le mandat validé, l'échéancier définitif est écrit en base et un e-mail
+de confirmation part. Ensuite, **Majord'home déclenche lui-même chaque prélèvement à sa date** : la tâche planifiée
+crée un paiement hors session (PaymentIntent) par échéance. Les événements Stripe font avancer les états.
 
-Aucun IBAN, nom de banque ni détail de mandat n'est stocké ni affiché : seulement les identifiants GoCardless et
-les états. Montants en centimes entiers partout. Le montant vient toujours de `contracts.amount` relu en base à
-l'accord, jamais d'une requête.
+Aucun IBAN, nom de banque ni détail de mandat n'est stocké ni affiché : seulement des identifiants Stripe et des
+états. Montants en centimes entiers partout. Le montant vient toujours de `contracts.amount` relu en base à
+l'accord, jamais d'une requête. Aucune société n'est nommée dans ce que voit le client (« notre partenaire de
+paiement ») : test dans `scripts/mensualisation.test.mjs`.
 
 ## Code
 
 - **Module pur** `src/lib/mensualisation.js` (testé `scripts/mensualisation.test.mjs`) : réglages, validation,
-  calcul de l'échéancier, empreinte de l'offre, `offreOuverte`, `effetEvenement`, transitions, messages,
-  `vueDeLaPage`. Copié pour Deno par `npm run sync:tournee-engine` (avec `mensualisationEmailTemplates.js`) :
-  ne jamais éditer les copies de `supabase/functions/_shared/`.
+  échéancier (`calculerEcheancier`), empreinte de l'offre, `offreOuverte`, `effetEvenement` et `evenementReduit`
+  (événements Stripe), jours ouvrés (`estJourOuvre`, `passageOuvert`), `issuePrelevement`, `descriptionEcheance`,
+  transitions, messages, `vueDeLaPage`, `urlParcoursSure`, règles de l'écran Stripe (`cleRestreinteAdmise`,
+  `secretWebhookAdmis`, `validerConnexionStripe`, `modeDeLaCle`). Copié pour Deno par `npm run sync:tournee-engine`
+  avec `mensualisationEmailTemplates.js` et `datesFr.js` (jours fériés) : ne jamais éditer les copies de
+  `supabase/functions/_shared/`.
 - **Bureau** : `src/lib/mensualisationLien.js` (état du bouton, copie du lien, testé
   `scripts/mensualisation-lien.test.mjs`), `MensualisationLienBouton.jsx` (fiche client, onglet Contrat),
-  `mensualisation.service.js`, réglages `src/apps/artisan/pages/settings/entretiens/mensualisation/`.
+  `mensualisation.service.js`, `useMensualisation.js` ; réglages `settings/entretiens/MensualisationTab.jsx` et
+  `settings/entretiens/mensualisation/` (`ConnexionStripe.jsx`, `ChampSecret.jsx`, `OffreMensualisation.jsx`,
+  `TexteEngagement.jsx`), secrets par `stripeSecrets.service.js` / `useStripeSecrets.js`.
 - **Page publique** `src/pages/Mensualisation.jsx`.
-- **Edges** : `supabase/functions/mensualisation/` (`index.ts`, `commun.ts`, `accepter.ts`, `gardes.js`, testé
-  `scripts/mensualisation-edge.test.mjs`), `supabase/functions/gocardless-webhook/` (`requete.ts`, `traiter.ts`),
-  partagés `_shared/gocardless.ts` (client API) et `_shared/mensualisationFinaliser.ts` (`finaliser`).
+- **Edges** (règles pures testées sous Node par `scripts/mensualisation-edge.test.mjs`, le reste sous Deno) :
+  - `supabase/functions/mensualisation/` : `index.ts` (aiguillage, `sign`), `accepter.ts` (`accept`), `lire.ts`
+    (GET et `retour`), `commun.ts`, `gardes.js` ; tests Deno `actions.test.ts` ;
+  - `supabase/functions/mensualisation-echeances/` : `index.ts` (branchement), `passage.ts` (toute la logique),
+    tests `passage.test.ts` ;
+  - `supabase/functions/stripe-mensualisation-webhook/` : `index.ts`, `requete.ts` (HTTP, signature), `traiter.ts`
+    (effets), tests `index.test.ts` ;
+  - partagés `_shared/stripe.ts` (client HTTP Stripe sans SDK, signature du webhook, tests `stripe.test.ts`) et
+    `_shared/mensualisationFinaliser.ts` (`finaliser`, tests `mensualisationFinaliser.test.ts`).
+
+## Client Stripe (`_shared/stripe.ts`)
+
+`fetch` vers `https://api.stripe.com`, corps `application/x-www-form-urlencoded`, en-tête
+`Stripe-Version: 2026-09-30.endive` fixé dans le code, délai 20 s. Aucune méthode ne lève : tout échec revient en
+`{ ok: false, status, code, type, message, paymentIntentId }`, la clé purgée de tout message.
+- **Un POST sans clé d'idempotence est refusé** avant tout appel. Clés : `mens-client-<id mensualisation>`,
+  `mens-session-<id mensualisation>` (et une seule seconde tentative `mens-session-<id>-b` si le client Stripe
+  repris a été supprimé), `mens-echeance-<id échéance>`.
+- Jamais `payment_method_types` : toujours `payment_method_configuration` (`pmc_…`).
+- **Adresse de session acceptée seulement en `https` sur `stripe.com` ou un sous-domaine.**
+- **Corps vide sur une réponse 2xx = panne réessayable** (jamais un succès supposé).
+- Clé restreinte lue au coffre (`stripe:restricted_key`) ; son mode (`rk_test_` / `rk_live_`) doit être celui de
+  `settings.stripe.mode`, sinon le client n'est pas construit.
+- `signatureStripeValide` : HMAC-SHA256 hexadécimal de `<t>.<corps brut>`, plusieurs `v1` admis, tolérance 300 s,
+  comparaison en temps constant.
 
 ## Modèle de données (schéma `majordhome`, `org_id` = organisation core)
 
 - `contract_mensualisations` : une ligne par adhésion (contrat, année, état, montant figé, nombre d'échéances,
-  jour de prélèvement, preuve de l'accord `accord_*`, identifiants `gc_*`, `confirmation_sent_at`,
-  `resiliee_*`, et l'incident de programmation `incident_code`, `incident_at`, `incident_notifie_at`). Unique
-  partiel `(contract_id, annee)` sur les états vivants (`en_attente_mandat`, `active`, `en_defaut`).
-- `mensualisation_echeances` : rang, date prévue, montant, `gc_payment_id` (unique), état, dernier événement.
-- `gocardless_events` : journal dédoublonné `UNIQUE (org_id, event_id)`. Écrit et lu par `service_role`
-  seulement (aucun GRANT à `authenticated`).
-- Vues `public.majordhome_contract_mensualisations` (sans `accord_ip`, `accord_navigateur`, `gc_flow_url`) et
-  `public.majordhome_mensualisation_echeances`, `security_invoker`, lecture par les membres de l'organisation.
-- **RPC, toutes `service_role` seul** : `mensualisation_contexte`, `mensualisation_accord_enregistrer`,
-  `mensualisation_lier_demande`, `mensualisation_activer`, `mensualisation_noter`,
-  `mensualisation_rattacher_paiements`, `gocardless_apply_event`. Le front ne fait que lire les vues.
-- Harnais : `scripts/migration-rehearsal/assert-mensualisation.sql`.
+  jour de prélèvement, preuve de l'accord `accord_*`, `confirmation_sent_at`, `resiliee_*`) et les identifiants
+  Stripe `stripe_customer_id`, `stripe_session_id`, `stripe_session_url`, `stripe_session_expires_at`,
+  `stripe_setup_intent_id`, `stripe_payment_method_id`, `stripe_mandate_id`, `stripe_livemode` (mode de la
+  session : une ligne d'essai n'est jamais prélevée en réel). Unique partiel `(contract_id, annee)` sur les états
+  vivants (`en_attente_mandat`, `active`, `en_defaut`).
+- `mensualisation_echeances` : rang, date prévue, montant, `stripe_payment_intent_id` (unique), état,
+  `dernier_evenement_at`, `derniere_cause`, bail `prise_at` / `tentatives`, alertes `alerte_retard_at` /
+  `alerte_blocage_at` (chacune envoyée une fois).
+- `stripe_events` (ex-table de l'ancien prestataire, renommée) : journal dédoublonné `UNIQUE (org_id, event_id)`,
+  **forme réduite seulement** (`evenementReduit` : liste fermée, aucune donnée du client). Écrit et lu par
+  `service_role` seulement (aucun GRANT à `authenticated`).
+- Vues `public.majordhome_contract_mensualisations` (sans `accord_ip`, `accord_navigateur`, `stripe_session_url`)
+  et `public.majordhome_mensualisation_echeances`, `security_invoker`, lecture par les membres de l'organisation.
+- **Les 9 RPC, toutes `service_role` seul** (`REVOKE … FROM PUBLIC, anon, authenticated`) :
+  - `mensualisation_contexte` (contrat, client, réglages, ligne vivante, `stripe_customer_connu`) ;
+  - `mensualisation_accord_enregistrer` (accord sous verrou, montant revérifié ; reprise rend `session_url`) ;
+  - `mensualisation_lier_session` (session d'une ligne en attente ; une autre session ⇒ `deja_liee`) ;
+  - `mensualisation_activer` (échéancier définitif, ligne `active` ; idempotente ; client Stripe différent de la
+    session ⇒ `client_different` ; **peut rendre `setup_intent_deja_pose`** : un SetupIntent noté n'est jamais
+    remplacé) ;
+  - `mensualisation_noter` (`confirmation_sent_at`, `stripe_setup_intent_id` posé une fois) ;
+  - `mensualisation_echeances_prendre(date, integer, uuid[])` : prend **une** échéance due, atomiquement (bail de
+    30 minutes, `tentatives + 1`, `SKIP LOCKED`), d'une mensualisation active ou en défaut au mandat complet, d'une
+    organisation où Stripe est activé et dans le mode de la session ; plus de 10 jours de retard ⇒ jamais prise ;
+    **la date passée est bornée au jour de Paris + 1** ; le troisième paramètre liste les **organisations à
+    exclure** (coupe-circuit de l'edge) ;
+  - `mensualisation_echeance_noter` (issue d'un prélèvement ou d'une alerte : `soumise`, `echouee`, `panne`,
+    `alerte_retard`, `alerte_blocage` ; autre paiement déjà posé ⇒ `paiement_different` ; **peut rendre l'effet
+    `echeance_plus_prevue`** quand l'échéance a été close entre la prise et la note : le paiement est posé, l'état
+    ne bouge pas, l'edge alerte le bureau) ;
+  - `mensualisation_echeances_a_signaler` (retard ⩾ 3 jours, blocage > 10 jours, pas encore signalées) ;
+  - `stripe_apply_event` (consigne et applique un événement dans l'organisation du point de réception ; **un
+    événement plus ancien que le dernier appliqué sur l'échéance, ou sans date alors qu'une date est notée, est
+    refusé** : `transition_refusee`).
+- Migration : **garde de tête** (les trois tables doivent être vides, contrôlées sous verrou `ACCESS EXCLUSIVE`
+  tenu jusqu'au `COMMIT`), aucun `DROP TABLE`, retour arrière écrit en en-tête.
+- Tâche pg_cron `mensualisation-echeances` : `*/10 5-7 * * 1-5` (UTC), n'appelle l'edge (secret `mdh_cron_secret`
+  du coffre) que s'il existe une échéance due, non bloquée, d'une organisation active dans le bon mode.
+- Harnais : `scripts/migration-rehearsal/assert-mensualisation.sql` (les deux migrations à la suite).
 
 ## États
 
-Mensualisation : `en_attente_mandat` → `active` ⇄ `en_defaut` → `terminee` ; `resiliee` (mandat annulé ou
-expiré) ; `abandonnee` (parcours de mandat expiré, ou accord remplacé par un autre).
+Mensualisation : `en_attente_mandat` → `active` ⇄ `en_defaut` → `terminee` ; `resiliee` (mandat devenu inactif) ;
+`abandonnee` (session expirée, ou accord remplacé par un autre).
 
-Échéance (`transitionEcheancePermise` en JS = `majordhome.mensualisation_transition_permise` en SQL, même
-table, à modifier des deux côtés) :
+Échéance (`transitionEcheancePermise` en JS = `majordhome.mensualisation_transition_permise` en SQL, même table, à
+modifier des deux côtés, et le harnais) — **table inchangée** :
 
 | De | Vers |
 |---|---|
@@ -67,98 +126,257 @@ table, à modifier des deux côtés) :
 | `rejetee` | `reglee_hors_prelevement` |
 | `annulee`, `reglee_hors_prelevement` | — |
 
-Une échéance `echouee` ou `rejetee` passe la mensualisation `en_defaut` ; plus aucune ⇒ retour `active` ;
-toutes payées ⇒ `terminee`.
+**`versee` n'a plus d'événement entrant** : Stripe ne rattache pas un versement à une échéance sans lire les
+virements ; l'état reste dans la liste. Une échéance `echouee` ou `rejetee` passe la mensualisation `en_defaut` ;
+plus aucune ⇒ retour `active` ; toutes payées ⇒ `terminee`.
 
-**État public `mise_en_place`** (page client) : mandat signé (ligne `active` ou `en_defaut`) mais échéancier pas
-encore créé chez GoCardless (`gc_instalment_schedule_id` vide). La page dit que la programmation est en cours ;
-une lecture de la page relance `finaliser` une fois. Si GoCardless refuse l'échéancier, `finaliser` note
-`incident_code` (`echeancier_refuse`, `date_depassee`, `echeancier_incoherent`) et, pour les deux premiers,
-envoie **une** alerte à l'adresse de l'entreprise (objet « Mensualisation : prélèvements non programmés »,
-clé d'idempotence `mens-incident-<id>`). Le bouton du bureau affiche alors « Prélèvements non programmés chez
-GoCardless (<code>) — à reprendre ». Poser l'échéancier efface l'incident.
+**État public `mise_en_place`** (page client) : session complète mais SetupIntent encore en cours de validation
+(`processing`) : la ligne reste `en_attente_mandat` avec `stripe_setup_intent_id` noté. La page dit que
+l'autorisation est en cours de validation (jamais « C'est noté ») ; le webhook répond 500 (`mandat_en_cours`) pour
+être rejoué jusqu'à la validation.
+
+## `finaliser` (`_shared/mensualisationFinaliser.ts`)
+
+Appelée par le webhook (`checkout.session.completed`) **et** par la page (GET, `retour`, et `accept` d'une ligne
+déjà liée) ; idempotente, chaque étape relit la base. Session relue chez Stripe (non complète ⇒ `mandat_incomplet`,
+rien n'est écrit), SetupIntent (`processing` ⇒ noté, `mandat_en_cours`), moyen de paiement SEPA exigé, mandat actif
+exigé ; échéancier définitif (adhésion = jour de Paris de l'accord, première date = jour de Paris de l'activation +
+`delai_premier_prelevement_jours`) ; `mensualisation_activer` ; e-mail de confirmation (clé Resend
+`mens-confirmation-<id>`), noté seulement s'il est parti.
+
+Rend `{ ok, etat, code? }` et, selon le cas :
+- `confirmation_envoyee` (ligne active ou en défaut) : `false` ⇒ l'e-mail repartira au prochain appel ;
+- `confirmation_possible: false` : le client n'a aucune adresse, rejouer n'y changerait rien ;
+- `durable: true` : refus qui ne changera jamais (ligne sans suite, session d'un autre mode, d'une autre
+  mensualisation ou d'un autre client, moyen de paiement autre que SEPA) ;
+- `session_statut` (avec `mandat_incomplet`) : statut de la session chez Stripe (`open`, `expired`, `complete`).
+
+Codes : `mandat_incomplet`, `mandat_en_cours`, `stripe_indisponible`, `erreur_interne` (vrai motif au journal :
+identifiants et codes seulement).
 
 ## Edges
 
 **`mensualisation`** (`verify_jwt = false`, enveloppe `{ data, error }`) :
-- `POST { action: "sign", org_id, contract_id }` + JWT d'un responsable d'équipe ou administrateur : rend
-  `{ url, expires_at }` (jeton HMAC `mens.<contract_id>.<exp>.<sig>`, expire à la date limite d'adhésion).
-- `GET ?token=` : offre ou état, liste fermée de champs construite par `gardes.js::reponsePublique`.
-- `POST { action: "accept", token, nom, accord, empreinte }` : enregistre l'accord, ouvre le parcours de mandat
-  GoCardless, rend `{ authorisation_url }`.
-- `POST { action: "retour", token }` : `finaliser`, puis même réponse que le GET.
+- `POST { action: "sign", org_id, contract_id }` + JWT d'un responsable d'équipe ou administrateur, organisation
+  avec `settings.stripe.enabled` : rend `{ url, expires_at }` (jeton HMAC `mens.<contract_id>.<exp>.<sig>`, expire
+  à la fin du jour de Paris de la date limite d'adhésion).
+- `GET ?token=` : offre ou état, liste fermée de champs (`gardes.js::reponsePublique`, aucun identifiant Stripe).
+  **Si une session est liée à une ligne en attente, ou si la confirmation d'une ligne active n'est pas partie
+  (`finaliserARejouer`), `finaliser` est relancée une fois**, puis la base est relue (`lire.ts`).
+- `POST { action: "accept", token, nom, accord, empreinte }` : offre recalculée, empreinte comparée
+  (`offre_modifiee`), accord enregistré, client Stripe retrouvé (`stripe_customer_connu`, même mode) ou créé,
+  session Checkout `mode=setup`, `currency=eur`, `success_url` = `<APP_URL>/mensualisation/<jeton>?retour=1`,
+  `cancel_url` = la page ; rend `{ mandat_url }`. **Avant tout nouvel accord, une ligne en attente dont la session
+  est liée est d'abord vérifiée chez Stripe par `finaliser`** : signée ⇒ l'état (forme du GET), jamais un second
+  mandat ; une nouvelle adhésion ne suit que si la session est `open` ou `expired`. Même accord rejoué avec une
+  session ouverte ⇒ la même adresse (si elle est sûre et du mode actuel).
+- `POST { action: "retour", token }` : `finaliser` (relance aussi une confirmation non partie), puis même réponse
+  que le GET.
+- Statuts : 409 (`offre_modifiee`, `deja_mensualise`, `mandat_incomplet`), 429, 502 (`stripe_indisponible`), 500
+  (`erreur_interne`, `secret_non_configure`), 400 sinon.
 
-**`gocardless-webhook`** (`verify_jwt = false`) : `…/functions/v1/gocardless-webhook?org=<uuid core>`.
-Signature `Webhook-Signature` (HMAC-SHA256 du corps brut) fausse ⇒ 498. Chaque événement passe par
-`gocardless_apply_event` (dédoublonné) ; paiement inconnu ⇒ rattachement depuis l'échéancier puis rejeu ;
-demande de mandat remplie ⇒ `finaliser`. 200 si tout est appliqué, 500 si une RPC échoue (GoCardless
-représente le lot).
+**`mensualisation-echeances`** (`verify_jwt = false`, `Authorization: Bearer <MDH_CRON_SECRET>`, POST seul) :
+corps `{}` ou `{ "force": true }`. Rend 200 `{ ok, ouvert, prises, soumises, echouees, pannes, signalees, ecartees,
+arret }`, 500 si une RPC a échoué, 401 sans le secret. Détail au paragraphe suivant.
+
+**`stripe-mensualisation-webhook`** (`verify_jwt = false`) : `…/functions/v1/stripe-mensualisation-webhook?org=<uuid
+core>`, une adresse par organisation ; l'organisation vient **toujours** de l'adresse. Ordre : corps brut lu en
+premier (plafond 256 Ko), organisation, secret du coffre, signature, réglages, `JSON.parse` du corps brut. Réponses :
+- GET / HEAD ⇒ 200 ; autre méthode ⇒ 405 ; **corps > 256 Ko ⇒ 413** ; `org` invalide, signature fausse ou corps
+  illisible ⇒ 400 ; coffre illisible ou secret absent ⇒ 500 ;
+- **organisation dont `settings.stripe.enabled` n'est pas vrai (Stripe coupé) ⇒ 503** : Stripe rejoue, rien n'est
+  perdu pendant une coupure (mais plusieurs jours de refus font désactiver le point de réception par Stripe) ; si
+  Stripe est coupé pendant qu'un événement est traité (`finaliser` rend `stripe_indisponible` et les réglages relus
+  disent coupé) ⇒ 200, journalisé ;
+- événement appliqué ⇒ 200 `{ ok, effet }` ; écriture en échec ⇒ 500 (Stripe rejoue) ;
+- `checkout.session.completed` : **`mandat_en_cours` ⇒ 500** (rejoué jusqu'à la validation) ; `mandat_incomplet`
+  ⇒ 200 ; **refus durable ⇒ 200 journalisé** « à examiner » (sinon trois jours de 500 feraient désactiver le point
+  de réception) ; confirmation non partie ⇒ 500, sauf client sans adresse ⇒ 200.
+
+Effets (`effetEvenement`, puis `stripe_apply_event`) ; un événement dont `livemode` n'est pas le mode de
+l'organisation, ou sans les métadonnées de la mensualisation (webshop, Pennylane), est consigné « étranger », sans
+effet :
+
+| Événement | Effet |
+|---|---|
+| `checkout.session.completed` (mode setup, métadonnée `mensualisation_id`) | `finaliser` |
+| `checkout.session.expired` | ligne en attente ⇒ `abandonnee` |
+| `payment_intent.processing` | échéance `soumise` |
+| `payment_intent.succeeded` | échéance `confirmee` |
+| `payment_intent.payment_failed` | échéance `echouee`, cause notée ⇒ `en_defaut` |
+| `payment_intent.canceled` | échéance `annulee` |
+| `charge.dispute.created` | échéance `rejetee` ⇒ `en_defaut` |
+| `mandate.updated` statut `inactive` | mensualisation `resiliee` (motif « mandat »), échéances prévues annulées |
+
+## Prélèvement d'une échéance (`mensualisation-echeances/passage.ts`)
+
+Seule partie du système qui crée un prélèvement. Dans le doute, l'échéance est rendue (« panne ») pour un passage
+suivant, avec la même clé d'idempotence.
+
+1. **Horaire** : n'agit qu'un jour ouvré de Paris (samedi, dimanche, férié ⇒ jour ouvré suivant), à 7 h ou 8 h de
+   Paris. **`force`** ignore l'horaire ; un jour non ouvré, il ne vaut **que pour le mode essai** (une organisation
+   en mode réel est écartée).
+2. **Prise** une par une (`mensualisation_echeances_prendre`) : bail de 30 minutes, 100 échéances au plus, **budget
+   de 80 s** par passage.
+3. Client Stripe de l'organisation (lu une fois) et mode de la mensualisation égal à celui de la clé ; sinon panne et
+   l'organisation est écartée pour le passage.
+4. **Échéance déjà prise une fois (`tentatives ≠ 1`)** : les paiements du client (créés depuis 5 jours avant la date
+   prévue) sont relus chez Stripe **avant toute création** (Stripe oublie la clé d'idempotence au bout d'environ
+   24 h) ; celui qui porte la métadonnée de l'échéance est rattaché ; liste en échec, incomplète ou ambiguë ⇒
+   panne, jamais de création à l'aveugle.
+5. **L'échéance et sa mensualisation sont relues juste avant de créer le paiement** (toujours prévue, mensualisation
+   active ou en défaut).
+6. PaymentIntent hors session : `customer`, `payment_method`, `mandate`, `off_session=true`, `confirm=true`,
+   `currency=eur`, `payment_method_configuration`, `automatic_payment_methods[enabled]=true` et
+   `[allow_redirects]=never`, description « Entretien <année> — échéance <rang>/<N> — contrat <numéro> »,
+   métadonnées `org_id`, `mensualisation_id`, `echeance_id`, clé `mens-echeance-<id>`.
+7. **Issue** (`mensualisation_echeance_noter`) : `processing` / `succeeded` ⇒ `soumise` ; seul un 402 portant un
+   paiement est un refus ⇒ `echouee` avec la cause ; tout le reste (réseau, délai, 5xx, 429, 409, réponse invalide)
+   ⇒ panne, l'échéance reste `prevue`, le bail court, elle revient au passage suivant. Une note qui révèle une
+   échéance ou une mensualisation close entre-temps (`echeance_plus_prevue`) ⇒ paiement journalisé et signalé au
+   bureau dans l'alerte du passage (une seule fois : si l'e-mail échoue, seul le journal en garde la trace).
+8. **Coupe-circuit par organisation** : une cause de configuration (Stripe non configuré, mode différent) écarte
+   l'organisation tout de suite ; **3 pannes incertaines d'affilée** l'écartent pour le passage (les autres
+   organisations continuent). Un refus net ou un succès remet le compteur à zéro.
+9. **Alertes au bureau** (dans le budget) : retard de 3 jours, puis blocage au-delà de 10 jours (l'échéance n'est
+   alors plus jamais prélevée toute seule) ; un e-mail par organisation et par passage, à l'adresse de réponse (à
+   défaut de contact), gabarit `mensualisation_incident`, **cause en clair** (« cause : … », jamais une entreprise
+   nommée), clé d'idempotence tirée des identifiants ; chaque alerte notée seulement si l'envoi a réussi (sinon
+   elle repart au passage suivant).
+
+Le retard se compte en jours calendaires depuis `date_prevue`.
 
 ## Réglages et secrets
 
-- `settings.mensualisation` (Réglages → Entretiens → Mensualisation) : `enabled`, `annee` (2000-2100),
-  `jour_prelevement` (1-28), `delai_premier_prelevement_jours`, `montant_annuel_minimum` (€),
+- `settings.mensualisation` (Réglages → Entretiens → Mensualisation, bloc « Offre ») : `enabled`, `annee`
+  (2000-2100), `jour_prelevement` (1-28), `delai_premier_prelevement_jours`, `montant_annuel_minimum` (€),
   `date_limite_adhesion` (dans l'année, au plus tard le 10 décembre), `texte_engagement` (`{{ANNEE}}` seule
-  variable). Toujours enregistrer l'objet entier.
-- `settings.gocardless` : `enabled`, `environment` (`sandbox` | `live`).
-- **Coffre (Vault) par organisation** : `gocardless:access_token`, `gocardless:webhook_secret`
-  (`org_secret_set` côté administrateur, `org_secret_read` côté edge). Jamais dans `settings`.
-- Secrets d'edge : `MDH_MENSUALISATION_SECRET` (32 caractères au moins), `MDH_APP_URL`, `RESEND_API_KEY`.
-- Gabarit d'e-mail transactionnel : confirmation de la mensualisation (registre `src/lib/emailsAutomatiques.js`).
+  variable). Toujours enregistrer l'objet entier (`org_update_settings` fusionne au niveau 1).
+- `settings.stripe` (bloc « Connexion Stripe ») : `enabled`, `mode` (`test` | `live`),
+  `payment_method_configuration` (`pmc_…`), et **`secrets_mode`** (mode de la dernière clé restreinte enregistrée,
+  non secret, ignoré des edges). Règles de l'écran :
+  - la clé et le secret ne s'enregistrent que pour le mode déjà enregistré ; une clé `sk_` est refusée, une clé
+    `rk_` d'un autre mode aussi ;
+  - **changer de mode décoche l'activation** ; on n'active qu'avec les deux secrets enregistrés pour le mode
+    choisi ; on peut toujours couper ;
+  - **activer en mode réel demande une confirmation** (« Activer les prélèvements réels ») ;
+  - l'écran affiche l'adresse du point de réception à copier et **la liste des huit événements à cocher chez
+    Stripe**.
+- **Coffre (Vault) par organisation** : `stripe:restricted_key` (clé restreinte `rk_test_…` / `rk_live_…`, droits de
+  l'avenant § 6), `stripe:webhook_secret` (`whsec_…`) ; `org_secret_set` côté administrateur, `org_secret_read` côté
+  edge. Jamais dans `settings`, jamais au journal, jamais réaffichés, même en partie.
+- Secrets d'edge : `MDH_MENSUALISATION_SECRET` (32 caractères au moins), `MDH_CRON_SECRET`, `MDH_APP_URL`,
+  `RESEND_API_KEY` ; coffre de la base : `mdh_cron_secret` (appel de pg_cron).
+- Gabarits d'e-mail (registre `src/lib/emailsAutomatiques.js`) : `mensualisation_confirmation` (client),
+  `mensualisation_incident` (bureau, prélèvements en retard).
 
 ## Codes d'erreur
 
-Chaque code a son message dans `MESSAGES_MENSUALISATION` (test par expression régulière dans
-`scripts/mensualisation-edge.test.mjs`) : `non_ouvert`, `offre_fermee`, `contrat_inactif`, `montant_absent`,
-`sous_le_minimum`, `deja_facture`, `email_manquant`, `deja_mensualise`, `total_invalide`, `date_invalide`,
-`hors_annee`, `montant_trop_faible`, `invalid_token`, `signature_mismatch`, `token_expired`,
-`secret_non_configure`, `too_many_requests`, `action_inconnue`, `nom_requis`, `accord_requis`, `offre_modifiee`,
-`gocardless_indisponible`, `mandat_incomplet`, `echeancier_refuse`, `erreur_interne`.
+Chaque code a son message dans `MESSAGES_MENSUALISATION` (tests dans `scripts/mensualisation.test.mjs` et
+`scripts/mensualisation-edge.test.mjs`, qui lit les codes dans le source des edges) : `non_ouvert`, `offre_fermee`,
+`contrat_inactif`, `montant_absent`, `sous_le_minimum`, `deja_facture`, `email_manquant`, `deja_mensualise`,
+`total_invalide`, `date_invalide`, `hors_annee`, `montant_trop_faible`, `invalid_token`, `signature_mismatch`,
+`token_expired`, `secret_non_configure`, `too_many_requests`, `action_inconnue`, `nom_requis`, `accord_requis`,
+`offre_modifiee`, `stripe_indisponible`, `mandat_incomplet`, `mandat_en_cours`, `erreur_interne`.
 
-GoCardless 401 et 403 ne sont pas un refus définitif de l'échéancier (clé à corriger) : `finaliser` rend
-`gocardless_indisponible` et journalise le statut HTTP.
+Les codes internes des RPC (`parametres_invalides`, `deja_liee`, `setup_intent_deja_pose`, `client_different`,
+`echeancier_incoherent`…) sortent en `erreur_interne` (`codePublicRpc`) ; le vrai motif est journalisé.
 
 ## Ce que la tranche 1 ne fait pas
 
 - Pas de bloc de suivi sur la fiche contrat ni de liste de suivi : une ligne d'état sur le bouton seulement.
-- Pas d'avis d'incident de paiement au client, pas de pastille sur la carte d'entretien ni chez le technicien.
-- Pas de résiliation par le bureau, pas de régularisation d'un impayé (`reglee_hors_prelevement` n'a pas encore
-  de geste), pas de ré-adhésion après une résiliation dans l'année (le bouton est fermé).
-- Pas de reprise à la main d'un échéancier refusé : l'alerte prévient, la reprise se fait chez GoCardless.
-- Facture et comptabilité inchangées (tranche 3, selon la réponse du comptable) : la facture d'entretien part
-  pour le montant entier.
+- **Aucun avis d'échec** : ni le client ni le bureau n'est prévenu d'une échéance rejetée ou en échec, hors
+  l'alerte de retard (question ouverte 8 du plan, à trancher avant la première adhésion réelle). Pas de pastille sur
+  la carte d'entretien ni chez le technicien.
+- **Aucun geste du bureau sur une échéance bloquée** (plus de 10 jours) : elle reste `prevue` ; d'ici la tranche 2,
+  SQL à la main, sur accord.
+- Pas de résiliation par le bureau, pas de régularisation d'un impayé (`reglee_hors_prelevement` n'a pas de
+  geste), pas de ré-adhésion après une résiliation dans l'année (le bouton est fermé).
+- Pas de lecture des versements (`versee` n'est jamais atteint), pas de remboursement depuis Majord'home.
+- Facture et comptabilité inchangées (tranche 3, selon la réponse du comptable) : la facture d'entretien part pour
+  le montant entier.
 
-## Mise en service (hors exécution du plan — un geste à la fois, sur le oui d'Eric)
+## Mise en service (hors plan, sur accord d'Eric)
 
-1. Eric crée (ou ouvre) son accès à l'**environnement d'essai** GoCardless et y génère une clé d'accès en
-   lecture-écriture.
-2. Appliquer la migration `20261217_1_mensualisation.sql` ; vérifier les droits par `has_function_privilege` /
-   `has_table_privilege`, pas en relisant le texte.
-3. Poser le secret d'edge `MDH_MENSUALISATION_SECRET` (32 caractères au moins) ; déployer `mensualisation` et
-   `gocardless-webhook` (avec leurs fichiers `../_shared/…`). **Par le MCP, joindre aussi
-   `supabase/functions/devis-accord/gardes.js`** à l'edge `mensualisation` (`accepter.ts` en importe
-   `ipDuClient`), sinon le déploiement échoue.
-4. Dans Réglages → Mensualisation : environnement « Essai », clé d'accès ; créer le point de réception du webhook
-   dans GoCardless avec l'adresse affichée, recopier son secret ; activer.
-5. Recette en essai, sur un contrat de test : offre, accord, mandat (IBAN d'essai de GoCardless), retour, e-mail,
-   échéances en base ; puis, depuis le tableau de bord d'essai, simuler un paiement confirmé, un paiement rejeté,
-   un mandat annulé, et lire chaque effet en base.
-6. Réponse du comptable sur la facture (cahier § 0) **avant** la première adhésion réelle.
-7. Passage en réel : clé et webhook réels, puis une adhésion réelle, celle d'Eric.
+Rien ci-dessous n'est fait. Un geste à la fois, chacun sur le oui d'Eric. Reprend la section « Mise en service » du
+plan du 2026-12-13, qui fait foi.
 
-## À vérifier en environnement d'essai GoCardless
+1. **Stripe, bac à sable du compte existant** (Eric, tableau de bord) : activer le prélèvement SEPA ; créer la
+   configuration de moyens de paiement « Mensualisation » où seul le SEPA est actif, relever son `pmc_…` ; vérifier
+   que le SEPA reste désactivé dans la configuration par défaut ; créer une clé restreinte `rk_test_…` aux droits de
+   l'avenant § 6.
+2. **Appliquer la migration** `20261219_1_mensualisation_stripe.sql` en production, après avoir vérifié que les trois
+   tables sont vides (la garde de tête le refait). Contrôler les droits par `has_function_privilege` /
+   `has_table_privilege`, et la tâche par `SELECT jobname, schedule FROM cron.job WHERE jobname =
+   'mensualisation-echeances'`. **Cette étape crée la tâche pg_cron réelle** ; elle n'appelle l'edge que s'il existe
+   une échéance due.
+3. **Déployer les trois edges** avec leurs fichiers `_shared/` : `mensualisation` (**joindre aussi
+   `supabase/functions/devis-accord/gardes.js`**, dont `accepter.ts` importe `ipDuClient`, sinon le déploiement par
+   le MCP échoue), `mensualisation-echeances`, `stripe-mensualisation-webhook`. Secrets d'edge déjà posés :
+   `MDH_MENSUALISATION_SECRET`, `MDH_CRON_SECRET`, `MDH_APP_URL`, `RESEND_API_KEY`.
+4. **Mettre en ligne le front** (fusion et poussée).
+5. **Stripe** : créer le point de réception avec l'adresse affichée dans Réglages → Mensualisation, relever son
+   `whsec_…`.
+6. **Réglages → Entretiens → Mensualisation** : mode Essai, identifiant de la configuration, clé restreinte, secret
+   du webhook, puis activer.
+7. **Recette en bac à sable** sur un contrat de test : offre, accord, session Checkout (IBAN d'essai), retour,
+   e-mail, échéances en base ; appel manuel de `mensualisation-echeances` avec `{ "force": true }` ; paiement
+   réussi, paiement en échec, contestation, mandat révoqué, session expirée ; chaque effet lu en base. Points à
+   constater : liste « À vérifier en bac à sable Stripe » plus bas.
+8. **Supprimer l'edge `gocardless-webhook`** déployée en production.
+9. **Retirer les lignes d'essai** (mensualisations `stripe_livemode = false` et leurs échéances) avant le réel.
+10. **Réponse du comptable** sur la facture (cahier d'origine § 0) et décision sur la question ouverte 8 (avis
+    d'échec), avant la première adhésion réelle.
+11. **Passage en réel** : SEPA activé sur le compte réel, configuration « Mensualisation » réelle, clé
+    `rk_live_…`, point de réception réel et son secret, mode Réel (confirmation demandée) ; puis une adhésion
+    réelle, celle d'Eric.
+
+### Points d'attention de la mise en service
+
+- **Ne cocher chez Stripe que les huit types d'événements utiles**, ceux que liste l'écran de réglages
+  (`checkout.session.completed`, `checkout.session.expired`, `payment_intent.processing`,
+  `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`,
+  `charge.dispute.created`, `mandate.updated`). Tout autre type serait consigné « étranger » pour rien.
+- **Pour couper, désactiver d'abord le point de réception chez Stripe**, puis décocher dans Majord'home : une
+  organisation coupée répond 503 à chaque événement, que Stripe rejoue puis finit par désactiver lui-même.
+- **Retirer les lignes d'essai avant le mode réel** : elles ne seraient jamais prélevées en réel, mais elles
+  occupent l'index « une mensualisation vivante par contrat et par année ».
+- **Restes de l'ancien prestataire à nettoyer** : l'objet `settings.gocardless` des organisations s'il a été posé,
+  et les secrets `gocardless:*` du coffre s'il en existe (l'avenant dit qu'ils n'ont jamais été posés : le vérifier) ;
+  l'edge `gocardless-webhook` déployée en production est à supprimer (étape 8).
+
+## À vérifier en bac à sable Stripe
 
 Points écrits d'après la documentation, jamais constatés sur l'API :
 
-- Hôte de l'adresse du parcours (`authorisation_url`) : `urlParcoursSure` n'accepte que `https` sur
-  `gocardless.com` ou un de ses sous-domaines ; vérifier celui que rend l'essai.
-- `payments/cancelled` bien émis pour chaque paiement quand un échéancier est annulé.
-- Échecs tardifs après `confirmed` (`payments/failed` ou `charged_back` sur un paiement confirmé ou versé).
-- Cas où `next_possible_charge_date` du mandat est vide (le contrôle `date_depassee` est alors sauté).
-- Délai de la demande de mandat à passer `fulfilled` au retour du client (remplissage asynchrone : la page
-  peut afficher « mise en place » puis se compléter au webhook).
-- Pré-remplissage avec un nom vide : les clés vides ne sont plus envoyées dans `prefilled_customer`, vérifier
-  que le parcours les demande.
-- Report de la date de prélèvement un week-end ou jour férié (`charge_date` décalée par rapport à la date prévue :
-  le rattachement apparie par date puis par montant).
-- Idempotence de `POST /billing_request_flows` (`Idempotency-Key` `flow-<id>`) : rejeu, conflit 409.
+- (avenant § 10) Le prélèvement SEPA s'active sans pièce supplémentaire et la configuration dédiée ne montre que lui.
+- (avenant § 10) Hôte de l'adresse de la session (`urlParcoursSure` et le client n'acceptent que `https` sur
+  `stripe.com` ou un sous-domaine) ; nom affiché sur le mandat et sur le relevé.
+- (avenant § 10) E-mails de pré-notification envoyés par Stripe (réglage du compte) et leur délai.
+- (avenant § 10) Délai réel entre la création du paiement et `payment_intent.succeeded` ; échec tardif après succès
+  (contestation) et son événement.
+- (avenant § 10) `mandate.updated` bien émis à la révocation du mandat.
+- (avenant § 10) Frais par prélèvement et par contestation dans la grille du compte.
+- (avenant § 10) Ce que Pennylane fait remonter de ces paiements (question du comptable).
+- **`payment_method_configuration` accepté sur un paiement hors session** confirmé (`off_session`, `confirm`,
+  `automatic_payment_methods[allow_redirects]=never`) : question ouverte 2 du plan.
+- **Codes de refus** d'un mandat inactif ou d'un compte clos : sont-ils rendus en 402 avec un paiement (classés
+  `echouee`) ou sans paiement (classés panne, retentés, alerte à 3 jours) ? Question ouverte 7.
+- **La liste des paiements du client est-elle à jour immédiatement** après une création (relecture avant toute
+  nouvelle tentative, `GET /v1/payment_intents?customer=…`) ? Un paiement absent de la liste juste après sa
+  création ferait recréer un paiement après l'oubli de la clé d'idempotence.
+- SetupIntent `processing` ou non au retour du client (affichage « mise en place », webhook en 500 jusqu'à la
+  validation).
+
+## Limites connues de la tranche 1
+
+- **Personne n'est prévenu automatiquement d'une échéance rejetée** ou en échec, hors l'alerte de retard (qui ne
+  concerne que les échéances jamais prélevées).
+- **Mandat signé mais non abouti** (session complète, SetupIntent qui échoue ou mandat inactif, moyen de paiement
+  autre que SEPA) : la ligne reste en attente ou le refus est journalisé « à examiner » ; **intervention du bureau**
+  nécessaire (rien ne l'y invite à l'écran).
+- **E-mail de confirmation refusé définitivement** (adresse invalide chez le prestataire d'envoi) : `finaliser` rend
+  `confirmation_envoyee: false`, le webhook répond 500 et **Stripe rejoue l'événement pendant trois jours** ; la page
+  relance aussi l'envoi à chaque lecture.
+- Un pont de trois jours suivi d'une panne peut faire partir l'alerte de retard un jour trop tôt (retard en jours
+  calendaires), sans autre effet.
