@@ -43,6 +43,15 @@ GRANT EXECUTE ON FUNCTION auth.role() TO PUBLIC;
 -- Premier consommateur : trigger majordhome.suppliers_connecteur_admin (20261113_4).
 GRANT USAGE ON SCHEMA auth TO authenticated, service_role;
 
+-- Stub auth.users : les quatre colonnes que lit public.inscription_finaliser (20261221_3). Les FK de la prod vers
+-- auth.users (core.profiles.id, organization_members.user_id, team_members.user_id) ne sont pas reproduites.
+CREATE TABLE IF NOT EXISTS auth.users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email text,
+  email_confirmed_at timestamptz,
+  raw_user_meta_data jsonb DEFAULT '{}'::jsonb
+);
+
 -- ACL par défaut observées en prod (pg_default_acl, 2026-09-12) :
 --   majordhome : authenticated=arwd, baikal_reader=r — PAS service_role, PLUS d'anon (20261029_1, 2026-10-27 ; avant : anon=arwd)
 --   public     : anon/authenticated/service_role = tous privilèges
