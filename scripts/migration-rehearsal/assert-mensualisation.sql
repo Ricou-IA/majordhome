@@ -211,7 +211,9 @@ BEGIN
   SELECT command INTO v_cmd FROM cron.job WHERE jobname = 'mensualisation-echeances' AND schedule = '*/10 5-7 * * 1-5';
   IF v_cmd IS NULL THEN RAISE EXCEPTION 'tâche cron mensualisation-echeances absente ou au mauvais rythme'; END IF;
   IF v_cmd NOT LIKE '%/functions/v1/mensualisation-echeances%' OR v_cmd NOT LIKE '%mdh_cron_secret%'
-     OR v_cmd NOT LIKE '%WHERE EXISTS%' OR v_cmd NOT LIKE '%alerte_blocage_at IS NULL%' THEN
+     OR v_cmd NOT LIKE '%WHERE EXISTS%' OR v_cmd NOT LIKE '%alerte_blocage_at IS NULL%'
+     OR v_cmd NOT LIKE '%{stripe,enabled}%' OR v_cmd NOT LIKE '%{stripe,mode}%' OR v_cmd NOT LIKE '%stripe_livemode%'
+     OR v_cmd NOT LIKE '%''active'', ''en_defaut''%' THEN
     RAISE EXCEPTION 'commande de la tâche cron inattendue : %', v_cmd;
   END IF;
   RAISE NOTICE 'assert-mensualisation A (structure, droits, tâche planifiée) : OK';
@@ -257,11 +259,17 @@ SET LOCAL ROLE postgres;
 -- Aides de l'essai (pg_temp : disparaissent avec la session)
 CREATE FUNCTION pg_temp.ech(p_m uuid, p_rang int) RETURNS uuid LANGUAGE sql AS $$
   SELECT id FROM majordhome.mensualisation_echeances WHERE mensualisation_id = p_m AND rang = p_rang $$;
-CREATE FUNCTION pg_temp.ev(p_org uuid, p_id text, p_type text, p_effet jsonb) RETURNS jsonb LANGUAGE sql AS $$
+CREATE FUNCTION pg_temp.ev_t(p_org uuid, p_id text, p_type text, p_created bigint, p_effet jsonb) RETURNS jsonb LANGUAGE sql AS $$
   SELECT public.stripe_apply_event(p_org,
-    jsonb_build_object('id', p_id, 'type', p_type, 'created', 1800000000, 'livemode', false,
+    jsonb_build_object('id', p_id, 'type', p_type, 'created', p_created, 'livemode', false,
                        'objet', jsonb_build_object('id', 'obj_' || p_id, 'metadata', '{}'::jsonb)),
     p_effet) $$;
+CREATE FUNCTION pg_temp.ev(p_org uuid, p_id text, p_type text, p_effet jsonb) RETURNS jsonb LANGUAGE sql AS $$
+  SELECT pg_temp.ev_t(p_org, p_id, p_type, 1800000000, p_effet) $$;
+-- prendre refuse un jour au-delà du jour de Paris + 1 et now() est figé : les dates de l'essai (écrites en 2027) sont
+-- décalées pour que le « 10 avril 2027 » soit le jour de Paris de l'essai (les écarts entre dates sont gardés).
+CREATE FUNCTION pg_temp.j(p_d text) RETURNS date LANGUAGE sql AS $$
+  SELECT p_d::date + ((now() AT TIME ZONE 'Europe/Paris')::date - date '2027-04-10') $$;
 -- Photo des lignes : toute UPDATE change le ctid (updated_at ne suffit pas, now() est figé dans la transaction)
 CREATE FUNCTION pg_temp.photo() RETURNS text LANGUAGE sql AS $$
   SELECT COALESCE((SELECT string_agg(id::text || ':' || ctid::text || ':' || etat, ',' ORDER BY id) FROM majordhome.mensualisation_echeances), '')
@@ -467,6 +475,12 @@ BEGIN
   IF r ->> 'code' IS DISTINCT FROM 'echeancier_incoherent' THEN RAISE EXCEPTION 'somme fausse acceptée : %', r; END IF;
   r := public.mensualisation_activer(m2, v_base || jsonb_build_object('customer_id', 'cus_AUTRE', 'echeances', v_ech12));
   IF r ->> 'code' IS DISTINCT FROM 'client_different' THEN RAISE EXCEPTION 'autre client Stripe accepté : %', r; END IF;
+  -- Un setup intent déjà noté n'est jamais remplacé
+  r := public.mensualisation_activer(m2, v_base || jsonb_build_object('setup_intent_id', 'seti_B', 'echeances', v_ech12));
+  IF r ->> 'code' IS DISTINCT FROM 'setup_intent_deja_pose'
+     OR (SELECT stripe_setup_intent_id FROM majordhome.contract_mensualisations WHERE id = m2) <> 'seti_A' THEN
+    RAISE EXCEPTION 'activation : setup intent remplacé : %', r;
+  END IF;
   r := public.mensualisation_activer(m2, v_base || jsonb_build_object('payment_method_id', '', 'echeances', v_ech12));
   IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides' THEN RAISE EXCEPTION 'activation sans moyen de paiement : %', r; END IF;
   IF EXISTS (SELECT 1 FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m2)
@@ -529,15 +543,21 @@ BEGIN
   IF NOT ((r #> '{mensualisation,echeances,0}') ? 'stripe_payment_intent_id') OR (r #> '{mensualisation,echeances,0}') ? 'gc_payment_id' THEN
     RAISE EXCEPTION 'contexte : échéances sans stripe_payment_intent_id';
   END IF;
+  UPDATE majordhome.mensualisation_echeances SET date_prevue = date_prevue + (pg_temp.j('2027-04-10') - date '2027-04-10') WHERE mensualisation_id = m2;
   RAISE NOTICE 'assert-mensualisation D (activation, noter) : OK';
 
   -- ── E. Prise d'une échéance (Review Focus 1 et 3) ──────────────────────
   r := public.mensualisation_echeances_prendre(NULL, 10);
   IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides' THEN RAISE EXCEPTION 'prendre sans date : %', r; END IF;
-  r := public.mensualisation_echeances_prendre('2027-02-10', -1);
+  r := public.mensualisation_echeances_prendre(((now() AT TIME ZONE 'Europe/Paris')::date + 2), 10);
+  IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides'
+     OR EXISTS (SELECT 1 FROM majordhome.mensualisation_echeances WHERE prise_at IS NOT NULL OR tentatives <> 0) THEN
+    RAISE EXCEPTION 'prendre au-delà du jour de Paris + 1 accepté : %', r;
+  END IF;
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-02-10'), -1);
   IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides' THEN RAISE EXCEPTION 'prendre avec un retard négatif : %', r; END IF;
 
-  r := public.mensualisation_echeances_prendre('2027-02-10', 10);
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-02-10'), 10);
   e := pg_temp.ech(m2, 2);
   IF (r ->> 'ok')::boolean IS NOT TRUE OR (r #>> '{echeance,id}')::uuid IS DISTINCT FROM e THEN
     RAISE EXCEPTION 'prendre le 10 février : rang 2 attendu (le rang 1 a 19 jours de retard) : %', r;
@@ -545,7 +565,7 @@ BEGIN
   IF (r #>> '{echeance,rang}')::int <> 2 OR (r #>> '{echeance,tentatives}')::int <> 1 OR (r #>> '{echeance,org_id}')::uuid <> v_org
      OR (r #>> '{echeance,mensualisation_id}')::uuid <> m2 OR (r #>> '{echeance,contract_id}')::uuid <> v_contrat
      OR r #>> '{echeance,contract_number}' IS NULL OR (r #>> '{echeance,annee}')::int <> 2027 OR (r #>> '{echeance,nb_echeances}')::int <> 12
-     OR (r #>> '{echeance,date_prevue}')::date <> '2027-02-10' OR (r #>> '{echeance,montant_centimes}')::int <> 1775
+     OR (r #>> '{echeance,date_prevue}')::date <> pg_temp.j('2027-02-10') OR (r #>> '{echeance,montant_centimes}')::int <> 1775
      OR r #>> '{echeance,stripe_customer_id}' <> 'cus_A' OR r #>> '{echeance,stripe_payment_method_id}' <> 'pm_A'
      OR r #>> '{echeance,stripe_mandate_id}' <> 'mandate_A' OR (r #>> '{echeance,stripe_livemode}')::boolean IS NOT FALSE
      OR r #>> '{echeance,payment_method_configuration}' IS DISTINCT FROM 'pmc_test' THEN
@@ -554,10 +574,10 @@ BEGIN
   IF (SELECT tentatives = 1 AND prise_at = now() FROM majordhome.mensualisation_echeances WHERE id = e) IS NOT TRUE THEN
     RAISE EXCEPTION 'prendre : bail non posé';
   END IF;
-  r := public.mensualisation_echeances_prendre('2027-02-10', 10);
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-02-10'), 10);
   IF (r ->> 'ok')::boolean IS NOT TRUE OR r -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'second appel : rien attendu (bail en cours) : %', r; END IF;
   UPDATE majordhome.mensualisation_echeances SET prise_at = prise_at - interval '31 minutes' WHERE id = e;
-  r := public.mensualisation_echeances_prendre('2027-02-10', 10);
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-02-10'), 10);
   IF (r #>> '{echeance,id}')::uuid IS DISTINCT FROM e OR (r #>> '{echeance,tentatives}')::int <> 2 THEN
     RAISE EXCEPTION 'bail expiré : rang 2 attendu de nouveau, tentatives = 2 : %', r;
   END IF;
@@ -578,7 +598,7 @@ BEGIN
   IF (SELECT etat || '|' || stripe_payment_intent_id FROM majordhome.mensualisation_echeances WHERE id = e) <> 'soumise|pi_A' THEN
     RAISE EXCEPTION 'noter soumise : échéance non soumise';
   END IF;
-  r := public.mensualisation_echeances_prendre('2027-02-10', 10);
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-02-10'), 10);
   IF r -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'une échéance soumise reprise : %', r; END IF;
   SELECT ctid::text INTO avant FROM majordhome.mensualisation_echeances WHERE id = e;
   r := public.mensualisation_echeance_noter(e, '{"issue": "soumise", "payment_intent_id": "pi_B"}');
@@ -586,21 +606,36 @@ BEGIN
      OR (SELECT ctid::text || '|' || stripe_payment_intent_id FROM majordhome.mensualisation_echeances WHERE id = e) <> avant || '|pi_A' THEN
     RAISE EXCEPTION 'paiement différent : la ligne a bougé : %', r;
   END IF;
+  -- Paiement déjà porté par une autre échéance ⇒ paiement_different, rien d'écrit
+  SELECT ctid::text INTO avant FROM majordhome.mensualisation_echeances WHERE id = pg_temp.ech(m2, 7);
+  r := public.mensualisation_echeance_noter(pg_temp.ech(m2, 7), '{"issue": "soumise", "payment_intent_id": "pi_A"}');
+  IF r ->> 'code' IS DISTINCT FROM 'paiement_different'
+     OR (SELECT ctid::text FROM majordhome.mensualisation_echeances WHERE id = pg_temp.ech(m2, 7)) <> avant THEN
+    RAISE EXCEPTION 'paiement d''une autre échéance accepté : %', r;
+  END IF;
   -- Déjà soumise : sans changement, jamais de recul
   r := public.mensualisation_echeance_noter(e, '{"issue": "soumise", "payment_intent_id": "pi_A"}');
   IF r ->> 'effet' IS DISTINCT FROM 'sans_changement' THEN RAISE EXCEPTION 'soumise rejouée : %', r; END IF;
 
   -- Rien n'est pris : Stripe désactivé, mensualisation résiliée, autre mode
   UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,enabled}', 'false') WHERE id = v_org;
-  IF public.mensualisation_echeances_prendre('2027-03-10', 10) -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'prise avec Stripe désactivé'; END IF;
+  IF public.mensualisation_echeances_prendre(pg_temp.j('2027-03-10'), 10) -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'prise avec Stripe désactivé'; END IF;
   UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,enabled}', 'true') WHERE id = v_org;
   UPDATE majordhome.contract_mensualisations SET etat = 'resiliee' WHERE id = m2;
-  IF public.mensualisation_echeances_prendre('2027-03-10', 10) -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'prise sur une mensualisation résiliée'; END IF;
+  IF public.mensualisation_echeances_prendre(pg_temp.j('2027-03-10'), 10) -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'prise sur une mensualisation résiliée'; END IF;
   UPDATE majordhome.contract_mensualisations SET etat = 'active', stripe_livemode = true WHERE id = m2;
-  IF public.mensualisation_echeances_prendre('2027-03-10', 10) -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'prise d''une mensualisation réelle en mode test'; END IF;
+  IF public.mensualisation_echeances_prendre(pg_temp.j('2027-03-10'), 10) -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'prise d''une mensualisation réelle en mode test'; END IF;
+  -- Réelle avec l'organisation en mode réel : prise
+  UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,mode}', '"live"') WHERE id = v_org;
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-03-10'), 10);
+  IF (r #>> '{echeance,id}')::uuid IS DISTINCT FROM pg_temp.ech(m2, 3) OR (r #>> '{echeance,stripe_livemode}')::boolean IS NOT TRUE THEN
+    RAISE EXCEPTION 'mensualisation réelle en mode réel non prise : %', r;
+  END IF;
+  UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,mode}', '"test"') WHERE id = v_org;
+  UPDATE majordhome.mensualisation_echeances SET prise_at = NULL, tentatives = 0 WHERE id = pg_temp.ech(m2, 3);
   -- En défaut : la prise continue (C14)
   UPDATE majordhome.contract_mensualisations SET etat = 'en_defaut', stripe_livemode = false WHERE id = m2;
-  r := public.mensualisation_echeances_prendre('2027-03-10', 10);
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-03-10'), 10);
   e := pg_temp.ech(m2, 3);
   IF (r #>> '{echeance,id}')::uuid IS DISTINCT FROM e THEN RAISE EXCEPTION 'prise sur une mensualisation en défaut : rang 3 attendu : %', r; END IF;
   UPDATE majordhome.contract_mensualisations SET etat = 'active' WHERE id = m2;
@@ -612,7 +647,7 @@ BEGIN
     RAISE EXCEPTION 'noter echouee : lignes inattendues';
   END IF;
   -- Panne : la cause est notée, ni l'état ni le bail ne bougent
-  r := public.mensualisation_echeances_prendre('2027-04-10', 10);
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-04-10'), 10);
   e := pg_temp.ech(m2, 4);
   IF (r #>> '{echeance,id}')::uuid IS DISTINCT FROM e THEN RAISE EXCEPTION 'prise du rang 4 : %', r; END IF;
   UPDATE majordhome.mensualisation_echeances SET prise_at = '2027-04-10T05:00:00Z' WHERE id = e;
@@ -625,17 +660,24 @@ BEGIN
   RAISE NOTICE 'assert-mensualisation E (prise, bail, issues) : OK';
 
   -- ── F. Échéances à signaler (Review Focus 3) ───────────────────────────
-  r := public.mensualisation_echeances_a_signaler('2027-02-10', 3, 10);
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-02-10'), 3, 10);
   e := pg_temp.ech(m2, 1);
   SELECT count(*) INTO n FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid IN (SELECT id FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m2);
   IF (r ->> 'ok')::boolean IS NOT TRUE OR n <> 1 THEN RAISE EXCEPTION 'à signaler le 10 février : rang 1 seul attendu : %', r; END IF;
   SELECT x INTO r FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid = e;
   IF r ->> 'motif' IS DISTINCT FROM 'blocage' OR (r ->> 'retard_jours')::int <> 19 OR (r ->> 'rang')::int <> 1 OR (r ->> 'nb_echeances')::int <> 12
-     OR (r ->> 'org_id')::uuid <> v_org OR (r ->> 'date_prevue')::date <> '2027-01-22' OR (r ->> 'montant_centimes')::int <> 1775
+     OR (r ->> 'org_id')::uuid <> v_org OR (r ->> 'date_prevue')::date <> pg_temp.j('2027-01-22') OR (r ->> 'montant_centimes')::int <> 1775
      OR r ->> 'contract_number' IS NULL OR r ->> 'client_nom' IS DISTINCT FROM 'Marie DURAND' OR (r ->> 'tentatives')::int <> 0
      OR NOT (r ? 'derniere_cause') THEN
     RAISE EXCEPTION 'à signaler : rang 1 inattendu : %', r;
   END IF;
+  -- Mode de la mensualisation différent de celui de l'organisation : rien à signaler
+  UPDATE majordhome.contract_mensualisations SET stripe_livemode = true WHERE id = m2;
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-02-10'), 3, 10);
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'org_id')::uuid = v_org) THEN
+    RAISE EXCEPTION 'à signaler : mensualisation d''un autre mode rendue : %', r;
+  END IF;
+  UPDATE majordhome.contract_mensualisations SET stripe_livemode = false WHERE id = m2;
   r := public.mensualisation_echeance_noter(e, '{"issue": "alerte_blocage"}');
   IF r ->> 'effet' IS DISTINCT FROM 'alerte_notee' OR (SELECT alerte_blocage_at FROM majordhome.mensualisation_echeances WHERE id = e) <> now() THEN
     RAISE EXCEPTION 'noter alerte_blocage : %', r;
@@ -646,26 +688,26 @@ BEGIN
      OR (SELECT alerte_blocage_at FROM majordhome.mensualisation_echeances WHERE id = e) <> '2027-02-10T06:00:00Z'::timestamptz THEN
     RAISE EXCEPTION 'alerte_blocage rejouée : la première date doit rester : %', r;
   END IF;
-  r := public.mensualisation_echeances_a_signaler('2027-02-10', 3, 10);
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-02-10'), 3, 10);
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid = e) THEN RAISE EXCEPTION 'rang 1 signalé deux fois : %', r; END IF;
   -- Une échéance du 5 février non prise : retard à 5 jours, une fois ; puis blocage le 16
   e := pg_temp.ech(m2, 5);
-  UPDATE majordhome.mensualisation_echeances SET date_prevue = '2027-02-05' WHERE id = e;
-  r := public.mensualisation_echeances_a_signaler('2027-02-10', 3, 10);
+  UPDATE majordhome.mensualisation_echeances SET date_prevue = pg_temp.j('2027-02-05') WHERE id = e;
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-02-10'), 3, 10);
   SELECT x INTO r FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid = e;
   IF r ->> 'motif' IS DISTINCT FROM 'retard' OR (r ->> 'retard_jours')::int <> 5 THEN RAISE EXCEPTION 'échéance du 5 février : retard de 5 jours attendu : %', r; END IF;
   r := public.mensualisation_echeance_noter(e, '{"issue": "alerte_retard"}');
   IF r ->> 'effet' IS DISTINCT FROM 'alerte_notee' THEN RAISE EXCEPTION 'noter alerte_retard : %', r; END IF;
-  r := public.mensualisation_echeances_a_signaler('2027-02-10', 3, 10);
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-02-10'), 3, 10);
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid = e) THEN RAISE EXCEPTION 'retard signalé deux fois : %', r; END IF;
-  r := public.mensualisation_echeances_a_signaler('2027-02-16', 3, 10);
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-02-16'), 3, 10);
   SELECT x INTO r FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid = e;
   IF r ->> 'motif' IS DISTINCT FROM 'blocage' OR (r ->> 'retard_jours')::int <> 11 THEN RAISE EXCEPTION 'échéance du 5 février le 16 : blocage attendu : %', r; END IF;
   -- Une échéance de plus de 10 jours n'est jamais prise
-  IF public.mensualisation_echeances_prendre('2027-02-16', 10) -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'échéance bloquée prise'; END IF;
+  IF public.mensualisation_echeances_prendre(pg_temp.j('2027-02-16'), 10) -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'échéance bloquée prise'; END IF;
   -- Stripe désactivé : rien à signaler
   UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,enabled}', 'false') WHERE id = v_org;
-  IF jsonb_array_length(public.mensualisation_echeances_a_signaler('2027-02-16', 3, 10) -> 'echeances') <> 0 THEN RAISE EXCEPTION 'signalé avec Stripe désactivé'; END IF;
+  IF jsonb_array_length(public.mensualisation_echeances_a_signaler(pg_temp.j('2027-02-16'), 3, 10) -> 'echeances') <> 0 THEN RAISE EXCEPTION 'signalé avec Stripe désactivé'; END IF;
   UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,enabled}', 'true') WHERE id = v_org;
   RAISE NOTICE 'assert-mensualisation F (à signaler) : OK';
 
@@ -713,6 +755,10 @@ BEGIN
      OR pg_temp.photo() <> avant OR (SELECT count(*) FROM majordhome.stripe_events WHERE event_id = 'evt_1') <> 1 THEN
     RAISE EXCEPTION 'evt_1 rejoué : %', r;
   END IF;
+  -- Même état reçu deux fois (autre événement processing) ⇒ sans_changement
+  r := pg_temp.ev(v_org, 'evt_1b', 'payment_intent.processing', jsonb_build_object('cible', 'echeance', 'etat', 'soumise', 'payment_intent_id', 'pi_6',
+         'echeance_id', e, 'mensualisation_id', m2));
+  IF r ->> 'effet' IS DISTINCT FROM 'sans_changement' OR pg_temp.photo() <> avant THEN RAISE EXCEPTION 'evt_1b : %', r; END IF;
   -- succeeded puis processing ⇒ reste confirmée
   r := pg_temp.ev(v_org, 'evt_2', 'payment_intent.succeeded', jsonb_build_object('cible', 'echeance', 'etat', 'confirmee', 'payment_intent_id', 'pi_6',
          'echeance_id', e, 'mensualisation_id', m2));
@@ -733,6 +779,12 @@ BEGIN
   IF r ->> 'effet' IS DISTINCT FROM 'echeance_confirmee' OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m2) <> 'active' THEN
     RAISE EXCEPTION 'evt_4 : mensualisation pas redevenue active : %', r;
   END IF;
+  -- La tâche note un échec sur une échéance que le webhook a confirmée : jamais de recul
+  r := public.mensualisation_echeance_noter(pg_temp.ech(m2, 3), '{"issue": "echouee", "payment_intent_id": "pi_C", "cause": "tardif"}');
+  IF r ->> 'effet' IS DISTINCT FROM 'sans_changement' OR (SELECT etat FROM majordhome.mensualisation_echeances WHERE id = pg_temp.ech(m2, 3)) <> 'confirmee'
+     OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m2) <> 'active' THEN
+    RAISE EXCEPTION 'noter echouee sur une confirmée : %', r;
+  END IF;
   -- payment_failed ⇒ échouée, mensualisation en défaut, cause
   r := pg_temp.ev(v_org, 'evt_5', 'payment_intent.payment_failed', jsonb_build_object('cible', 'echeance', 'etat', 'echouee', 'payment_intent_id', 'pi_6',
          'echeance_id', e, 'mensualisation_id', m2, 'cause', 'insufficient_funds'));
@@ -740,6 +792,14 @@ BEGIN
      OR (SELECT etat || '|' || derniere_cause FROM majordhome.mensualisation_echeances WHERE id = e) <> 'echouee|insufficient_funds'
      OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m2) <> 'en_defaut' THEN
     RAISE EXCEPTION 'evt_5 : %', r;
+  END IF;
+  -- Événement en retard (processing plus ancien que l'échec) : refusé, l'état ne bouge pas
+  r := pg_temp.ev_t(v_org, 'evt_5b', 'payment_intent.processing', 1799999000, jsonb_build_object('cible', 'echeance', 'etat', 'soumise',
+         'payment_intent_id', 'pi_6', 'echeance_id', e, 'mensualisation_id', m2));
+  IF r ->> 'effet' IS DISTINCT FROM 'transition_refusee'
+     OR (SELECT etat || '|' || dernier_evenement_at::text FROM majordhome.mensualisation_echeances WHERE id = e) <> 'echouee|' || to_timestamp(1800000000)::text
+     OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m2) <> 'en_defaut' THEN
+    RAISE EXCEPTION 'evt_5b : événement en retard appliqué : %', r;
   END IF;
   -- Représentée et payée, puis contestée : confirmée ⇒ rejetée, en défaut
   PERFORM pg_temp.ev(v_org, 'evt_6', 'payment_intent.succeeded', jsonb_build_object('cible', 'echeance', 'etat', 'confirmee', 'payment_intent_id', 'pi_6',
@@ -771,6 +831,10 @@ BEGIN
   r := pg_temp.ev(v_org, 'evt_11', 'payment_intent.succeeded', jsonb_build_object('cible', 'echeance', 'etat', 'confirmee', 'payment_intent_id', 'pi_Z',
          'echeance_id', pg_temp.ech(m2, 2), 'mensualisation_id', m2));
   IF r ->> 'effet' IS DISTINCT FROM 'paiement_different' THEN RAISE EXCEPTION 'evt_11 : %', r; END IF;
+  -- Échéance sans paiement visée par son id, avec un paiement déjà porté par une autre échéance ⇒ paiement_different
+  r := pg_temp.ev(v_org, 'evt_11b', 'payment_intent.succeeded', jsonb_build_object('cible', 'echeance', 'etat', 'confirmee', 'payment_intent_id', 'pi_V',
+         'echeance_id', pg_temp.ech(m2, 7), 'mensualisation_id', m2));
+  IF r ->> 'effet' IS DISTINCT FROM 'paiement_different' THEN RAISE EXCEPTION 'evt_11b : %', r; END IF;
   -- Cibles et états hors liste ⇒ effet_invalide ; aucun ⇒ etranger
   r := pg_temp.ev(v_org, 'evt_12', 'payment_intent.x', jsonb_build_object('cible', 'echeance', 'etat', 'versee', 'payment_intent_id', 'pi_A'));
   IF r ->> 'effet' IS DISTINCT FROM 'effet_invalide' THEN RAISE EXCEPTION 'evt_12 : état d''échéance hors liste : %', r; END IF;
@@ -783,11 +847,19 @@ BEGIN
   r := pg_temp.ev(v_org, 'evt_16', 'mandate.updated', '{"cible": "mensualisation", "etat": "resiliee", "mandate_id": "mandate_V"}');
   IF r ->> 'effet' IS DISTINCT FROM 'etranger' THEN RAISE EXCEPTION 'evt_16 : mandat voisin trouvé : %', r; END IF;
   IF pg_temp.photo() <> avant THEN RAISE EXCEPTION 'evt_8 à evt_16 ont modifié des lignes'; END IF;
-  IF (SELECT count(*) FROM majordhome.stripe_events WHERE org_id = v_org AND event_id IN ('evt_8', 'evt_9', 'evt_10', 'evt_11', 'evt_12', 'evt_13', 'evt_14', 'evt_15', 'evt_16')) <> 9 THEN
+  IF (SELECT count(*) FROM majordhome.stripe_events WHERE org_id = v_org AND event_id IN ('evt_8', 'evt_9', 'evt_10', 'evt_11', 'evt_11b', 'evt_12', 'evt_13', 'evt_14', 'evt_15', 'evt_16')) <> 10 THEN
     RAISE EXCEPTION 'événements sans effet non consignés';
   END IF;
   IF EXISTS (SELECT 1 FROM majordhome.stripe_events WHERE org_id = v_autre_org) THEN RAISE EXCEPTION 'événement consigné dans l''organisation voisine'; END IF;
 
+  -- Le webhook passe après une panne notée : la cause de la panne reste
+  r := pg_temp.ev(v_org, 'evt_16b', 'payment_intent.processing', jsonb_build_object('cible', 'echeance', 'etat', 'soumise', 'payment_intent_id', 'pi_4',
+         'echeance_id', pg_temp.ech(m2, 4), 'mensualisation_id', m2, 'cause', null));
+  IF r ->> 'effet' IS DISTINCT FROM 'echeance_soumise'
+     OR (SELECT etat || '|' || stripe_payment_intent_id || '|' || COALESCE(derniere_cause, '') FROM majordhome.mensualisation_echeances WHERE id = pg_temp.ech(m2, 4))
+        <> 'soumise|pi_4|rate_limit' THEN
+    RAISE EXCEPTION 'evt_16b : cause de la panne effacée : %', r;
+  END IF;
   -- Mandat inactif ⇒ résiliée, motif mandat, les prévues annulées ; la soumise et les payées intactes
   r := pg_temp.ev(v_org, 'evt_17', 'mandate.updated', '{"cible": "mensualisation", "etat": "resiliee", "mandate_id": "mandate_A"}');
   IF r ->> 'effet' IS DISTINCT FROM 'mensualisation_resiliee' OR (r ->> 'mensualisation_id')::uuid IS DISTINCT FROM m2 THEN RAISE EXCEPTION 'evt_17 : %', r; END IF;
@@ -795,7 +867,7 @@ BEGIN
     RAISE EXCEPTION 'evt_17 : mensualisation non résiliée';
   END IF;
   SELECT string_agg(rang || ':' || etat, ',' ORDER BY rang) INTO s FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m2;
-  IF s <> '1:annulee,2:soumise,3:confirmee,4:annulee,5:annulee,6:rejetee,7:annulee,8:annulee,9:annulee,10:annulee,11:annulee,12:annulee' THEN
+  IF s <> '1:annulee,2:soumise,3:confirmee,4:soumise,5:annulee,6:rejetee,7:annulee,8:annulee,9:annulee,10:annulee,11:annulee,12:annulee' THEN
     RAISE EXCEPTION 'evt_17 : échéances inattendues : %', s;
   END IF;
   IF (SELECT etat FROM majordhome.mensualisation_echeances WHERE id = e_v) <> 'soumise' THEN RAISE EXCEPTION 'evt_17 : échéance voisine touchée'; END IF;
