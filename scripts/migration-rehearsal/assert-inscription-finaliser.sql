@@ -41,6 +41,7 @@ DO $$
 DECLARE
   v_non_confirme uuid; v_sans_nom uuid; v_nom_blanc uuid; v_nom_court uuid; v_nom_long uuid;
   v_ok uuid; v_jumeau uuid; v_etoiles uuid; v_profil_seul uuid; v_profil_org uuid; v_profil_autre uuid;
+  v_inactif uuid; v_invite_mail uuid; v_slug_planning uuid; v_sans_trigger uuid;
   v_membre uuid; v_client uuid; v_brouillon uuid; v_fantome uuid := gen_random_uuid();
   v_org_existante uuid; v_org_autre uuid; v_projet uuid; v_projet2 uuid;
   v_echecs text[] := '{}';
@@ -64,6 +65,11 @@ BEGIN
   INSERT INTO auth.users (email, email_confirmed_at, raw_user_meta_data) VALUES ('client@essai.test', now(), '{"entreprise_nom":"Client Portail"}') RETURNING id INTO v_client;
   INSERT INTO auth.users (email, email_confirmed_at, raw_user_meta_data) VALUES ('brouillon@essai.test', now(), '{"entreprise_nom":"Client Brouillon"}') RETURNING id INTO v_brouillon;
 
+  INSERT INTO auth.users (email, email_confirmed_at, raw_user_meta_data) VALUES ('inactif@essai.test', now(), '{"entreprise_nom":"Membre Inactif"}') RETURNING id INTO v_inactif;
+  INSERT INTO auth.users (email, email_confirmed_at, raw_user_meta_data) VALUES ('invite-mail@essai.test', now(), '{"entreprise_nom":"Invité Par Mail"}') RETURNING id INTO v_invite_mail;
+  INSERT INTO auth.users (email, email_confirmed_at, raw_user_meta_data) VALUES ('slug-planning@essai.test', now(), '{"entreprise_nom":"Slug Pris Planning"}') RETURNING id INTO v_slug_planning;
+  INSERT INTO auth.users (email, email_confirmed_at, raw_user_meta_data) VALUES ('sans-trigger@essai.test', now(), '{"entreprise_nom":"Sans Trigger"}') RETURNING id INTO v_sans_trigger;
+
   INSERT INTO core.organizations (name, slug, app_id) VALUES ('Essai Existante', 'essai-existante', 'majordhome') RETURNING id INTO v_org_existante;
   INSERT INTO majordhome.organizations (name, slug, core_org_id) VALUES ('Essai Existante', 'essai-existante', v_org_existante);
   INSERT INTO core.organizations (name, slug, app_id) VALUES ('Essai Autre Produit Inscription', 'essai-autre-produit-inscription', NULL) RETURNING id INTO v_org_autre;
@@ -71,6 +77,10 @@ BEGIN
   INSERT INTO core.profiles (id, org_id, email, app_role, app_id) VALUES (v_profil_org, v_org_existante, 'profil-org@essai.test', 'user', 'majordhome');
   INSERT INTO core.profiles (id, org_id, email, app_role, app_id) VALUES (v_profil_autre, v_org_autre, 'profil-autre@essai.test', 'user', 'default');
   INSERT INTO core.organization_members (org_id, user_id, role, status) VALUES (v_org_existante, v_membre, 'user', 'active');
+  INSERT INTO core.organization_members (org_id, user_id, role, status) VALUES (v_org_existante, v_inactif, 'user', 'inactive');
+  INSERT INTO core.organization_members (org_id, user_id, role, status, invited_email) VALUES (v_org_existante, NULL, 'user', 'invited', 'Invite-Mail@essai.test');
+  -- un slug pris dans majordhome.organizations seulement (ligne planning sans entreprise)
+  INSERT INTO majordhome.organizations (name, slug, core_org_id) VALUES ('Squatteur planning', 'slug-pris-planning', NULL);
   INSERT INTO core.projects (org_id, name) VALUES (v_org_existante, 'Client du portail') RETURNING id INTO v_projet;
   INSERT INTO core.projects (org_id, name) VALUES (v_org_existante, 'Brouillon web') RETURNING id INTO v_projet2;
   INSERT INTO majordhome.clients (project_id, org_id, display_name, auth_user_id) VALUES (v_projet, v_org_existante, 'Client du portail', v_client);
@@ -84,7 +94,7 @@ BEGIN
   IF has_function_privilege('anon', v_oid, 'EXECUTE') THEN v_echecs := v_echecs || text 'anon peut exécuter'; END IF;
   IF NOT has_function_privilege('authenticated', v_oid, 'EXECUTE') THEN v_echecs := v_echecs || text 'authenticated ne peut pas exécuter'; END IF;
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_oid) THEN v_echecs := v_echecs || text 'la fonction n''est pas SECURITY DEFINER'; END IF;
-  IF (SELECT proconfig::text FROM pg_proc WHERE oid = v_oid) NOT LIKE '%search_path=%' THEN v_echecs := v_echecs || text 'search_path non fixé'; END IF;
+  IF COALESCE((SELECT proconfig::text FROM pg_proc WHERE oid = v_oid), '') NOT LIKE '%search_path=%' THEN v_echecs := v_echecs || text 'search_path non fixé'; END IF;
 
   -- ── 2. Refus : rien n'est écrit ──
   v_avant := pg_temp.compte();
@@ -103,6 +113,21 @@ BEGIN
     v_res := pg_temp.finaliser(r.id);
     IF v_res <> 'ERREUR 22023 nom_entreprise_manquant' THEN v_echecs := v_echecs || format('%s : 22023 nom_entreprise_manquant attendu (%s)', r.cas, v_res); END IF;
   END LOOP;
+  -- un nom qui n'est pas une chaîne, un nom invisible, un nom à caractère de contrôle : même refus
+  FOR r IN SELECT * FROM (VALUES ('12', 'nom qui est un nombre'), ('{"a":1}', 'nom qui est un objet'), ('["x","y"]', 'nom qui est un tableau'), ('true', 'nom qui est un booléen'),
+                                 ('"\u00a0\u00a0\u00a0"', 'nom fait d''espaces insécables'), ('"\u200b\u200b\ufeff"', 'nom fait de caractères de largeur nulle'),
+                                 ('" \u00a0X\u200b "', 'un seul caractère visible entre des invisibles'), ('"Ligne1\nLigne2"', 'nom à saut de ligne')) AS t(valeur, cas) LOOP
+    UPDATE auth.users SET raw_user_meta_data = jsonb_build_object('entreprise_nom', r.valeur::jsonb) WHERE id = v_sans_nom;
+    v_res := pg_temp.finaliser(v_sans_nom);
+    IF v_res <> 'ERREUR 22023 nom_entreprise_manquant' THEN v_echecs := v_echecs || format('%s : 22023 nom_entreprise_manquant attendu (%s)', r.cas, v_res); END IF;
+  END LOOP;
+  UPDATE auth.users SET raw_user_meta_data = NULL WHERE id = v_sans_nom;
+  v_res := pg_temp.finaliser(v_sans_nom);
+  IF v_res <> 'ERREUR 22023 nom_entreprise_manquant' THEN v_echecs := v_echecs || format('métadonnées NULL : 22023 nom_entreprise_manquant attendu (%s)', v_res); END IF;
+  v_res := pg_temp.finaliser(v_inactif);
+  IF v_res <> 'REFUS deja_membre' THEN v_echecs := v_echecs || format('adhésion inactive sans profil : REFUS deja_membre attendu (%s)', v_res); END IF;
+  v_res := pg_temp.finaliser(v_invite_mail);
+  IF v_res <> 'REFUS deja_membre' THEN v_echecs := v_echecs || format('invitation par e-mail (sans compte lié, casse différente) : REFUS deja_membre attendu (%s)', v_res); END IF;
   v_res := pg_temp.finaliser(v_profil_seul);
   IF v_res <> 'REFUS profil_existant' THEN v_echecs := v_echecs || format('profil sans entreprise : REFUS profil_existant attendu (%s)', v_res); END IF;
   IF NOT EXISTS (SELECT 1 FROM core.profiles WHERE id = v_profil_seul AND org_id IS NULL AND app_role = 'user') THEN v_echecs := v_echecs || text 'profil sans entreprise : profil modifié'; END IF;
@@ -180,6 +205,23 @@ BEGIN
   ELSIF NOT EXISTS (SELECT 1 FROM majordhome.organizations m JOIN core.organizations o ON o.id = m.core_org_id
                     WHERE o.id = (v_res::jsonb->>'org_id')::uuid AND o.name = '★★★' AND length(o.slug) > 0 AND length(m.slug) > 0) THEN
     v_echecs := v_echecs || text 'nom sans lettre ni chiffre : slug non vide attendu sur les deux lignes';
+  END IF;
+
+  -- slug libre dans core.organizations mais pris par une ligne planning : suffixé dans les deux tables
+  v_res := pg_temp.finaliser(v_slug_planning);
+  IF v_res !~ '^\{' OR (v_res::jsonb->'cree') IS DISTINCT FROM 'true'::jsonb THEN v_echecs := v_echecs || format('slug pris côté planning : création attendue (%s)', v_res);
+  ELSIF NOT EXISTS (SELECT 1 FROM majordhome.organizations m JOIN core.organizations o ON o.id = m.core_org_id
+                    WHERE o.id = (v_res::jsonb->>'org_id')::uuid AND o.slug LIKE 'slug-pris-planning-%' AND m.slug = o.slug) THEN
+    v_echecs := v_echecs || text 'slug pris côté planning : même slug suffixé attendu sur les deux lignes';
+  END IF;
+
+  -- sans le trigger d'adhésion du profil, la fonction pose elle-même l'adhésion org_admin
+  ALTER TABLE core.profiles DISABLE TRIGGER trg_sync_profile_org_membership;
+  v_res := pg_temp.finaliser(v_sans_trigger);
+  ALTER TABLE core.profiles ENABLE TRIGGER trg_sync_profile_org_membership;
+  IF v_res !~ '^\{' OR (v_res::jsonb->'cree') IS DISTINCT FROM 'true'::jsonb THEN v_echecs := v_echecs || format('sans trigger d''adhésion : création attendue (%s)', v_res);
+  ELSIF (SELECT count(*) FROM core.organization_members WHERE user_id = v_sans_trigger AND org_id = (v_res::jsonb->>'org_id')::uuid AND role = 'org_admin' AND status = 'active') <> 1 THEN
+    v_echecs := v_echecs || text 'sans trigger d''adhésion : une adhésion org_admin active attendue';
   END IF;
 
   -- ── 5. Une erreur au milieu ne laisse rien ──

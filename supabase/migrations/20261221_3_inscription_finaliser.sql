@@ -7,9 +7,13 @@
 --
 -- Aucun paramètre : tout est dérivé d'auth.uid(). Le nom de l'entreprise vient
 -- des métadonnées d'inscription du compte (auth.users.raw_user_meta_data) :
---   · entreprise_nom : obligatoire, 2 à 120 caractères une fois les blancs retirés ;
+--   · entreprise_nom : obligatoire, une CHAÎNE de 2 à 120 caractères une fois retirés
+--     les blancs et les caractères invisibles des bords, sans caractère de contrôle ;
 --   · full_name      : facultatif.
--- Un compte d'un autre produit de la base n'a pas entreprise_nom : il est refusé.
+-- Un compte inscrit par un autre produit de la base n'a pas entreprise_nom et
+-- s'arrête là. Ce n'est pas une barrière de sécurité (un compte écrit ses propres
+-- métadonnées) : les barrières sont l'e-mail confirmé, l'absence de profil,
+-- d'adhésion, d'invitation et de fiche client.
 --
 -- Ce qui est écrit, dans l'ordre : core.organizations (settings = statut
 -- commercial « essai » et sa date, RIEN dans settings.modules), la ligne
@@ -80,18 +84,26 @@ BEGIN
   END IF;
 
   -- 5. Un invité ou un client du portail ne devient pas une entreprise.
-  IF EXISTS (SELECT 1 FROM core.organization_members m WHERE m.user_id = v_uid) THEN
+  IF EXISTS (SELECT 1 FROM core.organization_members m
+             WHERE m.user_id = v_uid
+                OR (m.user_id IS NULL AND v_email IS NOT NULL AND lower(m.invited_email) = lower(v_email))) THEN
     RAISE EXCEPTION 'deja_membre' USING ERRCODE = '42501';
   END IF;
   IF EXISTS (SELECT 1 FROM majordhome.clients c WHERE c.auth_user_id = v_uid) THEN
     RAISE EXCEPTION 'compte_client' USING ERRCODE = '42501';
   END IF;
 
-  v_nom := regexp_replace(COALESCE(v_meta->>'entreprise_nom', ''), '^\s+|\s+$', '', 'g');
-  IF (char_length(v_nom) BETWEEN 2 AND 120) IS NOT TRUE THEN
+  -- Le nom : une chaîne (pas un nombre ni un objet rendu en texte), débarrassée des blancs et des
+  -- invisibles de ses bords (insécables, largeur nulle), sans caractère de contrôle.
+  IF jsonb_typeof(v_meta) = 'object' AND jsonb_typeof(v_meta->'entreprise_nom') = 'string' THEN
+    v_nom := regexp_replace(v_meta->>'entreprise_nom', '^[\s\u00A0\u200B-\u200D\u2060\uFEFF]+|[\s\u00A0\u200B-\u200D\u2060\uFEFF]+$', '', 'g');
+  END IF;
+  IF (char_length(v_nom) BETWEEN 2 AND 120 AND v_nom !~ '[\u0001-\u001F\u007F]') IS NOT TRUE THEN
     RAISE EXCEPTION 'nom_entreprise_manquant' USING ERRCODE = '22023';
   END IF;
-  v_full_name := NULLIF(left(regexp_replace(COALESCE(v_meta->>'full_name', ''), '^\s+|\s+$', '', 'g'), 120), '');
+  IF jsonb_typeof(v_meta->'full_name') = 'string' THEN
+    v_full_name := NULLIF(left(regexp_replace(regexp_replace(v_meta->>'full_name', '[\u0001-\u001F\u007F]', ' ', 'g'), '^\s+|\s+$', '', 'g'), 120), '');
+  END IF;
 
   -- 6. L'entreprise. L'identifiant est tiré avant l'insertion : il départage deux slugs identiques.
   v_org_id := gen_random_uuid();

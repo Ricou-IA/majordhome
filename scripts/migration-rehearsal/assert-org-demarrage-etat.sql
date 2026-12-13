@@ -41,7 +41,7 @@ END $f$;
 
 DO $$
 DECLARE
-  v_admin uuid; v_voisin uuid; v_collegue uuid; v_invite uuid; v_ancien uuid; v_sans_profil uuid;
+  v_admin uuid; v_voisin uuid; v_collegue uuid; v_invite uuid; v_ancien uuid; v_sans_profil uuid; v_ailleurs uuid; v_org_ailleurs uuid;
   v_org uuid; v_org_voisine uuid; v_cat uuid; v_cat_v uuid; v_type uuid; v_type_v uuid; v_zone uuid; v_zone_v uuid; v_projet uuid; v_client uuid;
   v_echecs text[] := '{}';
   v_res text; v_oid oid;
@@ -65,7 +65,7 @@ BEGIN
   IF has_function_privilege('anon', v_oid, 'EXECUTE') THEN v_echecs := v_echecs || text 'anon peut exécuter'; END IF;
   IF NOT has_function_privilege('authenticated', v_oid, 'EXECUTE') THEN v_echecs := v_echecs || text 'authenticated ne peut pas exécuter'; END IF;
   IF (SELECT provolatile FROM pg_proc WHERE oid = v_oid) <> 's' THEN v_echecs := v_echecs || text 'la fonction n''est pas STABLE (lecture seule attendue)'; END IF;
-  IF (SELECT proconfig::text FROM pg_proc WHERE oid = v_oid) NOT LIKE '%search_path=%' THEN v_echecs := v_echecs || text 'search_path non fixé'; END IF;
+  IF COALESCE((SELECT proconfig::text FROM pg_proc WHERE oid = v_oid), '') NOT LIKE '%search_path=%' THEN v_echecs := v_echecs || text 'search_path non fixé'; END IF;
 
   -- ── 2. Refus ──
   v_res := pg_temp.essai('anon', 'anon', NULL, 'SELECT public.org_demarrage_etat()::text');
@@ -74,6 +74,13 @@ BEGIN
   IF v_res NOT LIKE 'REFUS%' THEN v_echecs := v_echecs || format('sans jeton, en propriétaire : REFUS attendu (%s)', v_res); END IF;
   v_res := pg_temp.etat(v_sans_profil);
   IF v_res NOT LIKE 'REFUS%' THEN v_echecs := v_echecs || format('compte sans profil : REFUS attendu (%s)', v_res); END IF;
+
+  -- administrateur d'une entreprise d'un AUTRE produit de la base : ce n'est pas une entreprise de l'application
+  INSERT INTO auth.users (email, email_confirmed_at) VALUES ('ailleurs@essai.test', now()) RETURNING id INTO v_ailleurs;
+  INSERT INTO core.organizations (name, slug, app_id) VALUES ('Essai Démarrage Ailleurs', 'essai-demarrage-ailleurs', NULL) RETURNING id INTO v_org_ailleurs;
+  INSERT INTO core.profiles (id, org_id, email, app_role, app_id) VALUES (v_ailleurs, v_org_ailleurs, 'ailleurs@essai.test', 'org_admin', 'default');
+  v_res := pg_temp.etat(v_ailleurs);
+  IF v_res NOT LIKE 'REFUS%' THEN v_echecs := v_echecs || format('administrateur d''une entreprise d''un autre produit : REFUS attendu (%s)', v_res); END IF;
 
   -- ── 3. Entreprise neuve : rien n'est fait ──
   v_echecs := v_echecs || pg_temp.ecart('entreprise neuve', pg_temp.etat(v_admin), false, false, false, false);

@@ -35,7 +35,7 @@ BEGIN
 
   -- ── 3. Le statut de chacune ──
   FOR r IN SELECT * FROM (VALUES ('Essai Rattrapage Cliente', 'client'), ('Essai Rattrapage Sans Planning', 'client'),
-                                 ('Essai Rattrapage Déjà Essai', 'essai'), ('Essai Rattrapage Settings Nuls', 'client')) AS t(nom, statut) LOOP
+                                 ('Essai Rattrapage Déjà Essai', 'essai'), ('Démonstration Essai Homonyme', 'essai'), ('Essai Rattrapage Settings Nuls', 'client')) AS t(nom, statut) LOOP
     IF (SELECT settings->>'statut_commercial' FROM core.organizations WHERE name = r.nom) IS DISTINCT FROM r.statut THEN
       v_echecs := v_echecs || format('%s : statut_commercial = %s attendu (%s)', r.nom, r.statut, (SELECT settings FROM core.organizations WHERE name = r.nom));
     END IF;

@@ -25,6 +25,11 @@ BEGIN
   VALUES ('Essai Rattrapage Déjà Essai', 'essai-rattrapage-deja-essai', 'majordhome', '{"statut_commercial":"essai","essai_depuis":"2026-12-01"}') RETURNING id INTO v_id;
   INSERT INTO majordhome.organizations (name, slug, core_org_id) VALUES ('Essai Rattrapage Déjà Essai', 'essai-rattrapage-deja-essai', v_id);
 
+  -- une entreprise née par inscription dont le gérant a choisi un nom qui commence comme celui de la démonstration
+  INSERT INTO core.organizations (name, slug, app_id, settings)
+  VALUES ('Démonstration Essai Homonyme', 'demonstration-essai-homonyme', 'majordhome', '{"statut_commercial":"essai","essai_depuis":"2026-12-10"}') RETURNING id INTO v_id;
+  INSERT INTO majordhome.organizations (name, slug, core_org_id) VALUES ('Démonstration Essai Homonyme', 'demonstration-essai-homonyme', v_id);
+
   -- settings NULL (la colonne l'autorise)
   INSERT INTO core.organizations (name, slug, app_id, settings)
   VALUES ('Essai Rattrapage Settings Nuls', 'essai-rattrapage-settings-nuls', 'majordhome', NULL) RETURNING id INTO v_id;

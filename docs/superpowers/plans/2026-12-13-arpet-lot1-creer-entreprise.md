@@ -26,7 +26,7 @@
 
 ## Faits établis le 13/12 (catalogue de production et lecture du code)
 
-- `majordhome.organizations` : `name` et `slug` obligatoires, `slug` unique, `core_org_id` SANS unicité. `core.organizations.slug` : sans unicité. 4 entreprises `app_id = 'majordhome'`, dont 1 sans ligne `majordhome.organizations`.
+- `majordhome.organizations` : `name` et `slug` obligatoires, `slug` unique, `core_org_id` SANS unicité. `core.organizations.slug` : index unique partiel `idx_organizations_slug` (`WHERE slug IS NOT NULL`), relevé après l'écriture du plan qui disait « sans unicité ». 4 entreprises `app_id = 'majordhome'`, dont 1 sans ligne `majordhome.organizations`.
 - Seule dépendance dure d'une entreprise neuve : la ligne `majordhome.organizations` (`src/lib/serviceHelpers.js:139-161` lève sans elle ; planning, pipeline, SAV, tournées). Tout le reste a un repli dans le code ou se crée depuis `/settings/*`. `org_provisionner` ne pose donc que cette ligne.
 - Trigger `trg_sync_profile_org_membership` (sur `core.profiles`) : à l'insertion d'un profil avec `org_id`, insère l'adhésion `role = app_role`, `status = 'active'`, `ON CONFLICT (org_id, user_id) DO NOTHING`.
 - `public.team_member_ensure_for_user(p_core_org_id, p_user_id, p_color)` (dernière version : `20261120_1`) : exige que l'appelant soit `org_admin` par son ADHÉSION, que la cible soit membre active, que la ligne `majordhome.organizations` existe ; idempotente ; rôle planning `admin` pour un `org_admin`.
