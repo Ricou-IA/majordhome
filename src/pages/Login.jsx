@@ -3,6 +3,7 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@contexts/AuthContext';
 import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { logger } from '@lib/logger';
+import { useRenvoiConfirmation } from './inscription/useRenvoiConfirmation';
 
 // =============================================================================
 // PAGE LOGIN — commune à toutes les entreprises : avant la connexion on ne sait
@@ -19,12 +20,15 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  // Adresse pas encore confirmée (gérant qui vient de créer son compte) : on propose de renvoyer l'e-mail.
+  const [nonConfirme, setNonConfirme] = useState(false);
 
   // Formulaire
   const [formData, setFormData] = useState({
     email: '',
     password: '',
   });
+  const renvoi = useRenvoiConfirmation(formData.email);
 
   // ===========================================================================
   // HANDLERS
@@ -34,11 +38,13 @@ export default function Login() {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     setError(null);
+    setNonConfirme(false);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
+    setNonConfirme(false);
     setLoading(true);
 
     try {
@@ -52,6 +58,7 @@ export default function Login() {
     } catch (err) {
       logger.error('[Login] Erreur:', err);
       setError(getErrorMessage(err));
+      setNonConfirme(String(err?.message || '').includes('Email not confirmed'));
     } finally {
       setLoading(false);
     }
@@ -68,7 +75,7 @@ export default function Login() {
       return 'Email ou mot de passe incorrect';
     }
     if (message.includes('Email not confirmed')) {
-      return 'Veuillez confirmer votre email avant de vous connecter';
+      return 'Votre adresse n’est pas encore confirmée. Ouvrez l’e-mail que nous vous avons envoyé et cliquez sur le lien.';
     }
 
     return message;
@@ -200,6 +207,21 @@ export default function Login() {
               </div>
             )}
 
+            {nonConfirme && (
+              <div aria-live="polite">
+                <button
+                  type="button"
+                  onClick={renvoi.renvoyer}
+                  disabled={renvoi.enCours || renvoi.attente > 0}
+                  className="py-1 text-sm text-primary-600 hover:text-primary-700 disabled:text-secondary-400 font-medium"
+                >
+                  {renvoi.attente > 0 ? `Renvoyer l’e-mail de confirmation (${renvoi.attente} s)` : 'Renvoyer l’e-mail de confirmation'}
+                </button>
+                {renvoi.message && <p className="text-sm text-secondary-700">{renvoi.message}</p>}
+                {renvoi.erreur && <p role="alert" className="text-sm text-red-700">{renvoi.erreur}</p>}
+              </div>
+            )}
+
             {/* Bouton connexion */}
             <button
               type="submit"
@@ -223,7 +245,12 @@ export default function Login() {
               {isClientLogin ? (
                 <>Pas encore de compte ? Contactez votre installateur.</>
               ) : (
-                <>Espace réservé aux collaborateurs.</>
+                <>
+                  Pas encore de compte ?{' '}
+                  <Link to="/creer-mon-compte" className="text-primary-600 hover:text-primary-700 font-medium">
+                    Créer mon compte
+                  </Link>
+                </>
               )}
             </p>
           </div>
