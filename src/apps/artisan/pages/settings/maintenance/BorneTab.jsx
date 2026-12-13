@@ -80,7 +80,7 @@ export default function BorneTab() {
           <p>
             Création refusée : l&apos;organisation contient {clients.data} client{clients.data > 1 ? 's' : ''}.
             Un compte borne voit tout ce que voit un membre, ces données seraient lisibles depuis l&apos;atelier.
-            Une borne sécurisée par jeton d&apos;appareil est nécessaire dans ce cas : contactez le support Majord&apos;home.
+            Une borne sécurisée par jeton d&apos;appareil est nécessaire dans ce cas : contactez le support Arpet.
           </p>
         </div>
       ) : !clients.isError && (

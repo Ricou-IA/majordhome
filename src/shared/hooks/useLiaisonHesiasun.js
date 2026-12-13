@@ -38,7 +38,7 @@ export function useLiaisonHesiasun() {
     try {
       await pousserAsync();
     } catch (err) {
-      toast.warning(`Enregistré dans Majord’home ; HésiaSun n’a pas reçu la mise à jour. ${messageLiaison(err.message, err.champs)}`);
+      toast.warning(`Enregistré dans Arpet ; HésiaSun n’a pas reçu la mise à jour. ${messageLiaison(err.message, err.champs)}`);
     }
   }, [ouverte, pousserAsync]);
 

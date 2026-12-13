@@ -139,7 +139,7 @@ export default function Devis() {
           {!error && connue && lignes.length === 0 && (
             <EmptyState
               icon={FileText}
-              message={devis.length === 0 ? 'Aucun devis fait dans Majord’home pour l’instant' : 'Aucun devis ne correspond'}
+              message={devis.length === 0 ? 'Aucun devis fait dans Arpet pour l’instant' : 'Aucun devis ne correspond'}
               action={devis.length > 0 && (q || statut) ? { label: 'Tout afficher', onClick: () => changer({ q: null, statut: null }) } : undefined}
             />
           )}

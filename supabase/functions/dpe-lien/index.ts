@@ -213,7 +213,7 @@ Deno.serve(async (req) => {
         const r = await fetch(`${SITE_URL}/api/partenaire/acces`, {
           method: "POST",
           headers: { "content-type": "application/json", "x-dpe-partenaire-secret": PARTENAIRE_SECRET },
-          body: JSON.stringify({ numero, org_id: orgId, org_libelle: (org?.name as string | undefined) || "Organisation Majord'home" }),
+          body: JSON.stringify({ numero, org_id: orgId, org_libelle: (org?.name as string | undefined) || "Organisation Arpet" }),
           signal: AbortSignal.timeout(DELAI_MS),
         });
         const corps = (await r.json().catch(() => null)) as { data: { jeton?: string; url?: string } | null; error: string | null } | null;

@@ -212,7 +212,7 @@ export const SectionClientLinking = ({
                 && !clientSearching && !pennylaneSearching
                 && clientResults.length === 0 && pennylaneResults.length === 0 && (
                 <div className="absolute z-50 w-full mt-1 bg-white border border-secondary-200 rounded-lg shadow-lg px-3 py-3 text-sm text-secondary-500 italic">
-                  Aucun client trouvé (Majord&apos;home + Pennylane)
+                  Aucun client trouvé (Arpet + Pennylane)
                 </div>
               )}
             </div>

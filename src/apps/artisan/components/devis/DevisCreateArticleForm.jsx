@@ -40,7 +40,7 @@ export default function DevisCreateArticleForm({ orgId, defaultKind = 'main', de
 
   return (
     <form onSubmit={submit} className="rounded-lg border border-primary-200 bg-primary-50/40 p-3 space-y-2">
-      <p className="text-xs font-semibold text-secondary-700">Nouvel article Majord&apos;home</p>
+      <p className="text-xs font-semibold text-secondary-700">Nouvel article</p>
       <input autoFocus value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Libellé (ce que voit le client) *" className={INPUT} />
       <input value={form.code} onChange={(e) => set('code', e.target.value)} placeholder="Référence interne (ex. ME-POE-0042)" className={INPUT} aria-label="Référence interne" />
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">

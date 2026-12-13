@@ -18,7 +18,7 @@ const REMARQUES = {
   figeage_auto_off: 'Figeage automatique désactivé (réglage Tournées)',
   auto_rdv_off: 'Prise de rendez-vous par le client désactivée (réglage Tournées)',
   twilio_not_configured: 'SMS activés mais Twilio non configuré',
-  org_majordhome_introuvable: 'Organisation sans module Majord’home',
+  org_majordhome_introuvable: 'Organisation inconnue d’Arpet',
 };
 
 /**

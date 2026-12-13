@@ -42,7 +42,7 @@ function DevisMajordhome({ clientId }) {
       </p>
     );
   }
-  if (quotes.length === 0) return <p className="text-sm text-secondary-500">Aucun devis fait dans Majord&apos;home pour ce client.</p>;
+  if (quotes.length === 0) return <p className="text-sm text-secondary-500">Aucun devis fait dans Arpet pour ce client.</p>;
 
   return (
     <>
@@ -85,7 +85,7 @@ export function TabDevisFactures({ client, clientId, orgId }) {
   const { can } = useCanAccess();
   return (
     <div className="space-y-6">
-      {can('devis', 'view') && <Section title="Devis Majord’home"><DevisMajordhome clientId={clientId} /></Section>}
+      {can('devis', 'view') && <Section title="Devis Arpet"><DevisMajordhome clientId={clientId} /></Section>}
       {aUneFichePennylane ? (
         <>
           <Section title="Devis Pennylane"><TabDevisPL clientId={clientId} orgId={orgId} /></Section>

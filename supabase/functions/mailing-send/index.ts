@@ -232,7 +232,7 @@ async function loadOrgBranding(orgId: string, usage: "individuel" | "nombre"): P
   const contactEmail = exp.contactEmail;
   return {
     refus: exp.refus,
-    fromName: exp.fromName || "Majord'home",
+    fromName: exp.fromName || "Arpet",
     fromEmail: exp.fromEmail,
     replyTo: exp.replyTo,
     websiteUrl: s.website_url || "",

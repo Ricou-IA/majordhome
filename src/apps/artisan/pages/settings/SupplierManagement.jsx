@@ -300,7 +300,7 @@ function ProductFormModal({ product, onClose, onSave, isSaving }) {
           <form onSubmit={handleSubmit} className="space-y-4">
             {verrouArticle && (
               <p className="text-xs text-secondary-600 bg-st-info-bg border border-st-info/20 rounded px-3 py-2">
-                Libellé, catégorie, gamme et prix de vente se corrigent sur l&apos;article Majord&apos;home (ce que voit le client), pas sur la ligne fournisseur.{' '}
+                Libellé, catégorie, gamme et prix de vente se corrigent sur l&apos;article (ce que voit le client), pas sur la ligne fournisseur.{' '}
                 <Link to={`/settings/suppliers/articles?item=${product.catalog_item_id}`} className="text-primary-700 hover:underline">Ouvrir l&apos;article →</Link>
               </p>
             )}

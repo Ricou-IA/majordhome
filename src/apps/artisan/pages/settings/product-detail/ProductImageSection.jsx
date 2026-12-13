@@ -85,7 +85,7 @@ export default function ProductImageSection({ product, orgId, supplierId, photoA
               onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }} />
           </div>
           <p className="text-xs text-secondary-500">
-            Photo de l&apos;article Majord&apos;home, partagée par tous ses fournisseurs : elle se change sur la fiche de l&apos;article.
+            Photo de l&apos;article, partagée par tous ses fournisseurs : elle se change sur la fiche de l&apos;article.
           </p>
           <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="btn-secondary btn-sm">
             {isUploading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Upload className="w-4 h-4 mr-1" />}

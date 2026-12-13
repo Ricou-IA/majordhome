@@ -88,7 +88,7 @@ export default function ArticleDrawer({ orgId, itemId, onClose, enrichirDOffice 
   };
 
   const handleDetach = async (productId) => {
-    if (!window.confirm('Détacher cette ligne fournisseur ? Elle recevra son propre article Majord’home.')) return;
+    if (!window.confirm('Détacher cette ligne fournisseur ? Elle recevra son propre article.')) return;
     try { await detach(productId); toast.success('Ligne détachée : un nouvel article a été créé'); }
     catch (err) { toast.error(err?.message || 'Détachement refusé'); }
   };
@@ -103,7 +103,7 @@ export default function ArticleDrawer({ orgId, itemId, onClose, enrichirDOffice 
       <div className="bg-white w-full max-w-3xl h-full shadow-2xl flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-secondary-200">
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-wide text-secondary-400">Article Majord&apos;home</p>
+            <p className="text-xs uppercase tracking-wide text-secondary-400">Article</p>
             <h2 id="article-tiroir-titre" className="text-lg font-semibold text-secondary-900 truncate">{item?.name || (isLoading ? 'Chargement…' : 'Article')}</h2>
             {item && (
               <p className="text-xs text-secondary-500">

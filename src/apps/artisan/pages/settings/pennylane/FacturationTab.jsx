@@ -308,12 +308,12 @@ export default function FacturationTab() {
               options={[
                 { value: 'draft', label: 'Brouillon — à finaliser dans Pennylane' },
                 { value: 'final', label: 'Finalisée — numérotée immédiatement' },
-                { value: 'hub', label: "Émise par Majord'home — numéro, PDF et avoir Majord'home, comptabilisée dans Pennylane" },
+                { value: 'hub', label: "Émise par Arpet — numéro, PDF et avoir Arpet, comptabilisée dans Pennylane" },
               ]}
             />
             <p className={HINT_CLASS}>
-              Brouillon : vous relisez et envoyez depuis Pennylane. Finalisée : document légal immédiat. Émise par Majord&apos;home :
-              Majord&apos;home numérote (série continue par année, préfixe de l&apos;onglet Émission), produit le PDF, l&apos;archive, puis
+              Brouillon : vous relisez et envoyez depuis Pennylane. Finalisée : document légal immédiat. Émise par Arpet :
+              Arpet numérote (série continue par année, préfixe de l&apos;onglet Émission), produit le PDF, l&apos;archive, puis
               importe la facture terminée dans Pennylane pour la comptabiliser ; l&apos;avoir se fait depuis la carte. Le premier numéro
               de l&apos;année fige le préfixe.
             </p>

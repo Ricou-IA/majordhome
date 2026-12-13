@@ -68,10 +68,10 @@ export default function LiaisonHesiasun({ formulaireModifie }) {
     try {
       await save(identitePourReglages(identiteLabas));
     } catch (err) {
-      setErreur(err.message || 'L’identité de HésiaSun n’a pas pu être enregistrée dans Majord’home.');
+      setErreur(err.message || 'L’identité de HésiaSun n’a pas pu être enregistrée dans Arpet.');
       return;
     }
-    await envoyer('Identité de HésiaSun reprise ; Majord’home en est maintenant la source');
+    await envoyer('Identité de HésiaSun reprise ; Arpet en est maintenant la source');
   };
 
   const handleDelier = async () => {
@@ -156,7 +156,7 @@ export default function LiaisonHesiasun({ formulaireModifie }) {
                     <thead>
                       <tr className="text-left text-xs text-secondary-500">
                         <th className="py-1.5 pr-3 font-medium">Champ</th>
-                        <th className="py-1.5 pr-3 font-medium">Majord’home</th>
+                        <th className="py-1.5 pr-3 font-medium">Arpet</th>
                         <th className="py-1.5 font-medium">HésiaSun</th>
                       </tr>
                     </thead>
@@ -179,11 +179,11 @@ export default function LiaisonHesiasun({ formulaireModifie }) {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => envoyer('Identité envoyée à HésiaSun ; Majord’home en est maintenant la source')}
+                    onClick={() => envoyer('Identité envoyée à HésiaSun ; Arpet en est maintenant la source')}
                     disabled={enCours || formulaireModifie || comparaison.iciVide}
                     className={comparaison.labasVide || comparaison.identiques ? PRINCIPAL : SECONDAIRE}
                   >
-                    Garder celle de Majord’home
+                    Garder celle d’Arpet
                   </button>
                   {!comparaison.identiques && (
                     <button

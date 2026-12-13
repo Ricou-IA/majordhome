@@ -168,7 +168,7 @@ export function AttachQuoteToLeadModal({ quote = null, quotes = null, onClose, o
                   {lead.client_match && (
                     <span
                       className="inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-[11px] font-medium"
-                      title="Lead du client Majord'home déjà ponté à ce client Pennylane"
+                      title="Lead du client Arpet déjà ponté à ce client Pennylane"
                     >
                       Client Pennylane
                     </span>
