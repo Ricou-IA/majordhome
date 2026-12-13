@@ -4,7 +4,8 @@
  * Le client voit l'offre de régler son entretien annuel par prélèvements mensuels, lit
  * l'échéancier, donne son nom et son accord, puis est envoyé sur la page sécurisée de
  * GoCardless pour signer le mandat SEPA. À son retour (?retour=1), la page relit l'état
- * et montre l'échéancier définitif. Pas de compte : le jeton du lien désigne le contrat
+ * et montre l'échéancier définitif — ou, tant que les prélèvements ne sont pas programmés chez
+ * GoCardless, un écran « mise en place » (jamais « C'est noté »). Pas de compte : le jeton du lien désigne le contrat
  * (edge `mensualisation`, HMAC). Pensée pour un téléphone.
  *
  * Ce que chaque écran montre est décidé par `vueDeLaPage` (src/lib/mensualisation.js, testé) ;
@@ -16,7 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { FileWarning, Hourglass, Landmark } from 'lucide-react';
-import { MESSAGES_MENSUALISATION, urlParcoursSure, vueDeLaPage } from '@/lib/mensualisation';
+import { MESSAGE_MISE_EN_PLACE, MESSAGES_MENSUALISATION, urlParcoursSure, vueDeLaPage } from '@/lib/mensualisation';
 import { prenomLisible } from '@/lib/pagePublique';
 import { appelerEdge } from './public/appelEdge';
 import {
@@ -266,6 +267,12 @@ export default function Mensualisation() {
               : 'Reprenez la signature de votre mandat de prélèvement là où vous vous êtes arrêté. Rien n\'est prélevé tant que le mandat n\'est pas signé.'}
           </PageMessage>
         </div>
+      )}
+
+      {donnees && etat !== 'erreur' && vue.ecran === 'mise_en_place' && (
+        <PageMessage icone={Hourglass} titre={MESSAGE_MISE_EN_PLACE.titre}>
+          {MESSAGE_MISE_EN_PLACE.texte}
+        </PageMessage>
       )}
 
       {donnees && etat !== 'erreur' && vue.ecran === 'suivi' && (

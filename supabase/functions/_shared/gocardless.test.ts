@@ -105,6 +105,23 @@ Deno.test("creerParcours", async () => {
   });
 });
 
+Deno.test("creerParcours : un nom ou une adresse vide n'est pas pré-rempli ; tout vide ⇒ pas de prefilled_customer", async () => {
+  const corps = async (client: { given_name: string; family_name: string; email: string }) => {
+    const { gc, appels } = faux([{
+      status: 201,
+      body: { billing_request_flows: { id: "BRF1", authorisation_url: "https://pay.gocardless.com/flow/BRF1", expires_at: "" } },
+    }]);
+    await gc.creerParcours({ billingRequestId: "BRQ1", redirectUri: "a", exitUri: "b", client, idempotencyKey: "k" });
+    return (appels[0].body as Record<string, Record<string, unknown>>).billing_request_flows;
+  };
+  assertEquals((await corps({ given_name: "", family_name: "  Durand ", email: "a@d.fr" })).prefilled_customer, {
+    family_name: "Durand", email: "a@d.fr",
+  });
+  assertEquals((await corps({ given_name: "Anne", family_name: "   ", email: "" })).prefilled_customer, { given_name: "Anne" });
+  const sansRien = await corps({ given_name: " ", family_name: "", email: "  " });
+  assertEquals("prefilled_customer" in sansRien, false);
+});
+
 Deno.test("creerParcours : 409 d'idempotence rendu tel quel (pas de relecture documentée)", async () => {
   const { gc, appels } = faux([{
     status: 409,

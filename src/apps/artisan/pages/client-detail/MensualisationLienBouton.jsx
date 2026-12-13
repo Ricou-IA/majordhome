@@ -16,7 +16,7 @@ import { useAuth } from '@contexts/AuthContext';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useMensualisationContrat, useSignerLienMensualisation } from '@hooks/useMensualisation';
 import { reglagesMensualisation } from '@/lib/mensualisation';
-import { etatLienAdhesion } from '@/lib/mensualisationLien';
+import { copierLien, etatLienAdhesion } from '@/lib/mensualisationLien';
 import { Button } from '@/components/ui/button';
 
 export function MensualisationLienBouton({ contract, client }) {
@@ -31,6 +31,8 @@ export function MensualisationLienBouton({ contract, client }) {
   });
   const signer = useSignerLienMensualisation(orgId);
   const [copie, setCopie] = useState(false);
+  // Lien obtenu mais non copié (presse-papiers refusé) : montré pour être sélectionné, jamais perdu.
+  const [lienAffiche, setLienAffiche] = useState(null);
 
   if (!visible || !contract?.id) return null;
 
@@ -43,15 +45,19 @@ export function MensualisationLienBouton({ contract, client }) {
   const copier = async () => {
     if (occupe) return;
     setCopie(true);
+    setLienAffiche(null);
+    let url;
     try {
-      const { url } = await signer.mutateAsync(contract.id);
-      await navigator.clipboard.writeText(url);
-      toast.success('Lien copié');
+      ({ url } = await signer.mutateAsync(contract.id));
     } catch (err) {
-      toast.error(`Lien non copié : ${err?.message || 'erreur'}`);
-    } finally {
+      toast.error(`Lien non obtenu : ${err?.message || 'erreur'}`);
       setCopie(false);
+      return;
     }
+    const r = await copierLien(url, typeof navigator !== 'undefined' ? navigator.clipboard : undefined);
+    if (r.copie) toast.success('Lien copié');
+    else setLienAffiche(r.url);
+    setCopie(false);
   };
 
   const raison = lectureEchec
@@ -72,9 +78,23 @@ export function MensualisationLienBouton({ contract, client }) {
           {occupe || lectureEnCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
           Copier le lien d’adhésion
         </Button>
-        {etat.resume && !lectureEchec && <span className="text-sm text-secondary-700">{etat.resume}</span>}
+        {etat.resume && !lectureEchec && (
+          <span className={etat.alerte ? 'text-sm font-medium text-amber-700' : 'text-sm text-secondary-700'}>{etat.resume}</span>
+        )}
       </div>
       {ferme && raison && <p className="text-xs text-secondary-500">{raison}</p>}
+      {lienAffiche && (
+        <div className="space-y-1 max-w-xl">
+          <label htmlFor={`lien-mensualisation-${contract.id}`} className="block text-xs text-secondary-600">
+            Copie automatique impossible : sélectionnez le lien
+          </label>
+          <input
+            id={`lien-mensualisation-${contract.id}`} type="text" readOnly value={lienAffiche}
+            onFocus={(e) => e.target.select()}
+            className="w-full rounded-md border border-secondary-300 bg-white px-3 py-1.5 text-sm text-secondary-900"
+          />
+        </div>
+      )}
     </div>
   );
 }

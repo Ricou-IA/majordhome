@@ -24,6 +24,17 @@ type Json = any;
 
 const texte = (v: Json): string | null => (typeof v === "string" && v !== "" ? v : null);
 
+/**
+ * `prefilled_customer` du parcours : seules les valeurs non vides (après suppression des espaces) ; aucune ⇒ pas de
+ * clé du tout (GoCardless refuserait ou afficherait un champ pré-rempli à blanc).
+ */
+function prefilled(c: { given_name: string; family_name: string; email: string }): { prefilled_customer?: Record<string, string> } {
+  const champs = Object.entries({ given_name: c?.given_name, family_name: c?.family_name, email: c?.email })
+    .map(([k, v]) => [k, typeof v === "string" ? v.trim() : ""] as const)
+    .filter(([, v]) => v !== "");
+  return champs.length ? { prefilled_customer: Object.fromEntries(champs) } : {};
+}
+
 function echec(status: number, code: string, message: string): GcResultat<never> {
   return { ok: false, status, code, message };
 }
@@ -194,11 +205,7 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
             exit_uri: p.exitUri,
             lock_currency: true,
             language: "fr",
-            prefilled_customer: {
-              given_name: p.client.given_name,
-              family_name: p.client.family_name,
-              email: p.client.email,
-            },
+            ...prefilled(p.client),
             links: { billing_request: p.billingRequestId },
           },
         },

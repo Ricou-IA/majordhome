@@ -19,6 +19,8 @@ export const TEXTE_ENGAGEMENT_DEFAUT =
   "Vous vous engagez pour l'année {{ANNEE}}. Si un prélèvement est annulé, le reste de l'année reste dû.";
 
 const JOUR_PRELEVEMENT_DEFAUT = 10;
+/** Dernier jour (MM-JJ) admis pour la date limite d'adhésion. */
+const DATE_LIMITE_MAX = '12-10';
 const DELAI_PREMIER_PRELEVEMENT_DEFAUT = 7;
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -130,7 +132,8 @@ export function validerReglagesMensualisation(form) {
   if (!Number.isInteger(jour) || jour < 1 || jour > 28) erreurs.jour_prelevement = 'Un jour entre 1 et 28, pour que le mois le plus court le compte.';
 
   const annee = nombreSaisi(f.annee);
-  if (!Number.isInteger(annee) || annee < 1000 || annee > 9999) erreurs.annee = 'Une année à 4 chiffres, par exemple 2027.';
+  // Mêmes bornes que la base (contract_mensualisations.annee BETWEEN 2000 AND 2100).
+  if (!Number.isInteger(annee) || annee < 2000 || annee > 2100) erreurs.annee = 'Une année entre 2000 et 2100, par exemple 2027.';
 
   const delai = nombreSaisi(f.delai_premier_prelevement_jours);
   if (!Number.isInteger(delai) || delai < 0) erreurs.delai_premier_prelevement_jours = 'Un nombre entier de jours, 0 ou plus.';
@@ -143,6 +146,10 @@ export function validerReglagesMensualisation(form) {
   const limite = f.date_limite_adhesion;
   if (!dateValide(limite)) erreurs.date_limite_adhesion = 'Une date réelle, au format jour / mois / année.';
   else if (!erreurs.annee && Number(limite.slice(0, 4)) !== annee) erreurs.date_limite_adhesion = `La date limite doit tomber en ${annee}.`;
+  // Une adhésion après le 10 décembre ferait tomber le premier prélèvement (délai de mandat) l'année suivante.
+  else if (!erreurs.annee && limite > `${annee}-${DATE_LIMITE_MAX}`) {
+    erreurs.date_limite_adhesion = "La date limite d'adhésion ne peut pas dépasser le 10 décembre : le premier prélèvement tomberait l'année suivante.";
+  }
 
   const texte = typeof f.texte_engagement === 'string' ? f.texte_engagement : '';
   if (!texte.trim()) erreurs.texte_engagement = 'Le texte de l’engagement ne peut pas être vide.';
@@ -252,16 +259,20 @@ export function effetEvenement(evenement) {
 const TRANSITIONS = {
   prevue: ['soumise', 'confirmee', 'versee', 'echouee', 'annulee'],
   soumise: ['confirmee', 'versee', 'echouee', 'annulee'],
-  confirmee: ['versee', 'rejetee'],
+  // Un échec tardif (payments/failed après confirmed, voire après paid_out) est possible : jamais perdu.
+  confirmee: ['versee', 'rejetee', 'echouee'],
   // Une contestation (charged_back) arrive normalement APRÈS le versement.
   echouee: ['soumise', 'confirmee', 'reglee_hors_prelevement'],
   rejetee: ['reglee_hors_prelevement'],
   annulee: [],
-  versee: ['rejetee'],
+  versee: ['rejetee', 'echouee'],
   reglee_hors_prelevement: [],
 };
 
-/** Jamais de recul : `reglee_hors_prelevement` est finale ; `versee` n'accepte que `rejetee` (contestation après versement). */
+/**
+ * Jamais de recul vers un état « à venir » : `reglee_hors_prelevement` et `annulee` sont finales ; `versee` n'accepte que
+ * `rejetee` (contestation après versement) et `echouee` (échec tardif signalé par GoCardless).
+ */
 export function transitionEcheancePermise(de, vers) {
   return (TRANSITIONS[de] || []).includes(vers);
 }
@@ -309,6 +320,15 @@ export const MESSAGES_MENSUALISATION = {
 
 // ── Page publique : ce que le client voit ──
 
+/**
+ * Mandat signé mais échéancier pas encore créé chez GoCardless (état public `mise_en_place`) : jamais « C'est noté ».
+ * Le titre et le texte se lisent à la suite.
+ */
+export const MESSAGE_MISE_EN_PLACE = {
+  titre: 'Votre mandat est bien signé.',
+  texte: "La programmation de vos prélèvements est en cours ; vous recevrez un e-mail de confirmation dès qu'elle est faite. Si vous ne recevez rien sous 48 h, contactez-nous.",
+};
+
 const formatMontantPage = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const formatDatePage = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
@@ -330,7 +350,7 @@ function libelleDatePage(date) {
 
 /**
  * Ce que la page /mensualisation/:token montre pour une réponse de l'edge.
- * `ecran` : 'offre' | 'en_attente_mandat' | 'suivi' | 'message'. `boutonOuvert` : vrai sur l'offre seulement ;
+ * `ecran` : 'offre' | 'en_attente_mandat' | 'mise_en_place' | 'suivi' | 'message'. `boutonOuvert` : vrai sur l'offre seulement ;
  * la page y ajoute ce que le client a saisi (nom, case cochée).
  */
 export function vueDeLaPage(reponse) {
@@ -350,6 +370,8 @@ export function vueDeLaPage(reponse) {
     };
   }
   if (etat === 'en_attente_mandat') return vide('en_attente_mandat');
+  // Mandat signé, prélèvements pas encore programmés : aucun échéancier présenté comme acquis.
+  if (etat === 'mise_en_place') return vide('mise_en_place');
   if (['active', 'en_defaut', 'terminee'].includes(etat) && Array.isArray(reponse.mensualisation?.echeances)) {
     return {
       ecran: 'suivi',

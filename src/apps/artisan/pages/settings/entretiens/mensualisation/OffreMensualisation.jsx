@@ -33,7 +33,7 @@ export default function OffreMensualisation({ form, set, erreurs }) {
       </label>
       <div className="grid sm:grid-cols-2 gap-4">
         <Champ label="Année du contrat" erreur={erreurs.annee} hint="Année des échéances proposées.">
-          {nombre('annee', { min: 2000, max: 9999 })}
+          {nombre('annee', { min: 2000, max: 2100 })}
         </Champ>
         <Champ label="Jour de prélèvement" unite="du mois" erreur={erreurs.jour_prelevement} hint="De 1 à 28.">
           {nombre('jour_prelevement', { min: 1, max: 28 })}
@@ -45,7 +45,7 @@ export default function OffreMensualisation({ form, set, erreurs }) {
         <Champ label="Montant annuel minimum" unite="€" erreur={erreurs.montant_annuel_minimum} hint="En dessous, l’offre n’est pas proposée. 0 : aucun minimum.">
           {nombre('montant_annuel_minimum', { min: 0, step: '0.01' })}
         </Champ>
-        <Champ label="Date limite d’adhésion" erreur={erreurs.date_limite_adhesion} hint="Dernier jour où un client peut adhérer, dans l’année du contrat.">
+        <Champ label="Date limite d’adhésion" erreur={erreurs.date_limite_adhesion} hint="Dernier jour où un client peut adhérer, dans l’année du contrat et au plus tard le 10 décembre.">
           <DateInput value={form.date_limite_adhesion || ''} onChange={set('date_limite_adhesion')} libelle="Date limite d’adhésion" />
         </Champ>
       </div>

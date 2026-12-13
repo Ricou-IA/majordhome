@@ -7,7 +7,7 @@ import { creerLimite } from "../_shared/limiteDebit.ts";
 import {
   calculerEcheancier, empreinteOffre, enCentimes, jourDeParis, offreOuverte, premiereDateEstimee, reglagesMensualisation,
 } from "../_shared/mensualisation.js";
-import { ETATS_SUIVI, etatPublic, statutDuRefus } from "./gardes.js";
+import { ETATS_SUIVI, etatPublic, MISE_EN_PLACE, statutDuRefus } from "./gardes.js";
 
 // deno-lint-ignore no-explicit-any
 export type Json = any;
@@ -58,7 +58,7 @@ export type Evaluation =
   | { etat: "offre"; offre: Offre }
   | { etat: "en_attente_mandat"; reprise_url: string; offre: Offre }
   | { etat: "ferme"; code_fermeture: string }
-  | { etat: "active" | "en_defaut" | "terminee" | "resiliee" };
+  | { etat: "active" | "en_defaut" | "terminee" | "resiliee" | "mise_en_place" };
 
 /**
  * Où en est le contrat et, s'il y a lieu, l'offre du jour : montant relu sur le contrat, échéancier estimé
@@ -66,7 +66,9 @@ export type Evaluation =
  */
 export async function evaluer(ctx: Json, maintenant = new Date()): Promise<Evaluation> {
   const ep = etatPublic(ctx, maintenant) as { etat: string; reprise_url?: string };
-  if (ETATS_SUIVI.includes(ep.etat)) return { etat: ep.etat as "active" | "en_defaut" | "terminee" | "resiliee" };
+  if (ETATS_SUIVI.includes(ep.etat) || ep.etat === MISE_EN_PLACE) {
+    return { etat: ep.etat as "active" | "en_defaut" | "terminee" | "resiliee" | "mise_en_place" };
+  }
 
   const settings = (ctx.settings ?? {}) as Json;
   const reglages = reglagesMensualisation(settings, maintenant);

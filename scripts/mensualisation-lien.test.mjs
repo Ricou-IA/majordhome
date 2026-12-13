@@ -1,7 +1,7 @@
 // node --test scripts/mensualisation-lien.test.mjs : l'état du bouton « Copier le lien d'adhésion » (fiche du contrat).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { etatLienAdhesion } from '../src/lib/mensualisationLien.js';
+import { copierLien, etatLienAdhesion } from '../src/lib/mensualisationLien.js';
 
 const contrat = { status: 'active', amount: 213 };
 const base = { contrat, clientEmail: 'client@example.fr', mensualisation: null, echeances: [] };
@@ -89,10 +89,38 @@ test('mandat en attente mais contrat sans e-mail : fermé avec sa raison, résum
   assert.equal(r.resume, 'Mandat en attente de signature');
 });
 
-test('mensualisation résiliée ou abandonnée : ne bloque pas, le lien peut être redonné', () => {
-  for (const etat of ['resiliee', 'abandonnee']) {
-    assert.deepEqual(etatLienAdhesion({ ...base, mensualisation: { etat }, echeances: [] }), { ouvert: true });
+test('mensualisation abandonnée : ne bloque pas, le lien peut être redonné', () => {
+  assert.deepEqual(etatLienAdhesion({ ...base, mensualisation: { etat: 'abandonnee' }, echeances: [] }), { ouvert: true });
+});
+
+test('mensualisation résiliée cette année : fermé, comme l\'edge (pas de ré-adhésion en tranche 1)', () => {
+  const r = etatLienAdhesion({ ...base, mensualisation: { etat: 'resiliee', nb_echeances: 12 }, echeances: [] });
+  assert.equal(r.ouvert, false);
+  assert.equal(r.raison, 'Mensualisation résiliée cette année : pas de nouveau lien (ré-adhésion prévue en tranche 2)');
+});
+
+test('incident (échéancier non programmé chez GoCardless) : avertissement à la place de l\'état habituel', () => {
+  for (const etat of ['active', 'en_defaut', 'en_attente_mandat']) {
+    const r = etatLienAdhesion({
+      ...base, mensualisation: { etat, nb_echeances: 12, incident_code: 'echeancier_refuse' }, echeances: echeances(['prevue']),
+    });
+    assert.equal(r.resume, 'Prélèvements non programmés chez GoCardless (echeancier_refuse) — à reprendre', etat);
+    assert.equal(r.alerte, true, etat);
   }
+  const actif = etatLienAdhesion({ ...base, mensualisation: { etat: 'active', incident_code: 'date_depassee' }, echeances: [] });
+  assert.equal(actif.ouvert, false);
+  // Sans incident : pas d'alerte.
+  assert.equal(etatLienAdhesion({ ...base, mensualisation: { etat: 'active', incident_code: null }, echeances: [] }).alerte, undefined);
+});
+
+test('copierLien : presse-papiers absent ou refusé ⇒ le lien est rendu pour être montré, jamais perdu', async () => {
+  const url = 'https://app.exemple/mensualisation/mens.x';
+  const ecrits = [];
+  assert.deepEqual(await copierLien(url, { writeText: async (t) => { ecrits.push(t); } }), { copie: true });
+  assert.deepEqual(ecrits, [url]);
+  assert.deepEqual(await copierLien(url, { writeText: async () => { throw new Error('NotAllowedError'); } }), { copie: false, url });
+  assert.deepEqual(await copierLien(url, undefined), { copie: false, url });
+  assert.deepEqual(await copierLien(url, {}), { copie: false, url });
 });
 
 test('entrées absentes : pas de plantage, fermé', () => {

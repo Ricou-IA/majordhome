@@ -155,6 +155,28 @@ test('etatPublic : active, en défaut, terminée, résiliée ⇒ l\'état', () =
   }
 });
 
+test('etatPublic : active ou en défaut SANS échéancier GoCardless ⇒ mise_en_place (jamais présentée comme programmée)', () => {
+  for (const etat of ['active', 'en_defaut']) {
+    for (const schedule of [null, undefined, '']) {
+      const m = mensualisation({ etat, gc_instalment_schedule_id: schedule });
+      assert.deepEqual(etatPublic(contexte({ mensualisation: m }), MAINTENANT), { etat: 'mise_en_place' }, `${etat}/${schedule}`);
+    }
+  }
+  // Terminée ou résiliée sans échéancier : leur propre état (rien à programmer).
+  for (const etat of ['terminee', 'resiliee']) {
+    assert.deepEqual(etatPublic(contexte({ mensualisation: mensualisation({ etat, gc_instalment_schedule_id: null }) }), MAINTENANT), { etat });
+  }
+});
+
+test('reponsePublique (mise_en_place) : ni échéancier ni montant présentés comme programmés', () => {
+  const ctx = contexte({ mensualisation: mensualisation({ gc_instalment_schedule_id: null }) });
+  const r = reponsePublique(ctx, { etat: 'mise_en_place' });
+  assert.equal(r.etat, 'mise_en_place');
+  assert.deepEqual(cles(r), ['contrat', 'etat', 'marque', 'prenom']);
+  // Sans mensualisation lue : fermé, comme les autres états de suivi.
+  assert.equal(reponsePublique(contexte(), { etat: 'mise_en_place' }).etat, 'ferme');
+});
+
 // ── Codes, statuts, expiration ─────────────────────────────────────────────
 
 test('codes des RPC : internes masqués, ceux du client relayés', () => {

@@ -47,6 +47,11 @@ CREATE TABLE majordhome.contract_mensualisations (
   gc_mandate_id              text,
   gc_instalment_schedule_id  text,
   confirmation_sent_at       timestamptz,
+  -- incident : mandat signé mais échéancier non programmé chez GoCardless (le bureau reprend) ; effacé quand
+  -- l'échéancier est noté. incident_notifie_at : l'alerte au bureau est partie (une seule fois).
+  incident_code              text CHECK (incident_code IS NULL OR incident_code ~ '^[a-z_]{1,50}$'),
+  incident_at                timestamptz,
+  incident_notifie_at        timestamptz,
   -- résiliation
   resiliee_at                timestamptz,
   resiliee_par               uuid,
@@ -119,6 +124,8 @@ CREATE TRIGGER trg_gocardless_events_updated_at BEFORE UPDATE ON majordhome.goca
   FOR EACH ROW EXECUTE FUNCTION majordhome.handle_updated_at();
 
 -- RLS : lecture par les membres de l'organisation ; aucune policy d'écriture (service_role seulement).
+-- gocardless_events n'a ni vue ni lecteur côté bureau en tranche 1 (le schéma majordhome n'est pas exposé) : pas de
+-- GRANT à authenticated ; sa policy reste prête pour une vue de suivi (tranche 2).
 ALTER TABLE majordhome.contract_mensualisations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE majordhome.mensualisation_echeances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE majordhome.gocardless_events ENABLE ROW LEVEL SECURITY;
@@ -135,7 +142,6 @@ REVOKE ALL ON majordhome.mensualisation_echeances FROM PUBLIC, anon, authenticat
 REVOKE ALL ON majordhome.gocardless_events FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON majordhome.contract_mensualisations TO authenticated;
 GRANT SELECT ON majordhome.mensualisation_echeances TO authenticated;
-GRANT SELECT ON majordhome.gocardless_events TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON majordhome.contract_mensualisations TO service_role;
 GRANT SELECT, INSERT, UPDATE ON majordhome.mensualisation_echeances TO service_role;
 GRANT SELECT, INSERT, UPDATE ON majordhome.gocardless_events TO service_role;
@@ -152,12 +158,14 @@ BEGIN
 END $$;
 
 -- ── Vues de lecture (security_invoker : la RLS de la table s'applique) ──────
--- Sans accord_ip ni accord_navigateur : ils ne se lisent que sur la table (bureau, tranche 2).
+-- Sans accord_ip ni accord_navigateur : ils ne se lisent que sur la table (bureau, tranche 2). Sans gc_flow_url non
+-- plus (adresse du parcours de signature du client) : l'edge la lit par mensualisation_contexte, personne par la vue.
 CREATE VIEW public.majordhome_contract_mensualisations WITH (security_invoker = true) AS
   SELECT id, org_id, contract_id, client_id, annee, etat, montant_annuel_centimes, nb_echeances, jour_prelevement,
          accord_nom, accord_at, accord_email, accord_empreinte, accord_texte,
-         gc_customer_id, gc_billing_request_id, gc_flow_id, gc_flow_url, gc_flow_expires_at, gc_mandate_id,
-         gc_instalment_schedule_id, confirmation_sent_at, resiliee_at, resiliee_par, resiliation_motif, created_at, updated_at
+         gc_customer_id, gc_billing_request_id, gc_flow_id, gc_flow_expires_at, gc_mandate_id,
+         gc_instalment_schedule_id, confirmation_sent_at, incident_code, incident_at,
+         resiliee_at, resiliee_par, resiliation_motif, created_at, updated_at
     FROM majordhome.contract_mensualisations;
 
 CREATE VIEW public.majordhome_mensualisation_echeances WITH (security_invoker = true) AS
@@ -174,8 +182,8 @@ GRANT SELECT ON public.majordhome_mensualisation_echeances TO authenticated, ser
 -- Transitions permises d'une échéance. ⚠️ COPIE EXACTE de TRANSITIONS dans src/lib/mensualisation.js
 -- (transitionEcheancePermise) : les deux tables doivent rester identiques ; toute modification de l'une se
 -- reporte dans l'autre et dans scripts/migration-rehearsal/assert-mensualisation.sql (§ B).
--- Jamais de recul : reglee_hors_prelevement et annulee sont finales ; versee n'accepte que rejetee
--- (contestation après versement).
+-- Jamais de recul vers « à venir » : reglee_hors_prelevement et annulee sont finales ; versee n'accepte que rejetee
+-- (contestation après versement) et echouee (échec tardif) ; confirmee accepte aussi echouee (échec tardif).
 CREATE FUNCTION majordhome.mensualisation_transition_permise(p_de text, p_vers text)
 RETURNS boolean
 LANGUAGE sql
@@ -185,11 +193,11 @@ AS $$
   SELECT COALESCE(CASE p_de
     WHEN 'prevue'    THEN p_vers IN ('soumise', 'confirmee', 'versee', 'echouee', 'annulee')
     WHEN 'soumise'   THEN p_vers IN ('confirmee', 'versee', 'echouee', 'annulee')
-    WHEN 'confirmee' THEN p_vers IN ('versee', 'rejetee')
+    WHEN 'confirmee' THEN p_vers IN ('versee', 'rejetee', 'echouee')
     WHEN 'echouee'   THEN p_vers IN ('soumise', 'confirmee', 'reglee_hors_prelevement')
     WHEN 'rejetee'   THEN p_vers IN ('reglee_hors_prelevement')
     WHEN 'annulee'   THEN false
-    WHEN 'versee'    THEN p_vers IN ('rejetee')
+    WHEN 'versee'    THEN p_vers IN ('rejetee', 'echouee')
     WHEN 'reglee_hors_prelevement' THEN false
     ELSE false
   END, false);
@@ -478,8 +486,13 @@ END;
 $$;
 
 -- Note un fait sur une mensualisation. `p_patch` n'accepte que :
---   gc_instalment_schedule_id : posé une fois (même valeur ⇒ sans effet, autre valeur ⇒ schedule_deja_pose) ;
---   confirmation_sent_at      : la première date reste (e-mail de confirmation envoyé une seule fois).
+--   gc_instalment_schedule_id : posé une fois (même valeur ⇒ sans effet, autre valeur ⇒ schedule_deja_pose) ; efface
+--                               l'incident (incident_code, incident_at, incident_notifie_at) ;
+--   confirmation_sent_at      : la première date reste (e-mail de confirmation envoyé une seule fois) ;
+--   incident_code             : code court [a-z_] ; incident_at = now() seulement quand le code change ;
+--   incident_notifie          : true seulement ⇒ incident_notifie_at = COALESCE(incident_notifie_at, now()).
+-- gc_instalment_schedule_id ne se combine pas avec incident_code / incident_notifie.
+-- Rend { ok, incident_notifie } : l'alerte au bureau est-elle déjà partie ?
 CREATE FUNCTION public.mensualisation_noter(p_id uuid, p_patch jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -490,9 +503,13 @@ DECLARE
   v_ligne    majordhome.contract_mensualisations%ROWTYPE;
   v_schedule text;
   v_envoi    timestamptz;
+  v_incident text;
+  v_notifie  boolean := false;
 BEGIN
   IF p_id IS NULL OR p_patch IS NULL OR jsonb_typeof(p_patch) <> 'object' OR p_patch = '{}'::jsonb
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_patch) k WHERE k NOT IN ('gc_instalment_schedule_id', 'confirmation_sent_at')) THEN
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_patch) k
+                 WHERE k NOT IN ('gc_instalment_schedule_id', 'confirmation_sent_at', 'incident_code', 'incident_notifie'))
+     OR (p_patch ? 'gc_instalment_schedule_id' AND (p_patch ? 'incident_code' OR p_patch ? 'incident_notifie')) THEN
     RETURN jsonb_build_object('ok', false, 'code', 'parametres_invalides');
   END IF;
   IF p_patch ? 'gc_instalment_schedule_id' THEN
@@ -511,6 +528,18 @@ BEGIN
       RETURN jsonb_build_object('ok', false, 'code', 'parametres_invalides');
     END IF;
   END IF;
+  IF p_patch ? 'incident_code' THEN
+    v_incident := p_patch ->> 'incident_code';
+    IF jsonb_typeof(p_patch -> 'incident_code') IS DISTINCT FROM 'string' OR (v_incident ~ '^[a-z_]{1,50}$') IS NOT TRUE THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'parametres_invalides');
+    END IF;
+  END IF;
+  IF p_patch ? 'incident_notifie' THEN
+    IF (p_patch -> 'incident_notifie') IS DISTINCT FROM 'true'::jsonb THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'parametres_invalides');
+    END IF;
+    v_notifie := true;
+  END IF;
 
   SELECT * INTO v_ligne FROM majordhome.contract_mensualisations WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN
@@ -520,14 +549,27 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'schedule_deja_pose');
   END IF;
 
+  -- Les colonnes lues à droite sont celles d'avant la mise à jour. Rien n'est réécrit (updated_at compris) si rien
+  -- ne change.
   UPDATE majordhome.contract_mensualisations
      SET gc_instalment_schedule_id = COALESCE(gc_instalment_schedule_id, v_schedule),
-         confirmation_sent_at = COALESCE(confirmation_sent_at, v_envoi)
+         confirmation_sent_at = COALESCE(confirmation_sent_at, v_envoi),
+         incident_code = CASE WHEN v_schedule IS NOT NULL THEN NULL ELSE COALESCE(v_incident, incident_code) END,
+         incident_at = CASE WHEN v_schedule IS NOT NULL THEN NULL
+                            WHEN v_incident IS NOT NULL AND v_incident IS DISTINCT FROM incident_code THEN now()
+                            ELSE incident_at END,
+         incident_notifie_at = CASE WHEN v_schedule IS NOT NULL THEN NULL
+                                    WHEN v_notifie THEN COALESCE(incident_notifie_at, now())
+                                    ELSE incident_notifie_at END
    WHERE id = p_id
-     AND ((v_schedule IS NOT NULL AND gc_instalment_schedule_id IS NULL)
-          OR (v_envoi IS NOT NULL AND confirmation_sent_at IS NULL));
+     AND ((v_schedule IS NOT NULL AND (gc_instalment_schedule_id IS NULL OR incident_code IS NOT NULL
+                                       OR incident_at IS NOT NULL OR incident_notifie_at IS NOT NULL))
+          OR (v_envoi IS NOT NULL AND confirmation_sent_at IS NULL)
+          OR (v_incident IS NOT NULL AND incident_code IS DISTINCT FROM v_incident)
+          OR (v_notifie AND incident_notifie_at IS NULL));
 
-  RETURN jsonb_build_object('ok', true);
+  RETURN jsonb_build_object('ok', true, 'incident_notifie',
+    (SELECT m.incident_notifie_at IS NOT NULL FROM majordhome.contract_mensualisations m WHERE m.id = p_id));
 END;
 $$;
 

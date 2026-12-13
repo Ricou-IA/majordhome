@@ -1,8 +1,10 @@
 // deno test --node-modules-dir=none --allow-env supabase/functions/_shared/mensualisationFinaliser.test.ts
 // (--allow-env : _shared/auth.ts lit SUPABASE_URL à l'import)
 // finaliser() avec un client GoCardless et un client Supabase simulés : jamais de réseau, jamais de base réelle.
-import { assertEquals } from "jsr:@std/assert@1";
-import { echeancierHtml, finaliser, type EnvoiConfirmation, type GcClient } from "./mensualisationFinaliser.ts";
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import {
+  type AlerteIncident, contenuAlerteIncident, echeancierHtml, finaliser, type EnvoiConfirmation, type GcClient, refusDefinitif,
+} from "./mensualisationFinaliser.ts";
 
 const ID = "11111111-2222-4333-8444-555555555555";
 const CONTRAT = "66666666-7777-4888-8999-aaaaaaaaaaaa";
@@ -17,11 +19,13 @@ interface Etat {
   rpcs: Array<{ nom: string; args: Json }>;
   insertions: number;
   echecNoterSchedule: number;
+  /** Code forcé de mensualisation_activer (ex. echeancier_incoherent). */
+  codeActiver: string | null;
 }
 
 /** Base simulée : la ligne de mensualisation, ses échéances, et les RPC telles que la migration les décrit. */
 function fauxAdmin(ligne: Json): { admin: Json; etat: Etat } {
-  const etat: Etat = { ligne: { ...ligne }, echeances: [], rpcs: [], insertions: 0, echecNoterSchedule: 0 };
+  const etat: Etat = { ligne: { ...ligne }, echeances: [], rpcs: [], insertions: 0, echecNoterSchedule: 0, codeActiver: null };
   const contexte = {
     annee: 2027,
     contrat: { id: CONTRAT, org_id: ORG, contract_number: "CTR-00457", status: "active", amount: 213, client_id: "k1" },
@@ -40,6 +44,7 @@ function fauxAdmin(ligne: Json): { admin: Json; etat: Etat } {
           return ok({ ok: true, deja: true, schedule_id: l.gc_instalment_schedule_id, confirmation_envoyee: !!l.confirmation_sent_at });
         }
         if (l.etat !== "en_attente_mandat") return ok({ ok: false, code: "etat_invalide" });
+        if (etat.codeActiver) return ok({ ok: false, code: etat.codeActiver });
         const e = args.p_payload.echeances as Json[];
         const somme = e.reduce((s: number, x: Json) => s + x.montant_centimes, 0);
         if (e.length !== l.nb_echeances || somme !== l.montant_annuel_centimes) return ok({ ok: false, code: "echeancier_incoherent" });
@@ -59,7 +64,14 @@ function fauxAdmin(ligne: Json): { admin: Json; etat: Etat } {
         }
         l.gc_instalment_schedule_id ??= p.gc_instalment_schedule_id ?? null;
         l.confirmation_sent_at ??= p.confirmation_sent_at ?? null;
-        return ok({ ok: true });
+        // Incident (migration) : date seulement quand le code change ; alerte notée une fois ; effacé par l'échéancier.
+        if (typeof p.incident_code === "string" && p.incident_code !== l.incident_code) {
+          l.incident_code = p.incident_code;
+          l.incident_at = "maintenant";
+        }
+        if (p.incident_notifie === true) l.incident_notifie_at ??= "maintenant";
+        if (p.gc_instalment_schedule_id) Object.assign(l, { incident_code: null, incident_at: null, incident_notifie_at: null });
+        return ok({ ok: true, incident_notifie: !!l.incident_notifie_at });
       }
       return Promise.resolve({ data: null, error: { message: `rpc inconnue ${nom}` } });
     },
@@ -91,6 +103,7 @@ function ligneEnAttente(extra: Json = {}): Json {
     id: ID, org_id: ORG, contract_id: CONTRAT, annee: 2027, etat: "en_attente_mandat", montant_annuel_centimes: 21300,
     nb_echeances: 12, jour_prelevement: 10, accord_at: "2027-01-10T09:00:00Z", accord_email: "jeanne@exemple.fr",
     gc_billing_request_id: "BRQ1", gc_mandate_id: null, gc_instalment_schedule_id: null, confirmation_sent_at: null,
+    incident_code: null, incident_at: null, incident_notifie_at: null,
     ...extra,
   };
 }
@@ -128,6 +141,28 @@ function fauxEnvoi(resultats: boolean[] = [true]) {
     return Promise.resolve(resultats.length > 1 ? resultats.shift()! : resultats[0]);
   };
   return { envoyer, envois };
+}
+
+function fauxAlerte(resultats: boolean[] = [true]) {
+  const alertes: AlerteIncident[] = [];
+  const envoyer = (a: AlerteIncident) => {
+    alertes.push(a);
+    return Promise.resolve(resultats.length > 1 ? resultats.shift()! : resultats[0]);
+  };
+  return { envoyer, alertes };
+}
+
+/** Journal capturé (console.error) le temps de `f`. */
+async function journalDe(f: () => Promise<unknown>): Promise<string[]> {
+  const lignes: string[] = [];
+  const avant = console.error;
+  console.error = (...a: unknown[]) => lignes.push(a.map(String).join(" "));
+  try {
+    await f();
+  } finally {
+    console.error = avant;
+  }
+  return lignes;
 }
 
 const MAINTENANT = () => new Date("2027-01-12T08:00:00Z");
@@ -328,12 +363,17 @@ Deno.test("refus définitif de l'échéancier (4xx, validation locale) ⇒ echea
     [{ ok: false, status: 429, code: "rate_limit_exceeded", message: "x" }, "gocardless_indisponible"],
     [{ ok: false, status: 409, code: "idempotent_creation_conflict", message: "x" }, "gocardless_indisponible"],
     [{ ok: false, status: 0, code: "reseau", message: "délai dépassé" }, "gocardless_indisponible"],
+    // Jeton refusé ou droits insuffisants : un réglage à corriger, pas un refus de cet échéancier.
+    [{ ok: false, status: 401, code: "invalid_api_usage", message: "x" }, "gocardless_indisponible"],
+    [{ ok: false, status: 403, code: "forbidden", message: "x" }, "gocardless_indisponible"],
   ];
   for (const [reponse, code] of cas) {
     const { admin, etat } = fauxAdmin(ligneEnAttente());
     const { gc } = fauxGc({ echeancier: [reponse] });
     const { envoyer, envois } = fauxEnvoi();
-    const r = await finaliser(admin, ID, { gocardless: gc, envoyerConfirmation: envoyer, maintenant: MAINTENANT });
+    const r = await finaliser(admin, ID, {
+      gocardless: gc, envoyerConfirmation: envoyer, envoyerAlerte: fauxAlerte().envoyer, maintenant: MAINTENANT,
+    });
     assertEquals(r, { ok: false, etat: "active", code }, JSON.stringify(reponse));
     assertEquals(etat.ligne.gc_instalment_schedule_id, null);
     assertEquals(envois.length, 0);
@@ -347,4 +387,131 @@ Deno.test("mandat sans date de prélèvement possible ⇒ mandat_incomplet, aucu
   assertEquals(r, { ok: false, etat: "en_attente_mandat", code: "mandat_incomplet" });
   assertEquals(ecritures(etat), []);
   assertEquals(appels.filter((a) => a.methode === "creerEcheancier").length, 0);
+});
+
+Deno.test("refusDefinitif : 401 et 403 ne sont pas définitifs ; le statut est journalisé", async () => {
+  assertEquals(refusDefinitif({ status: 401, code: "x" }), false);
+  assertEquals(refusDefinitif({ status: 403, code: "x" }), false);
+  assertEquals(refusDefinitif({ status: 422, code: "validation_failed" }), true);
+  for (const status of [401, 403]) {
+    const { admin } = fauxAdmin(ligneEnAttente());
+    const { gc } = fauxGc({ echeancier: [{ ok: false, status, code: "x", message: "x" }] });
+    let r: unknown;
+    const lignes = await journalDe(async () => {
+      r = await finaliser(admin, ID, { gocardless: gc, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT });
+    });
+    assertEquals(r, { ok: false, etat: "active", code: "gocardless_indisponible" });
+    assert(lignes.some((l) => l.includes(`HTTP ${status}`)), `statut ${status} absent du journal : ${lignes.join(" / ")}`);
+  }
+});
+
+Deno.test("échéancier refusé : incident noté, UNE alerte au bureau (clé mens-incident-<id>) ; rejoué, pas de seconde alerte", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  const { gc } = fauxGc({ echeancier: [{ ok: false, status: 422, code: "validation_failed", message: "charge_date" }] });
+  const { envoyer, alertes } = fauxAlerte();
+  const deps = { gocardless: gc, envoyerConfirmation: fauxEnvoi().envoyer, envoyerAlerte: envoyer, maintenant: MAINTENANT };
+
+  assertEquals(await finaliser(admin, ID, deps), { ok: false, etat: "active", code: "echeancier_refuse" });
+  assertEquals(etat.ligne.incident_code, "echeancier_refuse");
+  assertEquals(etat.ligne.incident_notifie_at, "maintenant");
+  assertEquals(alertes.length, 1);
+  assertEquals(alertes[0].idempotencyKey, `mens-incident-${ID}`);
+  assertEquals(alertes[0].orgId, ORG);
+  assertEquals(alertes[0].code, "echeancier_refuse");
+  assertEquals(alertes[0].contractNumber, "CTR-00457");
+  assertEquals(alertes[0].nomClient, "Jeanne Martin");
+  assertEquals(alertes[0].annee, 2027);
+
+  assertEquals(await finaliser(admin, ID, deps), { ok: false, etat: "active", code: "echeancier_refuse" });
+  assertEquals(alertes.length, 1);
+});
+
+Deno.test("alerte en échec ou qui lève : le résultat ne change pas, l'alerte n'est pas notée et repart au prochain appel", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  const { gc } = fauxGc({ echeancier: [{ ok: false, status: 422, code: "validation_failed", message: "x" }] });
+  let appels = 0;
+  const envoyerAlerte = (_a: AlerteIncident) => {
+    appels += 1;
+    if (appels === 1) return Promise.reject(new Error("panne"));
+    return Promise.resolve(appels === 3);
+  };
+  const deps = { gocardless: gc, envoyerConfirmation: fauxEnvoi().envoyer, envoyerAlerte, maintenant: MAINTENANT };
+  for (let i = 0; i < 2; i++) {
+    assertEquals(await finaliser(admin, ID, deps), { ok: false, etat: "active", code: "echeancier_refuse" });
+    assertEquals(etat.ligne.incident_notifie_at, null);
+  }
+  assertEquals(await finaliser(admin, ID, deps), { ok: false, etat: "active", code: "echeancier_refuse" });
+  assertEquals(etat.ligne.incident_notifie_at, "maintenant");
+  assertEquals(appels, 3);
+});
+
+Deno.test("échéancier enfin créé : l'incident est effacé (noté avec l'échéancier)", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  const { gc } = fauxGc({
+    echeancier: [{ ok: false, status: 422, code: "validation_failed", message: "x" }, { ok: true, data: { id: "IS1", status: "pending" } }],
+  });
+  const deps = { gocardless: gc, envoyerConfirmation: fauxEnvoi().envoyer, envoyerAlerte: fauxAlerte().envoyer, maintenant: MAINTENANT };
+  await finaliser(admin, ID, deps);
+  assertEquals(etat.ligne.incident_code, "echeancier_refuse");
+  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active" });
+  assertEquals(etat.ligne.gc_instalment_schedule_id, "IS1");
+  assertEquals(etat.ligne.incident_code, null);
+});
+
+Deno.test("rejeu : première échéance enregistrée antérieure à la première date possible du mandat ⇒ jamais décalée, date_depassee", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  const { gc, appels } = fauxGc({
+    mandat: [
+      { ok: true, data: { status: "pending_submission", next_possible_charge_date: "2027-01-15" } },
+      { ok: true, data: { status: "active", next_possible_charge_date: "2027-01-20" } },
+    ],
+    echeancier: [{ ok: false, status: 503, code: "http_503", message: "x" }],
+  });
+  const { envoyer, alertes } = fauxAlerte();
+  const deps = { gocardless: gc, envoyerConfirmation: fauxEnvoi().envoyer, envoyerAlerte: envoyer, maintenant: MAINTENANT };
+
+  assertEquals(await finaliser(admin, ID, deps), { ok: false, etat: "active", code: "gocardless_indisponible" });
+  assertEquals(etat.echeances[0].date_prevue, "2027-01-15");
+  assertEquals(await finaliser(admin, ID, deps), { ok: false, etat: "active", code: "echeancier_refuse" });
+  // Une seule tentative de création (la première) : rien n'est envoyé avec une date dépassée.
+  assertEquals(appels.filter((a) => a.methode === "creerEcheancier").length, 1);
+  assertEquals(etat.ligne.incident_code, "date_depassee");
+  assertEquals(alertes.length, 1);
+  assertEquals(alertes[0].code, "date_depassee");
+  // Les échéances enregistrées ne bougent pas.
+  assertEquals(etat.echeances[0].date_prevue, "2027-01-15");
+});
+
+Deno.test("rejeu : mandat illisible au moment de vérifier la date ⇒ gocardless_indisponible, rien créé", async () => {
+  const { admin } = fauxAdmin(ligneEnAttente());
+  const { gc, appels } = fauxGc({
+    mandat: [
+      { ok: true, data: { status: "pending_submission", next_possible_charge_date: "2027-01-15" } },
+      { ok: false, status: 0, code: "reseau", message: "x" },
+    ],
+    echeancier: [{ ok: false, status: 503, code: "http_503", message: "x" }],
+  });
+  const deps = { gocardless: gc, envoyerConfirmation: fauxEnvoi().envoyer, envoyerAlerte: fauxAlerte().envoyer, maintenant: MAINTENANT };
+  await finaliser(admin, ID, deps);
+  assertEquals(await finaliser(admin, ID, deps), { ok: false, etat: "active", code: "gocardless_indisponible" });
+  assertEquals(appels.filter((a) => a.methode === "creerEcheancier").length, 1);
+});
+
+Deno.test("échéancier incohérent à l'activation : erreur_interne, incident echeancier_incoherent noté", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  etat.codeActiver = "echeancier_incoherent";
+  const { gc, appels } = fauxGc();
+  const { envoyer, alertes } = fauxAlerte();
+  const r = await finaliser(admin, ID, { gocardless: gc, envoyerConfirmation: fauxEnvoi().envoyer, envoyerAlerte: envoyer, maintenant: MAINTENANT });
+  assertEquals(r, { ok: false, etat: "en_attente_mandat", code: "erreur_interne" });
+  assertEquals(etat.ligne.incident_code, "echeancier_incoherent");
+  assertEquals(appels.filter((a) => a.methode === "creerEcheancier").length, 0);
+  assertEquals(alertes.length, 0);
+});
+
+Deno.test("contenu de l'alerte : objet fixe, numéro, client, année et code, échappés ; aucune donnée bancaire", () => {
+  const c = contenuAlerteIncident({ contractNumber: "CTR-<1>", nomClient: "Jeanne & Co", annee: 2027, code: "echeancier_refuse" });
+  assertEquals(c.subject, "Mensualisation : prélèvements non programmés");
+  for (const attendu of ["CTR-&lt;1&gt;", "Jeanne &amp; Co", "2027", "echeancier_refuse"]) assert(c.html.includes(attendu), attendu);
+  assert(!/IBAN|BIC|mandat MD|MD1/.test(c.html));
 });

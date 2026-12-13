@@ -11,7 +11,8 @@
 //        Le lien expire à la fin du jour de Paris de la date limite d'adhésion.
 //
 // Client (jeton du lien, `mens.<contract_id>.<exp>.<sig>`, secret MDH_MENSUALISATION_SECRET) :
-//   GET  ?token=                → l'offre ou l'état (gardes.js::reponsePublique, liste fermée)
+//   GET  ?token=                → l'offre ou l'état (gardes.js::reponsePublique, liste fermée). Mandat signé mais
+//                                 échéancier absent (`mise_en_place`) : finaliser() est retenté une fois, puis relu.
 //   POST { action: "accept", token, nom, accord, empreinte } → { authorisation_url }   (accepter.ts)
 //   POST { action: "retour", token } → finaliser(), puis la même forme que GET
 //
@@ -26,7 +27,7 @@ import { buildCorsHeaders, getAdminClient, requireOrgMembership, sanitizeError }
 import { UUID_RE } from "../_shared/jetonLien.ts";
 import { jourDeParis, offreOuverte, reglagesMensualisation } from "../_shared/mensualisation.js";
 import { finaliser } from "../_shared/mensualisationFinaliser.ts";
-import { finDuJourParis, reponsePublique } from "./gardes.js";
+import { etatPublic, finDuJourParis, MISE_EN_PLACE, reponsePublique } from "./gardes.js";
 import { actionAccepter } from "./accepter.ts";
 import { APP_URL, chargerContexte, evaluer, jeton, journal, type Json, refuser, reussir, tropDeRequetes } from "./commun.ts";
 
@@ -84,6 +85,19 @@ async function actionLire(req: Request, token: string): Promise<Response> {
   const { ctx, erreur } = await chargerContexte(v.id);
   if (erreur) return refuser(req, "erreur_interne");
   if (!ctx) return refuser(req, "contrat_inactif");
+  // Mandat signé, échéancier absent : une nouvelle tentative (idempotente) avant de répondre ; son issue ne change
+  // pas la réponse, seul l'état relu compte (`mise_en_place` tant que l'échéancier n'est pas noté).
+  if ((etatPublic(ctx) as { etat: string }).etat === MISE_EN_PLACE) {
+    const id = String(ctx.mensualisation?.id ?? "");
+    try {
+      const r = await finaliser(getAdminClient(), id);
+      if (!r.ok) journal(`lecture : finaliser ${id}`, r.code);
+    } catch (err) {
+      journal(`lecture : finaliser ${id}`, sanitizeError(err, "erreur"));
+    }
+    const relu = await chargerContexte(v.id);
+    if (!relu.erreur && relu.ctx) return await etatDeLaPage(req, relu.ctx);
+  }
   return await etatDeLaPage(req, ctx);
 }
 

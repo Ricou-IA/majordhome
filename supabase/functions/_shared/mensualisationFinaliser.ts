@@ -10,12 +10,16 @@
 //      écrit) ; mandat relu (première date possible) ; échéancier définitif calculé sur le jour de Paris de
 //      l'accord ; mensualisation_activer (déjà active ⇒ rien de réécrit).
 //   2. pas d'échéancier GoCardless noté : créé à partir des échéances ENREGISTRÉES (jamais d'un nouveau
-//      calcul), clé d'idempotence `is-<id>` ; puis noté. Un échec laisse l'état rejouable.
+//      calcul, jamais une date décalée : première échéance antérieure à la première date possible du mandat ⇒
+//      refus `date_depassee`), clé d'idempotence `is-<id>` ; puis noté (ce qui efface tout incident). Un échec
+//      laisse l'état rejouable. Refus définitif : incident noté (mensualisation_noter) et UNE alerte au bureau
+//      (adresse de réponse de l'organisation, clé Resend `mens-incident-<id>`) ; l'alerte ne change jamais le résultat.
 //   3. confirmation non notée : e-mail (clé d'idempotence Resend `mens-confirmation-<id>` : deux appels
 //      simultanés n'envoient qu'un e-mail) ; noté seulement si l'envoi a réussi.
-// Codes rendus : mandat_incomplet, gocardless_indisponible (panne passagère, rejouable), echeancier_refuse
-// (refus définitif de GoCardless : mandat signé, échéancier à reprendre par le bureau), erreur_interne (le vrai motif est journalisé,
-// jamais un jeton, une adresse ni un nom).
+// Codes rendus : mandat_incomplet, gocardless_indisponible (panne passagère ou jeton refusé 401 / 403, rejouable),
+// echeancier_refuse (refus définitif de GoCardless ou date dépassée : mandat signé, échéancier à reprendre par le
+// bureau), erreur_interne (le vrai motif est journalisé, jamais un jeton, une adresse ni un nom ; un échéancier
+// incohérent à l'activation note l'incident `echeancier_incoherent`).
 // ============================================================================
 
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
@@ -55,11 +59,26 @@ export interface EnvoiConfirmation {
   idempotencyKey: string;
 }
 
+/** Alerte au bureau : mandat signé mais prélèvements non programmés. Aucune donnée bancaire. */
+export interface AlerteIncident {
+  admin: SupabaseClient;
+  orgId: string;
+  settings: Record<string, unknown>;
+  contractNumber: string;
+  nomClient: string;
+  annee: number;
+  code: string;
+  /** Clé d'idempotence Resend (`mens-incident-<id>`). */
+  idempotencyKey: string;
+}
+
 export interface DepsFinaliser {
   /** Client GoCardless (tests) ; absent : construit depuis le coffre de l'organisation. */
   gocardless?: GcClient | null;
   /** Envoi de la confirmation (tests) ; rend vrai si l'e-mail est parti. */
   envoyerConfirmation?: (e: EnvoiConfirmation) => Promise<boolean>;
+  /** Envoi de l'alerte au bureau (tests) ; rend vrai si l'e-mail est parti. */
+  envoyerAlerte?: (a: AlerteIncident) => Promise<boolean>;
   maintenant?: () => Date;
 }
 
@@ -139,7 +158,47 @@ export function cleConfirmation(mensualisationId: string): string {
  */
 export function refusDefinitif(r: { status: number; code: string }): boolean {
   if (r.code === "echeancier_invalide" || r.code === "metadata_invalide") return true;
-  return r.status >= 400 && r.status < 500 && ![408, 409, 429].includes(r.status);
+  // 401 / 403 : jeton GoCardless refusé ou droits insuffisants — un réglage à corriger, pas un refus de l'échéancier.
+  return r.status >= 400 && r.status < 500 && ![401, 403, 408, 409, 429].includes(r.status);
+}
+
+/** Clé d'idempotence de l'alerte d'incident d'une mensualisation. */
+export function cleIncident(mensualisationId: string): string {
+  return `mens-incident-${mensualisationId}`;
+}
+
+/** Objet et corps (texte court, valeurs échappées) de l'alerte au bureau. Aucune donnée bancaire. */
+export function contenuAlerteIncident(a: { contractNumber: string; nomClient: string; annee: number; code: string }): {
+  subject: string;
+  html: string;
+} {
+  const lignes = [
+    "Un client a signé son mandat de prélèvement, mais l'échéancier n'a pas pu être créé chez GoCardless : aucun prélèvement n'est programmé.",
+    `Contrat : ${a.contractNumber || "(sans numéro)"}`,
+    `Client : ${a.nomClient || "(sans nom)"}`,
+    `Année : ${a.annee}`,
+    `Code : ${a.code}`,
+    "À reprendre depuis la fiche du contrat ou le tableau de bord GoCardless.",
+  ];
+  return {
+    subject: "Mensualisation : prélèvements non programmés",
+    html: lignes.map((l) => `<p>${escapeHtml(l)}</p>`).join(""),
+  };
+}
+
+/** Alerte au bureau, à l'adresse de réponse de l'organisation (celle de l'e-mail de confirmation). Ne lève pas. */
+async function envoyerAlerteReelle(a: AlerteIncident): Promise<boolean> {
+  const cle = Deno.env.get("RESEND_API_KEY") || "";
+  if (!cle) return false;
+  const b = orgBranding(a.settings);
+  const destinataire = b.replyTo || b.contactEmail;
+  if (!b.fromEmail || !destinataire) return false;
+  const { subject, html } = contenuAlerteIncident(a);
+  const res = await sendResendEmail(cle, {
+    from: b.fromName ? `${b.fromName} <${b.fromEmail}>` : b.fromEmail,
+    to: [destinataire], subject, html, idempotencyKey: a.idempotencyKey,
+  });
+  return res.ok;
 }
 
 /** E-mail de confirmation, texte du registre (`mensualisation_confirmation`). Ne lève pas. */
@@ -196,12 +255,47 @@ export async function finaliser(
   ): ResultatFinaliser =>
     ({ ok: false, etat, code });
 
+  /**
+   * Incident durable (mensualisation_noter) ; `alerter` : une alerte au bureau si elle n'est pas déjà partie, notée
+   * seulement si l'envoi a réussi. Rien ici ne change le résultat de finaliser : tout échec est journalisé.
+   */
+  const incident = async (code: string, alerter: boolean): Promise<void> => {
+    try {
+      const { data, error } = await admin.rpc("mensualisation_noter", { p_id: mensualisationId, p_patch: { incident_code: code } });
+      if (error || (data as Json)?.ok !== true) {
+        journal("mensualisation_noter (incident)", error ? error.message : (data as Json)?.code);
+        return;
+      }
+      if (!alerter || (data as Json)?.incident_notifie === true) return;
+      const c = await contexte();
+      if (!c) return;
+      const nomClient = [c.client?.first_name, c.client?.last_name].map((x: unknown) => String(x ?? "").trim()).filter(Boolean).join(" ");
+      const envoye = await (deps.envoyerAlerte ?? envoyerAlerteReelle)({
+        admin, orgId: l.org_id, settings: (c.settings ?? {}) as Record<string, unknown>,
+        contractNumber: String(c.contrat?.contract_number ?? "").trim(), nomClient, annee: l.annee, code,
+        idempotencyKey: cleIncident(mensualisationId),
+      });
+      if (!envoye) {
+        journal("alerte d'incident non envoyée (rejouée au prochain appel)");
+        return;
+      }
+      const note = await admin.rpc("mensualisation_noter", { p_id: mensualisationId, p_patch: { incident_notifie: true } });
+      if (note.error || (note.data as Json)?.ok !== true) {
+        journal("mensualisation_noter (alerte)", note.error ? note.error.message : (note.data as Json)?.code);
+      }
+    } catch (err) {
+      journal("incident", err instanceof Error ? err.name : "erreur");
+    }
+  };
+
   const lu = await lireLigne(admin, mensualisationId);
   if (lu.erreur || !lu.ligne) {
     journal(lu.erreur ? "ligne illisible" : "ligne inconnue");
     return { ok: false, etat: "inconnue", code: "erreur_interne" };
   }
   let l = lu.ligne;
+  /** Première date de prélèvement possible du mandat, relue chez GoCardless (étape 1, ou avant de créer l'échéancier). */
+  let premiereDatePossible: string | null = null;
   if (l.etat === "terminee") return { ok: true, etat: l.etat };
   if (!["en_attente_mandat", "active", "en_defaut"].includes(l.etat)) {
     journal("état sans suite", l.etat);
@@ -250,6 +344,7 @@ export async function finaliser(
     if (!mandat.data.next_possible_charge_date) return echec(l.etat, "mandat_incomplet");
     const adhesion = jourDeParis(new Date(l.accord_at)) as string;
     const possible = mandat.data.next_possible_charge_date;
+    premiereDatePossible = possible;
     const calcul = calculerEcheancier({
       totalCentimes: l.montant_annuel_centimes, dateAdhesion: adhesion,
       premiereDatePossible: possible > adhesion ? possible : adhesion, jour: l.jour_prelevement, annee: l.annee,
@@ -267,6 +362,8 @@ export async function finaliser(
     });
     if (error || (data as Json)?.ok !== true) {
       journal("mensualisation_activer", error ? error.message : (data as Json)?.code);
+      // Échéancier refusé par la base (dates hors de l'année…) : le mandat est signé, le bureau doit le savoir.
+      if (!error && (data as Json)?.code === "echeancier_incoherent") await incident("echeancier_incoherent", false);
       return echec(l.etat, "erreur_interne");
     }
     // Relue : un appel concurrent a pu activer avant nous ; on suit ce que la base a retenu.
@@ -304,6 +401,21 @@ export async function finaliser(
     if (!e || !c) return echec(l.etat, "erreur_interne");
     const g = await client();
     if (!g) return echec(l.etat, "gocardless_indisponible");
+    // Rejeu (mandat non relu à l'étape 1) : la première date possible a pu avancer. Jamais de date décalée : une
+    // première échéance déjà dépassée est un refus, à reprendre par le bureau.
+    if (premiereDatePossible === null) {
+      const mandat = await g.lireMandat(l.gc_mandate_id);
+      if (!mandat.ok) {
+        journal("lireMandat (rejeu)", mandat.code);
+        return echec(l.etat, "gocardless_indisponible");
+      }
+      premiereDatePossible = mandat.data.next_possible_charge_date ?? null;
+    }
+    if (premiereDatePossible && e[0].date < premiereDatePossible) {
+      console.error(`[mensualisation] première échéance dépassée : mensualisation ${l.id}, ${e[0].date} < ${premiereDatePossible}`);
+      await incident("date_depassee", true);
+      return echec(l.etat, "echeancier_refuse");
+    }
     const numero = String(c.contrat?.contract_number ?? "").trim();
     const cree = await g.creerEcheancier({
       mandateId: l.gc_mandate_id,
@@ -317,7 +429,11 @@ export async function finaliser(
       // Seuls l'identifiant de la mensualisation, le statut HTTP et le code GoCardless sont journalisés.
       if (refusDefinitif(cree)) {
         console.error(`[mensualisation] échéancier refusé par GoCardless : mensualisation ${l.id}, HTTP ${cree.status}, ${cree.code}`);
+        await incident("echeancier_refuse", true);
         return echec(l.etat, "echeancier_refuse");
+      }
+      if (cree.status === 401 || cree.status === 403) {
+        console.error(`[mensualisation] jeton GoCardless refusé (HTTP ${cree.status}) : mensualisation ${l.id}, échéancier non créé, rejouable`);
       }
       journal("creerEcheancier", cree.code);
       return echec(l.etat, "gocardless_indisponible");

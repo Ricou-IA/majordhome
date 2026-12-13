@@ -20,6 +20,7 @@ import {
   formatEcheancierTexte,
   validerReglagesMensualisation,
   vueDeLaPage,
+  MESSAGE_MISE_EN_PLACE,
   urlParcoursSure,
 } from '../src/lib/mensualisation.js';
 
@@ -247,14 +248,17 @@ test('effetEvenement : chaque ligne du tableau du cahier ; inconnu → aucun', (
 test('transitionEcheancePermise : versee ne recule jamais ; echouee → reglee_hors_prelevement permis', () => {
   const t = transitionEcheancePermise;
   for (const vers of ETATS_ECHEANCE) {
-    assert.equal(t('versee', vers), vers === 'rejetee', `versee → ${vers}`);
+    assert.equal(t('versee', vers), vers === 'rejetee' || vers === 'echouee', `versee → ${vers}`);
     assert.equal(t('reglee_hors_prelevement', vers), false, `reglee_hors_prelevement → ${vers}`);
   }
   assert.equal(t('versee', 'confirmee'), false);
   assert.equal(t('versee', 'rejetee'), true);
   assert.equal(t('confirmee', 'versee'), true);
   assert.equal(t('confirmee', 'rejetee'), true);
-  for (const vers of ['prevue', 'soumise', 'echouee', 'annulee', 'reglee_hors_prelevement']) {
+  // Échec tardif signalé par GoCardless après confirmation, voire après versement : jamais perdu.
+  assert.equal(t('confirmee', 'echouee'), true);
+  assert.equal(t('versee', 'echouee'), true);
+  for (const vers of ['prevue', 'soumise', 'annulee', 'reglee_hors_prelevement']) {
     assert.equal(t('confirmee', vers), false, `confirmee → ${vers}`);
   }
   assert.equal(t('echouee', 'soumise'), true);
@@ -336,6 +340,14 @@ test('validerReglagesMensualisation : formulaire correct accepté, champs en err
   assert.ok(validerReglagesMensualisation({ ...bon, jour_prelevement: '' }).erreurs.jour_prelevement);
   assert.ok(validerReglagesMensualisation({ ...bon, annee: 27 }).erreurs.annee);
   assert.ok(validerReglagesMensualisation({ ...bon, annee: 2027.5 }).erreurs.annee);
+  // Mêmes bornes que la base (contract_mensualisations.annee BETWEEN 2000 AND 2100).
+  for (const annee of [1999, 2101, 1000, 9999]) {
+    assert.equal(validerReglagesMensualisation({ ...bon, annee, date_limite_adhesion: `${annee}-11-30` }).erreurs.annee,
+      'Une année entre 2000 et 2100, par exemple 2027.', `annee=${annee}`);
+  }
+  for (const annee of [2000, 2100]) {
+    assert.equal(validerReglagesMensualisation({ ...bon, annee, date_limite_adhesion: `${annee}-11-30` }).ok, true, `annee=${annee}`);
+  }
   assert.ok(validerReglagesMensualisation({ ...bon, delai_premier_prelevement_jours: -1 }).erreurs.delai_premier_prelevement_jours);
   assert.ok(validerReglagesMensualisation({ ...bon, delai_premier_prelevement_jours: 2.5 }).erreurs.delai_premier_prelevement_jours);
   assert.ok(validerReglagesMensualisation({ ...bon, montant_annuel_minimum: -5 }).erreurs.montant_annuel_minimum);
@@ -344,7 +356,12 @@ test('validerReglagesMensualisation : formulaire correct accepté, champs en err
 
 test('validerReglagesMensualisation : date limite réelle et dans l’année', () => {
   const bon = { jour_prelevement: 10, annee: 2027, delai_premier_prelevement_jours: 7, montant_annuel_minimum: 0, texte_engagement: 'Année {{ANNEE}}.' };
-  assert.equal(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '2027-12-31' }).ok, true);
+  assert.equal(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '2027-12-10' }).ok, true);
+  // Au-delà du 10 décembre, le premier prélèvement tomberait l'année suivante.
+  for (const date of ['2027-12-11', '2027-12-31']) {
+    assert.equal(validerReglagesMensualisation({ ...bon, date_limite_adhesion: date }).erreurs.date_limite_adhesion,
+      "La date limite d'adhésion ne peut pas dépasser le 10 décembre : le premier prélèvement tomberait l'année suivante.", date);
+  }
   assert.ok(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '2028-01-05' }).erreurs.date_limite_adhesion);
   assert.ok(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '2026-12-31' }).erreurs.date_limite_adhesion);
   assert.ok(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '2027-02-30' }).erreurs.date_limite_adhesion);
@@ -397,6 +414,15 @@ test('vueDeLaPage : offre non estimée, « 22 janvier » sans « vers le » ; le
 test('vueDeLaPage : en attente de mandat, écran dédié, aucune ligne, bouton fermé', () => {
   const v = vueDeLaPage({ etat: 'en_attente_mandat', reprise_url: 'https://pay.example/x' });
   assert.deepEqual(v, { ecran: 'en_attente_mandat', lignesEcheancier: [], boutonOuvert: false });
+});
+
+test('vueDeLaPage : mandat signé, prélèvements pas encore programmés → écran dédié, jamais « C\'est noté » ni échéancier', () => {
+  for (const r of [{ etat: 'mise_en_place' }, { etat: 'mise_en_place', mensualisation: suivi(['prevue']) }]) {
+    const v = vueDeLaPage(r);
+    assert.deepEqual(v, { ecran: 'mise_en_place', lignesEcheancier: [], boutonOuvert: false });
+  }
+  assert.equal(`${MESSAGE_MISE_EN_PLACE.titre} ${MESSAGE_MISE_EN_PLACE.texte}`,
+    "Votre mandat est bien signé. La programmation de vos prélèvements est en cours ; vous recevrez un e-mail de confirmation dès qu'elle est faite. Si vous ne recevez rien sous 48 h, contactez-nous.");
 });
 
 test('vueDeLaPage : active, en défaut, terminée → suivi, état de chaque échéance en clair', () => {

@@ -40,7 +40,12 @@ BEGIN
        OR has_table_privilege('anon', t, 'UPDATE') OR has_table_privilege('anon', t, 'DELETE') THEN
       RAISE EXCEPTION '% ouvert à anon', t;
     END IF;
-    IF has_table_privilege('authenticated', t, 'SELECT') IS NOT TRUE THEN RAISE EXCEPTION '% illisible par authenticated', t; END IF;
+    -- gocardless_events : aucun lecteur côté bureau en tranche 1 (ni vue, ni GRANT).
+    IF t = 'majordhome.gocardless_events' THEN
+      IF has_table_privilege('authenticated', t, 'SELECT') THEN RAISE EXCEPTION '% lisible par authenticated sans lecteur', t; END IF;
+    ELSIF has_table_privilege('authenticated', t, 'SELECT') IS NOT TRUE THEN
+      RAISE EXCEPTION '% illisible par authenticated', t;
+    END IF;
     IF has_table_privilege('authenticated', t, 'INSERT') OR has_table_privilege('authenticated', t, 'UPDATE')
        OR has_table_privilege('authenticated', t, 'DELETE') THEN
       RAISE EXCEPTION '% : authenticated ne doit pas pouvoir écrire', t;
@@ -63,6 +68,19 @@ BEGIN
    WHERE table_schema = 'public' AND table_name = 'majordhome_contract_mensualisations'
      AND column_name IN ('accord_ip', 'accord_navigateur');
   IF n <> 0 THEN RAISE EXCEPTION 'majordhome_contract_mensualisations expose accord_ip ou accord_navigateur'; END IF;
+  -- L'adresse du parcours de signature du client ne se lit que par mensualisation_contexte (edge)
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
+               AND table_name = 'majordhome_contract_mensualisations' AND column_name = 'gc_flow_url') THEN
+    RAISE EXCEPTION 'majordhome_contract_mensualisations expose gc_flow_url';
+  END IF;
+  -- L'incident (échéancier non programmé) se lit dans la vue ; l'heure de l'alerte reste sur la table
+  SELECT count(*) INTO n FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'majordhome_contract_mensualisations' AND column_name IN ('incident_code', 'incident_at');
+  IF n <> 2 THEN RAISE EXCEPTION 'vue des mensualisations sans incident_code / incident_at'; END IF;
+  SELECT count(*) INTO n FROM information_schema.columns
+   WHERE table_schema = 'majordhome' AND table_name = 'contract_mensualisations'
+     AND column_name IN ('incident_code', 'incident_at', 'incident_notifie_at') AND is_nullable = 'YES';
+  IF n <> 3 THEN RAISE EXCEPTION 'colonnes d''incident absentes ou non nullables (% sur 3)', n; END IF;
   SELECT count(*) INTO n FROM information_schema.columns
    WHERE table_schema = 'public' AND table_name = 'majordhome_contract_mensualisations' AND column_name IN ('etat', 'accord_nom', 'gc_mandate_id');
   IF n <> 3 THEN RAISE EXCEPTION 'vue des mensualisations incomplète'; END IF;
@@ -139,11 +157,11 @@ DECLARE
   attendu jsonb := '{
     "prevue": ["soumise", "confirmee", "versee", "echouee", "annulee"],
     "soumise": ["confirmee", "versee", "echouee", "annulee"],
-    "confirmee": ["versee", "rejetee"],
+    "confirmee": ["versee", "rejetee", "echouee"],
     "echouee": ["soumise", "confirmee", "reglee_hors_prelevement"],
     "rejetee": ["reglee_hors_prelevement"],
     "annulee": [],
-    "versee": ["rejetee"],
+    "versee": ["rejetee", "echouee"],
     "reglee_hors_prelevement": []
   }';
   de text; vers text; permis boolean;
@@ -354,6 +372,57 @@ BEGIN
   END IF;
   r := public.mensualisation_noter(m4, jsonb_build_object('confirmation_sent_at', now()));
   IF (r ->> 'ok')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'noter confirmation refusé : %', r; END IF;
+
+  -- ── Incident (échéancier non programmé) ────────────────────────────────
+  -- Sur m4 (échéancier IS1 déjà noté) puis effacé par un nouvel appel qui note IS1 ; la date d'incident n'avance
+  -- que si le code change (now() est figé dans la transaction : on la recule à la main pour le voir).
+  r := public.mensualisation_noter(m4, '{"incident_code": "echeancier_refuse"}');
+  IF (r ->> 'ok')::boolean IS NOT TRUE OR (r ->> 'incident_notifie')::boolean IS NOT FALSE THEN RAISE EXCEPTION 'noter incident : %', r; END IF;
+  IF (SELECT incident_code = 'echeancier_refuse' AND incident_at IS NOT NULL AND incident_notifie_at IS NULL
+        FROM majordhome.contract_mensualisations WHERE id = m4) IS NOT TRUE THEN
+    RAISE EXCEPTION 'incident non noté';
+  END IF;
+  UPDATE majordhome.contract_mensualisations SET incident_at = '2000-01-01' WHERE id = m4;
+  r := public.mensualisation_noter(m4, '{"incident_code": "echeancier_refuse"}');
+  IF (SELECT incident_at FROM majordhome.contract_mensualisations WHERE id = m4) <> '2000-01-01'::timestamptz THEN
+    RAISE EXCEPTION 'même code d''incident : la date a bougé';
+  END IF;
+  r := public.mensualisation_noter(m4, '{"incident_code": "date_depassee"}');
+  IF (SELECT incident_code = 'date_depassee' AND incident_at > '2000-01-01'::timestamptz FROM majordhome.contract_mensualisations WHERE id = m4) IS NOT TRUE THEN
+    RAISE EXCEPTION 'nouveau code d''incident : code ou date non mis à jour';
+  END IF;
+  r := public.mensualisation_noter(m4, '{"incident_notifie": true}');
+  IF (r ->> 'incident_notifie')::boolean IS NOT TRUE OR (SELECT incident_notifie_at FROM majordhome.contract_mensualisations WHERE id = m4) IS NULL THEN
+    RAISE EXCEPTION 'alerte d''incident non notée : %', r;
+  END IF;
+  UPDATE majordhome.contract_mensualisations SET incident_notifie_at = '2000-01-01' WHERE id = m4;
+  r := public.mensualisation_noter(m4, '{"incident_notifie": true}');
+  IF (SELECT incident_notifie_at FROM majordhome.contract_mensualisations WHERE id = m4) <> '2000-01-01'::timestamptz THEN
+    RAISE EXCEPTION 'alerte d''incident : la première date doit rester';
+  END IF;
+  r := public.mensualisation_noter(m4, '{"incident_code": "echeancier_refuse"}');
+  IF (r ->> 'incident_notifie')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'noter incident : alerte déjà partie non rendue : %', r; END IF;
+  FOREACH s IN ARRAY ARRAY['{"incident_code": "Pas Valide"}', '{"incident_code": ""}', '{"incident_code": 3}',
+                           '{"incident_notifie": false}', '{"incident_notifie": "true"}',
+                           '{"gc_instalment_schedule_id": "IS1", "incident_code": "echeancier_refuse"}'] LOOP
+    r := public.mensualisation_noter(m4, s::jsonb);
+    IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides' THEN RAISE EXCEPTION 'noter accepte % : %', s, r; END IF;
+  END LOOP;
+  r := public.mensualisation_noter(m4, '{"gc_instalment_schedule_id": "IS1"}');
+  IF (r ->> 'ok')::boolean IS NOT TRUE OR (r ->> 'incident_notifie')::boolean IS NOT FALSE
+     OR (SELECT incident_code IS NULL AND incident_at IS NULL AND incident_notifie_at IS NULL AND gc_instalment_schedule_id = 'IS1'
+           FROM majordhome.contract_mensualisations WHERE id = m4) IS NOT TRUE THEN
+    RAISE EXCEPTION 'échéancier noté : incident non effacé : %', r;
+  END IF;
+  -- Un échéancier différent reste refusé, et n'efface rien
+  PERFORM public.mensualisation_noter(m4, '{"incident_code": "echeancier_refuse"}');
+  r := public.mensualisation_noter(m4, '{"gc_instalment_schedule_id": "IS9"}');
+  IF r ->> 'code' IS DISTINCT FROM 'schedule_deja_pose'
+     OR (SELECT incident_code FROM majordhome.contract_mensualisations WHERE id = m4) IS DISTINCT FROM 'echeancier_refuse' THEN
+    RAISE EXCEPTION 'échéancier différent : %', r;
+  END IF;
+  PERFORM public.mensualisation_noter(m4, '{"gc_instalment_schedule_id": "IS1"}');
+  IF (SELECT incident_code FROM majordhome.contract_mensualisations WHERE id = m4) IS NOT NULL THEN RAISE EXCEPTION 'incident non effacé au rejeu'; END IF;
   r := public.mensualisation_activer(m4, jsonb_build_object('mandate_id', 'MD1', 'customer_id', 'CU1', 'echeances', v_ech12));
   IF r ->> 'schedule_id' IS DISTINCT FROM 'IS1' OR (r ->> 'confirmation_envoyee')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION 'rejeu d''activation après noter : %', r;
@@ -443,6 +512,24 @@ BEGIN
   -- L'échéance en échec représentée puis confirmée : plus d'échec ⇒ la mensualisation redevient active
   PERFORM public.gocardless_apply_event(v_org, '{"id": "EV5", "resource_type": "payments", "action": "confirmed", "links": {"payment": "PM01"}}', '{"cible": "echeance", "etat": "confirmee"}');
   IF (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m4) <> 'active' THEN RAISE EXCEPTION 'EV5 : mensualisation pas redevenue active'; END IF;
+
+  -- Échec tardif après confirmation : confirmee → echouee, mensualisation en défaut ; puis de nouveau confirmée
+  PERFORM public.gocardless_apply_event(v_org, '{"id": "EV5b", "resource_type": "payments", "action": "failed", "links": {"payment": "PM01"}, "details": {"cause": "late_failure_settled"}}', '{"cible": "echeance", "etat": "echouee"}');
+  IF (SELECT etat FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m4 AND rang = 1) <> 'echouee'
+     OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m4) <> 'en_defaut' THEN
+    RAISE EXCEPTION 'EV5b : échec tardif après confirmation perdu';
+  END IF;
+  PERFORM public.gocardless_apply_event(v_org, '{"id": "EV5c", "resource_type": "payments", "action": "confirmed", "links": {"payment": "PM01"}}', '{"cible": "echeance", "etat": "confirmee"}');
+  IF (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m4) <> 'active' THEN RAISE EXCEPTION 'EV5c : pas redevenue active'; END IF;
+  -- Échec tardif après versement : versee → echouee (échéance 3), puis représentée et confirmée
+  PERFORM public.gocardless_apply_event(v_org, '{"id": "EV5d", "resource_type": "payments", "action": "paid_out", "links": {"payment": "PM03"}}', '{"cible": "echeance", "etat": "versee"}');
+  PERFORM public.gocardless_apply_event(v_org, '{"id": "EV5e", "resource_type": "payments", "action": "failed", "links": {"payment": "PM03"}}', '{"cible": "echeance", "etat": "echouee"}');
+  IF (SELECT etat FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m4 AND rang = 3) <> 'echouee'
+     OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m4) <> 'en_defaut' THEN
+    RAISE EXCEPTION 'EV5e : échec tardif après versement perdu';
+  END IF;
+  PERFORM public.gocardless_apply_event(v_org, '{"id": "EV5f", "resource_type": "payments", "action": "confirmed", "links": {"payment": "PM03"}}', '{"cible": "echeance", "etat": "confirmee"}');
+  IF (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m4) <> 'active' THEN RAISE EXCEPTION 'EV5f : pas redevenue active'; END IF;
 
   -- Contestation après versement : versee → rejetee, mensualisation en défaut
   PERFORM public.gocardless_apply_event(v_org, '{"id": "EV6", "resource_type": "payments", "action": "charged_back", "links": {"payment": "PM02"}, "details": {"cause": "payment_disputed"}}', '{"cible": "echeance", "etat": "rejetee"}');
@@ -536,7 +623,7 @@ BEGIN
   END IF;
   SELECT string_agg(rang || ':' || etat, ',' ORDER BY rang) INTO s FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m4;
   -- Les échéances qui ont un paiement GoCardless suivent leurs propres événements ; seule celle sans paiement est annulée.
-  IF s <> '1:confirmee,2:rejetee,3:prevue,4:soumise,5:prevue,6:prevue,7:prevue,8:prevue,9:prevue,10:prevue,11:prevue,12:annulee' THEN
+  IF s <> '1:confirmee,2:rejetee,3:confirmee,4:soumise,5:prevue,6:prevue,7:prevue,8:prevue,9:prevue,10:prevue,11:prevue,12:annulee' THEN
     RAISE EXCEPTION 'EV15 : échéances inattendues : %', s;
   END IF;
   -- GoCardless annule ce qu'il n'a pas soumis (payments/cancelled) ; ce qui était soumis peut encore être confirmé.
@@ -598,8 +685,11 @@ BEGIN
   IF n < 2 THEN RAISE EXCEPTION 'un membre doit lire les mensualisations de son organisation (% lues)', n; END IF;
   SELECT count(*) INTO n FROM public.majordhome_mensualisation_echeances WHERE mensualisation_id IN (m4, m5);
   IF n <> 13 THEN RAISE EXCEPTION 'un membre doit lire les échéances de son organisation (% lues)', n; END IF;
-  SELECT count(*) INTO n FROM majordhome.gocardless_events WHERE org_id = v_org;
-  IF n = 0 THEN RAISE EXCEPTION 'un membre doit lire les événements de son organisation'; END IF;
+  BEGIN
+    SELECT count(*) INTO n FROM majordhome.gocardless_events WHERE org_id = v_org;
+    RAISE EXCEPTION 'un membre lit gocardless_events sans lecteur prévu';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   BEGIN
     UPDATE majordhome.contract_mensualisations SET etat = 'active' WHERE id = m4;
     RAISE EXCEPTION 'un membre a pu écrire une mensualisation';
@@ -614,17 +704,13 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', v_intrus::text, true);
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_intrus, 'role', 'authenticated')::text, true);
   SELECT (SELECT count(*) FROM majordhome.contract_mensualisations) + (SELECT count(*) FROM majordhome.mensualisation_echeances)
-       + (SELECT count(*) FROM majordhome.gocardless_events WHERE org_id <> v_autre_org)
        + (SELECT count(*) FROM public.majordhome_contract_mensualisations) + (SELECT count(*) FROM public.majordhome_mensualisation_echeances)
     INTO n;
   IF n <> 0 THEN RAISE EXCEPTION 'un membre d''une autre organisation lit % ligne(s)', n; END IF;
-  -- … mais lit l'événement de sa propre organisation (EV8)
-  SELECT count(*) INTO n FROM majordhome.gocardless_events WHERE event_id = 'EV8';
-  IF n <> 1 THEN RAISE EXCEPTION 'un membre ne lit pas les événements de son organisation'; END IF;
   RESET ROLE;
   PERFORM set_config('request.jwt.claim.sub', '', true);
   PERFORM set_config('request.jwt.claims', '', true);
 
-  RAISE NOTICE 'assert-mensualisation C : OK (accord, reprise, expiration, activation, noter, rattacher, contexte, événements, résiliation, droits)';
+  RAISE NOTICE 'assert-mensualisation C : OK (accord, reprise, expiration, activation, noter, incident, rattacher, contexte, événements, échecs tardifs, résiliation, droits)';
 END $$;
 ROLLBACK;

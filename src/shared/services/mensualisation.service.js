@@ -12,8 +12,11 @@ import { supabase } from '@lib/supabaseClient';
 import { withErrorHandling } from '@lib/serviceHelpers';
 import { MESSAGES_MENSUALISATION } from '@/lib/mensualisation';
 
-/** États d'une mensualisation qu'on montre : les vivantes, plus la terminée. */
-const ETATS_AFFICHES = ['en_attente_mandat', 'active', 'en_defaut', 'terminee'];
+/**
+ * États d'une mensualisation qu'on montre : les vivantes, la terminée et la résiliée (l'edge refuse un nouveau lien pour
+ * une résiliée de l'année : le bouton le dit au lieu de proposer un lien voué au refus).
+ */
+const ETATS_AFFICHES = ['en_attente_mandat', 'active', 'en_defaut', 'terminee', 'resiliee'];
 
 export const mensualisationService = {
   /**
@@ -49,7 +52,8 @@ export const mensualisationService = {
   }, 'mensualisation.signerLien'),
 
   /**
-   * Mensualisation de l'année d'un contrat (vivante ou terminée) et ses échéances.
+   * Mensualisation de l'année d'un contrat (vivante, terminée ou résiliée) et ses échéances. `incident_code` : mandat
+   * signé mais échéancier non programmé chez GoCardless (à reprendre par le bureau).
    * `null` si le contrat n'a pas de mensualisation cette année.
    * @param {string} orgId org CORE
    * @param {string} contractId
@@ -59,7 +63,7 @@ export const mensualisationService = {
   lirePourContrat: (orgId, contractId, annee) => withErrorHandling(async () => {
     const { data: m, error } = await supabase
       .from('majordhome_contract_mensualisations')
-      .select('id, org_id, contract_id, client_id, annee, etat, montant_annuel_centimes, nb_echeances, jour_prelevement, accord_nom, accord_at, accord_email, gc_flow_expires_at, confirmation_sent_at, resiliee_at, resiliation_motif, created_at, updated_at')
+      .select('id, org_id, contract_id, client_id, annee, etat, montant_annuel_centimes, nb_echeances, jour_prelevement, accord_nom, accord_at, accord_email, gc_flow_expires_at, confirmation_sent_at, incident_code, incident_at, resiliee_at, resiliation_motif, created_at, updated_at')
       .eq('org_id', orgId)
       .eq('contract_id', contractId)
       .eq('annee', annee)

@@ -7,9 +7,15 @@ export const NOM_MAX = 120;
 const EMPREINTE_RE = /^[0-9a-f]{64}$/;
 
 /** États que la page connaît. Tout autre état devient `ferme`. */
-const ETATS_PAGE = ['offre', 'en_attente_mandat', 'active', 'en_defaut', 'resiliee', 'terminee', 'ferme'];
+const ETATS_PAGE = ['offre', 'en_attente_mandat', 'mise_en_place', 'active', 'en_defaut', 'resiliee', 'terminee', 'ferme'];
 /** États où la page montre l'échéancier enregistré. */
 export const ETATS_SUIVI = ['active', 'en_defaut', 'terminee', 'resiliee'];
+
+/**
+ * Mandat signé (ligne active ou en défaut) mais échéancier pas encore créé chez GoCardless : rien n'est encore
+ * programmé, la page ne le présente jamais comme fait.
+ */
+export const MISE_EN_PLACE = 'mise_en_place';
 
 /** Codes de RPC montrés au client tels quels ; les autres sont des erreurs internes. */
 const CODES_RPC_PUBLICS = ['nom_requis', 'deja_mensualise', 'contrat_inactif', 'offre_modifiee'];
@@ -33,7 +39,8 @@ export function validerAccept(corps) {
 /**
  * Où en est le contrat, vu de la page, d'après sa mensualisation de l'année (`mensualisation_contexte`).
  * Absente ou abandonnée ⇒ offre. En attente de mandat avec un parcours GoCardless valable (adresse sûre, non
- * expiré) ⇒ reprise ; sans parcours valable ⇒ offre (un nouvel accord abandonne l'ancienne demande).
+ * expiré) ⇒ reprise ; sans parcours valable ⇒ offre (un nouvel accord abandonne l'ancienne demande). Active ou en
+ * défaut sans échéancier GoCardless ⇒ mise_en_place.
  * @returns {{ etat: string, reprise_url?: string }}
  */
 export function etatPublic(contexte, maintenant = new Date()) {
@@ -46,6 +53,7 @@ export function etatPublic(contexte, maintenant = new Date()) {
     }
     return { etat: 'offre' };
   }
+  if (['active', 'en_defaut'].includes(m.etat) && !texte(m.gc_instalment_schedule_id)) return { etat: MISE_EN_PLACE };
   if (ETATS_SUIVI.includes(m.etat)) return { etat: m.etat };
   return { etat: 'offre' };
 }
@@ -63,7 +71,7 @@ export function reponsePublique(contexte, calcul) {
   let etat = ETATS_PAGE.includes(calcul?.etat) ? calcul.etat : 'ferme';
   const offre = calcul?.offre;
   const m = contexte?.mensualisation;
-  if ((etat === 'offre' && !offre) || (ETATS_SUIVI.includes(etat) && !m)) etat = 'ferme';
+  if ((etat === 'offre' && !offre) || ((ETATS_SUIVI.includes(etat) || etat === MISE_EN_PLACE) && !m)) etat = 'ferme';
 
   const sortie = {
     marque: { nom: texte(s.brand_name), logo: texte(s.logo_url), couleur: texte(s.accent_color), telephone: texte(s.phone) },
