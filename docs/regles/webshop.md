@@ -1,0 +1,6 @@
+> Règles de CLAUDE.md, déplacées ici mot pour mot le 2026-12-13. À lire avant de toucher à : Webshop.
+
+## Module Webshop (catalogue boutique + commandes, 2026-10-14 → 18) → mémoire `project_webshop_*`
+- **`majordhome.webshop_products` est lu EN DIRECT par le site Mayer** (service_role, `lib/boutique/catalog.ts` du dépôt Landing) : toute colonne renommée ou retirée casse la boutique — vérifier le site avant. Écritures catalogue (onglet Produits & tarifs) = org_admin only (RLS, `20261014_1`) ; **l'import Dixneuf du site écrase textes / specs / stock à chaque passage** (seuls slug, prix, TVA, expédition, palettes sont « propriété CRM ») ; `specs` jsonb ne conserve pas l'ordre des clés.
+- **`shipping_kind` NULL = produit hors boutique** (borne V2C, page dédiée) : le site l'exclut de /boutique. Photos dans le bucket public `webshop` sous `${orgId}/products/…` — ne jamais supprimer hors de ce préfixe (fichiers de l'import Dixneuf et chemins `/images/boutique/…` du site). `settings.webshop.site_url` = adresse du site (lien produit, aperçu des images relatives) ; réglages de livraison dans `reglages.js` (source unique site + SQL, cron horaire à l'heure d'envoi).
+- Logique pure `src/lib/webshop/catalog.js` / `orders.js` / `reglages.js` testée (`scripts/webshop-*.test.mjs`, dans `audit:quality`) ; les commandes passent en kanban.

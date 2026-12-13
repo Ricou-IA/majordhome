@@ -1,0 +1,13 @@
+> Règles de CLAUDE.md, déplacées ici mot pour mot le 2026-12-13. À lire avant de toucher à : Appels sortants.
+
+## Module Appels sortants (cerveau livré — mock, câblage Kanban à faire)
+
+> 🔧 **WIP** — moteur de campagne d'appels sortants V1 (entretien). DB + frontend (service/hook/UI) livrés en **mock** (rien ne téléphone encore). Reste : câblage Kanban + V2 téléphonie réelle. Plan : `docs/superpowers/plans/2026-06-03-campagne-appels-sortants-moteur.md` · Spec : `docs/superpowers/specs/2026-06-03-campagne-appels-sortants-moteur-design.md`.
+
+Depuis le kanban entretien colonne `a_planifier` : file séquentielle 1-à-1 via `CallProvider` abstrait → filtre les non-aboutis → screen-pop quand un humain décroche → 3 gestes (RDV / refus / à rappeler). Réutilise `appointmentsService.createAppointment({appointment_type:'maintenance'})` (RDV) et `entretiensService.recordVisit({status:'cancelled'})` (refus = passe l'entretien en cancelled, pas de carte fantôme).
+
+- **Abstraction provider** : `src/apps/artisan/components/appels/callProvider.js` — `CallProvider` (EventEmitter `on/off/_emit` + `start/pause/resume/stop/resolveTransfer`). V1 = `MockCallProvider` (scénarios déterministes, sans téléphonie) ; V2 = provider réel (Vapi/Telnyx + PBX). Events `{contactId,...}` : `dialing` | `no_answer` | `voicemail` | `human_answered` | `transfer_accepted` | `transfer_missed` | `session_done`.
+- **Plages horaires légales** : `callWindow.js::isWithinCallWindow(params, now)` — défaut `DEFAULT_CALL_WINDOW = {window_start:9, window_end:20}`, pas le dimanche.
+- **DB (2026-06-03)** : tables `majordhome.call_sessions` + `call_attempts` (CHECK XOR `intervention_id`/`lead_id`, allowlist 7 résultats `no_answer|voicemail|transferred_answered|transfer_missed|rdv_booked|refused|callback`) ; vues `majordhome_call_sessions` / `_attempts` / `_attempt_stats` (stats = `call_count` + `last_call_at` + `last_call_result` par carte) ; RPCs `call_session_start` / `call_attempt_record` (vérifie ownership intervention/lead × org) / `call_get_card_context` (org via `COALESCE(client.org_id, contract.org_id)`).
+- **Frontend (2026-06-03)** : service `callCampaigns.service.js`, hook `useCallSession({orgId})` (state machine `idle|running|paused|popped|done` + compteurs + API `start/pause/resume/stop/acceptTransfer/closeCurrent`), cache keys `callSessionKeys` / `callAttemptKeys`, UI `PhoningPanel.jsx` (modale orchestrateur) + `PhoningScreenPop.jsx` (screen-pop transfert, 3 gestes).
+- **Reste à câbler** : bouton « Lancer l'appel » sur kanban entretien `a_planifier` (monter `PhoningPanel`) + tag 📞 sur cartes (JOIN `majordhome_call_attempt_stats` dans `majordhome_entretien_sav`) ; puis V2 téléphonie réelle (attend Vapi/PBX + modale RDV unifiée).
