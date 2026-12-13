@@ -95,14 +95,16 @@ BEGIN
 
   -- Le nom : une chaîne (pas un nombre ni un objet rendu en texte), débarrassée des blancs et des
   -- invisibles de ses bords (insécables, largeur nulle), sans caractère de contrôle.
+  -- Codes écrits en \x (hexadécimal) : la forme \u a été décodée en caractères invisibles par un outil
+  -- de transport lors de la première application (2026-12-13).
   IF jsonb_typeof(v_meta) = 'object' AND jsonb_typeof(v_meta->'entreprise_nom') = 'string' THEN
-    v_nom := regexp_replace(v_meta->>'entreprise_nom', '^[\s\u00A0\u200B-\u200D\u2060\uFEFF]+|[\s\u00A0\u200B-\u200D\u2060\uFEFF]+$', '', 'g');
+    v_nom := regexp_replace(v_meta->>'entreprise_nom', '^[\s\xA0\x200B-\x200D\x2060\xFEFF]+|[\s\xA0\x200B-\x200D\x2060\xFEFF]+$', '', 'g');
   END IF;
-  IF (char_length(v_nom) BETWEEN 2 AND 120 AND v_nom !~ '[\u0001-\u001F\u007F]') IS NOT TRUE THEN
+  IF (char_length(v_nom) BETWEEN 2 AND 120 AND v_nom !~ '[\x01-\x1F\x7F]') IS NOT TRUE THEN
     RAISE EXCEPTION 'nom_entreprise_manquant' USING ERRCODE = '22023';
   END IF;
   IF jsonb_typeof(v_meta->'full_name') = 'string' THEN
-    v_full_name := NULLIF(left(regexp_replace(regexp_replace(v_meta->>'full_name', '[\u0001-\u001F\u007F]', ' ', 'g'), '^\s+|\s+$', '', 'g'), 120), '');
+    v_full_name := NULLIF(left(regexp_replace(regexp_replace(v_meta->>'full_name', '[\x01-\x1F\x7F]', ' ', 'g'), '^\s+|\s+$', '', 'g'), 120), '');
   END IF;
 
   -- 6. L'entreprise. L'identifiant est tiré avant l'insertion : il départage deux slugs identiques.
