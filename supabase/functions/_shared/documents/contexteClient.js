@@ -144,7 +144,7 @@ export function construireContexteClient(parties) {
       parDevis.get(l.quote_id).push(l);
     }
     let restantes = LIGNES_DEVIS_MAX;
-    const lignes = ["Devis Majord'home"];
+    const lignes = ["Devis Arpet"];
     for (const d of borner(natifs, DEVIS_MAX)) {
       const morceaux = [champ(d.quote_number), champ(d.subject), champ(d.status), jour(d.created_at)].filter(Boolean);
       if (propre(d.total_ht)) morceaux.push(`${propre(d.total_ht)} € HT`);

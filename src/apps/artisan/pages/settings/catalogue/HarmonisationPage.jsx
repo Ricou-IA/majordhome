@@ -123,10 +123,10 @@ export default function HarmonisationPage() {
   const busy = isMerging || isProposing || isNormalizing;
 
   return (
-    <SettingsPage title="Harmoniser les bases" description="Repérer les articles communs à plusieurs fournisseurs et les fusionner en un seul article Majord'home. Rien n'est modifié dans les catalogues fournisseurs.">
+    <SettingsPage title="Harmoniser les bases" description="Repérer les articles communs à plusieurs fournisseurs et les fusionner en un seul article. Rien n'est modifié dans les catalogues fournisseurs.">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Link to="/settings/suppliers" className="text-primary-700 hover:underline">← Fournisseurs</Link>
-        <Link to="/settings/suppliers/articles" className="text-primary-700 hover:underline">Articles Majord&apos;home</Link>
+        <Link to="/settings/suppliers/articles" className="text-primary-700 hover:underline">Articles</Link>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

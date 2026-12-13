@@ -103,7 +103,7 @@ export default function ImportOffreCatalogueModal({ supplier, orgId, onClose }) 
       const res = await appliquer(supplier.id, lecture.offre, rows.map((r) => ({ ...r.ligne, nature: r.nature })));
       const r = res.resultat || {};
       toast.success(`Catalogue ${supplier.name} : ${r.inseres ?? 0} référence(s) créée(s), ${r.mis_a_jour ?? 0} prix mis à jour`);
-      if (r.articles) toast.info(`Articles Majord’home : ${r.articles.crees ?? 0} créé(s), ${r.articles.rattaches ?? 0} rattaché(s) à un article existant`);
+      if (r.articles) toast.info(`Articles : ${r.articles.crees ?? 0} créé(s), ${r.articles.rattaches ?? 0} rattaché(s) à un article existant`);
       (res.ecartees || []).forEach((e) => toast.warning(`Non écrit : ${e}`));
       // rattachements choisis à l'écran (après l'écriture : la ligne a maintenant un id)
       const parRef = new Map((res.produits || []).map((p) => [p.reference, p]));

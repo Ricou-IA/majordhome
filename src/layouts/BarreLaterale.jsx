@@ -87,12 +87,12 @@ export function BarreLaterale({
         {replie ? (
           <div
             className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600"
-            title={organization?.name || 'Majord’home'}
+            title={organization?.name || 'Arpet'}
           >
             <Building2 className="h-[18px] w-[18px] text-white" strokeWidth={1.75} aria-hidden="true" />
           </div>
         ) : (
-          <p className="font-display text-section text-secondary-900">Majord&apos;home</p>
+          <p className="font-display text-section text-secondary-900">Arpet</p>
         )}
       </div>
 

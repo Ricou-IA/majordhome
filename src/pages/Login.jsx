@@ -99,7 +99,7 @@ export default function Login() {
           />
           <div className="relative z-10 flex flex-col items-center text-center">
             <p className="text-4xl font-bold tracking-tight text-secondary-900 mb-6">
-              Majord&apos;home
+              Arpet
             </p>
             <p className="text-lg font-semibold text-secondary-700">
               Clients, planning, devis, chantiers :
@@ -114,7 +114,7 @@ export default function Login() {
         <div className="md:w-1/2 flex-1 px-6 py-8 md:p-12 flex flex-col justify-center pb-[max(2rem,env(safe-area-inset-bottom))]">
           {/* Logo compact (téléphone uniquement) */}
           <p className="md:hidden text-3xl font-bold tracking-tight text-secondary-900 mb-8 self-center">
-            Majord&apos;home
+            Arpet
           </p>
 
           <div className="mb-6 md:mb-8">

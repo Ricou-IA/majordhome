@@ -49,7 +49,7 @@ export function MentionPlanPennylane({ orgId, quoteId }) {
   if (!metre) return null;
   return (
     <div className="px-6 py-2 border-t bg-secondary-50 text-xs text-secondary-700">
-      Le plan du conduit est joint au PDF Majord’home (« Générer PDF ») ; il ne part pas avec le devis envoyé dans Pennylane.
+      Le plan du conduit est joint au PDF Arpet (« Générer PDF ») ; il ne part pas avec le devis envoyé dans Pennylane.
     </div>
   );
 }

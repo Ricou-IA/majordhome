@@ -21,7 +21,7 @@ export default function PennylaneSettings() {
   return (
     <SettingsPage
       title="Pennylane"
-      description="Les factures émises par Majord'home (numérotation, mentions, coordonnées bancaires) et le lien avec Pennylane."
+      description="Les factures émises par Arpet (numérotation, mentions, coordonnées bancaires) et le lien avec Pennylane."
       tabs={TABS}
       tab={tab}
       onTabChange={setTab}

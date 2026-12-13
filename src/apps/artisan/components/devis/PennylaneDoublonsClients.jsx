@@ -38,7 +38,7 @@ export function PennylaneDoublonsClients() {
       </h2>
       <p className="text-xs text-secondary-500 mb-3">
         Une seconde fiche Pennylane correspond à un client déjà lié. À fusionner dans Pennylane en gardant la fiche
-        liée à Majord’home ; la ligne disparaît au passage suivant du cron.
+        liée à Arpet ; la ligne disparaît au passage suivant du cron.
       </p>
       <ul className="divide-y divide-secondary-100">
         {duplicates.map((d) => (

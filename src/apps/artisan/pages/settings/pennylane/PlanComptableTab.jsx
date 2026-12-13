@@ -97,7 +97,7 @@ export default function PlanComptableTab() {
   return (
     <div className="card space-y-4">
       <p className="text-sm text-secondary-600">
-        Cochez, pour chaque contexte, les comptes de vente que Majord&apos;home peut utiliser. Numéros et libellés sont
+        Cochez, pour chaque contexte, les comptes de vente qu&apos;Arpet peut utiliser. Numéros et libellés sont
         ceux de Pennylane, qui reste la référence : on ne les modifie pas ici.
       </p>
 

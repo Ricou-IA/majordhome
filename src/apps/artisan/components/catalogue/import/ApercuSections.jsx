@@ -78,7 +78,7 @@ export function ValeursAInterpreter({ valeurs, enCours, onValeur }) {
               <thead>
                 <tr className="border-b border-secondary-200 text-left text-secondary-500">
                   <th scope="col" className="py-1.5 pr-4 font-medium w-1/2">Dans votre fichier</th>
-                  <th scope="col" className="py-1.5 font-medium">Dans Majord&apos;home</th>
+                  <th scope="col" className="py-1.5 font-medium">Dans Arpet</th>
                 </tr>
               </thead>
               <tbody>

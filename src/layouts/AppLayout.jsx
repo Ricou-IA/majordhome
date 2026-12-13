@@ -292,7 +292,7 @@ export default function AppLayout() {
         <header className="sticky top-0 z-30 bg-white border-b border-secondary-200 lg:hidden">
           <div className="flex items-center justify-between h-14 px-3 sm:px-6">
             <p className="min-w-0 truncate px-1 text-sm font-semibold text-secondary-900">
-              {organization?.name || 'Majord’home'}
+              {organization?.name || 'Arpet'}
             </p>
             <button
               onClick={ouvrirRecherche}

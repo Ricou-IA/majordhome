@@ -139,7 +139,7 @@ export default function FacturerSavDialog({ item, orgId, open, onOpenChange, onC
             <FileText className="w-3.5 h-3.5 text-secondary-400" />
             {prep.source === 'devis'
               ? `Lignes reprises du devis ${devis.quote_number || ''}, modifiables.`
-              : 'Aucun devis Majord’home sur cette demande : renseignez les lignes.'}
+              : 'Aucun devis Arpet sur cette demande : renseignez les lignes.'}
           </p>
         )}
 

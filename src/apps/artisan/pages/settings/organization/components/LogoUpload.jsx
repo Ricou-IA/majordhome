@@ -84,7 +84,7 @@ export default function LogoUpload({ orgId, onChange }) {
         </div>
         <p className="text-xs text-secondary-500">PNG, JPG ou WebP, 2 Mo maximum. Un fond blanc ou transparent se lit mieux sur vos documents.</p>
         {logoUrl && !heberge && (
-          <p className="text-xs text-secondary-600 max-w-sm">Ce logo vient d’une adresse extérieure. Téléversez-le ici pour le tenir dans Majord’home.</p>
+          <p className="text-xs text-secondary-600 max-w-sm">Ce logo vient d’une adresse extérieure. Téléversez-le ici pour le tenir dans Arpet.</p>
         )}
       </div>
     </div>

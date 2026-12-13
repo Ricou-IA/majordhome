@@ -67,7 +67,7 @@ export default function DigestTab() {
           <AlertTriangle className="w-5 h-5 flex-shrink-0" />
           <p>
             Aucune adresse d&apos;expédition n&apos;est configurée pour l&apos;organisation (Paramètres → E-mails & SMS).
-            L&apos;e-mail ne partira que si l&apos;expéditeur de la plateforme Majord&apos;home est configuré ;
+            L&apos;e-mail ne partira que si l&apos;expéditeur de la plateforme Arpet est configuré ;
             sinon il est ignoré et signalé côté serveur.
           </p>
         </div>

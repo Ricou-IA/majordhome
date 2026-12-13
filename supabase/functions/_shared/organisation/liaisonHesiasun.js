@@ -35,7 +35,7 @@ export const CODES_LIAISON = {
   logo_externe: 'Le logo affiché vient d’une adresse extérieure : téléversez-le ici pour qu’il parte aussi vers HésiaSun.',
   logo_trop_lourd: 'Le logo dépasse 2 Mo : HésiaSun ne l’a pas pris.',
   logo_format: 'HésiaSun n’accepte le logo qu’en PNG, JPG ou WebP.',
-  logo_illisible: 'Le logo n’a pas pu être relu dans Majord’home.',
+  logo_illisible: 'Le logo n’a pas pu être relu dans Arpet.',
   action_inconnue: 'Demande non reconnue.',
   service_injoignable: 'Le service de liaison ne répond pas.',
 };

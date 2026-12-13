@@ -18,13 +18,13 @@ export default function ProductArticleBlock({ product, orgId }) {
   const handleCreate = async () => {
     try {
       await createForProduct(product.id);
-      toast.success('Article Majord’home créé : la ligne est proposable au devis');
+      toast.success('Article créé : la ligne est proposable au devis');
     } catch (err) { toast.error(err?.message || 'Création refusée'); }
   };
 
   return (
     <section className="space-y-2 pt-3 border-t border-secondary-200">
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-secondary-500 flex items-center gap-1.5"><Boxes className="w-3.5 h-3.5" /> Article Majord&apos;home</h4>
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-secondary-500 flex items-center gap-1.5"><Boxes className="w-3.5 h-3.5" /> Article</h4>
       {!itemId && (
         <div className="space-y-1.5">
           <p className="text-xs text-secondary-500">
@@ -33,7 +33,7 @@ export default function ProductArticleBlock({ product, orgId }) {
           </p>
           {can('articles', 'create') && (
             <button type="button" onClick={handleCreate} disabled={isLinking || !product?.id} className="btn-secondary btn-sm">
-              {isLinking ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Plus className="w-3.5 h-3.5 mr-1" />} Créer l&apos;article Majord&apos;home
+              {isLinking ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Plus className="w-3.5 h-3.5 mr-1" />} Créer l&apos;article
             </button>
           )}
         </div>
