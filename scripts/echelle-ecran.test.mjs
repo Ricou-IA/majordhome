@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ECHELLE_ORDINATEUR, compenserFenetre, seuilsTailwind, echelleDeLaPage, styleGlisse,
+  ECHELLE_ORDINATEUR, ECHELLE_ACTIVE, compenserFenetre, seuilsTailwind, echelleDeLaPage, styleGlisse,
 } from '../src/lib/echelleEcran.js';
 
 test('les longueurs relatives à la fenêtre sont divisées par l\'échelle, le reste est intact', () => {
@@ -21,7 +21,7 @@ test('une valeur déjà compensée ne l\'est pas deux fois', () => {
 });
 
 test('seuils de largeur : seuil ordinaire, ou réduit pour un pointeur précis', () => {
-  const s = seuilsTailwind();
+  const s = seuilsTailwind(ECHELLE_ORDINATEUR);
   assert.equal(s.lg.raw, '(min-width: 1024px), (min-width: 768px) and (pointer: fine)');
   assert.equal(s['2xl'].raw, '(min-width: 1536px), (min-width: 1152px) and (pointer: fine)');
   assert.equal(s['max-sm'].raw, '(max-width: 479.98px), (max-width: 639.98px) and (not (pointer: fine))');
@@ -35,9 +35,9 @@ test('toute variante max-* employée dans le code est déclarée', () => {
 });
 
 test('échelle d\'une page : ordinateur seulement, jamais les pages ouvertes aux clients', () => {
-  assert.equal(echelleDeLaPage('/planning', true), ECHELLE_ORDINATEUR);
-  assert.equal(echelleDeLaPage('/login', true), ECHELLE_ORDINATEUR);
-  assert.equal(echelleDeLaPage('/clients/123', true), ECHELLE_ORDINATEUR);
+  assert.equal(echelleDeLaPage('/planning', true), ECHELLE_ACTIVE ? ECHELLE_ORDINATEUR : 1);
+  assert.equal(echelleDeLaPage('/login', true), ECHELLE_ACTIVE ? ECHELLE_ORDINATEUR : 1);
+  assert.equal(echelleDeLaPage('/clients/123', true), ECHELLE_ACTIVE ? ECHELLE_ORDINATEUR : 1);
   assert.equal(echelleDeLaPage('/planning', false), 1);
   for (const chemin of ['/pv/abc', '/rdv/abc', '/accord/abc', '/gaillac/abc', '/client', '/client/factures']) {
     assert.equal(echelleDeLaPage(chemin, true), 1, chemin);
@@ -65,4 +65,10 @@ test('aucun seuil libre (min-[…]: / max-[…]:) dans le code : Tailwind ne les
   let sortie = '';
   try { sortie = execSync('git grep -n -E "(^|[ \\"\'`:])(min|max)-\\[[^\\]]+\\]:" -- src', { encoding: 'utf8' }); } catch { sortie = ''; }
   assert.equal(sortie.trim(), '', `seuil libre trouvé :\n${sortie}`);
+});
+
+test('échelle coupée : seuils ordinaires, aucune page à l\'échelle', () => {
+  if (ECHELLE_ACTIVE) return;
+  assert.equal(seuilsTailwind().lg.raw, '(min-width: 1024px), (min-width: 1024px) and (pointer: fine)');
+  assert.equal(echelleDeLaPage('/planning', true), 1);
 });

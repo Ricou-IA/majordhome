@@ -20,6 +20,14 @@
 
 export const ECHELLE_ORDINATEUR = 0.75;
 
+/**
+ * Interrupteur. COUPÉ le 2026-12-13 : sous le zoom CSS, FullCalendar mesure sa grille à l'écran
+ * et la redessine réduite une seconde fois — au planning les RDV n'étaient plus en face de leurs
+ * heures (un chantier 8 h – 17 h s'arrêtait vers 14 h 30). Ne pas rallumer sans avoir vu le planning,
+ * les kanbans et les cartes sur une adresse de prévisualisation. Coupé : ni zoom, ni seuils réduits.
+ */
+export const ECHELLE_ACTIVE = false;
+
 /** Média qui désigne « ordinateur » : pointeur principal précis. Même condition dans index.css. */
 export const MEDIA_ORDINATEUR = '(pointer: fine)';
 
@@ -48,7 +56,7 @@ export function compenserFenetre(valeur) {
  * @param {number} [echelle]
  * @returns {Record<string, { raw: string }>}
  */
-export function seuilsTailwind(echelle = ECHELLE_ORDINATEUR) {
+export function seuilsTailwind(echelle = ECHELLE_ACTIVE ? ECHELLE_ORDINATEUR : 1) {
   const reduit = (px) => Math.round(px * echelle);
   const seuils = {};
   for (const [nom, px] of Object.entries(SEUILS)) {
@@ -89,7 +97,7 @@ const CHEMINS_SANS_ECHELLE = ['/gaillac/', '/pv/', '/accord/', '/rdv/', '/client
  * @returns {number}
  */
 export function echelleDeLaPage(chemin, pointeurPrecis) {
-  if (!pointeurPrecis) return 1;
+  if (!ECHELLE_ACTIVE || !pointeurPrecis) return 1;
   const c = String(chemin || '/');
   if (CHEMINS_SANS_ECHELLE.some((prefixe) => c === prefixe || c.startsWith(prefixe.endsWith('/') ? prefixe : `${prefixe}/`))) return 1;
   return ECHELLE_ORDINATEUR;
