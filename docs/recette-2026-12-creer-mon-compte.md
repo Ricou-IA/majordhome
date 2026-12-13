@@ -208,6 +208,10 @@ Resend, geste d'Eric et choix de l'adresse), R3 (retrait du compte demo.fr), A1 
 - [ ] **C15 (A2, R2).** Nouvelle inscription, e-mail ouvert dans un AUTRE navigateur que le formulaire. Attendu :
   e-mail en français, bouton « Ouvrir mon espace », puis « Nous préparons votre espace » et l'accueil, sans passer
   par la connexion. Vérification : `auth.users.last_sign_in_at` renseigné, entreprise créée.
+  _2026-12-13, 23:45 (heure de Paris), Eric_ : inscription « Test2 » refusée, « Trop de demandes en ce moment.
+  Réessayez dans une heure. ». En base : aucun compte créé. Cause : **R1 vécue** — les deux e-mails de l'heure
+  (22:59 et 23:01) ont épuisé la limite du service d'envoi par défaut. Le message affiché est le bon. À rejouer
+  après 00:01, ou une fois Resend branché.
 - [ ] **C16 (A3, A4).** Sur ce compte neuf. Attendu : menu sans Contrats, Entretiens, SAV ni Études ; encadré
   « 0 sur 8 » sans « Tarifs d'entretien » ; Paramètres → Entreprise : nom commercial déjà rempli.
   Vérification : `settings.modules` et `settings.brand_name` de l'entreprise.
@@ -228,3 +232,17 @@ Resend, geste d'Eric et choix de l'adresse), R3 (retrait du compte demo.fr), A1 
   depuis le 13/12 : celui d'Eric (« +essai », entreprise « Test »).
 - **Non fait** : R1 (envoi par Resend : choix de l'adresse et geste d'Eric dans Supabase), A1 (captcha), retrait de
   l'entreprise « Test » (créée avant la migration : elle garde Entretiens, Solaire et Thermique ouverts).
+
+### Domaines d'envoi, nuit du 2026-12-13 au 14
+
+- **`arpet.ai`** créé chez Resend (Irlande), quatre enregistrements posés chez Hostinger (`send`, `rsend`, clé DKIM,
+  `_dmarc` à `p=none`), **vérifié**. Sert aux e-mails d'Arpet lui-même : confirmation de compte (R1), adresse prévue
+  `bonjour@arpet.ai`. L'enregistrement de réception proposé par Resend n'est pas posé (la messagerie Google de
+  `arpet.ai` reste seule à recevoir).
+- **`mail.arpet.ai`** créé de même (trois enregistrements, le `_dmarc` du domaine le couvre), **vérifié**. C'est la
+  nouvelle adresse commune de la plateforme : secret `MDH_PLATFORM_FROM_EMAIL` = `Arpet <envoi@mail.arpet.ai>`, posé
+  le 2026-12-13 à 23:13 UTC. **Aucun envoi réel essayé depuis.**
+- Forfait Resend : 10 domaines. Pour faire la place, Eric a supprimé `envoi.confer-sas.fr` (l'ancienne adresse
+  commune : entre sa suppression et la pose du nouveau secret, un e-mail individuel d'une entreprise sans domaine
+  était refusé) puis `cimaj.com` (en échec, à recréer le jour où Cimaj envoie depuis son domaine).
+- **Reste, geste d'Eric** : clé Resend limitée à `arpet.ai`, collée dans le réglage SMTP de Supabase. Puis C15.
