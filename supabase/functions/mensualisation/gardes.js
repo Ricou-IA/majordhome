@@ -1,0 +1,134 @@
+// supabase/functions/mensualisation/gardes.js
+// Règles pures de l'edge `mensualisation` (testées par node : scripts/mensualisation-edge.test.mjs).
+// Les règles métier partagées avec l'écran sont dans _shared/mensualisation.js (copie de src/lib).
+import { MESSAGES_MENSUALISATION, urlParcoursSure } from '../_shared/mensualisation.js';
+
+export const NOM_MAX = 120;
+const EMPREINTE_RE = /^[0-9a-f]{64}$/;
+
+/** États que la page connaît. Tout autre état devient `ferme`. */
+const ETATS_PAGE = ['offre', 'en_attente_mandat', 'active', 'en_defaut', 'resiliee', 'terminee', 'ferme'];
+/** États où la page montre l'échéancier enregistré. */
+export const ETATS_SUIVI = ['active', 'en_defaut', 'terminee', 'resiliee'];
+
+/** Codes de RPC montrés au client tels quels ; les autres sont des erreurs internes. */
+const CODES_RPC_PUBLICS = ['nom_requis', 'deja_mensualise', 'contrat_inactif', 'offre_modifiee'];
+
+const texte = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+const entier = (v) => (Number.isInteger(Number(v)) ? Number(v) : 0);
+
+/**
+ * Saisie du client pour `accept`. Le montant, l'année et l'échéancier ne viennent jamais d'ici.
+ * @param {{ nom?: unknown, accord?: unknown, empreinte?: unknown } | null | undefined} corps
+ * @returns {{ ok: true, valeur: { nom: string, empreinte: string } } | { ok: false, code: string }}
+ */
+export function validerAccept(corps) {
+  const nom = typeof corps?.nom === 'string' ? corps.nom.trim() : '';
+  if (!nom || nom.length > NOM_MAX) return { ok: false, code: 'nom_requis' };
+  if (corps.accord !== true) return { ok: false, code: 'accord_requis' };
+  if (typeof corps.empreinte !== 'string' || !EMPREINTE_RE.test(corps.empreinte)) return { ok: false, code: 'offre_modifiee' };
+  return { ok: true, valeur: { nom, empreinte: corps.empreinte } };
+}
+
+/**
+ * Où en est le contrat, vu de la page, d'après sa mensualisation de l'année (`mensualisation_contexte`).
+ * Absente ou abandonnée ⇒ offre. En attente de mandat avec un parcours GoCardless valable (adresse sûre, non
+ * expiré) ⇒ reprise ; sans parcours valable ⇒ offre (un nouvel accord abandonne l'ancienne demande).
+ * @returns {{ etat: string, reprise_url?: string }}
+ */
+export function etatPublic(contexte, maintenant = new Date()) {
+  const m = contexte?.mensualisation;
+  if (!m || typeof m !== 'object') return { etat: 'offre' };
+  if (m.etat === 'en_attente_mandat') {
+    const expire = Date.parse(String(m.gc_flow_expires_at ?? ''));
+    if (urlParcoursSure(m.gc_flow_url) && Number.isFinite(expire) && expire > maintenant.getTime()) {
+      return { etat: 'en_attente_mandat', reprise_url: m.gc_flow_url };
+    }
+    return { etat: 'offre' };
+  }
+  if (ETATS_SUIVI.includes(m.etat)) return { etat: m.etat };
+  return { etat: 'offre' };
+}
+
+/**
+ * Réponse de la page, construite champ par champ depuis une liste FERMÉE : jamais l'adresse, le téléphone ni le
+ * nom de famille du client, jamais un identifiant GoCardless, jamais l'accord enregistré.
+ * @param {object} contexte retour de `mensualisation_contexte`
+ * @param {{ etat: string, code_fermeture?: string, reprise_url?: string,
+ *   offre?: { annee: number, totalCentimes: number, echeances: Array<{ rang: number, date: string, montantCentimes: number }>,
+ *             texteEngagement: string, empreinte: string } }} calcul
+ */
+export function reponsePublique(contexte, calcul) {
+  const s = contexte?.settings && typeof contexte.settings === 'object' ? contexte.settings : {};
+  let etat = ETATS_PAGE.includes(calcul?.etat) ? calcul.etat : 'ferme';
+  const offre = calcul?.offre;
+  const m = contexte?.mensualisation;
+  if ((etat === 'offre' && !offre) || (ETATS_SUIVI.includes(etat) && !m)) etat = 'ferme';
+
+  const sortie = {
+    marque: { nom: texte(s.brand_name), logo: texte(s.logo_url), couleur: texte(s.accent_color), telephone: texte(s.phone) },
+    prenom: texte(contexte?.client?.first_name),
+    contrat: {
+      numero: texte(contexte?.contrat?.contract_number),
+      equipements: Array.isArray(contexte?.equipements) ? contexte.equipements.map(texte).filter(Boolean) : [],
+    },
+    etat,
+  };
+  if (etat === 'ferme') {
+    const code = calcul?.etat === 'ferme' ? texte(calcul.code_fermeture) : null;
+    sortie.code_fermeture = code && MESSAGES_MENSUALISATION[code] ? code : 'non_ouvert';
+  }
+  if (etat === 'offre') {
+    sortie.offre = {
+      annee: entier(offre.annee),
+      montant_annuel_centimes: entier(offre.totalCentimes),
+      echeances: (offre.echeances || []).map((e) => ({ rang: entier(e.rang), date: String(e.date), montant_centimes: entier(e.montantCentimes) })),
+      texte_engagement: String(offre.texteEngagement ?? ''),
+      empreinte: String(offre.empreinte ?? ''),
+      estimee: true,
+    };
+  }
+  if (ETATS_SUIVI.includes(etat)) {
+    sortie.mensualisation = {
+      echeances: (Array.isArray(m.echeances) ? m.echeances : []).map((e) => ({
+        rang: entier(e.rang), date: String(e.date_prevue), montant_centimes: entier(e.montant_centimes), etat: String(e.etat),
+      })),
+      montant_annuel_centimes: entier(m.montant_annuel_centimes),
+    };
+  }
+  if (etat === 'en_attente_mandat' && urlParcoursSure(calcul?.reprise_url)) sortie.reprise_url = calcul.reprise_url;
+  return sortie;
+}
+
+/** Code de refus d'une RPC tel que le client peut le lire ; les codes de forme ou d'état internes ⇒ erreur_interne. */
+export function codePublicRpc(code) {
+  return CODES_RPC_PUBLICS.includes(code) ? code : 'erreur_interne';
+}
+
+/** Code de refus → statut HTTP. */
+export function statutDuRefus(code) {
+  if (['offre_modifiee', 'deja_mensualise', 'mandat_incomplet'].includes(code)) return 409;
+  if (code === 'too_many_requests') return 429;
+  if (code === 'gocardless_indisponible') return 502;
+  if (code === 'erreur_interne' || code === 'secret_non_configure') return 500;
+  return 400;
+}
+
+const formatParis = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Paris', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+/**
+ * Fin du jour de Paris (23:59:59, heure de Paris) d'une date AAAA-MM-JJ, en secondes depuis l'époque.
+ * @returns {number | null} null si la date est illisible
+ */
+export function finDuJourParis(date) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const [a, m, j] = date.split('-').map(Number);
+  const utc = Date.UTC(a, m - 1, j, 23, 59, 59);
+  if (!Number.isFinite(utc)) return null;
+  const p = Object.fromEntries(formatParis.formatToParts(new Date(utc)).map((x) => [x.type, x.value]));
+  const vuDeParis = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second));
+  return Math.floor((utc - (vuDeParis - utc)) / 1000);
+}

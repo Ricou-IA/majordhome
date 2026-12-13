@@ -170,6 +170,10 @@ verify_jwt = false
 [functions.devis-accord]
 verify_jwt = false
 
+# Mensualisation de l'entretien (prélèvements GoCardless) : page publique (jeton HMAC), lien d'adhésion du bureau gardé dans le code.
+[functions.mensualisation]
+verify_jwt = false
+
 [functions.auto-rdv-cron]
 verify_jwt = false
 
