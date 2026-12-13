@@ -91,9 +91,10 @@ export const authService = {
         email: email.trim().toLowerCase(),
         password,
         options: {
+          // full_name : celui des métadonnées s'il est fourni (inscription d'un gérant), sinon fullName.
           data: {
-            full_name: metadata.fullName || '',
             ...metadata,
+            full_name: metadata.full_name || metadata.fullName || '',
           },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
@@ -104,6 +105,43 @@ export const authService = {
       return { data, error: null };
     } catch (error) {
       logger.error('[authService] signUp error:', error);
+      return { data: null, error };
+    }
+  },
+
+  /**
+   * Renvoie l'e-mail de confirmation d'une inscription.
+   * @param {string} email
+   * @returns {Promise<{error: Error|null}>}
+   */
+  async renvoyerConfirmation(email) {
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: String(email || '').trim().toLowerCase(),
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (error) throw error;
+      return { error: null };
+    } catch (error) {
+      logger.error('[authService] renvoyerConfirmation error:', error);
+      return { error };
+    }
+  },
+
+  /**
+   * Crée l'entreprise d'un compte confirmé et sans profil (public.inscription_finaliser,
+   * migration 20261221_3). Rejouable : `cree: false` si l'entreprise existait déjà.
+   * Quand appeler : `doitFinaliser` de src/lib/inscription.js.
+   * @returns {Promise<{data: {org_id: string, cree: boolean}|null, error: Error|null}>}
+   */
+  async finaliserInscription() {
+    try {
+      const { data, error } = await supabase.rpc('inscription_finaliser');
+      if (error) throw error;
+      return { data, error: null };
+    } catch (error) {
+      logger.error('[authService] finaliserInscription error:', error);
       return { data: null, error };
     }
   },
@@ -297,7 +335,8 @@ export const authService = {
   /**
    * Récupère le profil utilisateur depuis la table profiles
    * @param {string} userId - ID de l'utilisateur
-   * @returns {Promise<{profile: Object|null, error: Error|null}>}
+   * @returns {Promise<{profile: Object|null, absent: boolean, error: Error|null}>}
+   *   `absent` : la lecture a abouti et il n'y a PAS de profil (≠ lecture en échec).
    */
   async getProfile(userId) {
     return withAbortRetry(async () => {
@@ -310,10 +349,10 @@ export const authService = {
 
         if (error) throw error;
 
-        return { profile: data, error: null };
+        return { profile: data, absent: false, error: null };
       } catch (error) {
         logger.error('[authService] getProfile error:', error);
-        return { profile: null, error };
+        return { profile: null, absent: error?.code === 'PGRST116', error };
       }
     });
   },

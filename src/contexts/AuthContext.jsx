@@ -6,8 +6,33 @@ import { computeEffectiveRole } from '@lib/permissions';
 import { logger } from '@lib/logger';
 import { getMajordhomeOrgId } from '@lib/serviceHelpers';
 import { issueOrganisation, DELAIS_NOUVEL_ESSAI_MS } from '@lib/compteOrganisation';
+import { doitFinaliser, codeRefus } from '@lib/inscription';
 
 const attendre = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+const SANS_INSCRIPTION = { etat: 'aucune', code: null };
+
+// Lecture du profil et de l'adhésion ; en cas d'échec (organisation inconnue),
+// quelques nouveaux essais rapprochés avant de conclure.
+async function lireCompte(userId) {
+  let profileResult;
+  let orgResult;
+  let issue;
+  for (let essai = 0; essai <= DELAIS_NOUVEL_ESSAI_MS.length; essai += 1) {
+    if (essai > 0) await attendre(DELAIS_NOUVEL_ESSAI_MS[essai - 1]);
+    [profileResult, orgResult] = await Promise.all([
+      authService.getProfile(userId),
+      authService.getUserOrganization(userId),
+    ]);
+    issue = issueOrganisation({
+      profil: profileResult.error ? null : profileResult.profile,
+      adhesion: orgResult,
+    });
+    if (issue !== 'inconnue') break;
+    logger.warn(`[AuthContext] organisation illisible, essai ${essai + 1}/${DELAIS_NOUVEL_ESSAI_MS.length + 1}`);
+  }
+  return { profileResult, orgResult, issue };
+}
 
 const AuthContext = createContext(null);
 
@@ -24,46 +49,41 @@ export function AuthProvider({ children }) {
   // Organisation illisible (panne réseau, requête interrompue) ≠ « aucune organisation » :
   // l'écran dit que le compte n'a pas pu être lu au lieu d'envoyer sur « Rejoindre ».
   const [chargementEchoue, setChargementEchoue] = useState(false);
+  // Création de l'entreprise d'un gérant qui vient de confirmer son adresse (src/lib/inscription.js) :
+  // 'preparation' pendant l'appel, 'refus' + code si la base refuse ou si l'appel échoue.
+  const [inscription, setInscription] = useState(SANS_INSCRIPTION);
 
   // Refs de contrôle
   const signInActiveRef = useRef(false);       // Éviter que SIGNED_IN double-charge pendant signIn()
   const signOutTimerRef = useRef(null);        // Debounce SIGNED_OUT (protection alt-tab)
   const chargementsEnVolRef = useRef(new Map()); // userId → promesse du loadUserData en vol
   const echecUserIdRef = useRef(null);         // userId dont la dernière lecture a échoué (relue au retour du réseau)
+  const finalisationsEnVolRef = useRef(new Map()); // userId → promesse de inscription_finaliser en vol
 
   // ===========================================================================
   // CHARGEMENT DES DONNÉES UTILISATEUR
   // ===========================================================================
 
+  // Un seul appel de création en vol par compte : un second chargement (évènement d'authentification,
+  // retour d'onglet) attend le même. Deux onglets : la base tient le verrou et répond `cree: false`.
+  const finaliserUneFois = useCallback((userId) => {
+    const enVol = finalisationsEnVolRef.current.get(userId);
+    if (enVol) return enVol;
+    const promesse = authService.finaliserInscription().finally(() => {
+      finalisationsEnVolRef.current.delete(userId);
+    });
+    finalisationsEnVolRef.current.set(userId, promesse);
+    return promesse;
+  }, []);
+
   const chargerDonnees = useCallback(async (userId) => {
     try {
-      // Lecture du profil et de l'adhésion ; en cas d'échec (organisation inconnue),
-      // quelques nouveaux essais rapprochés avant de conclure.
-      let profileResult;
-      let orgResult;
-      for (let essai = 0; essai <= DELAIS_NOUVEL_ESSAI_MS.length; essai += 1) {
-        if (essai > 0) await attendre(DELAIS_NOUVEL_ESSAI_MS[essai - 1]);
-        [profileResult, orgResult] = await Promise.all([
-          authService.getProfile(userId),
-          authService.getUserOrganization(userId),
-        ]);
-        const issue = issueOrganisation({
-          profil: profileResult.error ? null : profileResult.profile,
-          adhesion: orgResult,
-        });
-        if (issue !== 'inconnue') break;
-        logger.warn(`[AuthContext] organisation illisible, essai ${essai + 1}/${DELAIS_NOUVEL_ESSAI_MS.length + 1}`);
-      }
-
-      const issue = issueOrganisation({
-        profil: profileResult.error ? null : profileResult.profile,
-        adhesion: orgResult,
-      });
-      const echoue = issue === 'inconnue';
+      let { profileResult, orgResult, issue } = await lireCompte(userId);
+      let echoue = issue === 'inconnue';
       echecUserIdRef.current = echoue ? userId : null;
       setChargementEchoue(echoue);
 
-      const userProfile = profileResult.error ? null : profileResult.profile;
+      let userProfile = profileResult.error ? null : profileResult.profile;
       let userOrg = orgResult.error ? null : orgResult.organization;
       let userMembership = orgResult.error ? null : orgResult.membership;
 
@@ -83,6 +103,32 @@ export function AuthProvider({ children }) {
           isClientUser = true;
         }
       }
+
+      // Gérant qui vient de confirmer son adresse : compte confirmé, sans profil ni entreprise, pas client
+      // du portail, nom d'entreprise en métadonnées → son entreprise est créée ici, d'un bloc, puis relue.
+      // Tout autre compte sans entreprise garde le parcours « Rejoindre une organisation ».
+      let etatInscription = SANS_INSCRIPTION;
+      if (!userOrg && !echoue) {
+        const { data: { session } } = await supabase.auth.getSession();
+        const compte = session?.user?.id === userId ? session.user : null;
+        if (doitFinaliser({ user: compte, profilAbsent: profileResult.absent === true, issue, estClient: isClientUser })) {
+          setInscription({ etat: 'preparation', code: null });
+          const creation = await finaliserUneFois(userId);
+          if (creation.error || !creation.data?.org_id) {
+            etatInscription = { etat: 'refus', code: codeRefus(creation.error) };
+          } else {
+            ({ profileResult, orgResult, issue } = await lireCompte(userId));
+            echoue = issue === 'inconnue';
+            echecUserIdRef.current = echoue ? userId : null;
+            setChargementEchoue(echoue);
+            userProfile = profileResult.error ? null : profileResult.profile;
+            userOrg = orgResult.error ? null : orgResult.organization;
+            userMembership = orgResult.error ? null : orgResult.membership;
+            if (!userOrg && userProfile?.org_id) userOrg = { id: userProfile.org_id, name: null, slug: null };
+          }
+        }
+      }
+      setInscription(etatInscription);
 
       if (userProfile) setProfile(userProfile);
       if (userOrg) setOrganization(userOrg);
@@ -108,9 +154,10 @@ export function AuthProvider({ children }) {
       logger.error('[AuthContext] loadUserData error:', error);
       echecUserIdRef.current = userId;
       setChargementEchoue(true);
+      setInscription(SANS_INSCRIPTION);
       return { isClient: false };
     }
-  }, []);
+  }, [finaliserUneFois]);
 
   // Chargement suivi : la promesse en vol est gardée par utilisateur, pour que
   // l'ouverture ne charge pas deux fois (initAuth et l'évènement SIGNED_IN
@@ -133,6 +180,7 @@ export function AuthProvider({ children }) {
     setOrgRole(null);
     setClientRecord(null);
     setChargementEchoue(false);
+    setInscription(SANS_INSCRIPTION);
     echecUserIdRef.current = null;
     // Sécurité multi-tenant : vider tout le cache React Query au reset
     // (logout ou changement d'identité) pour éviter qu'un user voie les
@@ -389,7 +437,7 @@ export function AuthProvider({ children }) {
 
   const value = {
     user, profile, organization, membership,
-    loading, initialized, chargementEchoue,
+    loading, initialized, chargementEchoue, inscription,
     isAuthenticated, hasOrganization,
     isOrgAdmin, isTeamLeader, isTeamLeaderOrAbove,
     appRole, businessRole, isOrgAdminFromProfile, isCommercialBusiness, canAccessPipeline,
@@ -398,6 +446,7 @@ export function AuthProvider({ children }) {
     signIn, signUp, signOut, signInWithGoogle,
     resetPassword, updatePassword, updateProfile,
     joinOrganization, refreshUserData,
+    reessayerInscription: refreshUserData,
   };
 
   return (
