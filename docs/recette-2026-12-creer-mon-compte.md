@@ -217,6 +217,12 @@ Resend, geste d'Eric et choix de l'adresse), R3 (retrait du compte demo.fr), A1 
   à 23:21:31 UTC, confirmé et connecté à 23:22:03 (même seconde : le lien ouvre la session), entreprise « Confer »
   créée à 23:22:50, un membre `org_admin` actif. **R1 et R2 réglées.** Remarque : dans la messagerie d'Eric (thème
   sombre), « Ouvrir mon espace » s'affiche comme un texte surligné, pas comme un bouton.
+  **R4 (ouverte)** — Eric avait une session Mayer ouverte dans le navigateur où il a cliqué : « j'étais connecté avec
+  Mayer donc ça n'a pas fonctionné, mais après une déco c'est ok ». Le jeton a bien ouvert la session du nouveau
+  compte (23:22:03), mais l'écran a gardé le profil et l'entreprise déjà chargés : `reloadIfNeeded` de
+  `AuthContext.jsx` ne recharge que s'ils manquent, pas quand l'utilisateur change. L'entreprise n'a été créée
+  qu'après déconnexion et reconnexion (23:22:50). Les données restent protégées (le jeton est celui du nouveau
+  compte), c'est l'affichage qui est faux. Correctif proposé, pas codé.
 - [ ] **C16 (A3, A4).** _Partiel, 2026-12-14_ : en base, `modules` ferme entretiens, solaire et thermique,
   `brand_name` = « Confer ». Reste à voir à l'écran. Sur ce compte neuf. Attendu : menu sans Contrats, Entretiens, SAV ni Études ; encadré
   « 0 sur 8 » sans « Tarifs d'entretien » ; Paramètres → Entreprise : nom commercial déjà rempli.
