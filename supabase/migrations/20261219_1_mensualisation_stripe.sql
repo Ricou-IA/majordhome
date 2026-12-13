@@ -9,7 +9,8 @@
 --
 -- 1. Colonnes : identifiants GoCardless renommés ou supprimés au profit des identifiants Stripe ; l'incident
 --    (échéancier non programmé chez GoCardless) disparaît ; l'échéance gagne son bail de prise (prise_at,
---    tentatives) et ses deux alertes (alerte_retard_at, alerte_blocage_at), chacune envoyée une fois.
+--    tentatives) et ses quatre alertes (alerte_retard_at, alerte_blocage_at, alerte_contrat_clos_at,
+--    alerte_soumise_at), chacune envoyée une fois.
 -- 2. majordhome.gocardless_events → majordhome.stripe_events (mêmes colonnes ; index, contraintes, trigger, policy
 --    renommés ; toujours aucun GRANT à authenticated).
 -- 3. Vues public.majordhome_* recréées (security_invoker) avec les colonnes Stripe ; ni IP, ni navigateur, ni
@@ -32,7 +33,7 @@
 --   DROP VIEW public.majordhome_contract_mensualisations, public.majordhome_mensualisation_echeances;
 --   puis, en sens inverse de la section « Colonnes » ci-dessous : DROP INDEX mensualisation_echeances_dues_idx ;
 --   colonnes ajoutées supprimées (stripe_setup_intent_id, stripe_payment_method_id, stripe_livemode, prise_at,
---   tentatives, alerte_retard_at, alerte_blocage_at) ; colonnes renommées vers gc_* ; gc_flow_id,
+--   tentatives, alerte_retard_at, alerte_blocage_at, alerte_contrat_clos_at, alerte_soumise_at) ; colonnes renommées vers gc_* ; gc_flow_id,
 --   gc_instalment_schedule_id, incident_code (CHECK '^[a-z_]{1,50}$'), incident_at, incident_notifie_at recréées ;
 --   index schedule_idx recréé, session_idx → billing_request_idx, payment_intent_uniq → payment_uniq ;
 --   stripe_events → gocardless_events (index, contraintes, trigger, policy) ; enfin rejouer depuis 20261217_1 les
@@ -90,7 +91,10 @@ ALTER TABLE majordhome.mensualisation_echeances
   ADD COLUMN tentatives integer NOT NULL DEFAULT 0 CHECK (tentatives >= 0),
   -- alertes au bureau (3 jours de retard, plus de 10 jours) : chacune une fois
   ADD COLUMN alerte_retard_at timestamptz,
-  ADD COLUMN alerte_blocage_at timestamptz;
+  ADD COLUMN alerte_blocage_at timestamptz,
+  -- alertes au bureau : contrat clos (prélèvement suspendu) ; prélèvement soumis resté sans nouvelle plus de 14 jours
+  ADD COLUMN alerte_contrat_clos_at timestamptz,
+  ADD COLUMN alerte_soumise_at timestamptz;
 ALTER INDEX majordhome.mensualisation_echeances_payment_uniq RENAME TO mensualisation_echeances_payment_intent_uniq;
 CREATE INDEX mensualisation_echeances_dues_idx ON majordhome.mensualisation_echeances (date_prevue)
   WHERE etat = 'prevue' AND stripe_payment_intent_id IS NULL;
@@ -458,7 +462,8 @@ $$;
 
 -- Prend UNE échéance à prélever, atomiquement (Review Focus 1 et 3) : `prevue`, sans paiement, due
 -- (date_prevue <= p_aujourdhui) depuis p_retard_max_jours au plus — au-delà, elle n'est jamais prélevée toute seule —,
--- d'une mensualisation active ou en défaut dont le mandat Stripe est complet, d'une organisation où Stripe est activé
+-- d'une mensualisation active ou en défaut dont le mandat Stripe est complet et dont le CONTRAT est actif, d'une
+-- organisation où Stripe est activé
 -- et dans le mode de la session. Bail : prise_at = now(), tentatives + 1 ; une prise de moins de 30 minutes n'est pas
 -- reprise (deux passages en même temps, edge arrêtée en cours de route). p_aujourdhui au plus le jour de Paris + 1. SKIP LOCKED : deux appels simultanés ne
 -- prennent jamais la même ligne. p_exclure_orgs : organisations écartées pour ce passage (coupe-circuit de l'edge :
@@ -485,8 +490,12 @@ BEGIN
       FROM majordhome.mensualisation_echeances e
       JOIN majordhome.contract_mensualisations m ON m.id = e.mensualisation_id
       JOIN core.organizations o ON o.id = m.org_id
+      JOIN majordhome.contracts c ON c.id = m.contract_id
      WHERE e.etat = 'prevue' AND e.stripe_payment_intent_id IS NULL
        AND e.date_prevue <= p_aujourdhui AND p_aujourdhui - e.date_prevue <= p_retard_max_jours
+       -- Contrat clos (cancelled, archived, ou revenu en pending / proposal_sent) : plus rien n'est prélevé (I6) ;
+       -- ses échéances remontent « contrat_clos » dans l'alerte au bureau.
+       AND c.status = 'active'
        AND (e.prise_at IS NULL OR e.prise_at < now() - interval '30 minutes')
        AND (p_exclure_orgs IS NULL OR (m.org_id = ANY (p_exclure_orgs)) IS NOT TRUE)
        AND m.etat IN ('active', 'en_defaut')
@@ -522,14 +531,15 @@ END;
 $$;
 
 -- Issue d'un prélèvement ou d'une alerte, notée par la tâche planifiée. `p_payload` =
--- { issue: soumise | echouee | panne | alerte_retard | alerte_blocage, payment_intent_id?, cause? }.
+-- { issue: soumise | echouee | panne | alerte_retard | alerte_blocage | alerte_contrat_clos | alerte_soumise,
+--   payment_intent_id?, cause? }.
 -- Sous verrou (mensualisation puis échéance, même ordre que stripe_apply_event). Un payment_intent_id reçu alors que
 -- l'échéance en porte un autre (ou qu'une autre échéance le porte) ⇒ paiement_different, rien n'est écrit.
 --   soumise        : payment_intent_id exigé ; prevue ⇒ soumise, paiement posé ;
 --   echouee        : paiement posé s'il est donné ; prevue / soumise ⇒ echouee si la transition est permise,
 --                    derniere_cause notée, état de la mensualisation recalculé ;
 --   panne          : rien n'a été créé chez Stripe : derniere_cause notée, ni l'état ni le bail ne bougent ;
---   alerte_retard / alerte_blocage : la première date reste.
+--   alerte_retard / alerte_blocage / alerte_contrat_clos / alerte_soumise : la première date reste.
 -- Un état déjà plus avancé (le webhook est passé avant) ⇒ sans_changement, jamais de recul (le paiement est seulement
 -- posé s'il manquait). soumise sur une échéance close entre la prise et la note (annulee, rejetee,
 -- reglee_hors_prelevement : résiliation, règlement à la main) ⇒ effet echeance_plus_prevue, le paiement est posé (pour être
@@ -553,7 +563,7 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'parametres_invalides');
   END IF;
   v_issue := p_payload ->> 'issue';
-  IF (v_issue IN ('soumise', 'echouee', 'panne', 'alerte_retard', 'alerte_blocage')) IS NOT TRUE
+  IF (v_issue IN ('soumise', 'echouee', 'panne', 'alerte_retard', 'alerte_blocage', 'alerte_contrat_clos', 'alerte_soumise')) IS NOT TRUE
      OR jsonb_typeof(p_payload -> 'payment_intent_id') NOT IN ('string', 'null')
      OR jsonb_typeof(p_payload -> 'cause') NOT IN ('string', 'null') THEN
     RETURN jsonb_build_object('ok', false, 'code', 'parametres_invalides');
@@ -609,6 +619,16 @@ BEGIN
       UPDATE majordhome.mensualisation_echeances SET alerte_blocage_at = COALESCE(alerte_blocage_at, now()) WHERE id = p_id;
       v_effet := 'alerte_notee';
     END IF;
+  ELSIF v_issue = 'alerte_contrat_clos' THEN
+    IF v_e.alerte_contrat_clos_at IS NULL THEN
+      UPDATE majordhome.mensualisation_echeances SET alerte_contrat_clos_at = now() WHERE id = p_id;
+      v_effet := 'alerte_notee';
+    END IF;
+  ELSIF v_issue = 'alerte_soumise' THEN
+    IF v_e.alerte_soumise_at IS NULL THEN
+      UPDATE majordhome.mensualisation_echeances SET alerte_soumise_at = now() WHERE id = p_id;
+      v_effet := 'alerte_notee';
+    END IF;
   END IF;
 
   RETURN jsonb_build_object('ok', true, 'effet', v_effet, 'mensualisation_id', v_mens,
@@ -616,10 +636,19 @@ BEGIN
 END;
 $$;
 
--- Échéances à signaler au bureau (Review Focus 3) : `prevue`, sans paiement, d'une mensualisation active ou en
--- défaut d'une organisation où Stripe est activé, dans le mode de l'organisation (comme la prise). Plus de p_retard_blocage_jours de retard ⇒ `blocage` (si
--- alerte_blocage_at est vide) ; sinon, au moins p_retard_alerte_jours ⇒ `retard` (si alerte_retard_at est vide).
--- L'edge note l'alerte par mensualisation_echeance_noter : chacune part une fois.
+-- Échéances à signaler au bureau (Review Focus 3), chacune une fois (l'edge note l'alerte par
+-- mensualisation_echeance_noter, seulement si l'e-mail est parti). Motifs :
+--   retard / blocage : `prevue`, sans paiement, d'une mensualisation active ou en défaut, contrat actif, organisation
+--     où Stripe est activé, dans le mode de l'organisation (comme la prise). Plus de p_retard_blocage_jours de retard ⇒
+--     `blocage` (si alerte_blocage_at est vide) ; sinon, au moins p_retard_alerte_jours ⇒ `retard` (si
+--     alerte_retard_at est vide) ;
+--   contrat_clos (I6) : mêmes filtres, mais contrat qui n'est plus `active` : échéance due (date_prevue ⩽ jour) que la
+--     prise n'emporte plus ⇒ « contrat clos : prélèvement suspendu » (si alerte_contrat_clos_at est vide) ; jamais
+--     retard ni blocage pour elle ;
+--   soumise_sans_issue (I5) : `soumise` sans événement Stripe depuis plus de 14 jours (jour de Paris du dernier
+--     événement, à défaut de la prise), si alerte_soumise_at est vide. Sans filtre d'état, d'interrupteur ni de mode :
+--     un prélèvement parti doit toujours finir par avoir une issue connue (webhook cassé, coupé, mauvais secret).
+-- retard_jours : jours depuis date_prevue (soumise_sans_issue : depuis le dernier signe de vie).
 CREATE FUNCTION public.mensualisation_echeances_a_signaler(p_aujourdhui date, p_retard_alerte_jours int, p_retard_blocage_jours int)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -644,6 +673,8 @@ BEGIN
                NULLIF(btrim(concat_ws(' ', cl.first_name, cl.last_name)), '') AS client_nom,
                p_aujourdhui - e.date_prevue AS retard,
                CASE
+                 WHEN c.status IS DISTINCT FROM 'active' THEN
+                   CASE WHEN e.date_prevue <= p_aujourdhui AND e.alerte_contrat_clos_at IS NULL THEN 'contrat_clos' END
                  WHEN p_aujourdhui - e.date_prevue > p_retard_blocage_jours THEN
                    CASE WHEN e.alerte_blocage_at IS NULL THEN 'blocage' END
                  WHEN p_aujourdhui - e.date_prevue >= p_retard_alerte_jours THEN
@@ -657,7 +688,19 @@ BEGIN
          WHERE e.etat = 'prevue' AND e.stripe_payment_intent_id IS NULL
            AND m.etat IN ('active', 'en_defaut')
            AND (o.settings #>> '{stripe,enabled}') = 'true'
-           AND m.stripe_livemode = ((o.settings #>> '{stripe,mode}') = 'live')) x
+           AND m.stripe_livemode = ((o.settings #>> '{stripe,mode}') = 'live')
+        UNION ALL
+        SELECT e.id, e.org_id, e.rang, e.date_prevue, e.montant_centimes, e.tentatives, e.derniere_cause,
+               m.nb_echeances, c.contract_number,
+               NULLIF(btrim(concat_ws(' ', cl.first_name, cl.last_name)), '') AS client_nom,
+               p_aujourdhui - (COALESCE(e.dernier_evenement_at, e.prise_at, e.updated_at) AT TIME ZONE 'Europe/Paris')::date AS retard,
+               'soumise_sans_issue' AS motif
+          FROM majordhome.mensualisation_echeances e
+          JOIN majordhome.contract_mensualisations m ON m.id = e.mensualisation_id
+          JOIN majordhome.contracts c ON c.id = m.contract_id
+          LEFT JOIN majordhome.clients cl ON cl.id = m.client_id
+         WHERE e.etat = 'soumise' AND e.alerte_soumise_at IS NULL
+           AND p_aujourdhui - (COALESCE(e.dernier_evenement_at, e.prise_at, e.updated_at) AT TIME ZONE 'Europe/Paris')::date > 14) x
      WHERE x.motif IS NOT NULL), '[]'::jsonb));
 END;
 $$;
@@ -1001,6 +1044,8 @@ GRANT EXECUTE ON FUNCTION public.stripe_apply_event(uuid, jsonb, jsonb) TO servi
 -- n'appelle l'edge QUE s'il existe une échéance prévue, sans paiement, due au jour de Paris et pas encore signalée
 -- bloquée, d'une mensualisation active ou en défaut, Stripe activé, dans le mode de l'organisation (mêmes filtres que
 -- la prise et les alertes ; index partiel mensualisation_echeances_dues_idx). timeout_milliseconds 150000 : budget de l'edge + marge.
+-- Elle appelle aussi l'edge pour une échéance due d'un contrat clos pas encore signalée (I6), ou une échéance soumise
+-- sans nouvelle depuis plus de 14 jours pas encore signalée (I5), pour que l'alerte au bureau parte.
 -- La tâche s'exécute sous le rôle qui l'a planifiée (postgres), propriétaire de la table : aucun GRANT ajouté.
 -- Vérifier : SELECT jobname, schedule FROM cron.job WHERE jobname = 'mensualisation-echeances';
 DO $$ BEGIN
@@ -1017,10 +1062,16 @@ SELECT cron.schedule('mensualisation-echeances', '*/10 5-7 * * 1-5', $$
     WHERE EXISTS (SELECT 1 FROM majordhome.mensualisation_echeances e
                    JOIN majordhome.contract_mensualisations m ON m.id = e.mensualisation_id
                    JOIN core.organizations o ON o.id = m.org_id
+                   JOIN majordhome.contracts c ON c.id = m.contract_id
                    WHERE e.etat = 'prevue' AND e.stripe_payment_intent_id IS NULL
                      AND e.date_prevue <= (now() AT TIME ZONE 'Europe/Paris')::date
-                     AND e.alerte_blocage_at IS NULL
+                     AND ((c.status = 'active' AND e.alerte_blocage_at IS NULL)
+                          OR (c.status <> 'active' AND e.alerte_contrat_clos_at IS NULL))
                      AND m.etat IN ('active', 'en_defaut')
                      AND (o.settings #>> '{stripe,enabled}') = 'true'
-                     AND m.stripe_livemode = ((o.settings #>> '{stripe,mode}') = 'live'));
+                     AND m.stripe_livemode = ((o.settings #>> '{stripe,mode}') = 'live'))
+       OR EXISTS (SELECT 1 FROM majordhome.mensualisation_echeances e
+                   WHERE e.etat = 'soumise' AND e.alerte_soumise_at IS NULL
+                     AND (now() AT TIME ZONE 'Europe/Paris')::date
+                         - (COALESCE(e.dernier_evenement_at, e.prise_at, e.updated_at) AT TIME ZONE 'Europe/Paris')::date > 14);
 $$);

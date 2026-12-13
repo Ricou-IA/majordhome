@@ -38,13 +38,14 @@ export const MENSUALISATION_INCIDENT_TEMPLATE_KEY = 'mensualisation_incident';
 
 export const DEFAULT_MENSUALISATION_INCIDENT_EMAIL = Object.freeze({
   key: MENSUALISATION_INCIDENT_TEMPLATE_KEY,
-  label: 'Mensualisation — prélèvements en retard',
-  subject: 'Mensualisation : prélèvements en retard',
+  label: 'Mensualisation — prélèvements à vérifier',
+  subject: 'Mensualisation : prélèvements à vérifier',
   html_body: [
     '<p>Bonjour,</p>',
-    '<p>Des prélèvements de mensualisation n’ont pas pu être faits à leur date. Échéances concernées : {{NOMBRE}}.</p>',
+    '<p>Des prélèvements de mensualisation demandent votre attention. Échéances concernées : {{NOMBRE}}.</p>',
     '<div style="margin:0 0 16px 0">{{LIGNES}}</div>',
     '<p>Une échéance en retard est de nouveau tentée aux passages suivants. Au-delà de 10 jours de retard, elle n’est plus prélevée automatiquement : voyez avec le client comment la régler.</p>',
+    '<p>Quand le contrat est clos, ses échéances ne sont plus prélevées : voyez avec le client ce qui reste dû. Un prélèvement envoyé et resté sans nouvelle plus de 14 jours est à vérifier dans le tableau de bord du prestataire de paiement.</p>',
     '<p>{{BRAND_NAME}}</p>',
   ].join(''),
   is_transactional: true,

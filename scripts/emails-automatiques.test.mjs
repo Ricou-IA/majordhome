@@ -82,7 +82,10 @@ test('l’alerte de prélèvement en retard est transactionnelle, porte {{NOMBRE
   assert.equal(e.gabarit.key, 'mensualisation_incident');
   assert.equal(e.gabarit.is_transactional, true);
   assert.equal(e.module, 'entretiens');
-  assert.equal(e.gabarit.subject, 'Mensualisation : prélèvements en retard');
+  assert.equal(e.gabarit.subject, 'Mensualisation : prélèvements à vérifier');
+  // Revue finale I5/I6 : le texte dit aussi le contrat clos et le prélèvement resté sans nouvelle.
+  assert.match(e.gabarit.html_body, /contrat est clos/);
+  assert.match(e.gabarit.html_body, /sans nouvelle/);
   assert.ok(Object.isFrozen(DEFAULT_MENSUALISATION_INCIDENT_EMAIL));
   for (const v of ['{{NOMBRE}}', '{{LIGNES}}']) assert.ok(e.gabarit.html_body.includes(v), v);
 });

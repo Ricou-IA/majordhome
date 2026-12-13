@@ -74,8 +74,8 @@ paiement ») : test dans `scripts/mensualisation.test.mjs`.
   session : une ligne d'essai n'est jamais prélevée en réel). Unique partiel `(contract_id, annee)` sur les états
   vivants (`en_attente_mandat`, `active`, `en_defaut`).
 - `mensualisation_echeances` : rang, date prévue, montant, `stripe_payment_intent_id` (unique), état,
-  `dernier_evenement_at`, `derniere_cause`, bail `prise_at` / `tentatives`, alertes `alerte_retard_at` /
-  `alerte_blocage_at` (chacune envoyée une fois).
+  `dernier_evenement_at`, `derniere_cause`, bail `prise_at` / `tentatives`, alertes `alerte_retard_at`,
+  `alerte_blocage_at`, `alerte_contrat_clos_at`, `alerte_soumise_at` (chacune envoyée une fois).
 - `stripe_events` (ex-table de l'ancien prestataire, renommée) : journal dédoublonné `UNIQUE (org_id, event_id)`,
   **forme réduite seulement** (`evenementReduit` : liste fermée, aucune donnée du client). Écrit et lu par
   `service_role` seulement (aucun GRANT à `authenticated`).
@@ -90,22 +90,31 @@ paiement ») : test dans `scripts/mensualisation.test.mjs`.
     remplacé) ;
   - `mensualisation_noter` (`confirmation_sent_at`, `stripe_setup_intent_id` posé une fois) ;
   - `mensualisation_echeances_prendre(date, integer, uuid[])` : prend **une** échéance due, atomiquement (bail de
-    30 minutes, `tentatives + 1`, `SKIP LOCKED`), d'une mensualisation active ou en défaut au mandat complet, d'une
-    organisation où Stripe est activé et dans le mode de la session ; plus de 10 jours de retard ⇒ jamais prise ;
-    **la date passée est bornée au jour de Paris + 1** ; le troisième paramètre liste les **organisations à
-    exclure** (coupe-circuit de l'edge) ;
+    30 minutes, `tentatives + 1`, `SKIP LOCKED`), d'une mensualisation active ou en défaut au mandat complet, **d'un
+    contrat `active`** (un contrat annulé, archivé ou revenu en attente n'est plus prélevé), d'une organisation où
+    Stripe est activé et dans le mode de la session ; plus de 10 jours de retard ⇒ jamais prise ; **une date passée
+    au-delà du jour de Paris + 1 est refusée** (`parametres_invalides`, rien n'est pris) ; le troisième paramètre
+    liste les **organisations à exclure** (coupe-circuit de l'edge) ;
   - `mensualisation_echeance_noter` (issue d'un prélèvement ou d'une alerte : `soumise`, `echouee`, `panne`,
-    `alerte_retard`, `alerte_blocage` ; autre paiement déjà posé ⇒ `paiement_different` ; **peut rendre l'effet
+    `alerte_retard`, `alerte_blocage`, `alerte_contrat_clos`, `alerte_soumise` ; autre paiement déjà posé ⇒ `paiement_different` ; **peut rendre l'effet
     `echeance_plus_prevue`** quand l'échéance a été close entre la prise et la note : le paiement est posé, l'état
     ne bouge pas, l'edge alerte le bureau) ;
-  - `mensualisation_echeances_a_signaler` (retard ⩾ 3 jours, blocage > 10 jours, pas encore signalées) ;
+  - `mensualisation_echeances_a_signaler` (pas encore signalées, motifs : `retard` ⩾ 3 jours, `blocage` > 10 jours,
+    `contrat_clos` pour une échéance due d'un contrat qui n'est plus actif, `soumise_sans_issue` pour un prélèvement
+    `soumise` sans événement depuis plus de 14 jours de Paris, seuil écrit dans la fonction ; ce dernier motif ne
+    dépend ni de l'interrupteur ni du mode) ;
   - `stripe_apply_event` (consigne et applique un événement dans l'organisation du point de réception ; **un
     événement plus ancien que le dernier appliqué sur l'échéance, ou sans date alors qu'une date est notée, est
     refusé** : `transition_refusee`).
 - Migration : **garde de tête** (les trois tables doivent être vides, contrôlées sous verrou `ACCESS EXCLUSIVE`
   tenu jusqu'au `COMMIT`), aucun `DROP TABLE`, retour arrière écrit en en-tête.
 - Tâche pg_cron `mensualisation-echeances` : `*/10 5-7 * * 1-5` (UTC), n'appelle l'edge (secret `mdh_cron_secret`
-  du coffre) que s'il existe une échéance due, non bloquée, d'une organisation active dans le bon mode.
+  du coffre) que s'il existe une échéance due, non bloquée, d'une organisation active dans le bon mode (contrat
+  actif, ou contrat clos pas encore signalé), ou une échéance soumise sans nouvelle depuis plus de 14 jours pas
+  encore signalée.
+- **Appliquer la migration en une seule transaction** (`psql --single-transaction`, ou l'outil de migration qui le
+  fait) : comme les autres migrations du dépôt, elle n'écrit pas elle-même `BEGIN` / `COMMIT`, et sa garde de tête
+  tient son verrou jusqu'à la fin de la transaction qui l'enveloppe.
 - Harnais : `scripts/migration-rehearsal/assert-mensualisation.sql` (les deux migrations à la suite).
 
 ## États
@@ -176,8 +185,11 @@ identifiants et codes seulement).
   (`erreur_interne`, `secret_non_configure`), 400 sinon.
 
 **`mensualisation-echeances`** (`verify_jwt = false`, `Authorization: Bearer <MDH_CRON_SECRET>`, POST seul) :
-corps `{}` ou `{ "force": true }`. Rend 200 `{ ok, ouvert, prises, soumises, echouees, pannes, signalees, ecartees,
-arret }`, 500 si une RPC a échoué, 401 sans le secret. Détail au paragraphe suivant.
+corps `{}` ou `{ "force": true }`. Rend 200 `{ ok, ouvert, prises, soumises, echouees, pannes, signalees,
+sans_destinataire, ecartees, arret }`, 500 si une RPC a échoué, 401 sans le secret. Détail au paragraphe suivant.
+Capacité : le passage n'agit qu'à 7 h et 8 h de Paris, soit 12 passages par matin ouvré ; chacun prend 100
+échéances au plus dans un budget de 80 s, appels Stripe en série : compter **de l'ordre de 600 échéances par
+matin**. Au-delà, le reste part le jour ouvré suivant (jusqu'à 10 jours de retard).
 
 **`stripe-mensualisation-webhook`** (`verify_jwt = false`) : `…/functions/v1/stripe-mensualisation-webhook?org=<uuid
 core>`, une adresse par organisation ; l'organisation vient **toujours** de l'adresse. Ordre : corps brut lu en
@@ -242,10 +254,18 @@ suivant, avec la même clé d'idempotence.
    l'organisation tout de suite ; **3 pannes incertaines d'affilée** l'écartent pour le passage (les autres
    organisations continuent). Un refus net ou un succès remet le compteur à zéro.
 9. **Alertes au bureau** (dans le budget) : retard de 3 jours, puis blocage au-delà de 10 jours (l'échéance n'est
-   alors plus jamais prélevée toute seule) ; un e-mail par organisation et par passage, à l'adresse de réponse (à
-   défaut de contact), gabarit `mensualisation_incident`, **cause en clair** (« cause : … », jamais une entreprise
+   alors plus jamais prélevée toute seule) ; **contrat clos** (« contrat clos : prélèvement suspendu ») ;
+   **prélèvement envoyé sans nouvelle depuis plus de 14 jours** (« à vérifier dans son tableau de bord ») ; un
+   e-mail par organisation et par passage, à l'adresse de réponse (à défaut de contact), gabarit
+   `mensualisation_incident` (« prélèvements à vérifier »), **cause en clair** (« cause : … », jamais une entreprise
    nommée), clé d'idempotence tirée des identifiants ; chaque alerte notée seulement si l'envoi a réussi (sinon
-   elle repart au passage suivant).
+   elle repart au passage suivant). **Organisation sans adresse de réponse ni de contact** ⇒ code
+   `alerte_sans_destinataire` au journal et compte `sans_destinataire` du bilan (rien n'est noté : l'alerte repart
+   dès qu'une adresse est réglée) ; clé Resend, expéditeur ou gabarit absent ⇒ `alerte_non_configuree` au journal.
+10. **Juste avant la création**, la relecture vérifie aussi que le contrat est toujours `active`.
+
+Le paiement de la dernière échéance (mensualisation passée `terminee` à la note) n'est pas un « paiement
+inattendu ».
 
 Le retard se compte en jours calendaires depuis `date_prevue`.
 
@@ -271,7 +291,8 @@ Le retard se compte en jours calendaires depuis `date_prevue`.
 - Secrets d'edge : `MDH_MENSUALISATION_SECRET` (32 caractères au moins), `MDH_CRON_SECRET`, `MDH_APP_URL`,
   `RESEND_API_KEY` ; coffre de la base : `mdh_cron_secret` (appel de pg_cron).
 - Gabarits d'e-mail (registre `src/lib/emailsAutomatiques.js`) : `mensualisation_confirmation` (client),
-  `mensualisation_incident` (bureau, prélèvements en retard).
+  `mensualisation_incident` (bureau : prélèvements en retard, bloqués, suspendus par un contrat clos, ou sans
+  nouvelle).
 
 ## Codes d'erreur
 
@@ -309,10 +330,17 @@ plan du 2026-12-13, qui fait foi.
    que le SEPA reste désactivé dans la configuration par défaut ; créer une clé restreinte `rk_test_…` aux droits de
    l'avenant § 6.
 2. **Appliquer la migration** `20261219_1_mensualisation_stripe.sql` en production, après avoir vérifié que les trois
-   tables sont vides (la garde de tête le refait). Contrôler les droits par `has_function_privilege` /
-   `has_table_privilege`, et la tâche par `SELECT jobname, schedule FROM cron.job WHERE jobname =
-   'mensualisation-echeances'`. **Cette étape crée la tâche pg_cron réelle** ; elle n'appelle l'edge que s'il existe
-   une échéance due.
+   tables sont vides (la garde de tête le refait), **en une seule transaction**. Contrôler les droits par
+   `has_function_privilege` / `has_table_privilege`. **Cette étape crée la tâche pg_cron réelle** ; elle n'appelle
+   l'edge que s'il y a quelque chose à faire. Contrôles de la tâche planifiée :
+   - la ligne existe : `SELECT jobname, schedule, active FROM cron.job WHERE jobname = 'mensualisation-echeances'`
+     (`*/10 5-7 * * 1-5`, `active` vrai) ;
+   - le secret du coffre existe : `SELECT count(*) FROM vault.decrypted_secrets WHERE name = 'mdh_cron_secret'` (1),
+     et il vaut `MDH_CRON_SECRET` de l'edge (sinon chaque appel finit en 401) ;
+   - l'edge `mensualisation-echeances` est déployée avec `verify_jwt = false` (sinon la passerelle refuse l'appel
+     avant le secret) ;
+   - après le premier matin ouvré avec une échéance due : dernier passage lu dans `cron.job_run_details`
+     (`status = 'succeeded'`) et dans `net._http_response` (statut 200), et le bilan au journal de l'edge.
 3. **Déployer les trois edges** avec leurs fichiers `_shared/` : `mensualisation` (**joindre aussi
    `supabase/functions/devis-accord/gardes.js`**, dont `accepter.ts` importe `ipDuClient`, sinon le déploiement par
    le MCP échoue), `mensualisation-echeances`, `stripe-mensualisation-webhook`. Secrets d'edge déjà posés :

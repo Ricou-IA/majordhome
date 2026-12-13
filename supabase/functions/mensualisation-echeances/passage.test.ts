@@ -67,7 +67,7 @@ function simu(o: {
   /** Réponse de noter selon l'appel ; défaut { ok: true, effet: "x" }. */
   noterRep?: (id: string, payload: Json) => Json;
   noterAlerteErreur?: boolean;
-  envoyer?: (orgId: string) => boolean;
+  envoyer?: (orgId: string) => boolean | "sans_destinataire";
   prendreErreur?: boolean;
   noterErreur?: boolean;
   signaler?: EcheanceASignaler[];
@@ -191,7 +191,7 @@ Deno.test("deux échéances neuves : deux paiements, clé, montant, description 
     [E2, { issue: "soumise", payment_intent_id: "pi_2", cause: null }],
   ]);
   assertEquals(sansSignaler(b), sansSignaler({
-    ouvert: true, erreur: false, prises: 2, soumises: 2, echouees: 0, pannes: 0, signalees: 0, ecartees: 0, arret: "fini",
+    ouvert: true, erreur: false, prises: 2, soumises: 2, echouees: 0, pannes: 0, signalees: 0, sans_destinataire: 0, ecartees: 0, arret: "fini",
   }));
   // Stripe lu une fois par organisation.
   assertEquals(s.appels.stripe, [ORG]);
@@ -514,7 +514,7 @@ Deno.test("Review Focus 1 : deux passages en même temps ⇒ chaque échéance p
 
 // ── Alertes au bureau (Review Focus 3) ──────────────────────────────────────
 
-function aSignaler(id: string, motif: "retard" | "blocage", extra: Partial<EcheanceASignaler> = {}): EcheanceASignaler {
+function aSignaler(id: string, motif: EcheanceASignaler["motif"], extra: Partial<EcheanceASignaler> = {}): EcheanceASignaler {
   return {
     id, org_id: ORG, motif, retard_jours: motif === "blocage" ? 19 : 5, rang: 1, nb_echeances: 12, date_prevue: "2027-01-22",
     montant_centimes: 1775, contract_number: "CTR-00457", client_nom: "Jeanne Martin", tentatives: 3, derniere_cause: null,
@@ -595,7 +595,9 @@ function requete(auth: string | null, corps = "{}", method = "POST") {
   return new Request("http://localhost/functions/v1/mensualisation-echeances", { method, headers: h, body: method === "POST" ? corps : undefined });
 }
 
-const BILAN: Bilan = { ouvert: true, erreur: false, prises: 1, soumises: 1, echouees: 0, pannes: 0, signalees: 0, ecartees: 0, arret: "fini" };
+const BILAN: Bilan = {
+  ouvert: true, erreur: false, prises: 1, soumises: 1, echouees: 0, pannes: 0, signalees: 0, sans_destinataire: 0, ecartees: 0, arret: "fini",
+};
 
 Deno.test("secret absent de l'environnement ⇒ refus, aucun passage", async () => {
   let lance = 0;
@@ -621,7 +623,9 @@ Deno.test("bon secret ⇒ 200 et le bilan ; force transmise seulement si true ; 
   const lancer = (force: boolean) => (forces.push(force), Promise.resolve(BILAN));
   const r = await traiterRequete(requete("Bearer s3cret"), { secret: "s3cret", lancer });
   assertEquals(r.status, 200);
-  assertEquals(await r.json(), { ok: true, ouvert: true, prises: 1, soumises: 1, echouees: 0, pannes: 0, signalees: 0, ecartees: 0, arret: "fini" });
+  assertEquals(await r.json(), {
+    ok: true, ouvert: true, prises: 1, soumises: 1, echouees: 0, pannes: 0, signalees: 0, sans_destinataire: 0, ecartees: 0, arret: "fini",
+  });
   await traiterRequete(requete("Bearer s3cret", '{"force":true}'), { secret: "s3cret", lancer });
   await traiterRequete(requete("Bearer s3cret", '{"force":"oui"}'), { secret: "s3cret", lancer });
   await traiterRequete(requete("Bearer s3cret", "pas du json"), { secret: "s3cret", lancer });
@@ -837,4 +841,53 @@ Deno.test("M1 : la ligne d'alerte porte la cause, en clair pour les causes connu
   }
   // Rien ne nomme d'entreprise.
   assert(!/stripe/i.test(ligne("stripe_non_configure")));
+});
+
+// ── Revue finale : I5 (alertes sans destinataire, soumise sans nouvelle), I6 (contrat clos), paiement inattendu ──
+
+Deno.test("I5 : organisation sans adresse d'alerte ⇒ journal alerte_sans_destinataire, compté dans le bilan, rien noté", async () => {
+  const s = simu({
+    signaler: [aSignaler(E1, "retard"), aSignaler(E2, "blocage"), aSignaler(E3, "retard", { org_id: ORG2 })],
+    envoyer: (org) => (org === ORG ? "sans_destinataire" : true),
+  });
+  const b = await executerPassage(s.deps);
+  assertEquals(s.appels.journal, [["alerte_sans_destinataire", { org_id: ORG, echeances: "2" }]]);
+  assertEquals(b.sans_destinataire, 2);
+  assertEquals(b.signalees, 1);
+  assertEquals(s.appels.noter, [[E3, { issue: "alerte_retard" }]]);
+  // Un simple échec d'envoi n'est pas compté « sans destinataire ».
+  const e = simu({ signaler: [aSignaler(E1, "retard")], alerteOk: false });
+  assertEquals((await executerPassage(e.deps)).sans_destinataire, 0);
+});
+
+Deno.test("I5/I6 : soumise sans nouvelle et contrat clos ⇒ dans l'e-mail du bureau, puis notées une fois chacune", async () => {
+  const s = simu({
+    signaler: [
+      aSignaler(E1, "contrat_clos", { retard_jours: 2 }),
+      aSignaler(E2, "soumise_sans_issue", { retard_jours: 16 }),
+      aSignaler(E3, "inconnu" as EcheanceASignaler["motif"]),
+    ],
+  });
+  const b = await executerPassage(s.deps);
+  assertEquals(s.appels.alertes[0][1].map((e) => [e.id, e.motif]), [[E1, "contrat_clos"], [E2, "soumise_sans_issue"]]);
+  assertEquals(s.appels.noter, [[E1, { issue: "alerte_contrat_clos" }], [E2, { issue: "alerte_soumise" }]]);
+  assertEquals(b.signalees, 2);
+});
+
+Deno.test("I5/I6 : lignes de l'alerte « contrat clos » et « prélèvement sans nouvelle », en clair", () => {
+  assertEquals(
+    ligneAlerte(aSignaler(E1, "contrat_clos", { retard_jours: 2 })),
+    "CTR-00457 — Jeanne Martin — échéance 1/12 du 22 janvier, 17,75 € — contrat clos : prélèvement suspendu, à régler avec le client",
+  );
+  assertEquals(
+    ligneAlerte(aSignaler(E1, "soumise_sans_issue", { retard_jours: 16 })),
+    "CTR-00457 — Jeanne Martin — échéance 1/12 du 22 janvier, 17,75 € — prélèvement envoyé, sans nouvelle du prestataire de paiement depuis 16 jours : à vérifier dans son tableau de bord",
+  );
+});
+
+Deno.test("paiement de la dernière échéance (mensualisation terminée) ⇒ pas de « paiement inattendu »", async () => {
+  const s = simu({ file: [echeance(E1)], noterRep: () => ({ ok: true, effet: "echeance_soumise", mensualisation_etat: "terminee" }) });
+  await executerPassage(s.deps);
+  assertEquals(s.appels.journal.length, 0);
+  assertEquals(s.appels.alertes.length, 0);
 });

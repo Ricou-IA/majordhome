@@ -52,14 +52,25 @@ async function envoyerAlerteReelle(
   settings: Record<string, unknown>,
   echeances: EcheanceASignaler[],
   idempotencyKey: string,
-): Promise<boolean> {
-  const cle = Deno.env.get("RESEND_API_KEY") || "";
-  if (!cle) return false;
+): Promise<boolean | "sans_destinataire"> {
   const b = orgBranding(settings);
   const destinataire = b.replyTo || b.contactEmail;
-  if (!b.fromEmail || !destinataire) return false;
+  // Aucune adresse à prévenir : le passage le journalise (alerte_sans_destinataire) et le compte au bilan.
+  if (!destinataire) return "sans_destinataire";
+  const cle = Deno.env.get("RESEND_API_KEY") || "";
+  if (!cle) {
+    console.error(`[mensualisation-echeances] alerte_non_configuree org=${orgId} cause=resend_api_key`);
+    return false;
+  }
+  if (!b.fromEmail) {
+    console.error(`[mensualisation-echeances] alerte_non_configuree org=${orgId} cause=expediteur`);
+    return false;
+  }
   const lecture = await chargerTexteEmail(admin, orgId, MENSUALISATION_INCIDENT_TEMPLATE_KEY);
-  if (lecture.erreur || !lecture.texte) return false;
+  if (lecture.erreur || !lecture.texte) {
+    console.error(`[mensualisation-echeances] alerte_non_configuree org=${orgId} cause=gabarit`);
+    return false;
+  }
   const tpl = lecture.texte;
 
   const nombre = String(echeances.length);
@@ -91,17 +102,21 @@ function depsReelles(admin: SupabaseClient): DepsPassage {
       });
       return { data, error };
     },
-    // Relue juste avant la création : toujours prévue, sans paiement, d'une mensualisation active ou en défaut.
+    // Relue juste avant la création : toujours prévue, sans paiement, d'une mensualisation active ou en défaut, d'un
+    // contrat toujours actif (I6 : un contrat clos entre la prise et la création n'est pas prélevé).
     verifier: async (echeanceId) => {
       const { data: e, error } = await admin.from("majordhome_mensualisation_echeances")
         .select("etat, stripe_payment_intent_id, mensualisation_id").eq("id", echeanceId).maybeSingle();
       if (error || !e) return null;
       const { data: m, error: errM } = await admin.from("majordhome_contract_mensualisations")
-        .select("etat").eq("id", (e as Json).mensualisation_id).maybeSingle();
+        .select("etat, contract_id").eq("id", (e as Json).mensualisation_id).maybeSingle();
       if (errM || !m) return null;
+      const { data: c, error: errC } = await admin.from("majordhome_contracts")
+        .select("status").eq("id", (m as Json).contract_id).maybeSingle();
+      if (errC || !c) return null;
       return {
         prelevable: (e as Json).etat === "prevue" && (e as Json).stripe_payment_intent_id === null &&
-          ["active", "en_defaut"].includes((m as Json).etat),
+          ["active", "en_defaut"].includes((m as Json).etat) && (c as Json).status === "active",
       };
     },
     journal: (code, details) => {
@@ -147,7 +162,7 @@ Deno.serve((req: Request) =>
       const bilan = await executerPassage(depsReelles(getAdminClient()), { force });
       console.log(
         `[mensualisation-echeances] ouvert=${bilan.ouvert} prises=${bilan.prises} soumises=${bilan.soumises} ` +
-          `echouees=${bilan.echouees} pannes=${bilan.pannes} signalees=${bilan.signalees} ecartees=${bilan.ecartees} ` +
+          `echouees=${bilan.echouees} pannes=${bilan.pannes} signalees=${bilan.signalees} sans_destinataire=${bilan.sans_destinataire} ecartees=${bilan.ecartees} ` +
           `arret=${bilan.arret} erreur=${bilan.erreur}`,
       );
       return bilan;

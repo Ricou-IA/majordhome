@@ -87,7 +87,7 @@ export const EMAILS_AUTOMATIQUES = Object.freeze([
     { '{{PRENOM}}': 'Jean', '{{CONTRAT}}': 'CTR-00457', '{{MONTANT_ANNUEL}}': '213,00 €', '{{ECHEANCIER}}': '22 janvier : 17,75 €', '{{ANNEE}}': '2027' },
     { module: 'entretiens' }),
   entree(DEFAULT_MENSUALISATION_INCIDENT_EMAIL,
-    'Prévenir le bureau d’un prélèvement en retard',
+    'Prévenir le bureau d’un prélèvement en retard, suspendu ou sans nouvelle',
     'Envoyé à l’adresse de réponse de l’entreprise quand une échéance n’a pas pu être prélevée à sa date.',
     { '{{NOMBRE}}': '1', '{{LIGNES}}': 'CTR-00457 — Jeanne Martin — échéance 1/12 du 22 janvier, 17,75 € — 5 jours de retard' },
     { module: 'entretiens' }),

@@ -39,8 +39,9 @@ BEGIN
   IF n <> 8 THEN RAISE EXCEPTION 'contract_mensualisations : % colonne(s) stripe_* sur 8', n; END IF;
   SELECT count(*) INTO n FROM information_schema.columns
    WHERE table_schema = 'majordhome' AND table_name = 'mensualisation_echeances'
-     AND column_name IN ('stripe_payment_intent_id', 'prise_at', 'tentatives', 'alerte_retard_at', 'alerte_blocage_at');
-  IF n <> 5 THEN RAISE EXCEPTION 'mensualisation_echeances : % colonne(s) ajoutée(s) sur 5', n; END IF;
+     AND column_name IN ('stripe_payment_intent_id', 'prise_at', 'tentatives', 'alerte_retard_at', 'alerte_blocage_at',
+                         'alerte_contrat_clos_at', 'alerte_soumise_at');
+  IF n <> 7 THEN RAISE EXCEPTION 'mensualisation_echeances : % colonne(s) ajoutée(s) sur 7', n; END IF;
   IF (SELECT is_nullable = 'NO' AND column_default = '0' FROM information_schema.columns
        WHERE table_schema = 'majordhome' AND table_name = 'mensualisation_echeances' AND column_name = 'tentatives') IS NOT TRUE THEN
     RAISE EXCEPTION 'tentatives : NOT NULL DEFAULT 0 attendu';
@@ -220,7 +221,9 @@ BEGIN
   IF v_cmd NOT LIKE '%/functions/v1/mensualisation-echeances%' OR v_cmd NOT LIKE '%mdh_cron_secret%'
      OR v_cmd NOT LIKE '%WHERE EXISTS%' OR v_cmd NOT LIKE '%alerte_blocage_at IS NULL%'
      OR v_cmd NOT LIKE '%{stripe,enabled}%' OR v_cmd NOT LIKE '%{stripe,mode}%' OR v_cmd NOT LIKE '%stripe_livemode%'
-     OR v_cmd NOT LIKE '%''active'', ''en_defaut''%' THEN
+     OR v_cmd NOT LIKE '%''active'', ''en_defaut''%'
+     -- I6 : contrat clos pas encore signalé ; I5 : soumise sans nouvelle pas encore signalée
+     OR v_cmd NOT LIKE '%c.status%' OR v_cmd NOT LIKE '%alerte_contrat_clos_at IS NULL%' OR v_cmd NOT LIKE '%alerte_soumise_at IS NULL%' THEN
     RAISE EXCEPTION 'commande de la tâche cron inattendue : %', v_cmd;
   END IF;
   RAISE NOTICE 'assert-mensualisation A (structure, droits, tâche planifiée) : OK';
@@ -652,6 +655,16 @@ BEGIN
   IF public.mensualisation_echeances_prendre(pg_temp.j('2027-03-10'), 10) -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'prise sur une mensualisation résiliée'; END IF;
   UPDATE majordhome.contract_mensualisations SET etat = 'active', stripe_livemode = true WHERE id = m2;
   IF public.mensualisation_echeances_prendre(pg_temp.j('2027-03-10'), 10) -> 'echeance' <> 'null'::jsonb THEN RAISE EXCEPTION 'prise d''une mensualisation réelle en mode test'; END IF;
+  -- Contrat clos (I6) : ses échéances ne sont plus prises, quel que soit le statut non actif
+  UPDATE majordhome.contract_mensualisations SET stripe_livemode = false WHERE id = m2;
+  FOREACH s IN ARRAY ARRAY['cancelled', 'archived', 'pending'] LOOP
+    UPDATE majordhome.contracts SET status = s::majordhome.contract_status WHERE id = v_contrat;
+    IF public.mensualisation_echeances_prendre(pg_temp.j('2027-03-10'), 10) -> 'echeance' <> 'null'::jsonb THEN
+      RAISE EXCEPTION 'prise sur un contrat %', s;
+    END IF;
+  END LOOP;
+  UPDATE majordhome.contracts SET status = 'active' WHERE id = v_contrat;
+  UPDATE majordhome.contract_mensualisations SET stripe_livemode = true WHERE id = m2;
   -- Réelle avec l'organisation en mode réel : prise
   UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,mode}', '"live"') WHERE id = v_org;
   r := public.mensualisation_echeances_prendre(pg_temp.j('2027-03-10'), 10);
@@ -758,6 +771,50 @@ BEGIN
   UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,enabled}', 'false') WHERE id = v_org;
   IF jsonb_array_length(public.mensualisation_echeances_a_signaler(pg_temp.j('2027-02-16'), 3, 10) -> 'echeances') <> 0 THEN RAISE EXCEPTION 'signalé avec Stripe désactivé'; END IF;
   UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,enabled}', 'true') WHERE id = v_org;
+  -- Contrat clos (I6) : les échéances dues non prélevées remontent « contrat_clos », jamais en retard ni en blocage,
+  -- chacune une fois.
+  UPDATE majordhome.contracts SET status = 'cancelled' WHERE id = v_contrat;
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-02-16'), 3, 10);
+  SELECT string_agg((x ->> 'rang') || ':' || (x ->> 'motif'), ',' ORDER BY (x ->> 'rang')::int) INTO s
+    FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid IN (SELECT id FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m2);
+  IF s IS DISTINCT FROM '1:contrat_clos,5:contrat_clos' THEN RAISE EXCEPTION 'contrat clos : rangs 1 et 5 « contrat_clos » attendus : %', s; END IF;
+  e := pg_temp.ech(m2, 5);
+  r := public.mensualisation_echeance_noter(e, '{"issue": "alerte_contrat_clos"}');
+  IF r ->> 'effet' IS DISTINCT FROM 'alerte_notee' OR (SELECT alerte_contrat_clos_at FROM majordhome.mensualisation_echeances WHERE id = e) IS NULL THEN
+    RAISE EXCEPTION 'noter alerte_contrat_clos : %', r;
+  END IF;
+  r := public.mensualisation_echeance_noter(e, '{"issue": "alerte_contrat_clos"}');
+  IF r ->> 'effet' IS DISTINCT FROM 'sans_changement' THEN RAISE EXCEPTION 'alerte_contrat_clos rejouée : %', r; END IF;
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-02-16'), 3, 10);
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid = e) THEN RAISE EXCEPTION 'contrat clos signalé deux fois : %', r; END IF;
+  UPDATE majordhome.contracts SET status = 'active' WHERE id = v_contrat;
+  -- Soumise sans nouvelle depuis plus de 14 jours (I5) : rang 2, soumis par la tâche (prise_at = aujourd'hui de
+  -- l'essai, aucun événement). 14 jours ⇒ rien ; 15 ⇒ « soumise_sans_issue », même Stripe coupé ; une fois.
+  e := pg_temp.ech(m2, 2);
+  IF (SELECT etat || '|' || COALESCE(dernier_evenement_at::text, '-') FROM majordhome.mensualisation_echeances WHERE id = e) <> 'soumise|-' THEN
+    RAISE EXCEPTION 'essai I5 : rang 2 soumis sans événement attendu';
+  END IF;
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-04-24'), 3, 10);
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid = e) THEN RAISE EXCEPTION 'soumise signalée à 14 jours : %', r; END IF;
+  UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,enabled}', 'false') WHERE id = v_org;
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-04-25'), 3, 10);
+  SELECT x INTO r FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid = e;
+  IF r ->> 'motif' IS DISTINCT FROM 'soumise_sans_issue' OR (r ->> 'retard_jours')::int <> 15 OR (r ->> 'rang')::int <> 2 THEN
+    RAISE EXCEPTION 'soumise sans nouvelle depuis 15 jours (Stripe coupé) non signalée : %', r;
+  END IF;
+  UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,enabled}', 'true') WHERE id = v_org;
+  r := public.mensualisation_echeance_noter(e, '{"issue": "alerte_soumise"}');
+  IF r ->> 'effet' IS DISTINCT FROM 'alerte_notee' OR (SELECT alerte_soumise_at FROM majordhome.mensualisation_echeances WHERE id = e) IS NULL
+     OR (SELECT etat FROM majordhome.mensualisation_echeances WHERE id = e) <> 'soumise' THEN
+    RAISE EXCEPTION 'noter alerte_soumise : %', r;
+  END IF;
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-04-25'), 3, 10);
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid = e) THEN RAISE EXCEPTION 'soumise signalée deux fois : %', r; END IF;
+  -- Un événement récent remet le compteur : la date du dernier événement fait foi.
+  UPDATE majordhome.mensualisation_echeances SET alerte_soumise_at = NULL, dernier_evenement_at = now() + interval '10 days' WHERE id = e;
+  r := public.mensualisation_echeances_a_signaler(pg_temp.j('2027-04-25'), 3, 10);
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r -> 'echeances') x WHERE (x ->> 'id')::uuid = e) THEN RAISE EXCEPTION 'soumise avec un événement récent signalée : %', r; END IF;
+  UPDATE majordhome.mensualisation_echeances SET dernier_evenement_at = NULL WHERE id = e;
   RAISE NOTICE 'assert-mensualisation F (à signaler) : OK';
 
   -- ── G. Événements Stripe (Review Focus 2 et 4) ─────────────────────────
