@@ -238,3 +238,17 @@ export function refusReculChantier(statutCible, rdvs, aujourdhui) {
   if (aVenir.length === 0) return null;
   return `Une installation est posée le ${dateCourte(aVenir[0])} : retirez ce jour du planning avant de faire reculer le chantier.`;
 }
+
+/**
+ * Un chantier facturé ne recule plus (Eric 2026-12-13, MOROY : chantier facturé remis en
+ * « À planifier » par le bouton de retour, ses jours de pose étant passés). « Facturé » =
+ * statut `facture` OU tous ses devis validés facturés (`is_invoiced` de la vue).
+ * @param {string} statutCible statut demandé
+ * @param {{chantier_status?: string|null, is_invoiced?: boolean|null}|null} chantier
+ * @returns {string|null} motif du refus (à afficher tel quel), ou null si le geste est permis
+ */
+export function refusReculFacture(statutCible, chantier) {
+  if (!STATUTS_AMONT_PLANIFICATION.includes(statutCible)) return null;
+  if (chantier?.is_invoiced !== true && chantier?.chantier_status !== 'facture') return null;
+  return 'Ce chantier est facturé : il ne peut plus revenir en arrière.';
+}

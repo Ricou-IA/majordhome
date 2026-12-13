@@ -16,6 +16,7 @@ import { territoireService } from '@services/territoire.service';
 import { geocodingService } from '@services/geocoding.service';
 import { logger } from '@lib/logger';
 import { PageHeader } from '@/components/ui/page-header';
+import { useDeviceClass } from '@hooks/useDeviceClass';
 
 // ============================================================================
 // COMPOSANT PAGE
@@ -23,6 +24,9 @@ import { PageHeader } from '@/components/ui/page-header';
 
 export default function Territoire() {
   const { organization } = useAuth();
+  const { isPhone } = useDeviceClass();
+  // Ce qui entoure la carte : marges de la page et titre (140 px) ; sur téléphone, bandeau et barre du bas en plus.
+  const hauteurCarte = `calc(100vh / var(--mdh-echelle, 1) - ${isPhone ? 200 : 140}px)`;
   const orgId = organization?.id;
 
   // Données carte
@@ -272,7 +276,7 @@ export default function Territoire() {
           zonesLoading={zonesLoading}
           onInvalidateZones={handleRecalculerZones}
           stats={stats}
-          height="calc(100vh / var(--mdh-echelle, 1) - 200px)"
+          height={hauteurCarte}
           onPointClick={handlePointClick}
           onZoneClick={handleZoneClick}
         />

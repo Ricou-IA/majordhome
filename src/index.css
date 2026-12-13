@@ -71,6 +71,16 @@
     }
   }
 
+  /* Taille d'affichage sur ordinateur, SANS zoom (src/lib/echelleEcran.js, tailleEcranPostcss) :
+     la taille de base passe à 75 % (les rem suivent) et les px des feuilles de style sont
+     multipliés par --mdh-taille. Même valeur que TAILLE_ORDINATEUR ; repère posé par initTailleEcran. */
+  @media (pointer: fine) {
+    html[data-taille="ordinateur"] {
+      --mdh-taille: 0.75;
+      font-size: 75%;
+    }
+  }
+
   body {
     @apply bg-secondary-50 text-secondary-900 font-sans;
     font-size: 15px;

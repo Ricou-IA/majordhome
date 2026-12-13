@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ECHELLE_ORDINATEUR, compenserFenetre, seuilsTailwind, echelleDeLaPage, styleGlisse,
+  ECHELLE_ORDINATEUR, ECHELLE_ACTIVE, compenserFenetre, seuilsTailwind, echelleDeLaPage, styleGlisse,
 } from '../src/lib/echelleEcran.js';
 
 test('les longueurs relatives à la fenêtre sont divisées par l\'échelle, le reste est intact', () => {
@@ -21,7 +21,7 @@ test('une valeur déjà compensée ne l\'est pas deux fois', () => {
 });
 
 test('seuils de largeur : seuil ordinaire, ou réduit pour un pointeur précis', () => {
-  const s = seuilsTailwind();
+  const s = seuilsTailwind(ECHELLE_ORDINATEUR);
   assert.equal(s.lg.raw, '(min-width: 1024px), (min-width: 768px) and (pointer: fine)');
   assert.equal(s['2xl'].raw, '(min-width: 1536px), (min-width: 1152px) and (pointer: fine)');
   assert.equal(s['max-sm'].raw, '(max-width: 479.98px), (max-width: 639.98px) and (not (pointer: fine))');
@@ -35,9 +35,9 @@ test('toute variante max-* employée dans le code est déclarée', () => {
 });
 
 test('échelle d\'une page : ordinateur seulement, jamais les pages ouvertes aux clients', () => {
-  assert.equal(echelleDeLaPage('/planning', true), ECHELLE_ORDINATEUR);
-  assert.equal(echelleDeLaPage('/login', true), ECHELLE_ORDINATEUR);
-  assert.equal(echelleDeLaPage('/clients/123', true), ECHELLE_ORDINATEUR);
+  assert.equal(echelleDeLaPage('/planning', true), ECHELLE_ACTIVE ? ECHELLE_ORDINATEUR : 1);
+  assert.equal(echelleDeLaPage('/login', true), ECHELLE_ACTIVE ? ECHELLE_ORDINATEUR : 1);
+  assert.equal(echelleDeLaPage('/clients/123', true), ECHELLE_ACTIVE ? ECHELLE_ORDINATEUR : 1);
   assert.equal(echelleDeLaPage('/planning', false), 1);
   for (const chemin of ['/pv/abc', '/rdv/abc', '/accord/abc', '/gaillac/abc', '/client', '/client/factures']) {
     assert.equal(echelleDeLaPage(chemin, true), 1, chemin);
@@ -65,4 +65,50 @@ test('aucun seuil libre (min-[…]: / max-[…]:) dans le code : Tailwind ne les
   let sortie = '';
   try { sortie = execSync('git grep -n -E "(^|[ \\"\'`:])(min|max)-\\[[^\\]]+\\]:" -- src', { encoding: 'utf8' }); } catch { sortie = ''; }
   assert.equal(sortie.trim(), '', `seuil libre trouvé :\n${sortie}`);
+});
+
+test('échelle coupée : seuils ordinaires, aucune page à l\'échelle', () => {
+  if (ECHELLE_ACTIVE) return;
+  assert.equal(seuilsTailwind().lg.raw, '(min-width: 1024px), (min-width: 1024px) and (pointer: fine)');
+  assert.equal(echelleDeLaPage('/planning', true), 1);
+});
+
+// ── Taille d'affichage sans zoom ──
+import { reduirePx, px, tailleDeLaPage, TAILLE_ORDINATEUR, TAILLE_ACTIVE } from '../src/lib/echelleEcran.js';
+
+const R = (n) => `calc(${n}px * var(--mdh-taille, 1))`;
+
+test('taille : chaque longueur en px est multipliée, le reste est intact', () => {
+  assert.equal(reduirePx('13px'), R(13));
+  assert.equal(reduirePx('1px solid #e5e7eb'), `${R(1)} solid #e5e7eb`);
+  assert.equal(reduirePx('translate(10px,-5px)'), `translate(${R(10)},${R(-5)})`);
+  assert.equal(reduirePx('calc(100% - 20px)'), `calc(100% - ${R(20)})`);
+  assert.equal(reduirePx('0 1px 2px 0 rgb(0 0 0 / 0.05)'), `0 ${R(1)} ${R(2)} 0 rgb(0 0 0 / 0.05)`);
+  assert.equal(reduirePx('.5px'), R('.5'));
+  assert.equal(reduirePx('1.5rem'), '1.5rem');
+  assert.equal(reduirePx('100vh'), '100vh');
+  assert.equal(reduirePx('0px'), '0px');
+});
+
+test('taille : adresses, chaînes et valeurs déjà réduites ne sont pas touchées', () => {
+  assert.equal(reduirePx('url(/img/a-12px.png) 4px'), `url(/img/a-12px.png) ${R(4)}`);
+  assert.equal(reduirePx('"12px"'), '"12px"');
+  assert.equal(reduirePx(R(8)), R(8));
+  assert.equal(px(28), R(28));
+});
+
+test('taille d\'une page : ordinateur seulement, jamais les pages ouvertes aux clients', () => {
+  assert.equal(tailleDeLaPage('/planning', true), TAILLE_ACTIVE ? TAILLE_ORDINATEUR : 1);
+  assert.equal(tailleDeLaPage('/planning', false), 1);
+  for (const chemin of ['/pv/abc', '/rdv/abc', '/accord/abc', '/gaillac/abc', '/client']) {
+    assert.equal(tailleDeLaPage(chemin, true), 1, chemin);
+  }
+});
+
+test('index.css porte la même taille que le module', () => {
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  const bloc = css.match(/html\[data-taille="ordinateur"\]\s*\{([^}]*)\}/);
+  assert.ok(bloc, 'règle data-taille absente');
+  assert.match(bloc[1], new RegExp(`--mdh-taille:\\s*${TAILLE_ORDINATEUR};`));
+  assert.match(bloc[1], new RegExp(`font-size:\\s*${TAILLE_ORDINATEUR * 100}%;`));
 });

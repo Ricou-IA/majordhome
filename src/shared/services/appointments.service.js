@@ -25,6 +25,7 @@ import { champsDeConfirmation } from '@/lib/confirmationRdv';
 import { validerImprevu, texteAnnulation, ligneImprevu } from '@/lib/imprevus';
 import { imprevusService } from '@services/imprevus.service';
 import { estTypeAdaptable } from '@/lib/souplesse';
+import { refusRdvFacture, CODE_RDV_FACTURE } from '@/lib/deplacementRdv';
 
 // Buckets de type — source unique dans le module pur (re-export pour les callers
 // existants : EventModal, EventFormSections).
@@ -269,10 +270,11 @@ async function recomputeChantierAfterUnschedule(chantierId) {
   if (count > 0) return;
   const { data: chantier, error: readError } = await supabase
     .from('majordhome_chantiers')
-    .select('id, org_id, chantier_status')
+    .select('id, org_id, chantier_status, is_invoiced')
     .eq('id', chantierId).maybeSingle();
   if (readError) { logger.error('[appointments] recomputeChantier read error:', readError); return; }
   if (chantier?.chantier_status !== 'planification') return;
+  if (chantier.is_invoiced === true) return; // un chantier facturé ne recule plus (refusReculFacture)
   const { data: patched, error } = await supabase
     .from('majordhome_chantiers_write')
     .update({ chantier_status: 'commande_recue', planification_date: null, updated_at: new Date().toISOString() })
@@ -295,6 +297,25 @@ async function syncCardStateOnDelete(appt) {
   if (appt?.appointment_type === 'installation') {
     await recomputeChantierAfterUnschedule(appt.chantier_id);
   }
+}
+
+const CHAMPS_QUI_BOUGENT = ['scheduled_date', 'scheduled_start', 'scheduled_end', 'duration_minutes', 'status'];
+
+/**
+ * Garde « rien de facturé ne bouge » (règle pure `refusRdvFacture`). `updates = null` =
+ * suppression. Lecture du RDV en échec ⇒ refus aussi : on ne devine pas.
+ * @returns {Promise<Error|null>} l'erreur à rendre (code `rdv_facture`, message à afficher), ou null
+ */
+async function verifierRdvFacture(appointmentId, updates) {
+  if (updates !== null && !CHAMPS_QUI_BOUGENT.some((k) => k in updates)) return null;
+  const { data: rdv, error } = await supabase
+    .from('majordhome_appointments')
+    .select('target_invoiced, scheduled_date, scheduled_start, scheduled_end, duration_minutes, status')
+    .eq('id', appointmentId)
+    .maybeSingle();
+  if (error) return error;
+  const refus = refusRdvFacture(rdv, updates);
+  return refus ? Object.assign(new Error(refus), { code: CODE_RDV_FACTURE }) : null;
 }
 
 // ============================================================================
@@ -559,6 +580,9 @@ export const appointmentsService = {
     if (!appointmentId) throw new Error('[appointments] appointmentId requis');
 
     try {
+      const refus = await verifierRdvFacture(appointmentId, updates);
+      if (refus) return { data: null, error: refus };
+
       // Re-planification avec changement de cible (type / liens carte) : lire l'état
       // actuel AVANT l'update pour pouvoir refluer l'ancienne carte après coup.
       // Drag & drop / éditions simples (date, heure, notes) : previous reste null, no-op.
@@ -744,6 +768,9 @@ export const appointmentsService = {
     if (!appointmentId) throw new Error('[appointments] appointmentId requis');
 
     try {
+      const refus = await verifierRdvFacture(appointmentId, null);
+      if (refus) return { error: refus };
+
       // Load appointment + technicians BEFORE deleting (needed for Google Calendar sync)
       const { data: appointment } = await supabase
         .from('majordhome_appointments')

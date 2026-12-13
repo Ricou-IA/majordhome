@@ -23,6 +23,7 @@
  */
 
 import { useState, useCallback, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import { px } from '@/lib/echelleEcran';
 import { useSearchParams } from 'react-router-dom';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -336,7 +337,7 @@ export default function Planning() {
             de semaine. Jamais en vue Mois, qui n'a pas de lignes. */}
         <div
           className="fc-wrapper"
-          style={hauteurEnTete && currentView !== 'dayGridMonth' ? { '--mdh-head-h': `${hauteurEnTete}px` } : undefined}
+          style={hauteurEnTete && currentView !== 'dayGridMonth' ? { '--mdh-head-h': px(hauteurEnTete) } : undefined}
         >
           {cssCouloirs && <style>{cssCouloirs}</style>}
           <FullCalendar

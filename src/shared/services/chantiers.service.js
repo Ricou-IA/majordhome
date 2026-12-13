@@ -12,7 +12,7 @@
 import { supabase } from '@/lib/supabaseClient';
 import { withErrorHandling } from '@lib/serviceHelpers';
 import { storageService } from '@services/storage.service';
-import { approsRecues, refusReculChantier, STATUTS_AMONT_PLANIFICATION } from '@/lib/installOrder';
+import { approsRecues, refusReculChantier, refusReculFacture, STATUTS_AMONT_PLANIFICATION } from '@/lib/installOrder';
 import { formatDateForInput } from '@/lib/utils';
 import { fetchAllPages } from '@/lib/postgrestUtils';
 import { CAMPAGNE_AVIS_POSE } from '@/lib/chantierApresVente';
@@ -104,12 +104,27 @@ async function patchChantier(orgId, chantierId, patch) {
 }
 
 /**
- * Garde du recul d'un chantier : une pose à venir au planning le retient (règle pure
- * `refusReculChantier`). Lecture des RDV en échec ⇒ refus aussi : on ne devine pas.
- * L'erreur porte `code = 'pose_a_venir'` et un message à afficher tel quel.
+ * Garde du recul d'un chantier : un chantier facturé ne recule plus (`refusReculFacture`),
+ * et une pose à venir au planning le retient (`refusReculChantier`). Lecture en échec ⇒
+ * refus aussi : on ne devine pas. L'erreur porte `code = 'chantier_facture'` ou
+ * `'pose_a_venir'` et un message à afficher tel quel.
  */
 async function verifierRecul(chantierId, newStatus) {
   if (!STATUTS_AMONT_PLANIFICATION.includes(newStatus)) return;
+  // Un chantier facturé ne recule plus (MOROY, 2026-12-13). Chantier illisible ⇒ refus aussi.
+  const { data: chantier, error: lectureErr } = await supabase
+    .from('majordhome_chantiers')
+    .select('chantier_status, is_invoiced')
+    .eq('id', chantierId)
+    .maybeSingle();
+  if (lectureErr) throw lectureErr;
+  if (!chantier) throw new Error('[chantiers] chantier introuvable');
+  const refusFacture = refusReculFacture(newStatus, chantier);
+  if (refusFacture) {
+    const err = new Error(refusFacture);
+    err.code = 'chantier_facture';
+    throw err;
+  }
   const aujourdhui = formatDateForInput(new Date());
   const { data, error } = await supabase
     .from('majordhome_appointments')

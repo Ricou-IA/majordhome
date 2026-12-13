@@ -19,6 +19,36 @@ export function peutDeplacer(apt) {
   return { ok: true, raison: null };
 }
 
+export const CODE_RDV_FACTURE = 'rdv_facture';
+const STATUTS_INACTIFS = ['cancelled', 'no_show'];
+const heure = (v) => String(v ?? '').slice(0, 5);
+
+/**
+ * Un RDV facturé ne bouge plus (Eric 2026-12-13) : ni date, ni heure, ni durée, ni annulation,
+ * ni suppression — quelle que soit la surface (calendrier, fenêtre du RDV, fiche chantier).
+ * Notes, personnes et confirmation restent modifiables ; un champ renvoyé à l'identique
+ * (enregistrement de la fenêtre sans changement) n'est pas un déplacement.
+ * @param {object|null} rdv  état actuel : { target_invoiced, scheduled_date, scheduled_start, scheduled_end, duration_minutes, status }
+ * @param {object|null} updates  champs à écrire ; `null` = suppression
+ * @returns {string|null} motif du refus (à afficher tel quel), ou null
+ */
+export function refusRdvFacture(rdv, updates) {
+  if (rdv?.target_invoiced !== true) return null;
+  if (updates === null) return 'Ce RDV est facturé : il ne se supprime plus.';
+  const u = updates || {};
+  if (STATUTS_INACTIFS.includes(u.status) && u.status !== rdv.status) return 'Ce RDV est facturé : il ne s’annule plus.';
+  const bouge = (u.scheduled_date != null && u.scheduled_date !== rdv.scheduled_date)
+    || (u.scheduled_start != null && heure(u.scheduled_start) !== heure(rdv.scheduled_start))
+    || (u.scheduled_end != null && heure(u.scheduled_end) !== heure(rdv.scheduled_end))
+    || (u.duration_minutes != null && Number(u.duration_minutes) !== Number(rdv.duration_minutes));
+  return bouge ? 'Ce RDV est facturé : il ne se déplace plus.' : null;
+}
+
+/** Message à afficher pour une erreur de RDV : le motif d'un refus « facturé », sinon `defaut`. */
+export function messageErreurRdv(err, defaut) {
+  return err?.code === CODE_RDV_FACTURE ? err.message : defaut;
+}
+
 /**
  * Ce qu'il faut écrire pour un déplacement : l'horaire (toujours) et, si le RDV change de
  * colonne, la réaffectation — la personne d'origine remplacée par la nouvelle parmi les
