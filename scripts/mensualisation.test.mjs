@@ -192,7 +192,7 @@ test('offreOuverte : chaque code, dans l’ordre', () => {
   );
   const ok = {
     reglages,
-    gocardlessActif: true,
+    stripeActif: true,
     contrat: { status: 'active', amount: 213 },
     mensualisationVivante: false,
     entretienFactureCetteAnnee: false,
@@ -201,7 +201,7 @@ test('offreOuverte : chaque code, dans l’ordre', () => {
   };
   const code = (o) => offreOuverte({ ...ok, ...o });
   assert.deepEqual(code({}), { ok: true });
-  assert.deepEqual(code({ gocardlessActif: false }), { ok: false, code: 'non_ouvert' });
+  assert.deepEqual(code({ stripeActif: false }), { ok: false, code: 'non_ouvert' });
   assert.deepEqual(code({ reglages: { ...reglages, enabled: false } }), { ok: false, code: 'non_ouvert' });
   assert.deepEqual(code({ aujourdhui: '2027-12-01' }), { ok: false, code: 'offre_fermee' });
   assert.deepEqual(code({ aujourdhui: '2027-11-30' }), { ok: true });
@@ -214,12 +214,12 @@ test('offreOuverte : chaque code, dans l’ordre', () => {
   assert.deepEqual(code({ clientEmail: null }), { ok: false, code: 'email_manquant' });
   assert.deepEqual(code({ mensualisationVivante: true }), { ok: false, code: 'deja_mensualise' });
   // ordre : tout en défaut, le premier code gagne, puis on lève un à un
-  const tout = { gocardlessActif: false, aujourdhui: '2027-12-01', contrat: { status: 'cancelled', amount: 0 },
+  const tout = { stripeActif: false, aujourdhui: '2027-12-01', contrat: { status: 'cancelled', amount: 0 },
     entretienFactureCetteAnnee: true, clientEmail: '', mensualisationVivante: true };
   const ordre = ['non_ouvert', 'offre_fermee', 'contrat_inactif', 'montant_absent', 'deja_facture', 'email_manquant', 'deja_mensualise'];
   const etat = { ...tout };
   const levees = [
-    { gocardlessActif: true }, { aujourdhui: '2027-01-15' }, { contrat: { status: 'active', amount: 0 } },
+    { stripeActif: true }, { aujourdhui: '2027-01-15' }, { contrat: { status: 'active', amount: 0 } },
     { contrat: { status: 'active', amount: 213 } }, { entretienFactureCetteAnnee: false }, { clientEmail: 'a@b.fr' },
   ];
   ordre.forEach((attendu, i) => {
@@ -334,7 +334,7 @@ test('transitionEcheancePermise : versee ne recule jamais ; echouee → reglee_h
   assert.equal(t('versee', 'rejetee'), true);
   assert.equal(t('confirmee', 'versee'), true);
   assert.equal(t('confirmee', 'rejetee'), true);
-  // Échec tardif signalé par GoCardless après confirmation, voire après versement : jamais perdu.
+  // Échec tardif signalé par Stripe après confirmation, voire après versement : jamais perdu.
   assert.equal(t('confirmee', 'echouee'), true);
   assert.equal(t('versee', 'echouee'), true);
   for (const vers of ['prevue', 'soumise', 'annulee', 'reglee_hors_prelevement']) {
@@ -387,15 +387,18 @@ test('chaque code a son message', () => {
   const codesCalcul = ['total_invalide', 'date_invalide', 'hors_annee', 'montant_trop_faible'];
   const codesEdge = [
     'invalid_token', 'signature_mismatch', 'token_expired', 'secret_non_configure', 'too_many_requests', 'action_inconnue',
-    'nom_requis', 'accord_requis', 'offre_modifiee', 'gocardless_indisponible', 'stripe_indisponible', 'mandat_incomplet', 'erreur_interne',
+    'nom_requis', 'accord_requis', 'offre_modifiee', 'stripe_indisponible', 'mandat_incomplet', 'mandat_en_cours', 'erreur_interne',
   ];
   for (const code of [...codesOffre, ...codesCalcul, ...codesEdge]) {
     const m = MESSAGES_MENSUALISATION[code];
     assert.equal(typeof m, 'string', code);
     assert.ok(m.length > 15, code);
     assert.ok(/[.!]$/.test(m), `${code} : phrase terminée`);
-    assert.ok(!/majord|mayer|gocardless/i.test(m), `${code} : aucune société nommée`);
+    assert.ok(!/majord|mayer|gocardless|stripe/i.test(m), `${code} : aucune société nommée`);
   }
+  // Codes du parcours GoCardless retirés (passage à Stripe).
+  assert.equal(MESSAGES_MENSUALISATION.gocardless_indisponible, undefined);
+  assert.equal(MESSAGES_MENSUALISATION.echeancier_refuse, undefined);
   // Les codes réellement renvoyés par les règles ont un message.
   for (const r of [
     echeancier({ totalCentimes: 0, dateAdhesion: '2027-01-15', premiereDatePossible: '2027-01-22' }),
@@ -533,12 +536,16 @@ test('vueDeLaPage : réponse absente ou état inconnu → message, rien d’ouve
   assert.equal(vueDeLaPage({ etat: 'active' }).ecran, 'message');
 });
 
-test('urlParcoursSure : https et gocardless.com (ou sous-domaine) seulement', () => {
-  for (const ok of ['https://pay.gocardless.com/flow/BRF123', 'https://pay-sandbox.gocardless.com/x?y=1', 'https://gocardless.com/']) {
-    assert.equal(urlParcoursSure(ok), true, ok);
-  }
-  for (const ko of ['javascript:alert(1)', 'http://pay.gocardless.com/x', 'https://gocardless.com.evil.tld/x', 'https://evilgocardless.com/x',
-    'https://evil.tld/?https://pay.gocardless.com', 'https://pay.gocardless.com@evil.tld/x', '/flow/x', '', null, undefined, 42, {}]) {
+test('urlParcoursSure : https et stripe.com (ou sous-domaine) seulement', () => {
+  assert.equal(urlParcoursSure('https://checkout.stripe.com/c/pay/cs_test_1'), true);
+  assert.equal(urlParcoursSure('https://stripe.com/x'), true);
+  assert.equal(urlParcoursSure('http://checkout.stripe.com/c/pay/cs_test_1'), false);
+  assert.equal(urlParcoursSure('https://checkout.stripe.com.exemple.fr/x'), false);
+  assert.equal(urlParcoursSure('https://fauxstripe.com/x'), false);
+  assert.equal(urlParcoursSure('https://pay.gocardless.com/flow/x'), false);
+  assert.equal(urlParcoursSure(null), false);
+  for (const ko of ['javascript:alert(1)', 'https://evil.tld/?https://checkout.stripe.com', 'https://checkout.stripe.com@evil.tld/x',
+    '/c/pay/x', '', undefined, 42, {}]) {
     assert.equal(urlParcoursSure(ko), false, String(ko));
   }
 });

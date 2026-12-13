@@ -74,7 +74,7 @@ export async function evaluer(ctx: Json, maintenant = new Date()): Promise<Evalu
   const reglages = reglagesMensualisation(settings, maintenant);
   const aujourdhui = jourDeParis(maintenant) as string;
   const ouverte = offreOuverte({
-    reglages, gocardlessActif: settings.gocardless?.enabled === true, contrat: ctx.contrat,
+    reglages, stripeActif: settings.stripe?.enabled === true, contrat: ctx.contrat,
     mensualisationVivante: false, entretienFactureCetteAnnee: ctx.entretien_facture_cette_annee === true,
     clientEmail: ctx.client?.email, aujourdhui,
   }) as { ok: boolean; code?: string };

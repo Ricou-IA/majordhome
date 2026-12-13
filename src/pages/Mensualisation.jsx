@@ -2,15 +2,16 @@
  * Mensualisation.jsx — page publique /mensualisation/:token
  * ============================================================================
  * Le client voit l'offre de régler son entretien annuel par prélèvements mensuels, lit
- * l'échéancier, donne son nom et son accord, puis est envoyé sur la page sécurisée de
- * GoCardless pour signer le mandat SEPA. À son retour (?retour=1), la page relit l'état
- * et montre l'échéancier définitif — ou, tant que les prélèvements ne sont pas programmés chez
- * GoCardless, un écran « mise en place » (jamais « C'est noté »). Pas de compte : le jeton du lien désigne le contrat
+ * l'échéancier, donne son nom et son accord, puis est envoyé sur la session sécurisée de
+ * Stripe (Checkout) pour signer le mandat SEPA. À son retour (?retour=1), la page relit l'état
+ * et montre l'échéancier définitif — ou, tant que Stripe n'a pas validé le mandat, un écran
+ * « mise en place » (jamais « C'est noté »). Pas de compte : le jeton du lien désigne le contrat
  * (edge `mensualisation`, HMAC). Pensée pour un téléphone.
  *
  * Ce que chaque écran montre est décidé par `vueDeLaPage` (src/lib/mensualisation.js, testé) ;
  * la page n'ajoute que l'état de saisie (nom, case) et les appels à l'edge.
  * Spec : docs/superpowers/specs/2026-12-12-mensualisation-entretien-gocardless-design.md (§ 4)
+ * Passage à Stripe : docs/superpowers/specs/2026-12-13-mensualisation-passage-stripe-design.md
  * ============================================================================
  */
 
@@ -60,7 +61,7 @@ export default function Mensualisation() {
   const retourDemande = useRef(new URLSearchParams(window.location.search).get('retour') === '1');
   const retourDu = useRef(retourDemande.current); // le POST retour n'a pas encore réussi : « Réessayer » le rejoue
 
-  /** Relit l'état : `retour` (POST) au retour de GoCardless, sinon GET. Rend la réponse, ou null. */
+  /** Relit l'état : `retour` (POST) au retour de Stripe, sinon GET. Rend la réponse, ou null. */
   const charger = useCallback(async ({ retour = false } = {}) => {
     setEtat('chargement');
     let reponse = retour
@@ -99,7 +100,7 @@ export default function Mensualisation() {
     charger({ retour });
   }, [charger]);
 
-  // Retour arrière depuis la page de GoCardless : la page revient telle qu'elle était, on relit l'état.
+  // Retour arrière depuis la session Stripe : la page revient telle qu'elle était, on relit l'état.
   useEffect(() => {
     const auRetour = (e) => {
       if (!e.persisted) return;
@@ -132,9 +133,9 @@ export default function Mensualisation() {
       method: 'POST',
       body: { action: 'accept', token, nom: nom.trim(), accord: true, empreinte: donnees.offre.empreinte },
     });
-    const adresse = json?.data?.authorisation_url;
+    const adresse = json?.data?.mandat_url;
     if (ok && adresse && !urlParcoursSure(adresse)) {
-      // Une adresse qui n'est pas celle de GoCardless n'est jamais suivie.
+      // Une adresse qui n'est pas celle de Stripe n'est jamais suivie.
       enVol.current = false;
       setRefus(MESSAGES_MENSUALISATION.erreur_interne);
       setEtat('pret');

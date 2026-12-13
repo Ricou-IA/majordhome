@@ -12,8 +12,8 @@ const ETATS_PAGE = ['offre', 'en_attente_mandat', 'mise_en_place', 'active', 'en
 export const ETATS_SUIVI = ['active', 'en_defaut', 'terminee', 'resiliee'];
 
 /**
- * Mandat signé (ligne active ou en défaut) mais échéancier pas encore créé chez GoCardless : rien n'est encore
- * programmé, la page ne le présente jamais comme fait.
+ * Mandat signé sur la session Stripe mais pas encore validé (SetupIntent `processing`, noté sur la ligne encore en
+ * attente de mandat) : rien n'est encore programmé, la page ne le présente jamais comme fait.
  */
 export const MISE_EN_PLACE = 'mise_en_place';
 
@@ -38,29 +38,29 @@ export function validerAccept(corps) {
 
 /**
  * Où en est le contrat, vu de la page, d'après sa mensualisation de l'année (`mensualisation_contexte`).
- * Absente ou abandonnée ⇒ offre. En attente de mandat avec un parcours GoCardless valable (adresse sûre, non
- * expiré) ⇒ reprise ; sans parcours valable ⇒ offre (un nouvel accord abandonne l'ancienne demande). Active ou en
- * défaut sans échéancier GoCardless ⇒ mise_en_place.
+ * Absente ou abandonnée ⇒ offre. En attente de mandat : SetupIntent noté ⇒ mise_en_place ; session Stripe valable
+ * (adresse sûre, non expirée) ⇒ reprise ; sinon ⇒ offre (un nouvel accord abandonne l'ancienne session). Active, en
+ * défaut, terminée, résiliée ⇒ l'état.
  * @returns {{ etat: string, reprise_url?: string }}
  */
 export function etatPublic(contexte, maintenant = new Date()) {
   const m = contexte?.mensualisation;
   if (!m || typeof m !== 'object') return { etat: 'offre' };
   if (m.etat === 'en_attente_mandat') {
-    const expire = Date.parse(String(m.gc_flow_expires_at ?? ''));
-    if (urlParcoursSure(m.gc_flow_url) && Number.isFinite(expire) && expire > maintenant.getTime()) {
-      return { etat: 'en_attente_mandat', reprise_url: m.gc_flow_url };
+    if (texte(m.stripe_setup_intent_id)) return { etat: MISE_EN_PLACE };
+    const expire = Date.parse(String(m.stripe_session_expires_at ?? ''));
+    if (urlParcoursSure(m.stripe_session_url) && Number.isFinite(expire) && expire > maintenant.getTime()) {
+      return { etat: 'en_attente_mandat', reprise_url: m.stripe_session_url };
     }
     return { etat: 'offre' };
   }
-  if (['active', 'en_defaut'].includes(m.etat) && !texte(m.gc_instalment_schedule_id)) return { etat: MISE_EN_PLACE };
   if (ETATS_SUIVI.includes(m.etat)) return { etat: m.etat };
   return { etat: 'offre' };
 }
 
 /**
  * Réponse de la page, construite champ par champ depuis une liste FERMÉE : jamais l'adresse, le téléphone ni le
- * nom de famille du client, jamais un identifiant GoCardless, jamais l'accord enregistré.
+ * nom de famille du client, jamais un identifiant Stripe (`stripe_*`), jamais l'accord enregistré.
  * @param {object} contexte retour de `mensualisation_contexte`
  * @param {{ etat: string, code_fermeture?: string, reprise_url?: string,
  *   offre?: { annee: number, totalCentimes: number, echeances: Array<{ rang: number, date: string, montantCentimes: number }>,
@@ -117,7 +117,7 @@ export function codePublicRpc(code) {
 export function statutDuRefus(code) {
   if (['offre_modifiee', 'deja_mensualise', 'mandat_incomplet'].includes(code)) return 409;
   if (code === 'too_many_requests') return 429;
-  if (code === 'gocardless_indisponible' || code === 'echeancier_refuse') return 502;
+  if (code === 'stripe_indisponible') return 502;
   if (code === 'erreur_interne' || code === 'secret_non_configure') return 500;
   return 400;
 }

@@ -248,9 +248,9 @@ export function formatEcheancierTexte(echeances) {
 // ── Offre ouverte ? ──
 
 /** L'offre est-elle ouverte pour ce contrat ? Premier refus dans l'ordre du cahier. */
-export function offreOuverte({ reglages, gocardlessActif, contrat, mensualisationVivante, entretienFactureCetteAnnee, clientEmail, aujourdhui }) {
+export function offreOuverte({ reglages, stripeActif, contrat, mensualisationVivante, entretienFactureCetteAnnee, clientEmail, aujourdhui }) {
   const refus = (code) => ({ ok: false, code });
-  if (reglages?.enabled !== true || gocardlessActif !== true) return refus('non_ouvert');
+  if (reglages?.enabled !== true || stripeActif !== true) return refus('non_ouvert');
   if (aujourdhui > reglages.dateLimiteAdhesion) return refus('offre_fermee');
   if (contrat?.status !== 'active') return refus('contrat_inactif');
   const montant = enCentimes(contrat?.amount);
@@ -384,9 +384,9 @@ export function issuePrelevement({ ok, status, code, statutPaiement, paymentInte
 const TRANSITIONS = {
   prevue: ['soumise', 'confirmee', 'versee', 'echouee', 'annulee'],
   soumise: ['confirmee', 'versee', 'echouee', 'annulee'],
-  // Un échec tardif (payments/failed après confirmed, voire après paid_out) est possible : jamais perdu.
+  // Un échec tardif (prélèvement SEPA rejeté après confirmation, voire après versement) est possible : jamais perdu.
   confirmee: ['versee', 'rejetee', 'echouee'],
-  // Une contestation (charged_back) arrive normalement APRÈS le versement.
+  // Une contestation (litige SEPA) arrive normalement APRÈS le versement.
   echouee: ['soumise', 'confirmee', 'reglee_hors_prelevement'],
   rejetee: ['reglee_hors_prelevement'],
   annulee: [],
@@ -396,7 +396,7 @@ const TRANSITIONS = {
 
 /**
  * Jamais de recul vers un état « à venir » : `reglee_hors_prelevement` et `annulee` sont finales ; `versee` n'accepte que
- * `rejetee` (contestation après versement) et `echouee` (échec tardif signalé par GoCardless).
+ * `rejetee` (contestation après versement) et `echouee` (échec tardif signalé par Stripe).
  */
 export function transitionEcheancePermise(de, vers) {
   return (TRANSITIONS[de] || []).includes(vers);
@@ -437,17 +437,16 @@ export const MESSAGES_MENSUALISATION = {
   nom_requis: "Merci d'indiquer votre nom pour valider votre accord.",
   accord_requis: "Merci de cocher la case pour confirmer votre accord.",
   offre_modifiee: "L'offre a changé depuis votre dernière visite. Rechargez la page pour la relire avant de valider.",
-  gocardless_indisponible: "Le service de prélèvement ne répond pas pour le moment. Réessayez dans quelques minutes.",
   stripe_indisponible: "Le service de prélèvement ne répond pas pour le moment. Réessayez dans quelques minutes.",
   mandat_incomplet: "Votre autorisation de prélèvement n'a pas été terminée. Vous pouvez recommencer depuis cette page.",
-  echeancier_refuse: "Votre mandat est bien signé, mais nous n'avons pas pu programmer vos prélèvements. Nous vous recontactons très vite.",
+  mandat_en_cours: "Votre autorisation de prélèvement est en cours de validation. Vous recevrez un e-mail de confirmation dès qu'elle est faite.",
   erreur_interne: "Une erreur est survenue de notre côté. Réessayez dans quelques instants ou contactez-nous.",
 };
 
 // ── Page publique : ce que le client voit ──
 
 /**
- * Mandat signé mais échéancier pas encore créé chez GoCardless (état public `mise_en_place`) : jamais « C'est noté ».
+ * Mandat signé mais pas encore validé par Stripe (état public `mise_en_place`) : jamais « C'est noté ».
  * Le titre et le texte se lisent à la suite.
  */
 export const MESSAGE_MISE_EN_PLACE = {
@@ -513,12 +512,12 @@ export function vueDeLaPage(reponse) {
 }
 
 /**
- * Adresse que la page peut suivre pour la signature du mandat : https, et gocardless.com ou l'un de ses
- * sous-domaines (pay.gocardless.com, pay-sandbox.gocardless.com). Tout le reste est refusé.
+ * Adresse que la page peut suivre pour la signature du mandat (session Checkout) : https, et stripe.com ou l'un de
+ * ses sous-domaines (checkout.stripe.com). Tout le reste est refusé.
  */
 export function urlParcoursSure(url) {
   if (typeof url !== 'string') return false;
   let u;
   try { u = new URL(url); } catch { return false; }
-  return u.protocol === 'https:' && (u.hostname === 'gocardless.com' || u.hostname.endsWith('.gocardless.com'));
+  return u.protocol === 'https:' && (u.hostname === 'stripe.com' || u.hostname.endsWith('.stripe.com'));
 }

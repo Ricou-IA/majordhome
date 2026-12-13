@@ -1,26 +1,53 @@
 // supabase/functions/mensualisation/accepter.ts
 // Action `accept` : le client donne son nom et son accord sur l'offre qu'il a vue ; l'edge enregistre l'accord
-// et l'envoie sur le parcours de mandat hébergé par GoCardless.
+// et l'envoie sur la session Checkout Stripe (mode setup) où il signe son mandat SEPA.
 //
 // Rien du montant ni de l'échéancier ne vient de la requête : l'offre est recalculée ici, son empreinte comparée
-// à celle que la page a reçue (différente ⇒ offre_modifiee), et la base revérifie le montant sous verrou.
-// Rejouée (double clic, retour arrière) : la base rend la même ligne (`reprise`) ; les clés d'idempotence
-// GoCardless dérivent de cette ligne (`br-<id>`, `flow-<id>`) : jamais une seconde demande de mandat.
+// à celle que la page a reçue (différente ⇒ offre_modifiee), et la base revérifie le montant sous verrou. Le client
+// Stripe, son adresse et son nom sont relus en base ; la page ne fournit aucun moyen de paiement.
+// Rejouée (double clic, retour arrière) : la base rend la même ligne (`reprise`) ; les clés d'idempotence Stripe
+// dérivent de cette ligne (`mens-client-<id>`, `mens-session-<id>`) : jamais une seconde session pour le même accord.
 import { getAdminClient } from "../_shared/auth.ts";
 import { urlParcoursSure } from "../_shared/mensualisation.js";
-import { clientGocardlessOrg } from "../_shared/mensualisationFinaliser.ts";
+import { clientStripeOrg, type StripeClient } from "../_shared/stripe.ts";
 import { ipDuClient } from "../devis-accord/gardes.js";
-import { chargerContexte, evaluer, jeton, journal, type Json, refuser, reussir, tropDeRequetes, APP_URL } from "./commun.ts";
+import { APP_URL, chargerContexte, evaluer, jeton, journal, type Json, refuser, reussir, tropDeRequetes } from "./commun.ts";
 import { codePublicRpc, validerAccept } from "./gardes.js";
 
-const SEPT_JOURS_MS = 7 * 24 * 3600 * 1000;
+const VINGT_QUATRE_HEURES_MS = 24 * 3600 * 1000;
 
-/** Adresse du parcours relue en base après un conflit d'idempotence (parcours déjà créé pour cette ligne). */
-async function parcoursEnregistre(contractId: string, mensualisationId: string): Promise<string | null> {
-  const { ctx } = await chargerContexte(contractId);
-  const m = ctx?.mensualisation;
-  if (!m || m.id !== mensualisationId || m.etat !== "en_attente_mandat") return null;
-  return urlParcoursSure(m.gc_flow_url) ? String(m.gc_flow_url) : null;
+/** Client Stripe neuf pour cette mensualisation : adresse et nom relus en base, clé `mens-client-<id>`. */
+async function nouveauClient(stripe: StripeClient, id: string, contrat: Json, client: Json) {
+  return await stripe.creerClient({
+    email: String(client.email ?? ""),
+    nom: [client.first_name, client.last_name].map((x: unknown) => String(x ?? "").trim()).filter(Boolean).join(" "),
+    metadata: { org_id: String(contrat.org_id), contract_id: String(contrat.id), client_id: String(contrat.client_id ?? "") },
+    idempotencyKey: `mens-client-${id}`,
+  });
+}
+
+/** Session liée à la ligne (`mensualisation_lier_session`). Isolée : un ajustement de la RPC reste local. */
+async function lierSession(
+  id: string,
+  p: { customerId: string; sessionId: string; url: string; expiresAt: number; livemode: boolean },
+): Promise<{ ok: true } | { ok: false; code: string | null }> {
+  const expire = Number.isFinite(p.expiresAt) && p.expiresAt > 0 ? p.expiresAt * 1000 : Date.now() + VINGT_QUATRE_HEURES_MS;
+  const { data, error } = await getAdminClient().rpc("mensualisation_lier_session", {
+    p_id: id,
+    p_payload: {
+      customer_id: p.customerId, session_id: p.sessionId, session_url: p.url,
+      session_expires_at: new Date(expire).toISOString(), livemode: p.livemode,
+    },
+  });
+  if (error) {
+    journal(`lier_session (mensualisation ${id})`, error.code || "erreur_base");
+    return { ok: false, code: null };
+  }
+  if ((data as Json)?.ok !== true) {
+    journal(`lier_session refusée (mensualisation ${id})`, (data as Json)?.code);
+    return { ok: false, code: String((data as Json)?.code ?? "") };
+  }
+  return { ok: true };
 }
 
 export async function actionAccepter(req: Request, body: Record<string, unknown>): Promise<Response> {
@@ -55,7 +82,7 @@ export async function actionAccepter(req: Request, body: Record<string, unknown>
     },
   });
   if (error) {
-    journal(`accord_enregistrer (contrat ${contrat.id})`, error.message);
+    journal(`accord_enregistrer (contrat ${contrat.id})`, error.code || "erreur_base");
     return refuser(req, "erreur_interne");
   }
   const accord = (data ?? {}) as Json;
@@ -65,61 +92,74 @@ export async function actionAccepter(req: Request, body: Record<string, unknown>
   }
   const id = accord.id as string;
 
-  // Même accord, parcours déjà ouvert : on le rend.
-  if (accord.reprise === true && accord.flow_url) {
-    if (!urlParcoursSure(accord.flow_url)) {
-      journal(`parcours enregistré hors de GoCardless (mensualisation ${id})`);
-      return refuser(req, "gocardless_indisponible");
+  // 1. Même accord, session déjà ouverte : on la rend.
+  if (accord.reprise === true && accord.session_url) {
+    if (!urlParcoursSure(accord.session_url)) {
+      journal(`session enregistrée hors de Stripe (mensualisation ${id})`);
+      return refuser(req, "stripe_indisponible");
     }
-    return reussir(req, { authorisation_url: accord.flow_url });
+    return reussir(req, { mandat_url: accord.session_url });
   }
 
-  const gc = await clientGocardlessOrg(admin, contrat.org_id, ctx.settings);
-  if (!gc) {
-    journal(`client GoCardless non configuré (organisation ${contrat.org_id})`);
-    return refuser(req, "gocardless_indisponible");
+  // 2. Client Stripe de l'organisation (clé restreinte du coffre).
+  const org = await clientStripeOrg(admin, contrat.org_id, ctx.settings);
+  if (!org) {
+    journal(`client Stripe non configuré (organisation ${contrat.org_id})`);
+    return refuser(req, "stripe_indisponible");
   }
-  const demande = await gc.creerDemandeMandat({
-    metadata: { mensualisation_id: id, contract_id: String(contrat.id), org_id: String(contrat.org_id) },
-    idempotencyKey: `br-${id}`,
-  });
-  if (!demande.ok) {
-    journal(`creerDemandeMandat (mensualisation ${id})`, demande.code);
-    return refuser(req, "gocardless_indisponible");
+  const stripe = org.client;
+
+  // 3. Client Stripe : celui déjà connu pour ce client dans ce mode, sinon un nouveau.
+  const connu = typeof ctx.stripe_customer_connu === "string" && ctx.stripe_customer_connu ? ctx.stripe_customer_connu as string : null;
+  let customerId = connu;
+  if (!customerId) {
+    const cree = await nouveauClient(stripe, id, contrat, client);
+    if (!cree.ok) {
+      journal(`creerClient (mensualisation ${id})`, cree.code);
+      return refuser(req, "stripe_indisponible");
+    }
+    customerId = cree.data.id;
   }
+
+  // 4. Session Checkout en mode enregistrement.
   const page = `${APP_URL}/mensualisation/${token}`;
-  const parcours = await gc.creerParcours({
-    billingRequestId: demande.data.id,
-    redirectUri: `${page}?retour=1`,
-    exitUri: page,
-    client: { given_name: String(client.first_name ?? "").trim(), family_name: String(client.last_name ?? "").trim(), email: String(client.email ?? "") },
-    idempotencyKey: `flow-${id}`,
-  });
-  if (!parcours.ok) {
-    // Parcours déjà créé pour cette ligne (rejeu concurrent) : son adresse a été enregistrée au premier succès.
-    if (parcours.code === "idempotent_creation_conflict") {
-      const url = await parcoursEnregistre(String(contrat.id), id);
-      if (url) return reussir(req, { authorisation_url: url });
+  const metadata = { mensualisation_id: id, contract_id: String(contrat.id), org_id: String(contrat.org_id) };
+  const ouvrir = (customer: string, idempotencyKey: string) =>
+    stripe.creerSessionMandat({
+      customerId: customer, paymentMethodConfiguration: org.paymentMethodConfiguration,
+      successUrl: `${page}?retour=1`, cancelUrl: page, metadata, idempotencyKey,
+    });
+  let session = await ouvrir(customerId, `mens-session-${id}`);
+  if (!session.ok && session.code === "resource_missing" && connu) {
+    // Client repris supprimé chez Stripe : un client neuf, et UNE seconde tentative avec une autre clé.
+    journal(`client Stripe repris introuvable (mensualisation ${id})`, session.code);
+    const cree = await nouveauClient(stripe, id, contrat, client);
+    if (!cree.ok) {
+      journal(`creerClient (mensualisation ${id})`, cree.code);
+      return refuser(req, "stripe_indisponible");
     }
-    journal(`creerParcours (mensualisation ${id})`, parcours.code);
-    return refuser(req, "gocardless_indisponible");
+    customerId = cree.data.id;
+    session = await ouvrir(customerId, `mens-session-${id}-b`);
   }
-  if (!urlParcoursSure(parcours.data.authorisation_url)) {
-    journal(`parcours hors de GoCardless (mensualisation ${id})`);
-    return refuser(req, "gocardless_indisponible");
+  if (!session.ok) {
+    journal(`creerSessionMandat (mensualisation ${id})`, session.code);
+    return refuser(req, "stripe_indisponible");
   }
-  const expire = Date.parse(parcours.data.expires_at);
-  const expiresAt = new Date(Number.isFinite(expire) ? expire : Date.now() + SEPT_JOURS_MS).toISOString();
 
-  const lien = await admin.rpc("mensualisation_lier_demande", {
-    p_id: id,
-    p_payload: {
-      billing_request_id: demande.data.id, flow_id: parcours.data.id, flow_url: parcours.data.authorisation_url, flow_expires_at: expiresAt,
-    },
-  });
-  if (lien.error || (lien.data as Json)?.ok !== true) {
-    journal(`lier_demande (mensualisation ${id})`, lien.error ? lien.error.message : (lien.data as Json)?.code);
-    return refuser(req, codePublicRpc(lien.error ? null : (lien.data as Json)?.code));
+  // 5. Jamais une adresse hors de Stripe, jamais une session d'essai en réel (ni l'inverse).
+  if (!urlParcoursSure(session.data.url)) {
+    journal(`session hors de Stripe (mensualisation ${id})`);
+    return refuser(req, "stripe_indisponible");
   }
-  return reussir(req, { authorisation_url: parcours.data.authorisation_url });
+  if (session.data.livemode !== (org.mode === "live")) {
+    journal(`session ${session.data.livemode ? "réelle" : "d'essai"} en mode ${org.mode} (mensualisation ${id})`);
+    return refuser(req, "stripe_indisponible");
+  }
+
+  // 6. Session liée à la ligne, puis l'adresse rendue à la page.
+  const lien = await lierSession(id, {
+    customerId, sessionId: session.data.id, url: session.data.url, expiresAt: session.data.expiresAt, livemode: session.data.livemode,
+  });
+  if (!lien.ok) return refuser(req, codePublicRpc(lien.code));
+  return reussir(req, { mandat_url: session.data.url });
 }

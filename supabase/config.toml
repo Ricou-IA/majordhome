@@ -170,13 +170,8 @@ verify_jwt = false
 [functions.devis-accord]
 verify_jwt = false
 
-# Mensualisation de l'entretien (prélèvements GoCardless) : page publique (jeton HMAC), lien d'adhésion du bureau gardé dans le code.
+# Mensualisation de l'entretien (prélèvements Stripe) : page publique (jeton HMAC), lien d'adhésion du bureau gardé dans le code.
 [functions.mensualisation]
-verify_jwt = false
-
-# Webhook GoCardless de la mensualisation (webhook tiers) : pas de JWT, signature HMAC (Webhook-Signature) vérifiée
-# avec le secret de l'organisation (coffre, gocardless:webhook_secret), organisation lue dans l'URL (?org=).
-[functions.gocardless-webhook]
 verify_jwt = false
 
 [functions.auto-rdv-cron]

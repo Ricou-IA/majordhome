@@ -28,7 +28,7 @@ function contexte(extra = {}) {
     settings: {
       brand_name: 'Chauffage Dupont', logo_url: 'https://x/logo.png', accent_color: '#123456', phone: '05 00 00 00 00',
       from_email: 'contact@exemple.fr', reply_to: 'r@exemple.fr', resend: { api_key: 'k' },
-      gocardless: { enabled: true, environment: 'sandbox' }, mensualisation: { enabled: true },
+      stripe: { enabled: true, mode: 'test', payment_method_configuration: 'pmc_1' }, mensualisation: { enabled: true },
     },
     ...extra,
   };
@@ -38,12 +38,13 @@ function mensualisation(extra = {}) {
   return {
     id: 'm1', etat: 'active', annee: 2027, montant_annuel_centimes: 21300, nb_echeances: 12, jour_prelevement: 10,
     accord_nom: 'Jeanne Martin', accord_at: '2027-01-10T09:00:00Z', accord_email: 'jeanne@exemple.fr', accord_ip: '1.2.3.4',
-    accord_empreinte: EMPREINTE, gc_customer_id: 'CU1', gc_billing_request_id: 'BRQ1', gc_flow_id: 'BRF1',
-    gc_flow_url: 'https://pay-sandbox.gocardless.com/billing/static/flow?id=BRF1', gc_flow_expires_at: '2027-01-17T09:00:00Z',
-    gc_mandate_id: 'MD1', gc_instalment_schedule_id: 'IS1', confirmation_sent_at: null,
+    accord_empreinte: EMPREINTE, stripe_customer_id: 'cus_1', stripe_session_id: 'cs_test_1',
+    stripe_session_url: 'https://checkout.stripe.com/c/pay/cs_test_1', stripe_session_expires_at: '2027-01-16T09:00:00Z',
+    stripe_setup_intent_id: 'seti_1', stripe_payment_method_id: 'pm_1', stripe_mandate_id: 'mandate_1', stripe_livemode: false,
+    confirmation_sent_at: null,
     echeances: [
-      { rang: 1, date_prevue: '2027-01-22', montant_centimes: 1775, etat: 'confirmee', gc_payment_id: 'PM1', dernier_evenement_at: null },
-      { rang: 2, date_prevue: '2027-02-10', montant_centimes: 1775, etat: 'prevue', gc_payment_id: 'PM2', dernier_evenement_at: null },
+      { rang: 1, date_prevue: '2027-01-22', montant_centimes: 1775, etat: 'confirmee', stripe_payment_intent_id: 'pi_1', dernier_evenement_at: null },
+      { rang: 2, date_prevue: '2027-02-10', montant_centimes: 1775, etat: 'prevue', stripe_payment_intent_id: null, dernier_evenement_at: null },
     ],
     ...extra,
   };
@@ -71,7 +72,7 @@ test('reponsePublique (offre) : seules les clés listées, à chaque niveau', ()
   assert.deepEqual(r.contrat, { numero: 'CTR-00457', equipements: ['Poêle à granulés', 'Ramonage'] });
 });
 
-test('reponsePublique (suivi) : échéances à liste fermée, aucune donnée du client ni identifiant GoCardless', () => {
+test('reponsePublique (suivi) : échéances à liste fermée, aucune donnée du client ni identifiant Stripe', () => {
   const ctx = contexte({ mensualisation: mensualisation() });
   for (const etat of ['active', 'en_defaut', 'terminee', 'resiliee']) {
     const r = reponsePublique(ctx, { etat });
@@ -80,7 +81,8 @@ test('reponsePublique (suivi) : échéances à liste fermée, aucune donnée du 
     for (const e of r.mensualisation.echeances) assert.deepEqual(cles(e), ['date', 'etat', 'montant_centimes', 'rang']);
     assert.deepEqual(r.mensualisation.echeances[0], { rang: 1, date: '2027-01-22', montant_centimes: 1775, etat: 'confirmee' });
     const texte = JSON.stringify(r);
-    for (const interdit of ['jeanne@exemple.fr', '0600000000', 'Martin', '1.2.3.4', 'MD1', 'PM1', 'BRQ1', 'IS1', 'CU1', 'accord', 'gc_', 'resend', 'from_email']) {
+    for (const interdit of ['jeanne@exemple.fr', '0600000000', 'Martin', '1.2.3.4', 'stripe_', 'cus_', 'pm_', 'mandate_', 'pi_1', 'seti_',
+      'cs_test', 'accord', 'resend', 'from_email', 'pmc_']) {
       assert.ok(!texte.includes(interdit), `la réponse contient « ${interdit} »`);
     }
   }
@@ -88,7 +90,7 @@ test('reponsePublique (suivi) : échéances à liste fermée, aucune donnée du 
 
 test('reponsePublique (reprise, fermé) : reprise_url seulement en attente de mandat, code_fermeture seulement fermé', () => {
   const ctx = contexte({ mensualisation: mensualisation({ etat: 'en_attente_mandat' }) });
-  const url = 'https://pay-sandbox.gocardless.com/flow/BRF1';
+  const url = 'https://checkout.stripe.com/c/pay/cs_test_1';
   const reprise = reponsePublique(ctx, { etat: 'en_attente_mandat', reprise_url: url, offre: OFFRE });
   assert.deepEqual(cles(reprise), ['contrat', 'etat', 'marque', 'prenom', 'reprise_url']);
   assert.equal(reprise.reprise_url, url);
@@ -101,6 +103,21 @@ test('reponsePublique (reprise, fermé) : reprise_url seulement en attente de ma
   const inconnu = reponsePublique(contexte(), { etat: 'abandonnee' });
   assert.equal(inconnu.etat, 'ferme');
   assert.ok(MESSAGES_MENSUALISATION[inconnu.code_fermeture]);
+});
+
+test('reponsePublique : aucun identifiant Stripe, aucune IP ni adresse ne sort, quel que soit l\'état', () => {
+  const ctx = contexte({ mensualisation: mensualisation() });
+  for (const calcul of [
+    { etat: 'offre', offre: OFFRE }, { etat: 'en_attente_mandat', reprise_url: 'https://checkout.stripe.com/c/pay/cs_test_1', offre: OFFRE },
+    { etat: 'mise_en_place' }, { etat: 'active' }, { etat: 'en_defaut' }, { etat: 'terminee' }, { etat: 'resiliee' },
+    { etat: 'ferme', code_fermeture: 'non_ouvert' },
+  ]) {
+    const sortie = reponsePublique(ctx, calcul);
+    const texte = JSON.stringify(sortie);
+    for (const interdit of ['stripe_', 'cus_', 'pm_', 'mandate_', 'seti_', 'pi_1', '1.2.3.4', 'jeanne@exemple.fr']) {
+      assert.ok(!texte.includes(interdit), `${calcul.etat} : la réponse contient « ${interdit} »`);
+    }
+  }
 });
 
 test('reponsePublique : réglages et contexte vides ne cassent rien', () => {
@@ -136,40 +153,45 @@ test('etatPublic : absence et abandonnée ⇒ offre', () => {
   assert.deepEqual(etatPublic(null, MAINTENANT), { etat: 'offre' });
 });
 
-test('etatPublic : en attente de mandat, parcours valable ⇒ reprise ; expiré, absent ou douteux ⇒ offre (Review Focus 5)', () => {
-  const m = mensualisation({ etat: 'en_attente_mandat', gc_mandate_id: null, gc_instalment_schedule_id: null });
-  assert.deepEqual(etatPublic(contexte({ mensualisation: m }), MAINTENANT), { etat: 'en_attente_mandat', reprise_url: m.gc_flow_url });
-  const expire = { ...m, gc_flow_expires_at: '2027-01-15T09:59:59Z' };
-  assert.deepEqual(etatPublic(contexte({ mensualisation: expire }), MAINTENANT), { etat: 'offre' });
-  const sansParcours = { ...m, gc_flow_url: null, gc_flow_expires_at: null };
-  assert.deepEqual(etatPublic(contexte({ mensualisation: sansParcours }), MAINTENANT), { etat: 'offre' });
-  const douteux = { ...m, gc_flow_url: 'https://gocardless.com.evil.fr/flow' };
-  assert.deepEqual(etatPublic(contexte({ mensualisation: douteux }), MAINTENANT), { etat: 'offre' });
-  const sansDate = { ...m, gc_flow_expires_at: 'n/a' };
+test('etatPublic : en attente de mandat, session valable ⇒ reprise ; expirée, absente ou douteuse ⇒ offre', () => {
+  const m = mensualisation({
+    etat: 'en_attente_mandat', stripe_setup_intent_id: null, stripe_payment_method_id: null, stripe_mandate_id: null, echeances: [],
+  });
+  assert.deepEqual(etatPublic(contexte({ mensualisation: m }), MAINTENANT),
+    { etat: 'en_attente_mandat', reprise_url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+  const expiree = { ...m, stripe_session_expires_at: '2027-01-15T09:59:59Z' };
+  assert.deepEqual(etatPublic(contexte({ mensualisation: expiree }), MAINTENANT), { etat: 'offre' });
+  const sansSession = { ...m, stripe_session_id: null, stripe_session_url: null, stripe_session_expires_at: null };
+  assert.deepEqual(etatPublic(contexte({ mensualisation: sansSession }), MAINTENANT), { etat: 'offre' });
+  const douteuse = { ...m, stripe_session_url: 'https://checkout.stripe.com.exemple.fr/x' };
+  assert.deepEqual(etatPublic(contexte({ mensualisation: douteuse }), MAINTENANT), { etat: 'offre' });
+  const sansDate = { ...m, stripe_session_expires_at: 'n/a' };
   assert.deepEqual(etatPublic(contexte({ mensualisation: sansDate }), MAINTENANT), { etat: 'offre' });
 });
 
-test('etatPublic : active, en défaut, terminée, résiliée ⇒ l\'état', () => {
+test('etatPublic : en attente de mandat avec SetupIntent noté ⇒ mise_en_place (prime sur la session)', () => {
+  const m = mensualisation({ etat: 'en_attente_mandat', stripe_setup_intent_id: 'seti_1', stripe_mandate_id: null, echeances: [] });
+  assert.deepEqual(etatPublic(contexte({ mensualisation: m }), MAINTENANT), { etat: 'mise_en_place' });
+  // Session expirée : toujours mise_en_place, jamais une nouvelle offre (le mandat est en cours de validation).
+  const expiree = { ...m, stripe_session_expires_at: '2027-01-01T00:00:00Z' };
+  assert.deepEqual(etatPublic(contexte({ mensualisation: expiree }), MAINTENANT), { etat: 'mise_en_place' });
+  for (const vide of [null, undefined, '', '   ']) {
+    const sans = { ...m, stripe_setup_intent_id: vide };
+    assert.deepEqual(etatPublic(contexte({ mensualisation: sans }), MAINTENANT),
+      { etat: 'en_attente_mandat', reprise_url: 'https://checkout.stripe.com/c/pay/cs_test_1' }, String(vide));
+  }
+});
+
+test('etatPublic : active, en défaut, terminée, résiliée ⇒ l\'état (plus d\'échéancier externe à attendre)', () => {
   for (const etat of ['active', 'en_defaut', 'terminee', 'resiliee']) {
     assert.deepEqual(etatPublic(contexte({ mensualisation: mensualisation({ etat }) }), MAINTENANT), { etat });
   }
-});
-
-test('etatPublic : active ou en défaut SANS échéancier GoCardless ⇒ mise_en_place (jamais présentée comme programmée)', () => {
-  for (const etat of ['active', 'en_defaut']) {
-    for (const schedule of [null, undefined, '']) {
-      const m = mensualisation({ etat, gc_instalment_schedule_id: schedule });
-      assert.deepEqual(etatPublic(contexte({ mensualisation: m }), MAINTENANT), { etat: 'mise_en_place' }, `${etat}/${schedule}`);
-    }
-  }
-  // Terminée ou résiliée sans échéancier : leur propre état (rien à programmer).
-  for (const etat of ['terminee', 'resiliee']) {
-    assert.deepEqual(etatPublic(contexte({ mensualisation: mensualisation({ etat, gc_instalment_schedule_id: null }) }), MAINTENANT), { etat });
-  }
+  // Active sans rien d'autre (aucun identifiant Stripe lu) : active.
+  assert.deepEqual(etatPublic(contexte({ mensualisation: { id: 'm1', etat: 'active' } }), MAINTENANT), { etat: 'active' });
 });
 
 test('reponsePublique (mise_en_place) : ni échéancier ni montant présentés comme programmés', () => {
-  const ctx = contexte({ mensualisation: mensualisation({ gc_instalment_schedule_id: null }) });
+  const ctx = contexte({ mensualisation: mensualisation({ etat: 'en_attente_mandat', stripe_mandate_id: null }) });
   const r = reponsePublique(ctx, { etat: 'mise_en_place' });
   assert.equal(r.etat, 'mise_en_place');
   assert.deepEqual(cles(r), ['contrat', 'etat', 'marque', 'prenom']);
@@ -180,7 +202,8 @@ test('reponsePublique (mise_en_place) : ni échéancier ni montant présentés c
 // ── Codes, statuts, expiration ─────────────────────────────────────────────
 
 test('codes des RPC : internes masqués, ceux du client relayés', () => {
-  for (const c of ['parametres_invalides', 'contrat_inconnu', 'mensualisation_inconnue', 'etat_invalide', 'deja_liee', 'schedule_deja_pose', 'echeancier_incoherent', undefined, 'autre']) {
+  for (const c of ['parametres_invalides', 'contrat_inconnu', 'mensualisation_inconnue', 'etat_invalide', 'deja_liee', 'setup_intent_deja_pose',
+    'client_different', 'echeancier_incoherent', undefined, 'autre']) {
     assert.equal(codePublicRpc(c), 'erreur_interne');
   }
   for (const c of ['nom_requis', 'deja_mensualise', 'contrat_inactif', 'offre_modifiee']) assert.equal(codePublicRpc(c), c);
@@ -190,8 +213,10 @@ test('statut HTTP d\'un refus', () => {
   assert.equal(statutDuRefus('offre_modifiee'), 409);
   assert.equal(statutDuRefus('deja_mensualise'), 409);
   assert.equal(statutDuRefus('mandat_incomplet'), 409);
-  assert.equal(statutDuRefus('gocardless_indisponible'), 502);
-  assert.equal(statutDuRefus('echeancier_refuse'), 502);
+  assert.equal(statutDuRefus('stripe_indisponible'), 502);
+  // Codes GoCardless retirés : plus de statut dédié.
+  assert.equal(statutDuRefus('gocardless_indisponible'), 400);
+  assert.equal(statutDuRefus('echeancier_refuse'), 400);
   assert.equal(statutDuRefus('too_many_requests'), 429);
   assert.equal(statutDuRefus('erreur_interne'), 500);
   assert.equal(statutDuRefus('secret_non_configure'), 500);
@@ -223,9 +248,13 @@ test('l\'edge ne prend jamais le montant, l\'organisation ni l\'adresse dans la 
   assert.ok(source.includes('reponsePublique('));
   assert.ok(source.includes('urlParcoursSure('));
   // Les clés d'idempotence dérivent de la ligne de mensualisation, rien d'autre.
-  assert.ok(source.includes('`br-${'), 'clé br-<id>');
-  assert.ok(source.includes('`flow-${'), 'clé flow-<id>');
-  assert.ok(FINALISER.includes('`is-${'), 'clé is-<id>');
+  assert.ok(source.includes('`mens-client-${'), 'clé mens-client-<id>');
+  assert.ok(source.includes('`mens-session-${'), 'clé mens-session-<id>');
+  assert.ok(!source.includes('`br-${') && !source.includes('`flow-${'), 'clés GoCardless retirées');
+  assert.ok(!FINALISER.includes('`is-${'), 'clé is-<id> retirée');
+  // Aucun reste du client GoCardless dans l'edge ni le finaliser.
+  assert.ok(!/gocardless/i.test(source.replace(/^\s*\/\/.*$/gm, '')), 'GoCardless dans le code de l\'edge');
+  assert.ok(!/gocardless/i.test(FINALISER), 'GoCardless dans le finaliser');
 });
 
 test('le lien du bureau est refusé pour une mensualisation de l\'année résiliée, comme l\'accord', () => {
@@ -233,5 +262,16 @@ test('le lien du bureau est refusé pour une mensualisation de l\'année résili
   const deja = source.match(/const DEJA_MENSUALISE = \[([^\]]*)\]/);
   assert.ok(deja, 'DEJA_MENSUALISE introuvable');
   for (const etat of ['active', 'en_defaut', 'terminee', 'resiliee']) assert.ok(deja[1].includes(`"${etat}"`), etat);
-  assert.ok(source.includes('refuser(req, "echeancier_refuse")'));
+});
+
+test('l\'edge s\'appuie sur Stripe : réglage stripe.enabled, adresses de retour, aucune adresse non sûre suivie', () => {
+  const source = SOURCES_EDGE.join('\n');
+  assert.ok(source.includes('(s.stripe as Json)?.enabled === true'), 'sign : organisation avec settings.stripe.enabled');
+  assert.ok(source.includes('stripeActif: settings.stripe?.enabled === true'), 'offre ouverte selon settings.stripe.enabled');
+  assert.ok(!source.includes('gocardlessActif'));
+  assert.ok(source.includes('successUrl: `${page}?retour=1`') && source.includes('cancelUrl: page'), 'adresses de retour');
+  assert.ok(source.includes('`mens-session-${id}-b`'), 'seconde tentative de session, une seule');
+  assert.ok(source.includes('mandat_url'), 'accept rend mandat_url');
+  assert.ok(!source.includes('authorisation_url'));
+  assert.ok(source.includes('refuser(req, "stripe_indisponible")'));
 });
