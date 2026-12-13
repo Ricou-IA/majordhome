@@ -17,6 +17,12 @@ node scripts/migration-rehearsal/run.mjs \
 node scripts/migration-rehearsal/run.mjs --assert scripts/migration-rehearsal/assert-baseline.sql
 ```
 
+- `snapshot.mjs --schema-only` ne relit que le schéma (catalogue), pas les données : suffisant quand les assertions
+  fabriquent leurs propres lignes (`scratch/data.json` = `{}`), et sans charge sur la prod.
+- **Schéma frais qui ne se charge plus (2026-12-13)** : des fonctions PL/pgSQL listées dans `FUNCTIONS` déclarent en
+  `%ROWTYPE` des tables absentes de `TABLES` (`rag_documents`, `rag_document_cibles`…), refusées à la création.
+  Contournement : `PGOPTIONS="-c check_function_bodies=off" node scripts/migration-rehearsal/run.mjs …` (les corps
+  sont alors compilés au premier appel, pas à la création). À réparer en ajoutant ces tables (`data: false`).
 - `--keep` laisse le cluster démarré (`psql -h localhost -p 55432 -U postgres rehearsal`).
 - Le sous-ensemble de tables/vues/fonctions/policies est déclaré en tête de `snapshot.mjs` ;
   le DDL est régénéré depuis les catalogues (`format_type`, `pg_get_constraintdef`,

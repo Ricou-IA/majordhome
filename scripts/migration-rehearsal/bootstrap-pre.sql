@@ -29,6 +29,14 @@ LANGUAGE sql STABLE AS $$
   SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;
 GRANT EXECUTE ON FUNCTION auth.uid() TO PUBLIC;
+-- auth.role() comme en prod : la claim `role` du jeton (request.jwt.claim.role, sinon request.jwt.claims->>'role').
+-- Premier consommateur : gardes de create/update_organization (20261220_1), qui laissent passer service_role.
+CREATE OR REPLACE FUNCTION auth.role() RETURNS text
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce(nullif(current_setting('request.jwt.claim.role', true), ''),
+                  nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role')
+$$;
+GRANT EXECUTE ON FUNCTION auth.role() TO PUBLIC;
 -- Comme en prod (has_schema_privilege('authenticated', 'auth', 'USAGE') = true, vérifié 2026-11-13) : une fonction
 -- SECURITY INVOKER en PL/pgSQL qui appelle auth.uid() résout le nom à l'exécution et exige USAGE sur le schéma
 -- (les policies, stockées en OID, n'en ont pas besoin — c'est pourquoi l'absence était passée inaperçue).
