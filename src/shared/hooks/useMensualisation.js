@@ -21,6 +21,20 @@ export function useMensualisationContrat({ orgId, contractId, annee, enabled = t
   return { mensualisation: data?.mensualisation ?? null, echeances: data?.echeances ?? [], isLoading, error };
 }
 
+/**
+ * Nombre d'adhésions d'essai encore en cours de l'organisation (null tant qu'il n'est pas lu, ou s'il est illisible :
+ * les réglages refusent alors le passage en réel).
+ */
+export function useAdhesionsEssai(orgId) {
+  const { data, isLoading, error } = useQuery({
+    queryKey: mensualisationKeys.adhesionsEssai(orgId),
+    queryFn: () => unwrapResult(mensualisationService.compterAdhesionsEssai(orgId)),
+    enabled: !!orgId,
+    staleTime: 30_000,
+  });
+  return { nombre: error ? null : (data ?? null), isLoading, error };
+}
+
 /** Demande à l'edge le lien d'adhésion signé. `mutateAsync(contractId)` rejette sur un refus (`err.code`). */
 export function useSignerLienMensualisation(orgId) {
   return useMutation({

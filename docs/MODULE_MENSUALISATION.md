@@ -272,16 +272,24 @@ Le retard se compte en jours calendaires depuis `date_prevue`.
 ## Réglages et secrets
 
 - `settings.mensualisation` (Réglages → Entretiens → Mensualisation, bloc « Offre ») : `enabled`, `annee`
-  (2000-2100), `jour_prelevement` (1-28), `delai_premier_prelevement_jours`, `montant_annuel_minimum` (€),
+  (2000-2100), `jour_prelevement` (1-28), `delai_premier_prelevement_jours` (0-14 ; une valeur plus grande écrite à
+  la main est ramenée à 14), `montant_annuel_minimum` (€),
   `date_limite_adhesion` (dans l'année, au plus tard le 10 décembre), `texte_engagement` (`{{ANNEE}}` seule
   variable). Toujours enregistrer l'objet entier (`org_update_settings` fusionne au niveau 1).
 - `settings.stripe` (bloc « Connexion Stripe ») : `enabled`, `mode` (`test` | `live`),
-  `payment_method_configuration` (`pmc_…`), et **`secrets_mode`** (mode de la dernière clé restreinte enregistrée,
-  non secret, ignoré des edges). Règles de l'écran :
+  `payment_method_configuration` (`pmc_…`), **`secrets_mode`** (mode de la dernière clé restreinte enregistrée, lu
+  sur son préfixe) et **`webhook_secret_mode`** (mode enregistré au moment où le secret du webhook l'a été), tous
+  deux non secrets et ignorés des edges. Règles de l'écran :
   - la clé et le secret ne s'enregistrent que pour le mode déjà enregistré ; une clé `sk_` est refusée, une clé
     `rk_` d'un autre mode aussi ;
-  - **changer de mode décoche l'activation** ; on n'active qu'avec les deux secrets enregistrés pour le mode
-    choisi ; on peut toujours couper ;
+  - **changer de mode décoche l'activation et efface l'identifiant `pmc_…`** (chaque mode a sa configuration) ;
+    on n'active que si `secrets_mode`, `webhook_secret_mode` et `mode` concordent et que la configuration est
+    renseignée ; un secret du webhook enregistré avant cette règle (mode inconnu) est à enregistrer de nouveau ; on
+    peut toujours couper ;
+  - **pas d'activation en mode réel tant qu'il reste des adhésions d'essai en cours** (lignes `stripe_livemode`
+    faux en attente, actives ou en défaut, comptées par `mensualisationService.compterAdhesionsEssai` sur la vue) :
+    « Des adhésions d’essai existent encore : retirez-les avant de passer en mode réel. » ; compte illisible ou en
+    chargement ⇒ refusé aussi ;
   - **activer en mode réel demande une confirmation** (« Activer les prélèvements réels ») ;
   - l'écran affiche l'adresse du point de réception à copier et **la liste des huit événements à cocher chez
     Stripe**.
@@ -355,12 +363,14 @@ plan du 2026-12-13, qui fait foi.
    réussi, paiement en échec, contestation, mandat révoqué, session expirée ; chaque effet lu en base. Points à
    constater : liste « À vérifier en bac à sable Stripe » plus bas.
 8. **Supprimer l'edge `gocardless-webhook`** déployée en production.
-9. **Retirer les lignes d'essai** (mensualisations `stripe_livemode = false` et leurs échéances) avant le réel.
+9. **Retirer les lignes d'essai** (mensualisations `stripe_livemode = false` et leurs échéances) avant le réel :
+   l'écran de réglages refuse d'activer le mode réel tant qu'il en reste en attente, actives ou en défaut.
 10. **Réponse du comptable** sur la facture (cahier d'origine § 0) et décision sur la question ouverte 8 (avis
     d'échec), avant la première adhésion réelle.
-11. **Passage en réel** : SEPA activé sur le compte réel, configuration « Mensualisation » réelle, clé
-    `rk_live_…`, point de réception réel et son secret, mode Réel (confirmation demandée) ; puis une adhésion
-    réelle, celle d'Eric.
+11. **Passage en réel** : SEPA activé sur le compte réel, configuration « Mensualisation » réelle, mode Réel
+    enregistré d'abord (prélèvements coupés), puis clé `rk_live_…` et secret du point de réception réel (chacun noté
+    avec son mode), identifiant `pmc_…` réel, et enfin activation (confirmation demandée) ; puis une adhésion réelle,
+    celle d'Eric.
 
 ### Points d'attention de la mise en service
 

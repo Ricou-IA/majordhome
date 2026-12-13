@@ -1,9 +1,10 @@
 // src/apps/artisan/pages/settings/entretiens/mensualisation/ConnexionStripe.jsx
-// Bloc 1 : connexion à Stripe. `settings.stripe` = { enabled, mode, payment_method_configuration } seulement ;
+// Bloc 1 : connexion à Stripe. `settings.stripe` = { enabled, mode, payment_method_configuration } et les modes (non
+// secrets) des deux secrets : secrets_mode, webhook_secret_mode ;
 // la clé restreinte et le secret du webhook vivent dans le coffre (ChampSecret), le formulaire n'en porte aucun
 // et ne les réaffiche jamais, même en partie. Règles : cleRestreinteAdmise, secretWebhookAdmis,
 // validerConnexionStripe, modeDeLaCle (src/lib/mensualisation.js). Les secrets ne s'enregistrent que pour le mode
-// déjà enregistré ; l'appelant range le secret et, pour la clé restreinte, note son mode (`secrets_mode`).
+// déjà enregistré ; l'appelant range le secret et note son mode (`secrets_mode`, `webhook_secret_mode`).
 import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -94,6 +95,7 @@ export default function ConnexionStripe({ form, set, erreurs, secrets, secretsPr
           {erreurs.payment_method_configuration && <p className={ERROR_CLASS}>{erreurs.payment_method_configuration}</p>}
           <p className={HINT_CLASS}>
             Dans Stripe : Réglages, Moyens de paiement, configuration « Mensualisation », où seul le prélèvement SEPA est activé.
+            Chaque mode a la sienne : changer de mode efface cet identifiant, à ressaisir pour le nouveau mode.
           </p>
         </div>
         <div>

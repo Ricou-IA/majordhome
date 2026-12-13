@@ -26,6 +26,8 @@ const JOUR_PRELEVEMENT_DEFAUT = 10;
 /** Dernier jour (MM-JJ) admis pour la date limite d'adhésion. */
 const DATE_LIMITE_MAX = '12-10';
 const DELAI_PREMIER_PRELEVEMENT_DEFAUT = 7;
+/** Délai maximal entre l'activation du mandat et le premier prélèvement (revue finale). */
+const DELAI_PREMIER_PRELEVEMENT_MAX = 14;
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -140,7 +142,7 @@ export function reglagesMensualisation(settings, maintenant = new Date()) {
       ? Math.min(28, Math.max(1, Math.floor(jour)))
       : JOUR_PRELEVEMENT_DEFAUT,
     delaiPremierPrelevementJours: Number.isFinite(delai) && delai >= 0 && m.delai_premier_prelevement_jours !== null && m.delai_premier_prelevement_jours !== ''
-      ? Math.floor(delai)
+      ? Math.min(DELAI_PREMIER_PRELEVEMENT_MAX, Math.floor(delai))
       : DELAI_PREMIER_PRELEVEMENT_DEFAUT,
     montantAnnuelMinimumCentimes: enCentimes(m.montant_annuel_minimum),
     texteEngagement: texte,
@@ -172,7 +174,9 @@ export function validerReglagesMensualisation(form) {
   if (!Number.isInteger(annee) || annee < 2000 || annee > 2100) erreurs.annee = 'Une année entre 2000 et 2100, par exemple 2027.';
 
   const delai = nombreSaisi(f.delai_premier_prelevement_jours);
-  if (!Number.isInteger(delai) || delai < 0) erreurs.delai_premier_prelevement_jours = 'Un nombre entier de jours, 0 ou plus.';
+  if (!Number.isInteger(delai) || delai < 0 || delai > DELAI_PREMIER_PRELEVEMENT_MAX) {
+    erreurs.delai_premier_prelevement_jours = `Un nombre entier de jours, de 0 à ${DELAI_PREMIER_PRELEVEMENT_MAX}.`;
+  }
 
   const minimum = nombreSaisi(f.montant_annuel_minimum);
   if (!Number.isFinite(minimum) || minimum < 0) {
@@ -523,9 +527,10 @@ export function urlParcoursSure(url) {
 }
 
 // ── Connexion Stripe (réglages du bureau) ──
-// settings.stripe = { enabled, mode: 'test' | 'live', payment_method_configuration, secrets_mode }. Les secrets (clé
-// restreinte, secret du webhook) vont au coffre de l'organisation, jamais dans settings, et ne sont jamais relus :
-// `secrets_mode` (non secret, ignoré des edges) retient le mode de la dernière clé restreinte enregistrée.
+// settings.stripe = { enabled, mode: 'test' | 'live', payment_method_configuration, secrets_mode, webhook_secret_mode }.
+// Les secrets (clé restreinte, secret du webhook) vont au coffre de l'organisation, jamais dans settings, et ne sont
+// jamais relus : `secrets_mode` (non secret, ignoré des edges) retient le mode de la dernière clé restreinte
+// enregistrée, `webhook_secret_mode` le mode enregistré au moment où le secret du webhook l'a été.
 // Textes affichés tels quels à l'écran : apostrophes typographiques.
 
 const MODES_STRIPE = ['test', 'live'];
@@ -569,13 +574,21 @@ export function secretWebhookAdmis(valeur) {
     : { ok: false, message: 'Le secret du webhook commence par whsec_.' };
 }
 
+/** Refus d'activer le mode réel tant que des adhésions d'essai sont en cours (I8 de la revue finale). */
+export const MESSAGE_ADHESIONS_ESSAI = 'Des adhésions d’essai existent encore : retirez-les avant de passer en mode réel.';
+
 /**
  * Valide le bloc « Connexion Stripe » des réglages. `secretsPresents` : la clé restreinte et le secret du webhook sont
- * enregistrés au coffre (état lu, jamais la valeur) ; `secrets_mode` : mode de la clé restreinte enregistrée. On peut
- * toujours couper ; on n'allume qu'avec les deux secrets, enregistrés pour le mode choisi.
+ * enregistrés au coffre (état lu, jamais la valeur) ; `secrets_mode` : mode de la clé restreinte enregistrée ;
+ * `webhook_secret_mode` : mode enregistré quand le secret du webhook l'a été ; `adhesionsEssai` : nombre de
+ * mensualisations d'essai en cours (en attente, actives ou en défaut) de l'organisation, null si inconnu. On peut
+ * toujours couper ; on n'allume qu'avec la configuration et les deux secrets du mode choisi, et en réel, sans adhésion
+ * d'essai en cours (dans le doute, refusé).
  * @returns {{ ok: boolean, erreurs: Record<string, string> }}
  */
-export function validerConnexionStripe({ mode, payment_method_configuration, enabled, secretsPresents, secrets_mode } = {}) {
+export function validerConnexionStripe({
+  mode, payment_method_configuration, enabled, secretsPresents, secrets_mode, webhook_secret_mode, adhesionsEssai,
+} = {}) {
   const erreurs = {};
   if (!MODES_STRIPE.includes(mode)) erreurs.mode = 'Choisissez le mode Essai ou Réel.';
   const pmc = typeof payment_method_configuration === 'string' ? payment_method_configuration : '';
@@ -589,7 +602,24 @@ export function validerConnexionStripe({ mode, payment_method_configuration, ena
       erreurs.enabled = 'Le mode des clés enregistrées est inconnu : enregistrez à nouveau la clé restreinte du mode choisi.';
     } else if (secrets_mode !== mode) {
       erreurs.enabled = `Les clés enregistrées sont celles du mode ${NOM_MODE[secrets_mode]} : enregistrez les clés du mode choisi.`;
+    } else if (!MODES_STRIPE.includes(webhook_secret_mode)) {
+      erreurs.enabled = 'Le mode du secret du webhook est inconnu : enregistrez à nouveau le secret du webhook du mode choisi.';
+    } else if (webhook_secret_mode !== mode) {
+      erreurs.enabled = `Le secret du webhook enregistré est celui du mode ${NOM_MODE[webhook_secret_mode]} : enregistrez le secret du webhook du mode choisi.`;
+    } else if (mode === 'live') {
+      const n = adhesionsEssai;
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) erreurs.enabled = 'Adhésions d’essai non vérifiées : réessayez dans un instant.';
+      else if (n > 0) erreurs.enabled = MESSAGE_ADHESIONS_ESSAI;
     }
   }
   return { ok: Object.keys(erreurs).length === 0, erreurs };
+}
+
+/**
+ * Formulaire des réglages après un changement de mode : les prélèvements sont coupés (à rallumer exprès) et
+ * l'identifiant de la configuration de moyens de paiement est effacé (chaque mode a la sienne). Même mode ⇒ inchangé.
+ */
+export function changerModeStripe(form, mode) {
+  if (form?.stripe_mode === mode) return form;
+  return { ...form, stripe_mode: mode, stripe_enabled: false, stripe_pmc: '' };
 }

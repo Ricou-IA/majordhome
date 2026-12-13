@@ -18,6 +18,9 @@ import { MESSAGES_MENSUALISATION } from '@/lib/mensualisation';
  */
 const ETATS_AFFICHES = ['en_attente_mandat', 'active', 'en_defaut', 'terminee', 'resiliee'];
 
+/** États d'une adhésion en cours (une ligne d'essai dans l'un d'eux bloque le passage en réel). */
+const ETATS_EN_COURS = ['en_attente_mandat', 'active', 'en_defaut'];
+
 export const mensualisationService = {
   /**
    * Lien d'adhésion d'un contrat, signé par l'edge. Une réponse en erreur porte un CODE
@@ -81,6 +84,24 @@ export const mensualisationService = {
     if (errEch) throw errEch;
     return { mensualisation: m, echeances: echeances || [] };
   }, 'mensualisation.lirePourContrat'),
+
+  /**
+   * Nombre d'adhésions d'essai (session du mode Essai) encore en cours dans l'organisation : en attente de mandat,
+   * actives ou en défaut. Les réglages refusent d'activer le mode réel tant qu'il en reste.
+   * @param {string} orgId org CORE
+   * @returns {Promise<{ data: number|null, error: Error|null }>}
+   */
+  compterAdhesionsEssai: (orgId) => withErrorHandling(async () => {
+    const { count, error } = await supabase
+      .from('majordhome_contract_mensualisations')
+      .select('id', { count: 'exact', head: true })
+      .eq('org_id', orgId)
+      .eq('stripe_livemode', false)
+      .in('etat', ETATS_EN_COURS);
+    if (error) throw error;
+    if (!Number.isInteger(count)) throw new Error('Compte des adhésions d’essai illisible');
+    return count;
+  }, 'mensualisation.compterAdhesionsEssai'),
 };
 
 export default mensualisationService;

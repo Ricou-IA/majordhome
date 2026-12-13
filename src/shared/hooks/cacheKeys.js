@@ -491,6 +491,7 @@ export const devisKeys = {
 export const mensualisationKeys = {
   all: (orgId) => ['mensualisation', orgId],
   contrat: (orgId, contractId, annee) => [...mensualisationKeys.all(orgId), 'contrat', contractId, annee],
+  adhesionsEssai: (orgId) => [...mensualisationKeys.all(orgId), 'adhesions-essai'],
 };
 
 // --- Fumisterie (assistant devis fumisterie) ---

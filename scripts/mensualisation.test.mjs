@@ -35,6 +35,8 @@ import {
   secretWebhookAdmis,
   validerConnexionStripe,
   modeDeLaCle,
+  changerModeStripe,
+  MESSAGE_ADHESIONS_ESSAI,
 } from '../src/lib/mensualisation.js';
 import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL } from '../src/lib/mensualisationEmailTemplates.js';
 
@@ -69,6 +71,11 @@ test('reglagesMensualisation : défauts, année de Paris, bornes', () => {
   assert.equal(m({ jour_prelevement: 40 }).jourPrelevement, 28);
   assert.equal(m({ jour_prelevement: 0 }).jourPrelevement, 1);
   assert.equal(m({ jour_prelevement: 'abc' }).jourPrelevement, 10);
+  // Délai du premier prélèvement borné à 14 jours (revue finale) : une valeur hors bornes écrite à la main ne repousse
+  // jamais le premier prélèvement au-delà.
+  assert.equal(m({ delai_premier_prelevement_jours: 40 }).delaiPremierPrelevementJours, 14);
+  assert.equal(m({ delai_premier_prelevement_jours: 14 }).delaiPremierPrelevementJours, 14);
+  assert.equal(m({ delai_premier_prelevement_jours: 0 }).delaiPremierPrelevementJours, 0);
   const plein = m({
     enabled: true, annee: 2028, jour_prelevement: 15, delai_premier_prelevement_jours: 5,
     montant_annuel_minimum: 100, texte_engagement: 'Texte', date_limite_adhesion: '2028-10-31',
@@ -456,6 +463,9 @@ test('validerReglagesMensualisation : formulaire correct accepté, champs en err
   }
   assert.ok(validerReglagesMensualisation({ ...bon, delai_premier_prelevement_jours: -1 }).erreurs.delai_premier_prelevement_jours);
   assert.ok(validerReglagesMensualisation({ ...bon, delai_premier_prelevement_jours: 2.5 }).erreurs.delai_premier_prelevement_jours);
+  assert.equal(validerReglagesMensualisation({ ...bon, delai_premier_prelevement_jours: 15 }).erreurs.delai_premier_prelevement_jours,
+    'Un nombre entier de jours, de 0 à 14.');
+  assert.equal(validerReglagesMensualisation({ ...bon, delai_premier_prelevement_jours: 14 }).erreurs.delai_premier_prelevement_jours, undefined);
   assert.ok(validerReglagesMensualisation({ ...bon, montant_annuel_minimum: -5 }).erreurs.montant_annuel_minimum);
   assert.ok(validerReglagesMensualisation({ ...bon, montant_annuel_minimum: 'abc' }).erreurs.montant_annuel_minimum);
 });
@@ -616,7 +626,9 @@ test('secretWebhookAdmis', () => {
 });
 
 test('validerConnexionStripe', () => {
-  const pret = { mode: 'test', payment_method_configuration: 'pmc_1AbC', enabled: true, secretsPresents: true, secrets_mode: 'test' };
+  const pret = {
+    mode: 'test', payment_method_configuration: 'pmc_1AbC', enabled: true, secretsPresents: true, secrets_mode: 'test', webhook_secret_mode: 'test',
+  };
   assert.equal(validerConnexionStripe(pret).ok, true);
   assert.equal(validerConnexionStripe({ mode: 'test', payment_method_configuration: '', enabled: false, secretsPresents: false }).ok, true);
   assert.ok(validerConnexionStripe({ ...pret, payment_method_configuration: '' }).erreurs.payment_method_configuration);
@@ -630,15 +642,62 @@ test('validerConnexionStripe', () => {
 });
 
 test('validerConnexionStripe : activation refusée tant que les clés enregistrées ne sont pas du mode choisi', () => {
-  const base = { payment_method_configuration: 'pmc_1AbC', enabled: true, secretsPresents: true };
+  const base = { payment_method_configuration: 'pmc_1AbC', enabled: true, secretsPresents: true, adhesionsEssai: 0 };
   assert.equal(validerConnexionStripe({ ...base, mode: 'live', secrets_mode: 'test' }).erreurs.enabled,
     'Les clés enregistrées sont celles du mode essai : enregistrez les clés du mode choisi.');
   assert.equal(validerConnexionStripe({ ...base, mode: 'test', secrets_mode: 'live' }).erreurs.enabled,
     'Les clés enregistrées sont celles du mode réel : enregistrez les clés du mode choisi.');
-  assert.equal(validerConnexionStripe({ ...base, mode: 'live', secrets_mode: 'live' }).ok, true);
+  assert.equal(validerConnexionStripe({ ...base, mode: 'live', secrets_mode: 'live', webhook_secret_mode: 'live' }).ok, true);
   // Mode des clés inconnu (champ absent) : refusé aussi.
   assert.equal(validerConnexionStripe({ ...base, mode: 'test' }).erreurs.enabled,
     'Le mode des clés enregistrées est inconnu : enregistrez à nouveau la clé restreinte du mode choisi.');
   // Couper reste toujours possible.
   assert.equal(validerConnexionStripe({ ...base, enabled: false, mode: 'live', secrets_mode: 'test' }).ok, true);
+});
+
+test('validerConnexionStripe (I4) : clé, secret du webhook et mode doivent concorder ; configuration exigée', () => {
+  const base = {
+    mode: 'live', payment_method_configuration: 'pmc_1AbC', enabled: true, secretsPresents: true, secrets_mode: 'live',
+    webhook_secret_mode: 'live', adhesionsEssai: 0,
+  };
+  assert.equal(validerConnexionStripe(base).ok, true);
+  // Secret du webhook enregistré en essai, clé et mode réels : refusé.
+  assert.equal(validerConnexionStripe({ ...base, webhook_secret_mode: 'test' }).erreurs.enabled,
+    'Le secret du webhook enregistré est celui du mode essai : enregistrez le secret du webhook du mode choisi.');
+  // Mode du secret inconnu (enregistré avant cette règle) : refusé aussi.
+  assert.equal(validerConnexionStripe({ ...base, webhook_secret_mode: undefined }).erreurs.enabled,
+    'Le mode du secret du webhook est inconnu : enregistrez à nouveau le secret du webhook du mode choisi.');
+  // La clé passe avant le secret : un seul message à la fois.
+  assert.equal(validerConnexionStripe({ ...base, secrets_mode: 'test', webhook_secret_mode: 'test' }).erreurs.enabled,
+    'Les clés enregistrées sont celles du mode essai : enregistrez les clés du mode choisi.');
+  // Configuration de moyens de paiement vide : jamais d'activation.
+  assert.ok(validerConnexionStripe({ ...base, payment_method_configuration: '' }).erreurs.payment_method_configuration);
+  assert.equal(validerConnexionStripe({ ...base, payment_method_configuration: '' }).ok, false);
+  // Couper reste toujours possible, quels que soient les modes.
+  assert.equal(validerConnexionStripe({ ...base, enabled: false, webhook_secret_mode: 'test', secrets_mode: 'test' }).ok, true);
+});
+
+test('validerConnexionStripe (I8) : pas de mode réel activé tant que des adhésions d’essai sont en cours', () => {
+  const base = {
+    mode: 'live', payment_method_configuration: 'pmc_1AbC', enabled: true, secretsPresents: true, secrets_mode: 'live',
+    webhook_secret_mode: 'live',
+  };
+  assert.equal(MESSAGE_ADHESIONS_ESSAI, 'Des adhésions d’essai existent encore : retirez-les avant de passer en mode réel.');
+  assert.equal(validerConnexionStripe({ ...base, adhesionsEssai: 2 }).erreurs.enabled, MESSAGE_ADHESIONS_ESSAI);
+  assert.equal(validerConnexionStripe({ ...base, adhesionsEssai: 0 }).ok, true);
+  // Compte inconnu (en chargement ou illisible) : dans le doute, refusé.
+  for (const n of [null, undefined, NaN, -1]) {
+    assert.equal(validerConnexionStripe({ ...base, adhesionsEssai: n }).erreurs.enabled,
+      'Adhésions d’essai non vérifiées : réessayez dans un instant.', String(n));
+  }
+  // Mode essai, ou coupé : le compte n'entre pas en jeu.
+  const essai = { ...base, mode: 'test', secrets_mode: 'test', webhook_secret_mode: 'test' };
+  assert.equal(validerConnexionStripe({ ...essai, adhesionsEssai: 3 }).ok, true);
+  assert.equal(validerConnexionStripe({ ...base, enabled: false, adhesionsEssai: 3 }).ok, true);
+});
+
+test('changerModeStripe (I4) : changer de mode coupe les prélèvements et efface la configuration', () => {
+  const f = { stripe_mode: 'test', stripe_enabled: true, stripe_pmc: 'pmc_essai', enabled: true };
+  assert.deepEqual(changerModeStripe(f, 'live'), { stripe_mode: 'live', stripe_enabled: false, stripe_pmc: '', enabled: true });
+  assert.equal(changerModeStripe(f, 'test'), f);
 });
