@@ -78,3 +78,41 @@ données. Après un échec de photo, vérifier `select pg_postmaster_start_time(
 
 Quand les assertions fabriquent leurs propres fiches, il n'est pas nécessaire de reprendre les données :
 `schema-generated.sql` neuf et `data.json` ancien se rejouent ensemble (la photo échoue après le schéma).
+
+## Création d'entreprise (2026-12-13, migrations `20261221_1` à `_5`)
+
+Ce que le banc reproduit depuis ce lot :
+
+- `auth.users` (stub de `bootstrap-pre.sql` : `id`, `email`, `email_confirmed_at`, `raw_user_meta_data`) — les FK de la
+  prod vers cette table ne sont pas reproduites ; un essai fabrique ses comptes par `INSERT INTO auth.users`.
+- Les triggers `trg_sync_profile_org_membership` (`core.profiles`) et `organizations_garde_modules`
+  (`core.organizations`), et les index uniques `core.organization_members(org_id, user_id)`,
+  `core.organizations(slug)`, `majordhome.team_members(org_id, user_id)` (`bootstrap-post.sql`, définitions lues au
+  catalogue). Les triggers `updated_at` de ces tables (`config.handle_updated_at`) ne le sont pas.
+- `public.team_member_ensure_for_user`, `core.sync_profile_org_membership`, `core.organizations_garde_modules`
+  (`FUNCTIONS` de `snapshot.mjs`).
+
+La chaîne complète du lot (le banc n'a aucune donnée, chaque essai fabrique ses lignes) :
+
+```bash
+M=supabase/migrations; A=scripts/migration-rehearsal
+PGOPTIONS="-c check_function_bodies=off" node $A/run.mjs --port 55433 \
+  --migration $M/20261130_1_org_settings_cle_reservee.sql --migration $M/20261220_1_gardes_socle_organisation.sql \
+  --migration $M/20261221_1_org_provisionner.sql --migration $M/20261221_2_org_settings_marqueurs_reserves.sql \
+  --migration $M/20261221_3_inscription_finaliser.sql --migration $M/20261221_4_org_demarrage_etat.sql \
+  --migration $A/fixture-rattrapage-entreprises.sql --migration $M/20261221_5_rattrapage_entreprises.sql \
+  --assert $A/assert-rattrapage-entreprises.sql --assert $A/assert-org-provisionner.sql \
+  --assert $A/assert-org-settings-marqueurs.sql --assert $A/assert-inscription-finaliser.sql \
+  --assert $A/assert-org-demarrage-etat.sql --assert $A/assert-gardes-socle-organisation.sql
+```
+
+- `fixture-rattrapage-entreprises.sql` se joue en `--migration` juste AVANT le rattrapage : il fabrique les entreprises
+  d'avant et en prend la photo ; `assert-rattrapage-entreprises.sql` passe en PREMIER (il compte les entreprises, que
+  les essais suivants font grossir).
+- Les essais partagent une base : deux essais ne doivent pas fabriquer le même `slug` (index unique de
+  `core.organizations`).
+- `assert-org-settings-cle-reservee.sql` (20261130_1) dépend de données photographiées (un administrateur réel) : il
+  échoue sur un banc sans données, ce n'est pas une régression. Les clés réservées sont couvertes par
+  `assert-org-settings-marqueurs.sql`.
+- Deux appels simultanés ne se prouvent pas dans un fichier d'assertions (une seule session) : les jouer à la main
+  sur un cluster gardé (`--keep`) avec deux `psql`.
