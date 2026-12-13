@@ -5,7 +5,7 @@ import { authService } from '@services/auth.service';
 import { computeEffectiveRole } from '@lib/permissions';
 import { logger } from '@lib/logger';
 import { getMajordhomeOrgId } from '@lib/serviceHelpers';
-import { issueOrganisation, DELAIS_NOUVEL_ESSAI_MS } from '@lib/compteOrganisation';
+import { issueOrganisation, identiteChange, DELAIS_NOUVEL_ESSAI_MS } from '@lib/compteOrganisation';
 import { doitFinaliser, codeRefus } from '@lib/inscription';
 
 const attendre = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -59,6 +59,9 @@ export function AuthProvider({ children }) {
   const chargementsEnVolRef = useRef(new Map()); // userId → promesse du loadUserData en vol
   const echecUserIdRef = useRef(null);         // userId dont la dernière lecture a échoué (relue au retour du réseau)
   const finalisationsEnVolRef = useRef(new Map()); // userId → promesse de inscription_finaliser en vol
+  const userIdRef = useRef(null);              // utilisateur dont le compte est à l'écran
+
+  useEffect(() => { userIdRef.current = user?.id ?? null; }, [user]);
 
   // ===========================================================================
   // CHARGEMENT DES DONNÉES UTILISATEUR
@@ -256,6 +259,16 @@ export function AuthProvider({ children }) {
       });
     };
 
+    // Un AUTRE utilisateur prend la session (lien de confirmation ouvert dans un navigateur déjà
+    // connecté, autre compte dans un second onglet) : la page est rechargée à l'accueil, pour que rien
+    // du compte précédent ne reste à l'écran (recette du 2026-12-14, R4). `replace('/')` et non un
+    // rechargement sur place : le jeton d'un lien de confirmation ne sert qu'une fois.
+    const changerDIdentite = (sessionUser) => {
+      if (!identiteChange(userIdRef.current, sessionUser?.id)) return false;
+      window.location.replace('/');
+      return true;
+    };
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (!mounted || event === 'INITIAL_SESSION') return;
@@ -268,6 +281,8 @@ export function AuthProvider({ children }) {
               // signIn() explicite gère déjà loadUserData — ne pas doubler
               if (signInActiveRef.current) {
                 setUser(session.user);
+              } else if (changerDIdentite(session.user)) {
+                return;
               } else {
                 // Alt-tab / refresh : ne PAS re-render si données déjà présentes
                 updateUserIfChanged(session.user);
@@ -291,6 +306,7 @@ export function AuthProvider({ children }) {
 
           case 'TOKEN_REFRESHED':
             cancelPendingSignOut();
+            if (changerDIdentite(session?.user)) return;
             if (session?.user) {
               updateUserIfChanged(session.user);
               reloadIfNeeded(session.user.id);

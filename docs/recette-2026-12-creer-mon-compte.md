@@ -222,7 +222,11 @@ Resend, geste d'Eric et choix de l'adresse), R3 (retrait du compte demo.fr), A1 
   compte (23:22:03), mais l'écran a gardé le profil et l'entreprise déjà chargés : `reloadIfNeeded` de
   `AuthContext.jsx` ne recharge que s'ils manquent, pas quand l'utilisateur change. L'entreprise n'a été créée
   qu'après déconnexion et reconnexion (23:22:50). Les données restent protégées (le jeton est celui du nouveau
-  compte), c'est l'affichage qui est faux. Correctif proposé, pas codé.
+  compte), c'est l'affichage qui est faux. **Corrigé le 2026-12-14** : quand un autre utilisateur prend la session,
+  la page est rechargée à l'accueil (`identiteChange`, `AuthContext.jsx`). Retest : C19.
+- [ ] **C19 (R4).** Connecté à Mayer dans un navigateur, y ouvrir le lien de confirmation d'une NOUVELLE
+  inscription. Attendu : la page se recharge et arrive sur l'espace de la nouvelle entreprise, sans déconnexion
+  manuelle. Vérification : entreprise créée dans la minute qui suit `last_sign_in_at`.
 - [ ] **C16 (A3, A4).** _Partiel, 2026-12-14_ : en base, `modules` ferme entretiens, solaire et thermique,
   `brand_name` = « Confer ». Reste à voir à l'écran. Sur ce compte neuf. Attendu : menu sans Contrats, Entretiens, SAV ni Études ; encadré
   « 0 sur 8 » sans « Tarifs d'entretien » ; Paramètres → Entreprise : nom commercial déjà rempli.

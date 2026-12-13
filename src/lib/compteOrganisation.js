@@ -28,3 +28,16 @@ export function issueOrganisation({ profil, adhesion } = {}) {
   if (!adhesion || adhesion.error) return 'inconnue';
   return 'aucune';
 }
+
+/**
+ * La session vient-elle de passer à un AUTRE utilisateur que celui dont l'écran affiche le compte ?
+ * (lien de confirmation ouvert dans un navigateur déjà connecté, connexion d'un autre compte dans un
+ * second onglet). L'écran ne se met alors pas à jour par morceaux : la page est rechargée, pour que
+ * rien du compte précédent (profil, entreprise, caches en mémoire) ne reste affiché.
+ * Première session ou même utilisateur : non.
+ * @param {string|null|undefined} affiche  utilisateur dont le compte est à l'écran
+ * @param {string|null|undefined} session  utilisateur de la session qui arrive
+ */
+export function identiteChange(affiche, session) {
+  return Boolean(affiche) && Boolean(session) && affiche !== session;
+}
