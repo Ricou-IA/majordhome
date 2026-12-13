@@ -24,7 +24,10 @@ const SCRATCH = path.join(HERE, 'scratch');
 // Sous-ensemble : ordre = ordre de création (FK) et d'insertion.
 // columns: null = toutes ; sinon liste explicite (le DDL est restreint à ces colonnes).
 const TABLES = [
-  { schema: 'core', table: 'organizations', columns: ['id', 'name', 'settings', 'created_at', 'updated_at'] },
+  // 20261220_1 (gardes du socle) : slug, description, plan, is_active, app_id — écrits par create/update_organization
+  { schema: 'core', table: 'organizations', columns: ['id', 'name', 'settings', 'created_at', 'updated_at', 'slug', 'description', 'plan', 'is_active', 'app_id'] },
+  { schema: 'core', table: 'role_changes_log', columns: null, data: false }, // 20261220_1 : journal écrit par update_user_role
+  { schema: 'core', table: 'org_invitations', columns: null, data: false }, // 20261220_1 : lue par get_invitations
   { schema: 'core', table: 'profiles', columns: null }, // toutes : public.profiles (vue regénérée) les référence toutes
   { schema: 'core', table: 'organization_members', columns: null },
   { schema: 'core', table: 'projects', columns: ['id', 'org_id', 'name', 'status', 'identity', 'slug', 'created_by'] }, // slug / created_by : 20261121_13 (clients_import_batch crée le projet)
@@ -106,6 +109,27 @@ const TABLES = [
 ];
 
 const FUNCTIONS = [
+  // 20261220_1 (gardes du socle) : fonctions d'organisation et de rôle relues de la prod, avec leurs ACL.
+  // is_super_admin (SQL) en premier : les autres l'appellent. Enveloppes public après leur fonction core.
+  'core.is_super_admin()',
+  'core.is_org_admin(uuid)',
+  'core.generate_slug(text)', // appelée par create_organization quand le slug n'est pas fourni
+  'core.create_organization(text, text, text, text, jsonb, text)',
+  'core.update_organization(uuid, text, text, text, jsonb, boolean, text)',
+  'core.delete_organization(uuid, boolean)',
+  'core.update_user_role(uuid, text, text, text)',
+  'core.get_admin_stats(uuid)',
+  'core.get_invitations(uuid, boolean, boolean)',
+  'core.get_pending_users()',
+  'core.get_users_for_admin(uuid, text, integer, integer)',
+  'public.create_organization(text, text, text, text, jsonb, text)',
+  'public.update_organization(uuid, text, text, text, jsonb, boolean, text)',
+  'public.delete_organization(uuid, boolean)',
+  'public.update_user_role(uuid, text, text, text)',
+  'public.get_admin_stats(uuid)',
+  'public.get_invitations(uuid, boolean, boolean)',
+  'public.get_pending_users()',
+  'public.get_users_for_admin(uuid, text, integer, integer)',
   // 20261130_1 : org_update_settings (corps de 20260522 relu de la prod) — répétée pour y refuser la clé réservée `modules`
   'public.org_update_settings(uuid, jsonb)',
   // 20261024_2 / 20261025_2 / 20261025_4 : catalogue fournisseur (écrivain unique) et secrets Vault par org — relus
@@ -574,6 +598,11 @@ async function main() {
     }
   }
   fs.writeFileSync(path.join(SCRATCH, 'schema-generated.sql'), ddl.join('\n\n') + '\n');
+
+  // --schema-only : s'arrête ici. Le schéma seul = quelques centaines de lectures de catalogue ; les données
+  // (20 000 fiches client lues par pages) ne sont pas relues. data.json reste celui d'avant, ou `{}` quand les
+  // assertions fabriquent leurs propres lignes.
+  if (args.includes('--schema-only')) { console.log(`Écrit : ${path.join(SCRATCH, 'schema-generated.sql')} (schéma seul)`); return; }
 
   // 6. Données
   const PAGE = 2000;
