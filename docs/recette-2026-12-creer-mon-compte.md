@@ -205,14 +205,20 @@ Resend, geste d'Eric et choix de l'adresse), R3 (retrait du compte demo.fr), A1 
 
 ## Retest des corrections (après mise en production)
 
-- [ ] **C15 (A2, R2).** Nouvelle inscription, e-mail ouvert dans un AUTRE navigateur que le formulaire. Attendu :
+- [x] **C15 (A2, R2, R1).** 2026-12-14. Nouvelle inscription, e-mail ouvert dans un AUTRE navigateur que le formulaire. Attendu :
   e-mail en français, bouton « Ouvrir mon espace », puis « Nous préparons votre espace » et l'accueil, sans passer
   par la connexion. Vérification : `auth.users.last_sign_in_at` renseigné, entreprise créée.
   _2026-12-13, 23:45 (heure de Paris), Eric_ : inscription « Test2 » refusée, « Trop de demandes en ce moment.
   Réessayez dans une heure. ». En base : aucun compte créé. Cause : **R1 vécue** — les deux e-mails de l'heure
   (22:59 et 23:01) ont épuisé la limite du service d'envoi par défaut. Le message affiché est le bon. À rejouer
   après 00:01, ou une fois Resend branché.
-- [ ] **C16 (A3, A4).** Sur ce compte neuf. Attendu : menu sans Contrats, Entretiens, SAV ni Études ; encadré
+  _2026-12-14, 00:21, Eric_ : Resend branché (expéditeur `Arpet <noreply@arpet.ai>`, limite relue à 30 par heure).
+  E-mail reçu de « Arpet », en français, bon objet ; après le clic : « c'est good ». En base : compte `+essai2` créé
+  à 23:21:31 UTC, confirmé et connecté à 23:22:03 (même seconde : le lien ouvre la session), entreprise « Confer »
+  créée à 23:22:50, un membre `org_admin` actif. **R1 et R2 réglées.** Remarque : dans la messagerie d'Eric (thème
+  sombre), « Ouvrir mon espace » s'affiche comme un texte surligné, pas comme un bouton.
+- [ ] **C16 (A3, A4).** _Partiel, 2026-12-14_ : en base, `modules` ferme entretiens, solaire et thermique,
+  `brand_name` = « Confer ». Reste à voir à l'écran. Sur ce compte neuf. Attendu : menu sans Contrats, Entretiens, SAV ni Études ; encadré
   « 0 sur 8 » sans « Tarifs d'entretien » ; Paramètres → Entreprise : nom commercial déjà rempli.
   Vérification : `settings.modules` et `settings.brand_name` de l'entreprise.
 - [ ] **C17 (A5).** Cliquer « Logo », puis « Adresse et téléphone ». Attendu : une fenêtre sur l'accueil avec le
