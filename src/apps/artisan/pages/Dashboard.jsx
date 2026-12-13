@@ -36,6 +36,7 @@ import { AccueilJournee } from '@apps/artisan/components/dashboard/AccueilJourne
 import { AccueilATraiter } from '@apps/artisan/components/dashboard/AccueilATraiter';
 import { AccueilACorriger } from '@apps/artisan/components/dashboard/AccueilACorriger';
 import { AccueilRelances } from '@apps/artisan/components/dashboard/AccueilRelances';
+import DemarrageCard from '@apps/artisan/pages/settings/DemarrageCard';
 
 // =============================================================================
 // HOOK — chantiers en attente d'un geste (commande à passer, pose à dater)
@@ -185,6 +186,9 @@ export default function Dashboard() {
           can('pipeline', 'create') && { label: 'Nouveau lead', icon: Plus, variant: 'primary', to: '/pipeline?tab=kanban&new=1' },
         ]}
       />
+
+      {/* Ce qu'il reste à régler pour démarrer (administrateur, tant que tout n'est pas fait) */}
+      {isOrgAdmin && <DemarrageCard />}
 
       {reperes.length >= 2 && (
         <div className={`grid gap-4 ${reperes.length >= 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2'}`}>
