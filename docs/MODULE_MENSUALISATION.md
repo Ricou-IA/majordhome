@@ -211,7 +211,11 @@ premier (plafond 256 Ko), organisation, secret du coffre, signature, `JSON.parse
 
 Effets (`effetEvenement`, puis `stripe_apply_event`). **Un événement s'applique à une ligne de SON mode** (son
 `livemode` = `stripe_livemode` de la ligne), jamais selon le mode actuel de l'organisation : une ligne réelle reçoit
-ses événements réels même si l'organisation est repassée en Essai, et inversement. Un événement qui ne correspond à
+ses événements réels même si l'organisation est repassée en Essai, et inversement. **Limite** : le coffre ne garde
+qu'UN secret de point de réception par organisation, et Stripe signe chaque mode avec un secret différent ; dès qu'on
+enregistre le secret de l'autre mode, les événements du premier sont refusés (400 `signature_invalide`) puis perdus au
+bout d'environ trois jours. Ne jamais repasser en Essai ni changer de secret tant qu'il reste des adhésions réelles en
+cours — à verrouiller dans le code avant le mode réel. Un événement qui ne correspond à
 aucune ligne de ce mode, ou sans les métadonnées de la mensualisation (webshop, Pennylane), est consigné
 « étranger », sans effet, 200 :
 
