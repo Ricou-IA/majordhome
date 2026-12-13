@@ -303,3 +303,60 @@ export const MESSAGES_MENSUALISATION = {
   mandat_incomplet: "Votre autorisation de prélèvement n'a pas été terminée. Vous pouvez recommencer depuis cette page.",
   erreur_interne: "Une erreur est survenue de notre côté. Réessayez dans quelques instants ou contactez-nous.",
 };
+
+// ── Page publique : ce que le client voit ──
+
+const formatMontantPage = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+const formatDatePage = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+const LIBELLES_ETAT_PAGE = {
+  prevue: 'à venir',
+  soumise: 'à venir',
+  confirmee: 'prélevée',
+  versee: 'prélevée',
+  echouee: 'en échec',
+  rejetee: 'en échec',
+  annulee: 'annulée',
+  reglee_hors_prelevement: 'réglée autrement',
+};
+
+function libelleDatePage(date) {
+  const { a, m, j } = lireDate(date);
+  return formatDatePage.format(new Date(Date.UTC(a, m - 1, j)));
+}
+
+/**
+ * Ce que la page /mensualisation/:token montre pour une réponse de l'edge.
+ * `ecran` : 'offre' | 'en_attente_mandat' | 'suivi' | 'message'. `boutonOuvert` : vrai sur l'offre seulement ;
+ * la page y ajoute ce que le client a saisi (nom, case cochée).
+ */
+export function vueDeLaPage(reponse) {
+  const vide = (ecran) => ({ ecran, lignesEcheancier: [], boutonOuvert: false });
+  const etat = reponse?.etat;
+
+  if (etat === 'offre' && Array.isArray(reponse.offre?.echeances)) {
+    const { echeances, estimee } = reponse.offre;
+    return {
+      ecran: 'offre',
+      boutonOuvert: true,
+      lignesEcheancier: echeances.map((e, i) => ({
+        libelleDate: `${estimee && i === 0 ? 'vers le ' : ''}${libelleDatePage(e.date)}`,
+        libelleMontant: formatMontantPage.format(e.montant_centimes / 100),
+        libelleEtat: '',
+      })),
+    };
+  }
+  if (etat === 'en_attente_mandat') return vide('en_attente_mandat');
+  if (['active', 'en_defaut', 'terminee'].includes(etat) && Array.isArray(reponse.mensualisation?.echeances)) {
+    return {
+      ecran: 'suivi',
+      boutonOuvert: false,
+      lignesEcheancier: reponse.mensualisation.echeances.map((e) => ({
+        libelleDate: libelleDatePage(e.date),
+        libelleMontant: formatMontantPage.format(e.montant_centimes / 100),
+        libelleEtat: LIBELLES_ETAT_PAGE[e.etat] || '',
+      })),
+    };
+  }
+  return vide('message');
+}

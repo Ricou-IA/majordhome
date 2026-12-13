@@ -33,6 +33,7 @@ import NotFound from '@pages/NotFound';
 const PriseRdv = lazy(() => import('@pages/PriseRdv'));
 const PvReception = lazy(() => import('@pages/PvReception'));
 const AccordDevis = lazy(() => import('@pages/AccordDevis'));
+const Mensualisation = lazy(() => import('@pages/Mensualisation'));
 // Chantier Gaillac — module PROVISOIRE : lien externe en lecture seule
 import { CHANTIER_GAILLAC_ACTIF } from '@apps/chantier-gaillac/config';
 const ChantierGaillacPartage = lazy(() => import('@apps/chantier-gaillac/pages/ChantierGaillacPartage'));
@@ -112,6 +113,16 @@ export default function App() {
         element={(
           <Suspense fallback={<ChargementApp sansMenu />}>
             <AccordDevis />
+          </Suspense>
+        )}
+      />
+
+      {/* Paiement de l'entretien en plusieurs fois, mandat SEPA GoCardless (lien signé, sans compte) */}
+      <Route
+        path="/mensualisation/:token"
+        element={(
+          <Suspense fallback={<ChargementApp sansMenu />}>
+            <Mensualisation />
           </Suspense>
         )}
       />

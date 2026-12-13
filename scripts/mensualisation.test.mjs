@@ -19,6 +19,7 @@ import {
   soldeDuCentimes,
   formatEcheancierTexte,
   validerReglagesMensualisation,
+  vueDeLaPage,
 } from '../src/lib/mensualisation.js';
 
 const echeancier = (o) => calculerEcheancier({ jour: 10, annee: 2027, ...o });
@@ -358,4 +359,69 @@ test('validerReglagesMensualisation : texte non vide, seule la variable {{ANNEE}
   assert.ok(validerReglagesMensualisation({ ...bon, texte_engagement: 'Bonjour {{ annee }}' }).erreurs.texte_engagement);
   assert.equal(validerReglagesMensualisation({ ...bon, texte_engagement: 'Sans variable.' }).ok, true);
   assert.equal(validerReglagesMensualisation({ ...bon, texte_engagement: '{{ANNEE}} et {{ANNEE}}' }).ok, true);
+});
+
+// ── vueDeLaPage : ce que la page publique montre selon la réponse de l'edge ──
+
+// Les espaces insécables de Intl (avant « € », séparateur de milliers) deviennent des espaces simples.
+const plat = (t) => t.replace(/[\u00a0\u202f]/g, ' ');
+const echeancesOffre = Array.from({ length: 12 }, (_, i) => ({
+  rang: i + 1, date: i === 0 ? '2027-01-22' : `2027-${String(i + 1).padStart(2, '0')}-10`, montant_centimes: 1775,
+}));
+const offre = (patch = {}) => ({ annee: 2027, montant_annuel_centimes: 21300, echeances: echeancesOffre, texte_engagement: 'x', empreinte: 'e', estimee: true, ...patch });
+const suivi = (etats) => ({
+  montant_annuel_centimes: 21300,
+  echeances: etats.map((etat, i) => ({ rang: i + 1, date: `2027-${String(i + 1).padStart(2, '0')}-10`, montant_centimes: 1775, etat })),
+});
+
+test('vueDeLaPage : offre, 12 lignes, la première « vers le 22 janvier », sans état, bouton ouvert', () => {
+  const v = vueDeLaPage({ etat: 'offre', offre: offre() });
+  assert.equal(v.ecran, 'offre');
+  assert.equal(v.boutonOuvert, true);
+  assert.equal(v.lignesEcheancier.length, 12);
+  assert.equal(v.lignesEcheancier[0].libelleDate, 'vers le 22 janvier');
+  assert.equal(v.lignesEcheancier[1].libelleDate, '10 février');
+  assert.equal(plat(v.lignesEcheancier[0].libelleMontant), '17,75 €');
+  assert.ok(v.lignesEcheancier.every((l) => l.libelleEtat === ''));
+});
+
+test('vueDeLaPage : offre non estimée, « 22 janvier » sans « vers le » ; 1er du mois en « 1er »', () => {
+  const v = vueDeLaPage({ etat: 'offre', offre: offre({ estimee: false, echeances: [{ rang: 1, date: '2027-03-01', montant_centimes: 100050 }] }) });
+  assert.equal(v.lignesEcheancier[0].libelleDate, '1 mars');
+  assert.equal(plat(v.lignesEcheancier[0].libelleMontant), '1 000,50 €');
+  assert.equal(vueDeLaPage({ etat: 'offre', offre: offre({ estimee: false }) }).lignesEcheancier[0].libelleDate, '22 janvier');
+});
+
+test('vueDeLaPage : en attente de mandat, écran dédié, aucune ligne, bouton fermé', () => {
+  const v = vueDeLaPage({ etat: 'en_attente_mandat', reprise_url: 'https://pay.example/x' });
+  assert.deepEqual(v, { ecran: 'en_attente_mandat', lignesEcheancier: [], boutonOuvert: false });
+});
+
+test('vueDeLaPage : active, en défaut, terminée → suivi, état de chaque échéance en clair', () => {
+  const etats = ['versee', 'confirmee', 'echouee', 'rejetee', 'annulee', 'reglee_hors_prelevement', 'prevue', 'soumise'];
+  for (const etat of ['active', 'en_defaut', 'terminee']) {
+    const v = vueDeLaPage({ etat, mensualisation: suivi(etats) });
+    assert.equal(v.ecran, 'suivi');
+    assert.equal(v.boutonOuvert, false);
+    assert.deepEqual(v.lignesEcheancier.map((l) => l.libelleEtat), [
+      'prélevée', 'prélevée', 'en échec', 'en échec', 'annulée', 'réglée autrement', 'à venir', 'à venir',
+    ]);
+  }
+  const v = vueDeLaPage({ etat: 'active', mensualisation: suivi(['prevue']) });
+  assert.equal(v.lignesEcheancier[0].libelleDate, '10 janvier');
+  assert.equal(plat(v.lignesEcheancier[0].libelleMontant), '17,75 €');
+});
+
+test('vueDeLaPage : résiliée et fermé → message, sans ligne ni bouton', () => {
+  for (const etat of ['resiliee', 'ferme']) {
+    assert.deepEqual(vueDeLaPage({ etat, code_fermeture: 'offre_fermee' }), { ecran: 'message', lignesEcheancier: [], boutonOuvert: false });
+  }
+});
+
+test('vueDeLaPage : réponse absente ou état inconnu → message, rien d’ouvert', () => {
+  assert.equal(vueDeLaPage(null).ecran, 'message');
+  assert.equal(vueDeLaPage({ etat: 'autre' }).ecran, 'message');
+  assert.equal(vueDeLaPage({ etat: 'autre' }).boutonOuvert, false);
+  assert.equal(vueDeLaPage({ etat: 'offre' }).ecran, 'message');
+  assert.equal(vueDeLaPage({ etat: 'active' }).ecran, 'message');
 });
