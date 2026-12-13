@@ -408,6 +408,129 @@ Deno.test("signatureStripeValide (Review Focus 5)", async () => {
   assert(!(await signatureStripeValide(corps, `v1=${v1}`, secret, a)));
 });
 
+// ---- Corrections après relecture ----
+
+const PAIEMENT = {
+  customerId: "cus_1", paymentMethodId: "pm_1", mandateId: "mandate_1", paymentMethodConfiguration: "pmc_1",
+  montantCentimes: 1775, description: "x", metadata: {},
+};
+const SESSION = {
+  customerId: "cus_1", paymentMethodConfiguration: "pmc_1", successUrl: "https://a/x?retour=1", cancelUrl: "https://a/x",
+  metadata: { mensualisation_id: M },
+};
+
+Deno.test("I1 : POST sans clé d'idempotence (absente, vide, espaces) ⇒ idempotence_manquante, aucun appel", async () => {
+  for (const k of [undefined, "", "   "]) {
+    const { appels, fetchImpl } = fauxFetch(200, { id: "x", status: "processing", url: "https://checkout.stripe.com/c", expires_at: 1, livemode: false });
+    const s = creerStripe({ cleRestreinte: CLE, fetchImpl });
+    const resultats = [
+      await s.creerPaiement({ ...PAIEMENT, idempotencyKey: k as string }),
+      await s.creerClient({ email: "a@b.fr", nom: "A", metadata: {}, idempotencyKey: k as string }),
+      await s.creerSessionMandat({ ...SESSION, idempotencyKey: k as string }),
+    ];
+    for (const r of resultats) {
+      assert(!r.ok);
+      assertEquals(r.status, 0);
+      assertEquals(r.code, "idempotence_manquante");
+    }
+    assertEquals(appels.length, 0);
+  }
+});
+
+Deno.test("I2 : modeDeLaCle refuse une clé suivie d'un espace ou d'un retour à la ligne, ou mal formée", () => {
+  assertEquals(modeDeLaCle("rk_test_abc\n"), null);
+  assertEquals(modeDeLaCle("rk_live_abc "), null);
+  assertEquals(modeDeLaCle(" rk_live_abc"), null);
+  assertEquals(modeDeLaCle("rk_test_ab-c"), null);
+  assertEquals(modeDeLaCle("rk_live_Abc123"), "live");
+});
+
+Deno.test("I2 : clientStripeOrg refuse une clé au coffre suivie de \\n", async () => {
+  const { admin } = fauxAdmin("rk_test_abc\n");
+  assertEquals(await clientStripeOrg(admin, ORG, { stripe: { mode: "test", payment_method_configuration: "pmc_1" } }), null);
+});
+
+Deno.test("I2 : purge des motifs de clé, y compris sous forme échappée", async () => {
+  const cleSale = "rk_test_abcdefghij\n";
+  const fetchImpl = (() => Promise.reject(new Error(`clé invalide : ${JSON.stringify(cleSale)} / autre sk_live_Zz9 / rk_live_Q1`))) as unknown as typeof fetch;
+  const r = await creerStripe({ cleRestreinte: cleSale, fetchImpl }).lireMandat("mandate_1");
+  assert(!r.ok);
+  assertEquals(r.code, "reseau");
+  assert(!/[rs]k_(test|live)_[A-Za-z0-9]/.test(r.message), r.message);
+
+  const { fetchImpl: f2 } = fauxFetch(401, { error: { type: "invalid_request_error", message: "Invalid API Key provided: sk_test_AbC123" } });
+  const r2 = await creerStripe({ cleRestreinte: CLE, fetchImpl: f2 }).lireMandat("mandate_1");
+  assert(!r2.ok);
+  assert(!r2.message.includes("sk_test_AbC123"), r2.message);
+});
+
+Deno.test("I3 : creerSessionMandat n'accepte qu'une adresse https sur stripe.com ou un sous-domaine", async () => {
+  const valides = ["https://checkout.stripe.com/c/pay/cs_1", "https://stripe.com/x"];
+  const invalides = ["http://checkout.stripe.com/c/pay/cs_1", "https://checkout.exemple.fr/c", "https://evilstripe.com/c",
+    "https://stripe.com.evil.fr/c", "pas une adresse", "javascript:alert(1)"];
+  for (const url of [...valides, ...invalides]) {
+    const { fetchImpl } = fauxFetch(200, { id: "cs_1", url, expires_at: 1800086400, livemode: false });
+    const r = await creerStripe({ cleRestreinte: CLE, fetchImpl }).creerSessionMandat({ ...SESSION, idempotencyKey: "k" });
+    if (valides.includes(url)) assert(r.ok, url);
+    else {
+      assert(!r.ok, url);
+      assertEquals(r.code, "reponse_invalide", url);
+    }
+  }
+});
+
+Deno.test("2xx au corps vide ⇒ reseau (résultat incertain, réessayable)", async () => {
+  const { fetchImpl } = fauxFetch(200);
+  const r = await creerStripe({ cleRestreinte: CLE, fetchImpl }).creerPaiement({ ...PAIEMENT, idempotencyKey: "k" });
+  assert(!r.ok);
+  assertEquals(r.status, 0);
+  assertEquals(r.code, "reseau");
+});
+
+Deno.test("creerPaiement : 2xx avec id sans status ⇒ reponse_invalide avec paymentIntentId", async () => {
+  const { fetchImpl } = fauxFetch(200, { id: "pi_7" });
+  const r = await creerStripe({ cleRestreinte: CLE, fetchImpl }).creerPaiement({ ...PAIEMENT, idempotencyKey: "k" });
+  assert(!r.ok);
+  assertEquals(r.code, "reponse_invalide");
+  assertEquals(r.paymentIntentId, "pi_7");
+});
+
+Deno.test("creerPaiement : montant au-delà de l'entier sûr ⇒ montant_invalide", async () => {
+  const { appels, fetchImpl } = fauxFetch(200, { id: "pi_1", status: "processing" });
+  const r = await creerStripe({ cleRestreinte: CLE, fetchImpl }).creerPaiement({
+    ...PAIEMENT, montantCentimes: 2 ** 53, idempotencyKey: "k",
+  });
+  assert(!r.ok);
+  assertEquals(r.code, "montant_invalide");
+  assertEquals(appels.length, 0);
+});
+
+Deno.test("erreurs 409 (idempotency_error) et 429", async () => {
+  const { fetchImpl } = fauxFetch(409, { error: { type: "idempotency_error", message: "Keys for idempotent requests can only be used with the same parameters" } });
+  const r = await creerStripe({ cleRestreinte: CLE, fetchImpl }).creerPaiement({ ...PAIEMENT, idempotencyKey: "k" });
+  assert(!r.ok);
+  assertEquals({ status: r.status, code: r.code, type: r.type, paymentIntentId: r.paymentIntentId },
+    { status: 409, code: "idempotency_error", type: "idempotency_error", paymentIntentId: null });
+
+  const { fetchImpl: f2 } = fauxFetch(429, { error: { type: "invalid_request_error", code: "rate_limit", message: "Too many requests" } });
+  const r2 = await creerStripe({ cleRestreinte: CLE, fetchImpl: f2 }).lireMandat("mandate_1");
+  assert(!r2.ok);
+  assertEquals({ status: r2.status, code: r2.code, type: r2.type }, { status: 429, code: "rate_limit", type: "invalid_request_error" });
+
+  const { fetchImpl: f3 } = fauxFetch(429);
+  const r3 = await creerStripe({ cleRestreinte: CLE, fetchImpl: f3 }).lireMandat("mandate_1");
+  assert(!r3.ok);
+  assertEquals({ status: r3.status, code: r3.code, type: r3.type }, { status: 429, code: "http_429", type: null });
+});
+
+Deno.test("signatureStripeValide : toleranceS non fini ou négatif ⇒ refusée", async () => {
+  const secret = "whsec_test_123", corps = "{}", t = 1_800_000_000;
+  const v1 = await hmacHex(secret, `${t}.${corps}`);
+  for (const toleranceS of [NaN, Infinity, -Infinity, -1]) {
+    assert(!(await signatureStripeValide(corps, `t=${t},v1=${v1}`, secret, { maintenant: () => t * 1000, toleranceS })), String(toleranceS));
+  }
+});
+
 Deno.test("signatureStripeValide : t non entier, tolérance réglable, v0 ignoré à côté d'un v1 valide", async () => {
   const secret = "whsec_test_123", corps = "{}", t = 1_800_000_000;
   const v1 = await hmacHex(secret, `${t}.${corps}`);

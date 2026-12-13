@@ -28,10 +28,8 @@ const idLie = (v: Json): string | null => texte(v) ?? (v && typeof v === "object
 
 /** 'test' pour rk_test_…, 'live' pour rk_live_…, null pour tout le reste (sk_, pk_, vide). */
 export function modeDeLaCle(cle: string): StripeMode | null {
-  if (typeof cle !== "string") return null;
-  if (/^rk_test_.+/.test(cle)) return "test";
-  if (/^rk_live_.+/.test(cle)) return "live";
-  return null;
+  const m = typeof cle === "string" ? /^rk_(test|live)_[A-Za-z0-9]+$/.exec(cle) : null;
+  return m ? (m[1] as StripeMode) : null;
 }
 
 function echec(
@@ -44,9 +42,21 @@ function echec(
   return { ok: false, status, code, type, message, paymentIntentId };
 }
 
-/** Retire toute occurrence de la clé d'un texte. */
+/** Retire du texte la clé exacte, puis tout motif de clé Stripe (y compris une clé reproduite sous forme échappée). */
 function purger(t: string, cle: string): string {
-  return cle ? t.split(cle).join("[clé]") : t;
+  const sansCle = cle ? t.split(cle).join("[clé]") : t;
+  return sansCle.replace(/\b[rs]k_(test|live)_[A-Za-z0-9]+/g, "[clé]");
+}
+
+/** Adresse de session suivie seulement en https sur stripe.com ou un de ses sous-domaines. */
+function urlStripeSure(url: unknown): url is string {
+  if (typeof url !== "string") return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && (u.hostname === "stripe.com" || u.hostname.endsWith(".stripe.com"));
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -88,8 +98,8 @@ export function creerStripe(opts: { cleRestreinte: string; fetchImpl?: typeof fe
     };
     if (method === "POST") {
       entetes["Content-Type"] = "application/x-www-form-urlencoded";
-      // Toujours la clé reçue : le client n'en invente jamais (une clé aléatoire rendrait le rejeu non idempotent).
-      if (idempotencyKey) entetes["Idempotency-Key"] = idempotencyKey;
+      // Toujours la clé reçue (contrôlée par executer) : le client n'en invente jamais.
+      entetes["Idempotency-Key"] = idempotencyKey as string;
     }
     const ctrl = new AbortController();
     const minuteur = setTimeout(() => ctrl.abort(), delaiMs);
@@ -109,6 +119,9 @@ export function creerStripe(opts: { cleRestreinte: string; fetchImpl?: typeof fe
         if (succes) throw e;
         brut = "";
       }
+      // Sur un 2xx, corps vide ou illisible : l'effet a pu avoir lieu, résultat incertain ⇒ reseau (réessayable avec
+      // la même clé d'idempotence).
+      if (succes && !brut) throw new Error("corps de réponse vide");
       let json: Json = null;
       try {
         json = brut ? JSON.parse(brut) : null;
@@ -134,20 +147,37 @@ export function creerStripe(opts: { cleRestreinte: string; fetchImpl?: typeof fe
     return echec(status, code, message, type, idLie(e?.payment_intent));
   }
 
-  /** Exécute un appel et extrait les champs attendus ; lire rend null si la réponse est incomplète. */
+  /**
+   * Exécute un appel et extrait les champs attendus ; lire rend null si la réponse est incomplète. Un POST sans clé
+   * d'idempotence (absente, vide, espaces) est refusé sans appel réseau. idSurEchec : paymentIntentId rendu avec un
+   * reponse_invalide (un PaymentIntent créé mais mal décrit reste ainsi retrouvable).
+   */
   async function executer<T>(
     method: "GET" | "POST",
     chemin: string,
     corps: Record<string, unknown> | undefined,
     idempotencyKey: string | undefined,
     lire: (r: Json) => T | null,
+    idSurEchec?: (r: Json) => string | null,
   ): Promise<StripeResultat<T>> {
+    if (method === "POST" && (typeof idempotencyKey !== "string" || idempotencyKey.trim() === "")) {
+      return echec(0, "idempotence_manquante", "Clé d'idempotence absente : création refusée");
+    }
     const rep = await appeler(method, chemin, corps, idempotencyKey);
     if ("reseau" in rep) return echec(0, "reseau", rep.reseau);
     if (rep.status < 200 || rep.status >= 300) return erreurHttp(rep.status, rep.json);
     const r = rep.json;
-    const data = r && typeof r === "object" && !Array.isArray(r) ? lire(r) : null;
-    if (data === null) return echec(rep.status, "reponse_invalide", `Réponse Stripe incomplète (${chemin.split("?")[0]})`);
+    const objet = r && typeof r === "object" && !Array.isArray(r);
+    const data = objet ? lire(r) : null;
+    if (data === null) {
+      return echec(
+        rep.status,
+        "reponse_invalide",
+        `Réponse Stripe incomplète (${chemin.split("?")[0]})`,
+        null,
+        objet && idSurEchec ? idSurEchec(r) : null,
+      );
+    }
     return { ok: true, data };
   }
 
@@ -193,7 +223,7 @@ export function creerStripe(opts: { cleRestreinte: string; fetchImpl?: typeof fe
         },
         p.idempotencyKey,
         (r) =>
-          texte(r.id) && texte(r.url) && Number.isInteger(r.expires_at) && typeof r.livemode === "boolean"
+          texte(r.id) && urlStripeSure(r.url) && Number.isInteger(r.expires_at) && typeof r.livemode === "boolean"
             ? { id: r.id as string, url: r.url as string, expiresAt: r.expires_at as number, livemode: r.livemode as boolean }
             : null,
       );
@@ -280,7 +310,7 @@ export function creerStripe(opts: { cleRestreinte: string; fetchImpl?: typeof fe
       metadata: Record<string, string>;
       idempotencyKey: string;
     }): Promise<StripeResultat<{ id: string; status: string }>> {
-      if (!Number.isInteger(p.montantCentimes) || p.montantCentimes <= 0) {
+      if (!Number.isSafeInteger(p.montantCentimes) || p.montantCentimes <= 0) {
         return Promise.resolve(echec(0, "montant_invalide", "Montant : entier de centimes strictement positif"));
       }
       return executer(
@@ -301,6 +331,7 @@ export function creerStripe(opts: { cleRestreinte: string; fetchImpl?: typeof fe
         },
         p.idempotencyKey,
         (r) => (texte(r.id) && texte(r.status) ? { id: r.id as string, status: r.status as string } : null),
+        (r) => texte(r.id),
       );
     },
 
@@ -376,6 +407,7 @@ export async function signatureStripeValide(
     const secondes = Number(t);
     const maintenantMs = (opts.maintenant ?? Date.now)();
     const tolerance = opts.toleranceS ?? TOLERANCE_S;
+    if (!Number.isFinite(tolerance) || tolerance < 0) return false;
     if (!Number.isFinite(maintenantMs) || Math.abs(maintenantMs / 1000 - secondes) > tolerance) return false;
     const cleHmac = await crypto.subtle.importKey(
       "raw",
