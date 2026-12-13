@@ -4,6 +4,7 @@
 // détection de bâtiment de Google (peu fiable). Le polygone remonte via onPolygon.
 import { useRef, useEffect } from 'react';
 import mapboxgl from 'mapbox-gl';
+import '@/lib/carteEchelle';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
 import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';

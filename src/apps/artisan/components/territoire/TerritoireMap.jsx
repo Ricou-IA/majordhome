@@ -13,6 +13,7 @@
 import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import mapboxgl from 'mapbox-gl';
+import '@/lib/carteEchelle';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 import { MAPBOX_CONFIG, getMapDefaultCenter } from '@/lib/mapbox';

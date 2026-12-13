@@ -7,6 +7,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 import mapboxgl from 'mapbox-gl';
+import '@/lib/carteEchelle';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { Landmark, Loader2, AlertTriangle, ShieldAlert, ShieldCheck, X, Search } from 'lucide-react';
 import { MAPBOX_CONFIG } from '@/lib/mapbox';
