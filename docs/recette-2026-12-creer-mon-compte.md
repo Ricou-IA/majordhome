@@ -215,3 +215,16 @@ Resend, geste d'Eric et choix de l'adresse), R3 (retrait du compte demo.fr), A1 
   seul formulaire ; à l'enregistrement elle se ferme et l'étape se coche ; fermer avec une saisie demande
   « Abandonner les modifications ? ». « Votre équipe » ouvre la page, avec le retour vers l'accueil.
 - [ ] **C18 (A2).** Recliquer le lien déjà utilisé. Attendu : « Ce lien n'est plus valable », bouton « Se connecter ».
+
+## Mise en production des corrections, 2026-12-13 (sur le oui d'Eric, enchaînée)
+
+- **Migration `20261222_1`** : essai annulé réussi (`scripts/inscription/essai-en-prod.mjs` : entreprise créée avec le
+  CRM seul et son nom commercial, second appel sans création, état d'avant retrouvé), puis appliquée et inscrite au
+  registre. Vérifié : la fonction porte le nom commercial et les trois fermetures, fermée à `anon`, ouverte à
+  `authenticated` ; les entreprises existantes n'ont pas bougé.
+- **Site** : commits `27bc30e5` et `6963da04` poussés, nouveau script servi sur `app.arpet.ai`, il sait lire le jeton.
+- **Modèle d'e-mail** : objet et modèle posés dans les réglages du projet, relus identiques.
+- **R3** : compte `demonstration@demo.fr` supprimé (jamais confirmé, rien de rattaché). Reste un seul compte créé
+  depuis le 13/12 : celui d'Eric (« +essai », entreprise « Test »).
+- **Non fait** : R1 (envoi par Resend : choix de l'adresse et geste d'Eric dans Supabase), A1 (captcha), retrait de
+  l'entreprise « Test » (créée avant la migration : elle garde Entretiens, Solaire et Thermique ouverts).
