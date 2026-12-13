@@ -1,14 +1,18 @@
 // ⚠️ COPIE GÉNÉRÉE par scripts/sync-tournee-engine.mjs depuis src/lib/mensualisation.js — ne pas éditer.
 // src/lib/mensualisation.js
 // ============================================================================
-// Règles PURES de la mensualisation du contrat d'entretien (prélèvement mensuel
-// par GoCardless). Aucune dépendance, aucun import : ce fichier est copié tel
-// quel vers supabase/functions/_shared/ (scripts/sync-tournee-engine.mjs).
+// Règles PURES de la mensualisation du contrat d'entretien (prélèvement SEPA
+// mensuel par Stripe). Un seul import admis : './datesFr.js' (module pur, jours
+// fériés), copié lui aussi à plat vers supabase/functions/_shared/. Ce fichier est
+// copié tel quel vers supabase/functions/_shared/ (scripts/sync-tournee-engine.mjs).
 // Spec : docs/superpowers/specs/2026-12-12-mensualisation-entretien-gocardless-design.md
+// Passage à Stripe (avenant) : docs/superpowers/specs/2026-12-13-mensualisation-passage-stripe-design.md
 //
 // Montants : TOUS en centimes entiers. Seule enCentimes() convertit des euros.
 // Dates : chaînes 'AAAA-MM-JJ'. « Aujourd'hui » est toujours le jour de Paris.
 // ============================================================================
+
+import { joursFeries } from './datesFr.js';
 
 export const ETATS_MENSUALISATION = ['en_attente_mandat', 'active', 'en_defaut', 'resiliee', 'terminee', 'abandonnee'];
 export const ETATS_ECHEANCE = ['prevue', 'soumise', 'confirmee', 'versee', 'echouee', 'annulee', 'rejetee', 'reglee_hors_prelevement'];
@@ -60,6 +64,38 @@ function dateValide(texte) {
   const { a, m, j } = lireDate(texte);
   const d = new Date(Date.UTC(a, m - 1, j));
   return d.getUTCFullYear() === a && d.getUTCMonth() === m - 1 && d.getUTCDate() === j;
+}
+
+// ── Passage quotidien des prélèvements (jours ouvrés, heure de Paris) ──
+
+/** Retard (en jours) à partir duquel le bureau est alerté. */
+export const RETARD_ALERTE_JOURS = 3;
+/** Au-delà de ce retard (en jours), une échéance n'est jamais prélevée toute seule. */
+export const RETARD_BLOCAGE_JOURS = 10;
+/** Heures de Paris où le passage planifié prélève (7 h et 8 h). */
+export const HEURES_PRELEVEMENT = [7, 8];
+
+const formatHeureParis = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23',
+});
+
+function heureDeParis(instant) {
+  const partie = formatHeureParis.formatToParts(instant).find((p) => p.type === 'hour');
+  return Number(partie?.value);
+}
+
+/** Jour ouvré : lundi à vendredi, hors jours fériés de métropole. Date impossible → faux. */
+export function estJourOuvre(date) {
+  if (!dateValide(date)) return false;
+  const { a, m, j } = lireDate(date);
+  const jourSemaine = new Date(Date.UTC(a, m - 1, j)).getUTCDay(); // 0 = dimanche
+  if (jourSemaine === 0 || jourSemaine === 6) return false;
+  return !joursFeries(a).includes(date);
+}
+
+/** Le passage planifié peut-il prélever à cet instant ? Jour ouvré de Paris, à 7 h ou 8 h de Paris. */
+export function passageOuvert(instant = new Date()) {
+  return estJourOuvre(jourDeParis(instant)) && HEURES_PRELEVEMENT.includes(heureDeParis(instant));
 }
 
 /** Première date de prélèvement estimée avant la signature : adhésion + délai. */
@@ -226,31 +262,120 @@ export function offreOuverte({ reglages, gocardlessActif, contrat, mensualisatio
   return { ok: true };
 }
 
-// ── Événements GoCardless et états d'échéance ──
+// ── Événements Stripe et états d'échéance ──
 
-const EFFETS = {
-  'billing_requests/fulfilled': { cible: 'finaliser' },
-  'payments/submitted': { cible: 'echeance', etat: 'soumise' },
-  'payments/confirmed': { cible: 'echeance', etat: 'confirmee' },
-  'payments/paid_out': { cible: 'echeance', etat: 'versee' },
-  'payments/failed': { cible: 'echeance', etat: 'echouee' },
-  'payments/charged_back': { cible: 'echeance', etat: 'rejetee' },
-  'payments/cancelled': { cible: 'echeance', etat: 'annulee' },
-  'mandates/cancelled': { cible: 'mensualisation', etat: 'resiliee' },
-  'mandates/failed': { cible: 'mensualisation', etat: 'resiliee' },
-  'mandates/expired': { cible: 'mensualisation', etat: 'resiliee' },
-  'subscriptions/cancelled': { cible: 'aucun' },
-  'subscriptions/finished': { cible: 'aucun' },
-  'instalment_schedules/created': { cible: 'rattacher' },
-  'instalment_schedules/creation_failed': { cible: 'mensualisation', etat: 'en_defaut' },
-  'instalment_schedules/errored': { cible: 'mensualisation', etat: 'en_defaut' },
-  'instalment_schedules/cancelled': { cible: 'mensualisation', etat: 'resiliee' },
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const estUuid = (v) => typeof v === 'string' && UUID.test(v);
+const texteNonVide = (v) => typeof v === 'string' && v.length > 0;
+/** Cause d'un échec, en texte, 200 caractères au plus ; absente → null. */
+const cause = (v) => (v === null || v === undefined ? null : String(v).slice(0, 200));
+
+const ETAT_PAIEMENT = {
+  'payment_intent.processing': 'soumise',
+  'payment_intent.succeeded': 'confirmee',
+  'payment_intent.payment_failed': 'echouee',
+  'payment_intent.canceled': 'annulee',
 };
 
-/** Effet d'un événement GoCardless (cahier § 6). Inconnu → aucun. */
+/**
+ * Effet d'un événement Stripe `{ id, type, livemode, data: { object } }` (avenant § 5). Tout ce qui ne porte pas
+ * les identifiants de la mensualisation (webshop, Pennylane, autres sessions) → `{ cible: 'aucun' }`.
+ */
 export function effetEvenement(evenement) {
-  const effet = EFFETS[`${evenement?.resource_type}/${evenement?.action}`];
-  return effet ? { ...effet } : { cible: 'aucun' };
+  const aucun = { cible: 'aucun' };
+  const type = evenement?.type;
+  const objet = evenement?.data?.object;
+  if (typeof type !== 'string' || !objet || typeof objet !== 'object') return aucun;
+  const meta = objet.metadata && typeof objet.metadata === 'object' ? objet.metadata : {};
+
+  if (type === 'checkout.session.completed' || type === 'checkout.session.expired') {
+    if (objet.mode !== 'setup' || !estUuid(meta.mensualisation_id)) return aucun;
+    return type === 'checkout.session.completed'
+      ? { cible: 'finaliser', mensualisation_id: meta.mensualisation_id, session_id: objet.id }
+      : { cible: 'mensualisation', etat: 'abandonnee', mensualisation_id: meta.mensualisation_id, session_id: objet.id };
+  }
+
+  const etat = ETAT_PAIEMENT[type];
+  if (etat) {
+    if (!estUuid(meta.mensualisation_id) || !estUuid(meta.echeance_id)) return aucun;
+    let raison = null;
+    if (etat === 'echouee') raison = objet.last_payment_error?.code ?? objet.last_payment_error?.decline_code ?? null;
+    if (etat === 'annulee') raison = objet.cancellation_reason ?? null;
+    return {
+      cible: 'echeance', etat, payment_intent_id: objet.id,
+      echeance_id: meta.echeance_id, mensualisation_id: meta.mensualisation_id, cause: cause(raison),
+    };
+  }
+
+  if (type === 'charge.dispute.created') {
+    if (!texteNonVide(objet.payment_intent)) return aucun;
+    return {
+      cible: 'echeance', etat: 'rejetee', payment_intent_id: objet.payment_intent,
+      echeance_id: null, mensualisation_id: null, cause: cause(objet.reason ?? null),
+    };
+  }
+
+  if (type === 'mandate.updated' && objet.status === 'inactive') {
+    return { cible: 'mensualisation', etat: 'resiliee', mandate_id: objet.id };
+  }
+
+  return aucun;
+}
+
+/** Valeur simple (texte, nombre, booléen) ; tout le reste → null. */
+const simple = (v) => (['string', 'number', 'boolean'].includes(typeof v) ? v : null);
+
+/**
+ * Forme réduite d'un événement Stripe, la SEULE consignée en base : liste fermée de champs, `null` pour ce qui
+ * manque. Aucune donnée du client (e-mail, nom, adresse, banque) n'y passe.
+ */
+export function evenementReduit(evenement) {
+  const objet = evenement?.data?.object && typeof evenement.data.object === 'object' ? evenement.data.object : {};
+  const meta = objet.metadata && typeof objet.metadata === 'object' ? objet.metadata : {};
+  const texte = (v) => (typeof v === 'string' ? v : null);
+  return {
+    id: simple(evenement?.id),
+    type: simple(evenement?.type),
+    created: simple(evenement?.created),
+    livemode: simple(evenement?.livemode),
+    objet: {
+      id: simple(objet.id),
+      object: simple(objet.object),
+      status: simple(objet.status),
+      mode: simple(objet.mode),
+      payment_intent: simple(objet.payment_intent),
+      metadata: {
+        org_id: texte(meta.org_id),
+        mensualisation_id: texte(meta.mensualisation_id),
+        echeance_id: texte(meta.echeance_id),
+        contract_id: texte(meta.contract_id),
+      },
+    },
+  };
+}
+
+// ── Prélèvement d'une échéance ──
+
+/** Libellé du paiement chez Stripe : « Entretien 2027 — échéance 3/12 — contrat CTR-00457 ». */
+export function descriptionEcheance({ annee, rang, nbEcheances, numeroContrat }) {
+  const numero = typeof numeroContrat === 'string' ? numeroContrat.trim() : '';
+  return `Entretien ${annee} — échéance ${rang}/${nbEcheances}${numero ? ` — contrat ${numero}` : ''}`;
+}
+
+/**
+ * Issue de la création d'un paiement d'échéance :
+ * - `soumise` : Stripe a pris le paiement (`processing` ou `succeeded`) ;
+ * - `echouee` : un paiement existe mais il est refusé (statut inattendu, ou erreur portant un paiement) ;
+ * - `panne` : rien n'a été créé (réseau, clé, limite de débit, erreur de Stripe) ; l'échéance n'a pas bougé.
+ */
+export function issuePrelevement({ ok, status, code, statutPaiement, paymentIntentId }) {
+  if (ok) {
+    return ['processing', 'succeeded'].includes(statutPaiement)
+      ? { issue: 'soumise', cause: null }
+      : { issue: 'echouee', cause: `statut_${statutPaiement}` };
+  }
+  if (paymentIntentId) return { issue: 'echouee', cause: code || null };
+  return { issue: 'panne', cause: code || `http_${status}` };
 }
 
 // ⚠️ Recopiée telle quelle dans la base : majordhome.mensualisation_transition_permise
@@ -313,6 +438,7 @@ export const MESSAGES_MENSUALISATION = {
   accord_requis: "Merci de cocher la case pour confirmer votre accord.",
   offre_modifiee: "L'offre a changé depuis votre dernière visite. Rechargez la page pour la relire avant de valider.",
   gocardless_indisponible: "Le service de prélèvement ne répond pas pour le moment. Réessayez dans quelques minutes.",
+  stripe_indisponible: "Le service de prélèvement ne répond pas pour le moment. Réessayez dans quelques minutes.",
   mandat_incomplet: "Votre autorisation de prélèvement n'a pas été terminée. Vous pouvez recommencer depuis cette page.",
   echeancier_refuse: "Votre mandat est bien signé, mais nous n'avons pas pu programmer vos prélèvements. Nous vous recontactons très vite.",
   erreur_interne: "Une erreur est survenue de notre côté. Réessayez dans quelques instants ou contactez-nous.",

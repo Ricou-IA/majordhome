@@ -15,6 +15,14 @@ import {
   empreinteOffre,
   offreOuverte,
   effetEvenement,
+  evenementReduit,
+  estJourOuvre,
+  passageOuvert,
+  issuePrelevement,
+  descriptionEcheance,
+  RETARD_ALERTE_JOURS,
+  RETARD_BLOCAGE_JOURS,
+  HEURES_PRELEVEMENT,
   transitionEcheancePermise,
   soldeDuCentimes,
   formatEcheancierTexte,
@@ -221,28 +229,99 @@ test('offreOuverte : chaque code, dans l’ordre', () => {
   assert.equal(code(etat).code, 'deja_mensualise');
 });
 
-test('effetEvenement : chaque ligne du tableau du cahier ; inconnu → aucun', () => {
-  const e = (resource_type, action) => effetEvenement({ resource_type, action });
-  assert.deepEqual(e('billing_requests', 'fulfilled'), { cible: 'finaliser' });
-  assert.deepEqual(e('payments', 'submitted'), { cible: 'echeance', etat: 'soumise' });
-  assert.deepEqual(e('payments', 'confirmed'), { cible: 'echeance', etat: 'confirmee' });
-  assert.deepEqual(e('payments', 'paid_out'), { cible: 'echeance', etat: 'versee' });
-  assert.deepEqual(e('payments', 'failed'), { cible: 'echeance', etat: 'echouee' });
-  assert.deepEqual(e('payments', 'charged_back'), { cible: 'echeance', etat: 'rejetee' });
-  assert.deepEqual(e('payments', 'cancelled'), { cible: 'echeance', etat: 'annulee' });
-  for (const action of ['cancelled', 'failed', 'expired']) {
-    assert.deepEqual(e('mandates', action), { cible: 'mensualisation', etat: 'resiliee' });
+// ── Événements Stripe, jours ouvrés, issue d'un prélèvement ──
+
+const M = '11111111-1111-4111-8111-111111111111';
+const E = '22222222-2222-4222-8222-222222222222';
+const evt = (type, object, livemode = false) => ({ id: 'evt_1', type, created: 1800000000, livemode, data: { object } });
+const pi = (extra = {}) => ({ id: 'pi_1', object: 'payment_intent', status: 'processing', metadata: { org_id: 'o', mensualisation_id: M, echeance_id: E }, ...extra });
+
+test('effetEvenement : chaque ligne du tableau de l’avenant § 5', () => {
+  const base = { cible: 'echeance', payment_intent_id: 'pi_1', echeance_id: E, mensualisation_id: M };
+  assert.deepEqual(effetEvenement(evt('payment_intent.processing', pi())), { ...base, etat: 'soumise', cause: null });
+  assert.deepEqual(effetEvenement(evt('payment_intent.succeeded', pi())), { ...base, etat: 'confirmee', cause: null });
+  assert.deepEqual(effetEvenement(evt('payment_intent.payment_failed', pi({ last_payment_error: { code: 'debit_not_authorized' } }))), { ...base, etat: 'echouee', cause: 'debit_not_authorized' });
+  assert.deepEqual(effetEvenement(evt('payment_intent.canceled', pi({ cancellation_reason: 'abandoned' }))), { ...base, etat: 'annulee', cause: 'abandoned' });
+  assert.deepEqual(effetEvenement(evt('charge.dispute.created', { id: 'dp_1', object: 'dispute', payment_intent: 'pi_1', reason: 'general' })),
+    { cible: 'echeance', etat: 'rejetee', payment_intent_id: 'pi_1', echeance_id: null, mensualisation_id: null, cause: 'general' });
+  assert.deepEqual(effetEvenement(evt('mandate.updated', { id: 'mandate_1', object: 'mandate', status: 'inactive' })), { cible: 'mensualisation', etat: 'resiliee', mandate_id: 'mandate_1' });
+  const session = { id: 'cs_1', object: 'checkout.session', mode: 'setup', metadata: { mensualisation_id: M } };
+  assert.deepEqual(effetEvenement(evt('checkout.session.completed', session)), { cible: 'finaliser', mensualisation_id: M, session_id: 'cs_1' });
+  assert.deepEqual(effetEvenement(evt('checkout.session.expired', session)), { cible: 'mensualisation', etat: 'abandonnee', mensualisation_id: M, session_id: 'cs_1' });
+});
+
+test('effetEvenement : rien pour ce qui n’est pas à la mensualisation (Review Focus 2)', () => {
+  const aucun = { cible: 'aucun' };
+  assert.deepEqual(effetEvenement(evt('payment_intent.succeeded', pi({ metadata: {} }))), aucun); // webshop, Pennylane
+  assert.deepEqual(effetEvenement(evt('payment_intent.succeeded', pi({ metadata: { mensualisation_id: M } }))), aucun);
+  assert.deepEqual(effetEvenement(evt('payment_intent.succeeded', pi({ metadata: { mensualisation_id: 'x', echeance_id: E } }))), aucun);
+  assert.deepEqual(effetEvenement(evt('checkout.session.completed', { id: 'cs_2', mode: 'payment', metadata: { mensualisation_id: M } })), aucun);
+  assert.deepEqual(effetEvenement(evt('checkout.session.completed', { id: 'cs_3', mode: 'setup', metadata: {} })), aucun);
+  assert.deepEqual(effetEvenement(evt('mandate.updated', { id: 'mandate_1', status: 'active' })), aucun);
+  assert.deepEqual(effetEvenement(evt('charge.dispute.created', { id: 'dp_2', reason: 'general' })), aucun);
+  assert.deepEqual(effetEvenement(evt('invoice.paid', {})), aucun);
+  assert.deepEqual(effetEvenement(null), aucun);
+});
+
+test('effetEvenement : causes de repli et cause tronquée à 200 caractères', () => {
+  const base = { cible: 'echeance', payment_intent_id: 'pi_1', echeance_id: E, mensualisation_id: M, etat: 'echouee' };
+  assert.deepEqual(effetEvenement(evt('payment_intent.payment_failed', pi({ last_payment_error: { decline_code: 'insufficient_funds' } }))), { ...base, cause: 'insufficient_funds' });
+  assert.deepEqual(effetEvenement(evt('payment_intent.payment_failed', pi())), { ...base, cause: null });
+  assert.deepEqual(effetEvenement(evt('payment_intent.canceled', pi())), { ...base, etat: 'annulee', cause: null });
+  assert.deepEqual(effetEvenement(evt('charge.dispute.created', { id: 'dp_3', payment_intent: 'pi_1' })),
+    { cible: 'echeance', etat: 'rejetee', payment_intent_id: 'pi_1', echeance_id: null, mensualisation_id: null, cause: null });
+  const longue = 'x'.repeat(250);
+  assert.equal(effetEvenement(evt('payment_intent.payment_failed', pi({ last_payment_error: { code: longue } }))).cause, 'x'.repeat(200));
+  assert.equal(effetEvenement(evt('charge.dispute.created', { id: 'dp_4', payment_intent: 'pi_1', reason: longue })).cause.length, 200);
+  assert.deepEqual(effetEvenement(evt('charge.dispute.created', { id: 'dp_5', payment_intent: '', reason: 'general' })), { cible: 'aucun' });
+});
+
+test('evenementReduit : liste fermée, aucune donnée du client', () => {
+  const brut = evt('checkout.session.completed', { id: 'cs_1', object: 'checkout.session', mode: 'setup', status: 'complete',
+    customer_details: { email: 'jeanne@exemple.fr', name: 'Jeanne Martin' }, metadata: { mensualisation_id: M, autre: 'x' } });
+  assert.deepEqual(evenementReduit(brut), { id: 'evt_1', type: 'checkout.session.completed', created: 1800000000, livemode: false,
+    objet: { id: 'cs_1', object: 'checkout.session', status: 'complete', mode: 'setup', payment_intent: null,
+      metadata: { org_id: null, mensualisation_id: M, echeance_id: null, contract_id: null } } });
+  assert.ok(!JSON.stringify(evenementReduit(brut)).includes('jeanne'));
+});
+
+test('passageOuvert : jours ouvrés, 7 h et 8 h de Paris seulement', () => {
+  assert.equal(passageOuvert(new Date('2027-03-10T06:00:00Z')), true);  // mercredi 7 h, heure d'hiver
+  assert.equal(passageOuvert(new Date('2027-03-10T07:50:00Z')), true);  // 8 h 50
+  assert.equal(passageOuvert(new Date('2027-03-10T08:00:00Z')), false); // 9 h
+  assert.equal(passageOuvert(new Date('2027-07-12T05:00:00Z')), true);  // lundi 7 h, heure d'été
+  assert.equal(passageOuvert(new Date('2027-07-12T04:59:00Z')), false); // 6 h 59
+  assert.equal(passageOuvert(new Date('2027-07-10T05:00:00Z')), false); // samedi
+  assert.equal(passageOuvert(new Date('2027-07-11T05:00:00Z')), false); // dimanche
+  assert.equal(passageOuvert(new Date('2027-07-14T05:00:00Z')), false); // 14 juillet
+  assert.equal(passageOuvert(new Date('2027-03-29T05:00:00Z')), false); // lundi de Pâques 2027
+  assert.equal(passageOuvert(new Date('2027-05-06T05:00:00Z')), false); // Ascension 2027
+});
+
+test('estJourOuvre', () => {
+  assert.equal(estJourOuvre('2027-02-10'), true);
+  assert.equal(estJourOuvre('2027-05-17'), false); // lundi de Pentecôte
+  assert.equal(estJourOuvre('2027-12-25'), false); // samedi et férié
+});
+
+test('issuePrelevement : soumise, échouée, panne', () => {
+  assert.deepEqual(issuePrelevement({ ok: true, statutPaiement: 'processing', paymentIntentId: 'pi_1' }), { issue: 'soumise', cause: null });
+  assert.deepEqual(issuePrelevement({ ok: true, statutPaiement: 'succeeded', paymentIntentId: 'pi_1' }), { issue: 'soumise', cause: null });
+  assert.deepEqual(issuePrelevement({ ok: true, statutPaiement: 'requires_payment_method', paymentIntentId: 'pi_1' }), { issue: 'echouee', cause: 'statut_requires_payment_method' });
+  assert.deepEqual(issuePrelevement({ ok: false, status: 402, code: 'debit_not_authorized', paymentIntentId: 'pi_1' }), { issue: 'echouee', cause: 'debit_not_authorized' });
+  for (const r of [{ status: 0, code: 'reseau' }, { status: 500, code: 'api_error' }, { status: 429, code: 'rate_limit' },
+    { status: 401, code: 'invalid_api_key' }, { status: 400, code: 'parameter_unknown' }, { status: 409, code: 'idempotency_key_in_use' }]) {
+    assert.deepEqual(issuePrelevement({ ok: false, ...r, paymentIntentId: null }), { issue: 'panne', cause: r.code });
   }
-  assert.deepEqual(e('subscriptions', 'cancelled'), { cible: 'aucun' });
-  assert.deepEqual(e('subscriptions', 'finished'), { cible: 'aucun' });
-  assert.deepEqual(e('instalment_schedules', 'created'), { cible: 'rattacher' });
-  assert.deepEqual(e('instalment_schedules', 'creation_failed'), { cible: 'mensualisation', etat: 'en_defaut' });
-  assert.deepEqual(e('instalment_schedules', 'errored'), { cible: 'mensualisation', etat: 'en_defaut' });
-  assert.deepEqual(e('instalment_schedules', 'cancelled'), { cible: 'mensualisation', etat: 'resiliee' });
-  assert.deepEqual(e('payments', 'created'), { cible: 'aucun' });
-  assert.deepEqual(e('refunds', 'created'), { cible: 'aucun' });
-  assert.deepEqual(effetEvenement({}), { cible: 'aucun' });
-  assert.deepEqual(effetEvenement(undefined), { cible: 'aucun' });
+  assert.deepEqual(issuePrelevement({ ok: false, status: 503, code: '', paymentIntentId: null }), { issue: 'panne', cause: 'http_503' });
+});
+
+test('descriptionEcheance et seuils', () => {
+  assert.equal(descriptionEcheance({ annee: 2027, rang: 3, nbEcheances: 12, numeroContrat: 'CTR-00457' }), 'Entretien 2027 — échéance 3/12 — contrat CTR-00457');
+  assert.equal(descriptionEcheance({ annee: 2027, rang: 1, nbEcheances: 1, numeroContrat: '' }), 'Entretien 2027 — échéance 1/1');
+  assert.equal(RETARD_ALERTE_JOURS, 3);
+  assert.equal(RETARD_BLOCAGE_JOURS, 10);
+  assert.deepEqual(HEURES_PRELEVEMENT, [7, 8]);
 });
 
 test('transitionEcheancePermise : versee ne recule jamais ; echouee → reglee_hors_prelevement permis', () => {
@@ -308,7 +387,7 @@ test('chaque code a son message', () => {
   const codesCalcul = ['total_invalide', 'date_invalide', 'hors_annee', 'montant_trop_faible'];
   const codesEdge = [
     'invalid_token', 'signature_mismatch', 'token_expired', 'secret_non_configure', 'too_many_requests', 'action_inconnue',
-    'nom_requis', 'accord_requis', 'offre_modifiee', 'gocardless_indisponible', 'mandat_incomplet', 'erreur_interne',
+    'nom_requis', 'accord_requis', 'offre_modifiee', 'gocardless_indisponible', 'stripe_indisponible', 'mandat_incomplet', 'erreur_interne',
   ];
   for (const code of [...codesOffre, ...codesCalcul, ...codesEdge]) {
     const m = MESSAGES_MENSUALISATION[code];
