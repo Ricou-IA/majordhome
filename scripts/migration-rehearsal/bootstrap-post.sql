@@ -26,3 +26,14 @@ REVOKE EXECUTE ON FUNCTION public.team_member_set_routing_settings(uuid, integer
 GRANT EXECUTE ON FUNCTION public.team_member_set_routing_settings(uuid, integer, boolean, text[], jsonb, jsonb, boolean, boolean) TO authenticated;
 REVOKE EXECUTE ON FUNCTION public.process_web_entretien(uuid, text, text, text, text, text, text, text, text, jsonb, numeric, numeric, integer, numeric, text, jsonb, text) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION majordhome.process_web_entretien(uuid, text, text, text, text, text, text, text, text, jsonb, numeric, numeric, integer, numeric, text, jsonb, text) FROM PUBLIC, anon, authenticated;
+
+-- Socle (20261221_*, création d'entreprise) : index uniques et triggers de la prod que le relevé ne photographie pas
+-- (un index unique sans contrainte n'est pas dans pg_constraint ; les triggers updated_at de ces tables appellent
+-- config.handle_updated_at, hors du sous-ensemble). Définitions lues au catalogue le 2026-12-13.
+CREATE UNIQUE INDEX IF NOT EXISTS unique_core_org_user ON core.organization_members USING btree (org_id, user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_organizations_slug ON core.organizations USING btree (slug) WHERE (slug IS NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS team_members_org_user_uniq ON majordhome.team_members USING btree (org_id, user_id) WHERE (user_id IS NOT NULL);
+DROP TRIGGER IF EXISTS trg_sync_profile_org_membership ON core.profiles;
+CREATE TRIGGER trg_sync_profile_org_membership AFTER INSERT OR UPDATE OF org_id ON core.profiles FOR EACH ROW EXECUTE FUNCTION core.sync_profile_org_membership();
+DROP TRIGGER IF EXISTS organizations_garde_modules ON core.organizations;
+CREATE TRIGGER organizations_garde_modules BEFORE UPDATE OF settings ON core.organizations FOR EACH ROW EXECUTE FUNCTION core.organizations_garde_modules();

@@ -210,6 +210,11 @@ const FUNCTIONS = [
   'public.update_member_role(uuid, uuid, text, text, text)',
   'public.team_member_sync_role_for_user(uuid, uuid)',
   'majordhome.planning_role_for(text, text, text)',
+  // 20261221_* (création d'entreprise) : la ressource planning de l'administrateur, et les fonctions des deux triggers du
+  // socle que bootstrap-post.sql pose (adhésion à l'insertion d'un profil, clés réservées de settings).
+  'public.team_member_ensure_for_user(uuid, uuid, text)',
+  'core.sync_profile_org_membership()',
+  'core.organizations_garde_modules()',
   'public.org_upsert_role_permission(uuid, text, text, text, boolean)',
   // 20261006_1..2 en prod : objets des profils maison
   'majordhome.role_permissions_check_role()',
