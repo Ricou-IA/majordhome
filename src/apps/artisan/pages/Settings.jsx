@@ -87,7 +87,7 @@ export default function Settings() {
       )}
 
       {/* Ce qu'il reste à renseigner pour démarrer (administrateur) */}
-      {isOrgAdmin && settings && <DemarrageCard settings={settings} />}
+      {isOrgAdmin && <DemarrageCard />}
 
       {/* Recherche de réglages */}
       <div className="relative max-w-md">

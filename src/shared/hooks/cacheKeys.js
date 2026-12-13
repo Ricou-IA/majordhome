@@ -512,6 +512,12 @@ export const orgSettingsKeys = {
   byOrg: (orgId) => [...orgSettingsKeys.all(orgId)],
 };
 
+// --- Démarrage d'une entreprise (faits de public.org_demarrage_etat) ---
+export const demarrageKeys = {
+  all: (orgId) => ['demarrage', orgId],
+  etat: (orgId) => [...demarrageKeys.all(orgId), 'etat'],
+};
+
 // --- Appels sortants (campagnes) ---
 export const callAttemptKeys = {
   all: (orgId) => ['call-attempts', orgId],

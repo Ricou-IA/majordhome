@@ -1,76 +1,85 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@lib/supabaseClient';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { CircleAlert, CircleCheck, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { logger } from '@lib/logger';
+import { retourDuLien } from '@lib/inscription';
 
 // =============================================================================
-// PAGE AUTH CALLBACK
+// RETOUR D'UN LIEN (confirmation d'adresse, connexion par un tiers)
+// Le lien de confirmation ne connecte que dans le navigateur qui a rempli le formulaire : ouvert
+// ailleurs, l'adresse est confirmée mais il faut se connecter. Quoi dire : `retourDuLien`
+// (src/lib/inscription.js). Jamais de redirection muette ni de message brut du serveur.
 // =============================================================================
+
+const MESSAGES = {
+  confirme_ailleurs: {
+    Icone: CircleCheck,
+    titre: 'Votre adresse est confirmée',
+    texte: 'Connectez-vous pour ouvrir votre espace.',
+  },
+  lien_expire: {
+    Icone: CircleAlert,
+    titre: 'Ce lien n’est plus valable',
+    texte: 'Connectez-vous : nous vous proposerons d’en recevoir un nouveau.',
+  },
+  lien_invalide: {
+    Icone: CircleAlert,
+    titre: 'Ce lien n’a pas fonctionné',
+    texte: 'Connectez-vous pour continuer.',
+  },
+};
 
 export default function AuthCallback() {
   const navigate = useNavigate();
-  const [error, setError] = useState(null);
+  // L'adresse d'arrivée est lue au premier rendu : le client d'authentification la nettoie ensuite.
+  const [arrivee] = useState(() => ({ search: window.location.search, hash: window.location.hash }));
+  const [issue, setIssue] = useState(null);
 
   useEffect(() => {
-    const handleCallback = async () => {
+    let actif = true;
+    (async () => {
+      let session = null;
       try {
-        // Récupérer la session depuis l'URL (hash fragment)
         const { data, error } = await supabase.auth.getSession();
-
-        if (error) {
-          throw error;
-        }
-
-        if (data.session) {
-          // Session valide, rediriger vers le dashboard
-          navigate('/', { replace: true });
-        } else {
-          // Pas de session, rediriger vers login
-          navigate('/login', { replace: true });
-        }
+        if (error) throw error;
+        session = data.session;
       } catch (err) {
         logger.error('[AuthCallback] Erreur:', err);
-        setError(err.message || 'Une erreur est survenue');
       }
-    };
+      if (!actif) return;
+      const retour = retourDuLien({ ...arrivee, session });
+      if (retour === 'connecte') navigate('/', { replace: true });
+      else setIssue(retour);
+    })();
+    return () => { actif = false; };
+  }, [navigate, arrivee]);
 
-    handleCallback();
-  }, [navigate]);
-
-  // ===========================================================================
-  // RENDER
-  // ===========================================================================
-
-  if (error) {
+  if (!issue) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-secondary-50 px-4">
+      <div className="min-h-[100dvh] flex items-center justify-center bg-secondary-50" role="status">
         <div className="text-center">
-          <div className="w-16 h-16 mx-auto bg-red-100 rounded-full flex items-center justify-center">
-            <AlertCircle className="w-8 h-8 text-red-600" />
-          </div>
-          <h1 className="mt-4 text-xl font-semibold text-secondary-900">
-            Erreur d&apos;authentification
-          </h1>
-          <p className="mt-2 text-secondary-600">{error}</p>
-          <button
-            onClick={() => navigate('/login', { replace: true })}
-            className="mt-6 btn-primary"
-          >
-            Retour à la connexion
-          </button>
+          <Loader2 className="w-8 h-8 text-primary-600 animate-spin mx-auto" aria-hidden="true" />
+          <p className="mt-4 text-secondary-600">Un instant…</p>
         </div>
       </div>
     );
   }
 
+  const { Icone, titre, texte } = MESSAGES[issue];
   return (
-    <div className="min-h-screen flex items-center justify-center bg-secondary-50">
-      <div className="text-center">
-        <Loader2 className="w-10 h-10 text-primary-600 animate-spin mx-auto" />
-        <p className="mt-4 text-secondary-600">Authentification en cours...</p>
+    <div className="flex min-h-[100dvh] items-center justify-center bg-secondary-50 px-4">
+      <div className="w-full max-w-md rounded-2xl border border-secondary-200 bg-white p-8 text-center shadow-sm">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-secondary-100">
+          <Icone className="h-6 w-6 text-secondary-600" aria-hidden="true" />
+        </div>
+        <h1 className="mt-4 text-lg font-semibold text-secondary-900">{titre}</h1>
+        <p className="mt-2 text-sm text-secondary-600">{texte}</p>
+        <div className="mt-6 flex flex-col">
+          <Button onClick={() => navigate('/login', { replace: true })}>Se connecter</Button>
+        </div>
       </div>
     </div>
   );
 }
-    

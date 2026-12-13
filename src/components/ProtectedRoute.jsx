@@ -2,6 +2,8 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@contexts/AuthContext';
 import { ChargementApp } from '@/components/ui/chargement-app';
 import CompteIndisponible from '@/components/CompteIndisponible';
+import PreparationEspace from '@/components/PreparationEspace';
+import InscriptionRefusee from '@/components/InscriptionRefusee';
 
 // =============================================================================
 // PROTECTED ROUTE
@@ -31,11 +33,17 @@ export default function ProtectedRoute({
     initialized,
     isClient,
     chargementEchoue,
+    inscription,
   } = useAuth();
 
   // ===========================================================================
   // LOADING STATE
   // ===========================================================================
+
+  // Gérant qui vient de confirmer son adresse : son entreprise est en cours de création.
+  if (inscription.etat === 'preparation') {
+    return <PreparationEspace />;
+  }
 
   if (!initialized || loading) {
     return (
@@ -64,6 +72,12 @@ export default function ProtectedRoute({
 
   if (isClient) {
     return <Navigate to="/client" replace />;
+  }
+
+  // Entreprise non créée (refus de la base, appel en échec) : on dit pourquoi, sur toute route
+  // protégée, « Rejoindre une organisation » comprise.
+  if (inscription.etat === 'refus' && !organization) {
+    return <InscriptionRefusee />;
   }
 
   // ===========================================================================
@@ -151,8 +165,13 @@ export function ClientRoute({ children }) {
  * Route publique qui redirige vers le dashboard si déjà connecté
  */
 export function PublicOnlyRoute({ children }) {
-  const { user, isClient, initialized, loading } = useAuth();
+  const { user, isClient, initialized, loading, inscription } = useAuth();
   const location = useLocation();
+
+  // Première connexion d'un gérant dont l'adresse a été confirmée sur un autre appareil.
+  if (inscription.etat === 'preparation') {
+    return <PreparationEspace />;
+  }
 
   // Pendant une tentative de connexion (`loading` sans utilisateur), la page reste
   // montée : la remplacer par l'attente la recréait vide, et le message d'erreur

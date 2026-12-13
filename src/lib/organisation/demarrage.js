@@ -1,16 +1,22 @@
 // Démarrage d'une entreprise : ce qu'il reste à renseigner pour qu'elle serve vraiment (documents, carte, e-mails).
-// Module PUR, dérivé des réglages de l'organisation : aucune étape n'est stockée, une étape cesse d'être
-// proposée dès que son réglage est posé. Règles de l'identité : identite.js ; modules : modules.js.
+// Module PUR, SEUL calcul de l'encadré « Pour bien démarrer » : aucune étape n'est stockée. Une étape se lit
+// soit dans les réglages de l'organisation, soit dans les quatre faits que seule la base connaît
+// (public.org_demarrage_etat, migration 20261221_4 : types d'équipement, tarifs, équipe, clients).
+// Règles de l'identité : identite.js ; modules : modules.js.
 import { CLES_COORDONNEES, CLES_IDENTITE, validerSaisie } from './identite.js';
 import { centresValides } from '../territoire-config.js';
 import { moduleActif } from '../modules.js';
 
 /**
  * @param {Object|null} settings core.organizations.settings
- * @returns {Array<{ cle: string, titre: string, detail: string, vers: string, fait: boolean }>}
+ * @param {{ types_equipement?: boolean, tarifs?: boolean, equipe?: boolean, clients?: boolean }|null} [faits]
+ *   réponse de org_demarrage_etat ; absente (chargement, refus, panne) ⇒ ces étapes sont INCONNUES (`fait: null`),
+ *   jamais cochées ni dites à faire.
+ * @returns {Array<{ cle: string, titre: string, detail: string, vers: string, fait: boolean|null }>}
  */
-export function etapesDeDemarrage(settings) {
+export function etapesDeDemarrage(settings, faits) {
   const s = settings || {};
+  const connu = (cle) => (typeof faits?.[cle] === 'boolean' ? faits[cle] : null);
   const complet = (cles) => Object.keys(validerSaisie(s, cles)).length === 0;
   const etapes = [
     { cle: 'identite', titre: 'Identité de l’entreprise', detail: 'Raison sociale, SIRET, forme juridique : elles figurent sur vos documents.', vers: '/settings/organization', fait: complet(CLES_IDENTITE) },
@@ -18,11 +24,29 @@ export function etapesDeDemarrage(settings) {
     { cle: 'logo', titre: 'Logo', detail: 'En tête de vos documents.', vers: '/settings/organization', fait: Boolean((s.logo_url || '').trim()) },
     // Activité : au moins un métier coché dans la grille (« Autre » seul, le défaut, ne dit rien de l'entreprise).
     { cle: 'activite', titre: 'Vos métiers', detail: 'Ce que vous posez et entretenez : types de projet des leads et devis, équipements du parc.', vers: '/settings/activite', fait: (s.devis?.familles || []).some((f) => f?.actif && f.key !== 'autre') },
+    { cle: 'equipements', titre: 'Équipements de vos clients', detail: 'Les appareils que vous entretenez : ils se choisissent sur chaque fiche client.', vers: '/settings/activite', fait: connu('types_equipement') },
+    // Un écran dans un module fermé n'est pas proposé : l'encadré ne pourrait jamais se compléter.
+    ...(moduleActif(s, 'entretiens')
+      ? [{ cle: 'tarifs', titre: 'Tarifs d’entretien', detail: 'Le prix de vos contrats, par zone et par appareil.', vers: '/settings/pricing', fait: connu('tarifs') }]
+      : []),
     { cle: 'siege', titre: 'Siège sur la carte', detail: 'Point de départ des trajets, centre de la carte du territoire.', vers: '/settings/organization?tab=territory', fait: centresValides(s.territoire_centers).length > 0 },
+    { cle: 'equipe', titre: 'Votre équipe', detail: 'Invitez vos collègues : chacun a son planning et ses accès.', vers: '/settings/team', fait: connu('equipe') },
+    ...(moduleActif(s, 'crm')
+      ? [{ cle: 'clients', titre: 'Vos clients', detail: 'Importez le fichier de votre ancien logiciel, ou créez-les un par un.', vers: '/clients/import', fait: connu('clients') }]
+      : []),
   ];
   // L'adresse d'expédition ne sert qu'avec le module Communication : sans lui, rien à proposer.
   if (moduleActif(s, 'communication')) {
     etapes.push({ cle: 'expediteur', titre: 'Votre adresse e-mail', detail: 'Les réponses de vos clients y arrivent. Sans elle, aucun e-mail ne part (factures, rendez-vous).', vers: '/settings/communication', fait: Boolean((s.from_email || '').trim()) });
   }
   return etapes;
+}
+
+/**
+ * L'encadré ne disparaît que complet : une étape inconnue n'est pas une étape faite.
+ * @param {Array<{ fait: boolean|null }>} etapes
+ * @returns {boolean}
+ */
+export function demarrageTermine(etapes) {
+  return Array.isArray(etapes) && etapes.length > 0 && etapes.every((e) => e.fait === true);
 }

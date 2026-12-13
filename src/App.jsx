@@ -8,6 +8,7 @@ import AppLayout from '@layouts/AppLayout';
 // Pages publiques
 import Login from '@pages/Login';
 import ResetPassword from '@pages/ResetPassword';
+import CreerMonCompte from '@pages/CreerMonCompte';
 
 // Components
 import ProtectedRoute, { PublicOnlyRoute, ClientRoute } from '@components/ProtectedRoute';
@@ -59,6 +60,16 @@ export default function App() {
         element={
           <PublicOnlyRoute>
             <Login />
+          </PublicOnlyRoute>
+        }
+      />
+
+      {/* Un gérant crée son compte et son entreprise (rien en base avant la confirmation de l'adresse) */}
+      <Route
+        path="/creer-mon-compte"
+        element={
+          <PublicOnlyRoute>
+            <CreerMonCompte />
           </PublicOnlyRoute>
         }
       />
