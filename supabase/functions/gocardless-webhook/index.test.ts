@@ -74,6 +74,27 @@ function fausseBase() {
     return Promise.resolve({ data: { ok: true, rattachees, inchangees, conflits }, error: null });
   };
 
+  const classer: DepsLot["classer"] = (org, eventId, effet) => {
+    appels.push({ nom: "classer", args: { org, eventId, effet } });
+    const ev = evenements.get(`${org}/${eventId}`);
+    if (!ev) return Promise.resolve({ data: { ok: false, code: "evenement_inconnu" }, error: null });
+    if (ev.effet === "paiement_etranger") return Promise.resolve({ data: { ok: true, deja: true }, error: null });
+    if (ev.effet !== "paiement_inconnu") return Promise.resolve({ data: { ok: false, code: "transition_refusee" }, error: null });
+    ev.effet = "paiement_etranger";
+    return Promise.resolve({ data: { ok: true, deja: false }, error: null });
+  };
+
+  const evenementConsigne: DepsLot["evenementConsigne"] = (org, eventId) => {
+    appels.push({ nom: "evenementConsigne", args: { org, eventId } });
+    return Promise.resolve({ data: evenements.has(`${org}/${eventId}`), error: null });
+  };
+
+  const echeanceDuPaiement: DepsLot["echeanceDuPaiement"] = (org, paymentId) => {
+    appels.push({ nom: "echeanceDuPaiement", args: { org, paymentId } });
+    const e = echeances.find((x) => x.org_id === org && x.gc_payment_id === paymentId);
+    return Promise.resolve({ data: e ? { mensualisation_id: e.mensualisation_id } : null, error: null });
+  };
+
   const trouverMensualisation: DepsLot["trouverMensualisation"] = (org, champ, valeur) => {
     appels.push({ nom: "trouver", args: { org, champ, valeur } });
     const m = mensualisations.find((x) => x.org_id === org && x[champ] === valeur);
@@ -87,23 +108,35 @@ function fausseBase() {
     return Promise.resolve({ data: l, error: null });
   };
 
-  return { evenements, mensualisations, echeances, appels, pannes, appliquer, rattacher, trouverMensualisation, lireEcheances };
+  return {
+    evenements, mensualisations, echeances, appels, pannes, appliquer, classer, evenementConsigne, echeanceDuPaiement, rattacher,
+    trouverMensualisation, lireEcheances,
+  };
 }
 
 type Paiement = { id: string; charge_date: string; amount: number; instalmentScheduleId: string | null };
 
-/** Client GoCardless simulé : un échéancier et ses paiements. `panne` : lirePaiement échoue ; `bloque` : ne répond jamais. */
-function fauxGc(paiements: Paiement[], opts: { panne?: boolean; bloque?: boolean } = {}) {
+/**
+ * Client GoCardless simulé : des échéanciers (metadata par défaut : ORG, M1) et leurs paiements. `panne` : lirePaiement
+ * échoue ; `bloque` : ne répond jamais ; `avance` : chaque appel fait avancer l'horloge simulée.
+ */
+function fauxGc(
+  paiements: Paiement[],
+  opts: { panne?: boolean; bloque?: boolean; metadata?: Record<string, Record<string, string>>; avance?: () => void } = {},
+) {
   const appels: string[] = [];
   const nonTrouve = { ok: false as const, status: 404, code: "resource_not_found", message: "introuvable" };
   const gc = {
     lireEcheancier(id: string) {
       appels.push(`lireEcheancier:${id}`);
+      opts.avance?.();
       const ps = paiements.filter((p) => p.instalmentScheduleId === id).map((p) => p.id);
-      return Promise.resolve(ps.length ? { ok: true as const, data: { status: "active", paymentIds: ps } } : nonTrouve);
+      const metadata = opts.metadata?.[id] ?? { org_id: ORG, mensualisation_id: M1 };
+      return Promise.resolve(ps.length ? { ok: true as const, data: { status: "active", paymentIds: ps, metadata } } : nonTrouve);
     },
     lirePaiement(id: string) {
       appels.push(`lirePaiement:${id}`);
+      opts.avance?.();
       if (opts.bloque) return new Promise(() => {});
       if (opts.panne) return Promise.resolve({ ok: false as const, status: 503, code: "http_503", message: "indisponible" });
       const p = paiements.find((x) => x.id === id);
@@ -119,6 +152,9 @@ function deps(b: ReturnType<typeof fausseBase>, gc: GcClient | null, extra: Part
   const finalises: string[] = [];
   return {
     appliquer: b.appliquer,
+    classer: b.classer,
+    evenementConsigne: b.evenementConsigne,
+    echeanceDuPaiement: b.echeanceDuPaiement,
     rattacher: b.rattacher,
     trouverMensualisation: b.trouverMensualisation,
     lireEcheances: b.lireEcheances,
@@ -256,13 +292,15 @@ Deno.test("lot : deux événements dont un doublon ⇒ une seule application", a
   assertEquals(b.echeances[0].etat, "confirmee");
 });
 
-Deno.test("lot : paiement inconnu sans échéancier ⇒ ignoré, sans rejeu", async () => {
+Deno.test("lot : paiement inconnu sans échéancier ⇒ ignoré, classé paiement_etranger, sans rejeu", async () => {
   const b = fausseBase();
   const { gc } = fauxGc([{ id: "PMX", charge_date: "2027-01-22", amount: 1000, instalmentScheduleId: null }]);
   const r = await traiterLot(deps(b, gc), ORG, [evt("EV1", "payments", "confirmed", { payment: "PMX" })]);
   assertEquals(r, { echec: false, traites: 0, ignores: 1 });
   assert(!b.appels.some((a) => a.nom === "rattacher"));
   assertEquals([...b.evenements.keys()], [`${ORG}/EV1`]);
+  assertEquals(b.evenements.get(`${ORG}/EV1`)?.effet, "paiement_etranger");
+  assertEquals(b.appels.find((a) => a.nom === "classer")?.args, { org: ORG, eventId: "EV1", effet: "paiement_etranger" });
 });
 
 Deno.test("lot : paiement inconnu d'un échéancier connu ⇒ rattachement puis rejeu (:rejeu)", async () => {
@@ -282,11 +320,12 @@ Deno.test("lot : paiement inconnu d'un échéancier connu ⇒ rattachement puis 
 Deno.test("lot : échéancier d'une AUTRE organisation ⇒ rien n'est rattaché", async () => {
   const b = fausseBase();
   avecMensualisation(b, AUTRE_ORG);
-  const { gc } = fauxGc(PAIEMENTS);
+  const { gc } = fauxGc(PAIEMENTS, { metadata: { [SCHEDULE]: { org_id: AUTRE_ORG, mensualisation_id: M1 } } });
   const r = await traiterLot(deps(b, gc), ORG, [evt("EV1", "payments", "confirmed", { payment: "PM2" })]);
   assertEquals(r, { echec: false, traites: 0, ignores: 1 });
   assert(!b.appels.some((a) => a.nom === "rattacher" || a.nom === "lireEcheances"));
   assert(b.echeances.every((e) => e.gc_payment_id === null));
+  assertEquals(b.evenements.get(`${ORG}/EV1`)?.effet, "paiement_etranger");
 });
 
 Deno.test("lot : RPC en erreur ⇒ échec (500)", async () => {
@@ -335,6 +374,16 @@ Deno.test("lot : finaliser mandat_incomplet ⇒ pas un échec ; gocardless_indis
   assertEquals((await traiterLot(incomplet, ORG, [evt("EV1", "billing_requests", "fulfilled", { billing_request: "BRQ1" })])).echec, false);
   const indispo = deps(b, fauxGc([]).gc, { finaliser: () => Promise.resolve({ ok: false, etat: "en_attente_mandat", code: "gocardless_indisponible" }) });
   assertEquals((await traiterLot(indispo, ORG, [evt("EV2", "billing_requests", "fulfilled", { billing_request: "BRQ1" })])).echec, true);
+  const interne = deps(b, fauxGc([]).gc, { finaliser: () => Promise.resolve({ ok: false, etat: "active", code: "erreur_interne" }) });
+  assertEquals((await traiterLot(interne, ORG, [evt("EV3", "billing_requests", "fulfilled", { billing_request: "BRQ1" })])).echec, true);
+});
+
+Deno.test("lot : finaliser echeancier_refuse (refus définitif) ⇒ ignoré, 200", async () => {
+  const b = fausseBase();
+  avecMensualisation(b);
+  const refuse = deps(b, fauxGc([]).gc, { finaliser: () => Promise.resolve({ ok: false, etat: "active", code: "echeancier_refuse" }) });
+  const r = await traiterLot(refuse, ORG, [evt("EV1", "billing_requests", "fulfilled", { billing_request: "BRQ1" })]);
+  assertEquals(r, { echec: false, traites: 0, ignores: 1 });
 });
 
 Deno.test("lot : événement rejoué sans effet externe ⇒ sauté", async () => {
@@ -418,6 +467,91 @@ Deno.test("lot : événement mal formé (sans id) ⇒ ignoré, pas de RPC", asyn
   const r = await traiterLot(deps(b, null), ORG, [null, { resource_type: "payments" }] as Json[]);
   assertEquals(r, { echec: false, traites: 0, ignores: 2 });
   assertEquals(b.appels.length, 0);
+});
+
+Deno.test("lot : échéancier de l'organisation pas encore noté ⇒ finaliser le note, puis rattachement et :rejeu", async () => {
+  const b = fausseBase();
+  avecMensualisation(b);
+  b.mensualisations[0].gc_instalment_schedule_id = null;
+  const { gc } = fauxGc(PAIEMENTS);
+  const d = deps(b, gc, {
+    finaliser: (id) => {
+      d.finalises.push(id);
+      b.mensualisations[0].gc_instalment_schedule_id = SCHEDULE;
+      return Promise.resolve({ ok: true, etat: "active" });
+    },
+  });
+  const r = await traiterLot(d, ORG, [evt("EV1", "payments", "confirmed", { payment: "PM2" })]);
+  assertEquals(r, { echec: false, traites: 1, ignores: 0 });
+  assertEquals(d.finalises, [M1]);
+  assertEquals(b.appels.find((a) => a.nom === "trouver" && a.args.champ === "id")?.args, { org: ORG, champ: "id", valeur: M1 });
+  assertEquals(b.echeances[1].gc_payment_id, "PM2");
+  assertEquals(b.evenements.get(`${ORG}/EV1:rejeu`)?.effet, "echeance_confirmee");
+});
+
+Deno.test("lot : échéancier de l'organisation sans mensualisation retrouvée ⇒ échec (500), jamais classé étranger", async () => {
+  const b = fausseBase();
+  const { gc } = fauxGc(PAIEMENTS, { metadata: { [SCHEDULE]: { org_id: ORG, mensualisation_id: "inconnue" } } });
+  const d = deps(b, gc);
+  const r = await traiterLot(d, ORG, [evt("EV1", "payments", "confirmed", { payment: "PM2" })]);
+  assertEquals(r.echec, true);
+  assertEquals(b.evenements.get(`${ORG}/EV1`)?.effet, "paiement_inconnu");
+  assertEquals(d.finalises, []);
+});
+
+Deno.test("lot : lot représenté fait d'événements déjà classés ou rattachés ⇒ aucun appel GoCardless", async () => {
+  const b = fausseBase();
+  avecMensualisation(b);
+  b.echeances.forEach((e, i) => (e.gc_payment_id = `PM${i + 1}`));
+  b.evenements.set(`${ORG}/EV1`, { effet: "paiement_etranger", mensualisation_id: null });
+  b.evenements.set(`${ORG}/EV2`, { effet: "paiement_inconnu", mensualisation_id: null });
+  b.evenements.set(`${ORG}/EV2:rejeu`, { effet: "echeance_confirmee", mensualisation_id: M1 });
+  b.evenements.set(`${ORG}/EV3`, { effet: "paiement_inconnu", mensualisation_id: null });
+  b.evenements.set(`${ORG}/EV4`, { effet: "rattacher", mensualisation_id: M1 });
+  const { gc, appels } = fauxGc(PAIEMENTS);
+  const r = await traiterLot(deps(b, gc), ORG, [
+    evt("EV1", "payments", "failed", { payment: "PMX" }),
+    evt("EV2", "payments", "confirmed", { payment: "PM1" }),
+    evt("EV3", "payments", "confirmed", { payment: "PM3" }),
+    evt("EV4", "instalment_schedules", "created", { instalment_schedule: SCHEDULE }),
+  ]);
+  assertEquals(appels, []);
+  assertEquals(r, { echec: false, traites: 2, ignores: 2 });
+  // EV3 : paiement déjà rattaché, son :rejeu est appliqué sans GoCardless.
+  assertEquals(b.evenements.get(`${ORG}/EV3:rejeu`)?.effet, "echeance_confirmee");
+  assertEquals(b.echeances[2].etat, "confirmee");
+});
+
+Deno.test("lot : plus long que le délai du lot ⇒ 500, et la représentation va plus loin", async () => {
+  const b = fausseBase();
+  let t = 0;
+  const etrangers: Paiement[] = [1, 2, 3, 4, 5].map((i) => ({ id: `PX${i}`, charge_date: "2027-01-22", amount: 100, instalmentScheduleId: null }));
+  const { gc, appels } = fauxGc(etrangers, { avance: () => (t += 400) });
+  const lot = etrangers.map((p, i) => evt(`EV${i + 1}`, "payments", "failed", { payment: p.id }));
+  const options = () => ({ maintenant: () => t, debut: t, delaiLotMs: 1000, budgetMs: 1000 });
+
+  const r1 = await traiterLot(deps(b, gc, options()), ORG, lot);
+  assertEquals(r1.echec, true);
+  const classes1 = [...b.evenements.values()].filter((e) => e.effet === "paiement_etranger").length;
+  assert(classes1 > 0 && classes1 < 5, `premier envoi : ${classes1} classés`);
+  assertEquals(b.evenements.size, classes1);
+
+  const avant = appels.length;
+  const r2 = await traiterLot(deps(b, gc, options()), ORG, lot);
+  const classes2 = [...b.evenements.values()].filter((e) => e.effet === "paiement_etranger").length;
+  assert(classes2 > classes1, `représentation : ${classes2} classés, pas plus que ${classes1}`);
+  // Les événements déjà classés ne coûtent aucun appel GoCardless.
+  assertEquals(appels.length - avant, classes2 - classes1);
+  assertEquals(r2, { echec: false, traites: 0, ignores: 5 });
+});
+
+Deno.test("lot : délai du lot borne aussi la base (appel qui ne répond pas)", async () => {
+  const b = fausseBase();
+  const debut = Date.now();
+  const d = deps(b, null, { appliquer: () => new Promise(() => {}), delaiLotMs: 50 });
+  const r = await traiterLot(d, ORG, [evt("EV1", "payments", "confirmed", { payment: "PM1" }), evt("EV2", "payments", "confirmed")]);
+  assertEquals(r.echec, true);
+  assert(Date.now() - debut < 1000);
 });
 
 // ── Appariement (module pur) ──

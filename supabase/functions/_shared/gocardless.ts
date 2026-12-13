@@ -284,7 +284,10 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
       );
     },
 
-    lireEcheancier(id: string): Promise<GcResultat<{ status: string; paymentIds: string[] }>> {
+    // `metadata` : les seules valeurs texte (posées à la création : mensualisation_id, contract_id, org_id) ; {} sinon.
+    lireEcheancier(
+      id: string,
+    ): Promise<GcResultat<{ status: string; paymentIds: string[]; metadata: Record<string, string> }>> {
       return executer(
         "GET",
         `/instalment_schedules/${encodeURIComponent(id)}`,
@@ -293,7 +296,13 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
         undefined,
         (r) =>
           texte(r.status)
-            ? { status: r.status as string, paymentIds: Array.isArray(r.links?.payments) ? r.links.payments.map(String) : [] }
+            ? {
+              status: r.status as string,
+              paymentIds: Array.isArray(r.links?.payments) ? r.links.payments.map(String) : [],
+              metadata: r.metadata && typeof r.metadata === "object" && !Array.isArray(r.metadata)
+                ? Object.fromEntries(Object.entries(r.metadata).filter(([, v]) => typeof v === "string")) as Record<string, string>
+                : {},
+            }
             : null,
       );
     },

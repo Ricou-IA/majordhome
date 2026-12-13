@@ -229,7 +229,7 @@ Deno.test("lireEcheancier", async () => {
     body: { instalment_schedules: { status: "active", links: { payments: ["PM1", "PM2"] } } },
   }]);
   const r = await gc.lireEcheancier("IS1");
-  assertEquals(r, { ok: true, data: { status: "active", paymentIds: ["PM1", "PM2"] } });
+  assertEquals(r, { ok: true, data: { status: "active", paymentIds: ["PM1", "PM2"], metadata: {} } });
   assertEquals(appels[0].url, "https://api-sandbox.gocardless.com/instalment_schedules/IS1");
   assertEquals(appels[0].method, "GET");
   verifierEntetes(appels[0], false);
@@ -238,7 +238,18 @@ Deno.test("lireEcheancier", async () => {
 Deno.test("lireEcheancier : pas de paiements => liste vide", async () => {
   const { gc } = faux([{ status: 200, body: { instalment_schedules: { status: "creation_pending", links: {} } } }]);
   const r = await gc.lireEcheancier("IS1");
-  assertEquals(r, { ok: true, data: { status: "creation_pending", paymentIds: [] } });
+  assertEquals(r, { ok: true, data: { status: "creation_pending", paymentIds: [], metadata: {} } });
+});
+
+Deno.test("lireEcheancier : metadata rendue, valeurs texte seulement", async () => {
+  const { gc } = faux([{
+    status: 200,
+    body: { instalment_schedules: { status: "active", links: {}, metadata: { mensualisation_id: "m1", org_id: "o1", n: 3, x: null } } },
+  }]);
+  const r = await gc.lireEcheancier("IS1");
+  assertEquals(r, { ok: true, data: { status: "active", paymentIds: [], metadata: { mensualisation_id: "m1", org_id: "o1" } } });
+  const { gc: gc2 } = faux([{ status: 200, body: { instalment_schedules: { status: "active", metadata: ["x"] } } }]);
+  assertEquals(await gc2.lireEcheancier("IS1"), { ok: true, data: { status: "active", paymentIds: [], metadata: {} } });
 });
 
 Deno.test("lirePaiement", async () => {

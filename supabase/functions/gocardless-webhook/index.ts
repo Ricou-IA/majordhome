@@ -22,6 +22,8 @@ import { type DepsRequete, traiterRequete } from "./requete.ts";
 type Json = any;
 
 function dependances(): DepsRequete {
+  // Début de la requête : le lot entier (base comprise) est borné à DELAI_LOT_MS à partir d'ici.
+  const debut = Date.now();
   const admin = getAdminClient();
   // Réglages de l'organisation, lus une fois par requête (activation, puis environnement GoCardless).
   const reglages = new Map<string, Promise<{ settings: Record<string, unknown> | null; erreur: boolean }>>();
@@ -39,6 +41,16 @@ function dependances(): DepsRequete {
   const depsLot = (org: string): DepsLot => ({
     appliquer: async (o, event, effet) =>
       await admin.rpc("gocardless_apply_event", { p_org_id: o, p_event: event, p_effet: effet }),
+    classer: async (o, eventId, effet) =>
+      await admin.rpc("gocardless_event_classer", { p_org_id: o, p_event_id: eventId, p_effet: effet }),
+    evenementConsigne: async (o, eventId) => {
+      const { data, error } = await admin.schema("majordhome").from("gocardless_events").select("id")
+        .eq("org_id", o).eq("event_id", eventId).limit(1);
+      return { data: Array.isArray(data) && data.length > 0, error };
+    },
+    echeanceDuPaiement: async (o, paymentId) =>
+      await admin.from("majordhome_mensualisation_echeances").select("mensualisation_id")
+        .eq("org_id", o).eq("gc_payment_id", paymentId).limit(1).maybeSingle(),
     rattacher: async (id, paires) => await admin.rpc("mensualisation_rattacher_paiements", { p_id: id, p_paires: paires }),
     trouverMensualisation: async (o, champ, valeur) =>
       await admin.from("majordhome_contract_mensualisations").select("id, etat")
@@ -51,6 +63,7 @@ function dependances(): DepsRequete {
       const r = await lireReglages(org);
       return r.erreur ? null : await clientGocardlessOrg(admin, org, r.settings);
     },
+    debut,
   });
 
   return {

@@ -722,6 +722,39 @@ BEGIN
 END;
 $$;
 
+-- Classe une fois pour toutes un événement consigné `paiement_inconnu` de l'organisation `p_org_id` comme
+-- `paiement_etranger` : l'edge a relu le paiement chez GoCardless et établi qu'il n'appartient à aucun échéancier de
+-- l'organisation. Au rejeu, gocardless_apply_event rend cet effet et l'edge saute l'événement sans appeler GoCardless.
+-- Seule transition permise (paiement_inconnu → paiement_etranger) ; déjà étranger ⇒ { ok, deja: true } ; tout autre
+-- effet consigné ⇒ { ok: false, code: 'transition_refusee' } ; événement d'une autre organisation ⇒ evenement_inconnu.
+CREATE FUNCTION public.gocardless_event_classer(p_org_id uuid, p_event_id text, p_effet text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = majordhome, public
+AS $$
+DECLARE
+  v_event_id text := NULLIF(btrim(p_event_id), '');
+  v_ligne    majordhome.gocardless_events%ROWTYPE;
+BEGIN
+  IF p_org_id IS NULL OR v_event_id IS NULL OR char_length(v_event_id) > 100 OR p_effet IS DISTINCT FROM 'paiement_etranger' THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'parametres_invalides');
+  END IF;
+  SELECT * INTO v_ligne FROM majordhome.gocardless_events WHERE org_id = p_org_id AND event_id = v_event_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'evenement_inconnu');
+  END IF;
+  IF v_ligne.effet = 'paiement_etranger' THEN
+    RETURN jsonb_build_object('ok', true, 'deja', true);
+  END IF;
+  IF v_ligne.effet IS DISTINCT FROM 'paiement_inconnu' THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'transition_refusee');
+  END IF;
+  UPDATE majordhome.gocardless_events SET effet = 'paiement_etranger' WHERE id = v_ligne.id;
+  RETURN jsonb_build_object('ok', true, 'deja', false);
+END;
+$$;
+
 -- Tout ce que l'edge `mensualisation` lit pour un contrat, en un appel. NULL si le contrat n'existe pas.
 -- Année visée : settings.mensualisation.annee (entier), sinon l'année de Paris (même règle que
 -- reglagesMensualisation). `mensualisation` = la vivante de l'année, sinon la dernière terminée ou résiliée
@@ -816,6 +849,7 @@ REVOKE ALL ON FUNCTION public.mensualisation_activer(uuid, jsonb) FROM PUBLIC, a
 REVOKE ALL ON FUNCTION public.mensualisation_noter(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.mensualisation_rattacher_paiements(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.gocardless_apply_event(uuid, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.gocardless_event_classer(uuid, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.mensualisation_contexte(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mensualisation_accord_enregistrer(uuid, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mensualisation_lier_demande(uuid, jsonb) TO service_role;
@@ -823,4 +857,5 @@ GRANT EXECUTE ON FUNCTION public.mensualisation_activer(uuid, jsonb) TO service_
 GRANT EXECUTE ON FUNCTION public.mensualisation_noter(uuid, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mensualisation_rattacher_paiements(uuid, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.gocardless_apply_event(uuid, jsonb, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.gocardless_event_classer(uuid, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mensualisation_contexte(uuid) TO service_role;

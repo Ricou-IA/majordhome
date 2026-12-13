@@ -6,15 +6,23 @@
 //
 // Pour chaque événement : effet = effetEvenement(e) → gocardless_apply_event(org, e, effet) (dédoublonné en base),
 // puis, selon l'effet CONSIGNÉ (rendu aussi au rejeu) :
-//   finaliser        → mensualisation de l'organisation par gc_billing_request_id, finaliser() ;
-//   rattacher        → mensualisation de l'organisation par gc_instalment_schedule_id, paiements rattachés ;
-//   paiement_inconnu → lirePaiement ; s'il appartient à un échéancier d'une mensualisation de l'organisation,
-//                      paiements rattachés puis événement rejoué sous l'identifiant `<id>:rejeu` ;
-//   autre            → rien (déjà appliqué en base ; au rejeu : sauté).
-// Les deux effets externes sont idempotents : refaits au rejeu, pour qu'un échec de l'edge après le commit de la RPC
-// ne perde rien quand GoCardless représente le lot.
+//   finaliser         → mensualisation de l'organisation par gc_billing_request_id, finaliser() ;
+//   rattacher         → mensualisation de l'organisation par gc_instalment_schedule_id, paiements rattachés
+//                       (rien chez GoCardless si toutes ses échéances portent déjà un paiement) ;
+//   paiement_inconnu  → au rejeu, sauté si `<id>:rejeu` est déjà consigné ; paiement déjà rattaché dans l'organisation
+//                       ⇒ `<id>:rejeu` appliqué sans GoCardless ; sinon lirePaiement :
+//                         - échéancier d'une mensualisation de l'organisation ⇒ rattachement puis `<id>:rejeu` ;
+//                         - échéancier inconnu dont la metadata GoCardless porte CETTE organisation (échéancier pas encore
+//                           noté) ⇒ finaliser(metadata.mensualisation_id) qui le note, puis rattachement et `<id>:rejeu` ;
+//                           mensualisation introuvable ⇒ échec (représenté) ;
+//                         - pas d'échéancier, ou échéancier d'ailleurs ⇒ classé `paiement_etranger` (gocardless_event_classer),
+//                           une fois : le rejeu le saute sans appeler GoCardless ;
+//   paiement_etranger, autre → rien (déjà appliqué en base ; au rejeu : sauté).
+// Les effets externes sont idempotents : refaits au rejeu, pour qu'un échec de l'edge après le commit de la RPC ne perde
+// rien ; les vérifications en base ci-dessus rendent ces rejeux peu coûteux.
 // Échec (RPC en erreur, GoCardless indisponible, délai épuisé) ⇒ { echec: true } ⇒ 500, GoCardless représente le lot.
-// Les appels GoCardless du lot sont bornés à `budgetMs` (8 s) au total : au-delà, ils échouent aussitôt.
+// Délais : appels GoCardless du lot bornés à `budgetMs` (8 s) au total ; tout le lot (base comprise) borné à `delaiLotMs`
+// (9 s) depuis le début de la requête : au-delà, plus aucun événement n'est entamé et le lot répond 500.
 // Journal : identifiants et codes seulement (jamais le corps, la signature, un secret ni un jeton).
 // ============================================================================
 
@@ -27,7 +35,7 @@ type Json = any;
 /** Réponse d'un appel à la base (forme de supabase-js) : `error` non nul ⇒ échec. */
 export type Rep<T> = { data: T | null; error: { code?: string; message?: string } | null };
 
-export type ChampGc = "gc_billing_request_id" | "gc_instalment_schedule_id";
+export type ChampMensualisation = "id" | "gc_billing_request_id" | "gc_instalment_schedule_id";
 export interface EcheanceLue { rang: number; date_prevue: string; montant_centimes: number; gc_payment_id: string | null }
 export interface PaiementLu { id: string; charge_date: string; amount: number }
 export interface Paire { rang: number; payment_id: string }
@@ -35,10 +43,16 @@ export interface Paire { rang: number; payment_id: string }
 export interface DepsLot {
   /** RPC gocardless_apply_event(p_org_id, p_event, p_effet). */
   appliquer(org: string, event: Json, effet: Json): Promise<Rep<Json>>;
+  /** RPC gocardless_event_classer(p_org_id, p_event_id, p_effet) : paiement_inconnu → paiement_etranger. */
+  classer(org: string, eventId: string, effet: "paiement_etranger"): Promise<Rep<Json>>;
+  /** L'événement `eventId` est-il consigné pour l'organisation ? */
+  evenementConsigne(org: string, eventId: string): Promise<Rep<boolean>>;
+  /** Échéance de l'organisation qui porte déjà ce paiement GoCardless. */
+  echeanceDuPaiement(org: string, paymentId: string): Promise<Rep<{ mensualisation_id: string }>>;
   /** RPC mensualisation_rattacher_paiements(p_id, p_paires). */
   rattacher(mensualisationId: string, paires: Paire[]): Promise<Rep<Json>>;
-  /** Mensualisation de l'organisation `org` (et d'elle seule) portant cet identifiant GoCardless. */
-  trouverMensualisation(org: string, champ: ChampGc, valeur: string): Promise<Rep<{ id: string; etat: string }>>;
+  /** Mensualisation de l'organisation `org` (et d'elle seule) dont `champ` vaut `valeur`. */
+  trouverMensualisation(org: string, champ: ChampMensualisation, valeur: string): Promise<Rep<{ id: string; etat: string }>>;
   /** Échéances de la mensualisation, dans l'organisation `org`. */
   lireEcheances(org: string, mensualisationId: string): Promise<Rep<EcheanceLue[]>>;
   /** finaliser() du module partagé, avec le client GoCardless (borné) du lot. */
@@ -47,36 +61,46 @@ export interface DepsLot {
   gocardless(): Promise<GcClient | null>;
   /** Horloge en millisecondes (tests). */
   maintenant?: () => number;
+  /** Début de la requête (ms, même horloge) ; défaut : début du lot. */
+  debut?: number;
   /** Délai total des appels GoCardless du lot (défaut 8 s). */
   budgetMs?: number;
+  /** Délai de tout le lot depuis `debut` (défaut 9 s). */
+  delaiLotMs?: number;
 }
 
 export interface ResultatLot { echec: boolean; traites: number; ignores: number }
 
 export const BUDGET_GOCARDLESS_MS = 8_000;
-const ETATS_A_FINALISER = ["en_attente_mandat", "active", "en_defaut"];
+export const DELAI_LOT_MS = 9_000;
+const ETATS_A_FINALISER = ["en_attente_mandat", "active", "en_defaut", "terminee"];
 
 const journal = (quoi: string, ...ids: unknown[]) => console.error(`[gocardless-webhook] ${quoi}`, ...ids.map((x) => String(x ?? "")));
 const codeDe = (error: Rep<unknown>["error"]) => error?.code ?? "erreur";
 const texte = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 
-// ── Délai du lot ──────────────────────────────────────────────────────────
+// ── Délais ────────────────────────────────────────────────────────────────
 
-const DELAI_EPUISE = { ok: false as const, status: 0, code: "delai_lot", message: "Délai GoCardless du lot épuisé" };
+const DELAI_GC = { ok: false as const, status: 0, code: "delai_lot", message: "Délai GoCardless du lot épuisé" };
+const DELAI_BASE = { data: null, error: { code: "delai_lot" } };
 
-/** Promesse bornée au temps restant ; le minuteur est toujours libéré. */
-function course<T>(p: Promise<T>, resteMs: number): Promise<T | typeof DELAI_EPUISE> {
-  if (resteMs <= 0) return Promise.resolve(DELAI_EPUISE);
+/** Promesse bornée au temps restant (valeur `siDelai` au-delà) ; le minuteur est toujours libéré. */
+function course<T, U>(p: Promise<T>, resteMs: number, siDelai: U): Promise<T | U> {
+  if (resteMs <= 0) return Promise.resolve(siDelai);
   let minuteur: ReturnType<typeof setTimeout> | undefined;
-  const delai = new Promise<typeof DELAI_EPUISE>((r) => (minuteur = setTimeout(() => r(DELAI_EPUISE), resteMs)));
+  const delai = new Promise<U>((r) => (minuteur = setTimeout(() => r(siDelai), resteMs)));
   return Promise.race([p, delai]).finally(() => clearTimeout(minuteur));
 }
 
-/** Même client, chaque méthode bornée au temps restant du lot (un échec typé, jamais une exception). */
+/** Même client, chaque méthode bornée au temps restant (un échec typé, jamais une exception). */
 function borner(gc: GcClient, reste: () => number): GcClient {
   const sortie: Record<string, unknown> = {};
   for (const [nom, f] of Object.entries(gc as Record<string, unknown>)) {
-    sortie[nom] = typeof f === "function" ? (...a: unknown[]) => course(Promise.resolve(f.apply(gc, a)), reste()) : f;
+    // Temps restant mesuré AVANT l'appel : épuisé ⇒ GoCardless n'est pas appelé du tout.
+    sortie[nom] = typeof f !== "function" ? f : (...a: unknown[]) => {
+      const r = reste();
+      return r <= 0 ? Promise.resolve(DELAI_GC) : course(Promise.resolve(f.apply(gc, a)), r, DELAI_GC);
+    };
   }
   return sortie as GcClient;
 }
@@ -120,36 +144,67 @@ export function apparier(echeances: EcheanceLue[], paiements: PaiementLu[]): { p
 // ── Lot ───────────────────────────────────────────────────────────────────
 
 type Issue = "traite" | "ignore" | "echec";
+type Echeancier = { paymentIds: string[]; metadata?: Record<string, string> };
 
 export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Promise<ResultatLot> {
   const maintenant = deps.maintenant ?? (() => Date.now());
-  const fin = maintenant() + (deps.budgetMs ?? BUDGET_GOCARDLESS_MS);
-  const reste = () => fin - maintenant();
+  const finLot = (deps.debut ?? maintenant()) + (deps.delaiLotMs ?? DELAI_LOT_MS);
+  const finGc = maintenant() + (deps.budgetMs ?? BUDGET_GOCARDLESS_MS);
+  const resteLot = () => finLot - maintenant();
+  const resteGc = () => Math.min(finGc, finLot) - maintenant();
+  /** Appel à la base borné au délai du lot. */
+  const base = <T>(p: Promise<Rep<T>>): Promise<Rep<T>> => course(p, resteLot(), DELAI_BASE as Rep<T>);
   let ignoresEnPlus = 0;
 
   let client: GcClient | null | undefined;
   const gocardless = async (): Promise<GcClient | null> => {
     if (client === undefined) {
       const brut = await deps.gocardless();
-      client = brut ? borner(brut, reste) : null;
+      client = brut ? borner(brut, resteGc) : null;
       if (!client) journal("client GoCardless non configuré", org);
     }
     return client;
   };
 
+  async function trouver(champ: ChampMensualisation, valeur: string): Promise<{ id: string; etat: string } | null | "echec"> {
+    const r = await base(deps.trouverMensualisation(org, champ, valeur));
+    if (r.error) {
+      journal("mensualisation illisible", champ, valeur, codeDe(r.error));
+      return "echec";
+    }
+    return r.data ?? null;
+  }
+
+  async function finaliserBorne(mensualisationId: string, gc: GcClient): Promise<ResultatFinaliser> {
+    return await course(deps.finaliser(mensualisationId, gc), resteLot(), { ok: false, etat: "inconnu", code: "delai_lot" });
+  }
+
   /**
    * Rattache les paiements de l'échéancier `scheduleId` aux échéances de la mensualisation. Rend les paiements
-   * effectivement rattachés (nouveaux ou déjà posés), ou null en cas d'échec.
+   * effectivement rattachés (nouveaux ou déjà posés), ou null en cas d'échec. Rien chez GoCardless si toutes les
+   * échéances portent déjà un paiement. `lu` : échéancier déjà relu par l'appelant.
    */
-  async function rattacherEcheancier(mensualisationId: string, scheduleId: string): Promise<Set<string> | null> {
-    const gc = await gocardless();
-    if (!gc) return null;
-    const ech = await gc.lireEcheancier(scheduleId);
-    if (!ech.ok) {
-      journal("lireEcheancier", scheduleId, ech.code);
+  async function rattacherEcheancier(mensualisationId: string, scheduleId: string, lu?: Echeancier): Promise<Set<string> | null> {
+    const echeances = await base(deps.lireEcheances(org, mensualisationId));
+    if (echeances.error || !Array.isArray(echeances.data)) {
+      journal("échéances illisibles", mensualisationId, codeDe(echeances.error));
       return null;
     }
-    const lus = await Promise.all(ech.data.paymentIds.map(async (id) => ({ id, r: await gc.lirePaiement(id) })));
+    const rattaches = new Set(echeances.data.map((e) => e.gc_payment_id).filter((x): x is string => !!x));
+    if (echeances.data.length > 0 && rattaches.size === echeances.data.length) return rattaches;
+
+    const gc = await gocardless();
+    if (!gc) return null;
+    let ech = lu;
+    if (!ech) {
+      const r = await gc.lireEcheancier(scheduleId);
+      if (!r.ok) {
+        journal("lireEcheancier", scheduleId, r.code);
+        return null;
+      }
+      ech = r.data;
+    }
+    const lus = await Promise.all(ech.paymentIds.map(async (id) => ({ id, r: await gc.lirePaiement(id) })));
     const paiements: PaiementLu[] = [];
     for (const { id, r } of lus) {
       if (!r.ok) {
@@ -163,19 +218,13 @@ export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Pr
       }
       paiements.push({ id, charge_date: r.data.charge_date, amount: r.data.amount });
     }
-    const echeances = await deps.lireEcheances(org, mensualisationId);
-    if (echeances.error || !Array.isArray(echeances.data)) {
-      journal("échéances illisibles", mensualisationId, codeDe(echeances.error));
-      return null;
-    }
     const { paires, ambigus } = apparier(echeances.data, paiements);
     if (ambigus.length) {
       journal("appariement ambigu, non rattachés", mensualisationId, ambigus.join(","));
       ignoresEnPlus += ambigus.length;
     }
-    const rattaches = new Set(echeances.data.map((e) => e.gc_payment_id).filter((x): x is string => !!x));
     if (paires.length === 0) return rattaches;
-    const r = await deps.rattacher(mensualisationId, paires);
+    const r = await base(deps.rattacher(mensualisationId, paires));
     if (r.error || r.data?.ok !== true) {
       journal("mensualisation_rattacher_paiements", mensualisationId, r.error ? codeDe(r.error) : r.data?.code);
       return null;
@@ -189,15 +238,6 @@ export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Pr
     return rattaches;
   }
 
-  async function trouver(champ: ChampGc, valeur: string): Promise<{ id: string; etat: string } | null | "echec"> {
-    const r = await deps.trouverMensualisation(org, champ, valeur);
-    if (r.error) {
-      journal("mensualisation illisible", champ, valeur, codeDe(r.error));
-      return "echec";
-    }
-    return r.data ?? null;
-  }
-
   async function effetFinaliser(e: Json): Promise<Issue> {
     const demande = texte(e.links?.billing_request);
     if (!demande) return "ignore";
@@ -207,13 +247,14 @@ export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Pr
       journal("demande de mandat sans mensualisation dans l'organisation", e.id, demande);
       return "ignore";
     }
-    if (!ETATS_A_FINALISER.includes(m.etat) && m.etat !== "terminee") return "ignore";
+    if (!ETATS_A_FINALISER.includes(m.etat)) return "ignore";
     const gc = await gocardless();
     if (!gc) return "echec";
-    const r = await deps.finaliser(m.id, gc);
+    const r = await finaliserBorne(m.id, gc);
     if (r.ok || r.code === "mandat_incomplet") return "traite";
     journal("finaliser", m.id, r.code);
-    return "echec";
+    // Refus définitif de GoCardless : le représenter n'y changerait rien.
+    return r.code === "echeancier_refuse" ? "ignore" : "echec";
   }
 
   async function effetRattacher(e: Json): Promise<Issue> {
@@ -226,9 +267,46 @@ export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Pr
     return (await rattacherEcheancier(m.id, schedule)) ? "traite" : "echec";
   }
 
-  async function effetPaiementInconnu(e: Json, effet: Json): Promise<Issue> {
+  /** L'effet du paiement est rejoué sous `<id>:rejeu` (dédoublonné en base comme tout événement). */
+  async function rejouer(e: Json, effet: Json): Promise<Issue> {
+    const rejeu = await base(deps.appliquer(org, { ...e, id: `${e.id}:rejeu` }, effet));
+    if (rejeu.error || rejeu.data?.ok !== true) {
+      journal("gocardless_apply_event (rejeu)", e.id, rejeu.error ? codeDe(rejeu.error) : rejeu.data?.code);
+      return "echec";
+    }
+    return "traite";
+  }
+
+  /** Paiement établi étranger à l'organisation : classé une fois, le rejeu le saute sans GoCardless. */
+  async function classerEtranger(e: Json, paiement: string): Promise<Issue> {
+    const r = await base(deps.classer(org, String(e.id), "paiement_etranger"));
+    if (r.error) {
+      journal("gocardless_event_classer", e.id, codeDe(r.error));
+      return "echec";
+    }
+    if (r.data?.ok !== true) journal("gocardless_event_classer refusé", e.id, r.data?.code);
+    else journal("paiement étranger à l'organisation", e.id, paiement);
+    return "ignore";
+  }
+
+  async function effetPaiementInconnu(e: Json, effet: Json, rejoue: boolean): Promise<Issue> {
     const paiement = texte(e.links?.payment);
     if (!paiement) return "ignore";
+    if (rejoue) {
+      const fait = await base(deps.evenementConsigne(org, `${e.id}:rejeu`));
+      if (fait.error) {
+        journal("gocardless_events illisible", e.id, codeDe(fait.error));
+        return "echec";
+      }
+      if (fait.data === true) return "ignore";
+    }
+    const deja = await base(deps.echeanceDuPaiement(org, paiement));
+    if (deja.error) {
+      journal("échéance du paiement illisible", e.id, codeDe(deja.error));
+      return "echec";
+    }
+    if (deja.data) return await rejouer(e, effet);
+
     const gc = await gocardless();
     if (!gc) return "echec";
     const p = await gc.lirePaiement(paiement);
@@ -237,20 +315,44 @@ export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Pr
       return p.status === 404 ? "ignore" : "echec";
     }
     const schedule = p.data.instalmentScheduleId;
-    if (!schedule) return "ignore";
-    const m = await trouver("gc_instalment_schedule_id", schedule);
+    if (!schedule) return await classerEtranger(e, paiement);
+
+    let m = await trouver("gc_instalment_schedule_id", schedule);
     if (m === "echec") return "echec";
-    if (!m) return "ignore";
-    const rattaches = await rattacherEcheancier(m.id, schedule);
+    let lu: Echeancier | undefined;
+    if (!m) {
+      const s = await gc.lireEcheancier(schedule);
+      if (!s.ok) {
+        journal("lireEcheancier", schedule, s.code);
+        return "echec";
+      }
+      lu = s.data;
+      if (s.data.metadata?.org_id !== org) return await classerEtranger(e, paiement);
+      // Échéancier de cette organisation, pas encore noté : finaliser le note (idempotente).
+      const id = texte(s.data.metadata?.mensualisation_id);
+      const cible = id ? await trouver("id", id) : null;
+      if (cible === "echec") return "echec";
+      if (!cible) {
+        journal("échéancier de l'organisation sans mensualisation retrouvée", e.id, schedule);
+        return "echec";
+      }
+      const f = await finaliserBorne(cible.id, gc);
+      if (!f.ok) {
+        journal("finaliser (échéancier non noté)", cible.id, f.code);
+        return "echec";
+      }
+      m = await trouver("gc_instalment_schedule_id", schedule);
+      if (m === "echec") return "echec";
+      if (!m) {
+        journal("échéancier toujours non noté après finaliser", cible.id, schedule);
+        return "echec";
+      }
+    }
+    const rattaches = await rattacherEcheancier(m.id, schedule, lu);
     if (!rattaches) return "echec";
     // Pas rattaché (ambigu, conflit) : pas de rejeu, qui consommerait l'identifiant `:rejeu` pour rien.
     if (!rattaches.has(paiement)) return "ignore";
-    const rejeu = await deps.appliquer(org, { ...e, id: `${e.id}:rejeu` }, effet);
-    if (rejeu.error || rejeu.data?.ok !== true) {
-      journal("gocardless_apply_event (rejeu)", e.id, rejeu.error ? codeDe(rejeu.error) : rejeu.data?.code);
-      return "echec";
-    }
-    return "traite";
+    return await rejouer(e, effet);
   }
 
   async function traiterUn(e: Json): Promise<Issue> {
@@ -259,7 +361,7 @@ export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Pr
       return "ignore";
     }
     const effet = effetEvenement(e);
-    const r = await deps.appliquer(org, e, effet);
+    const r = await base(deps.appliquer(org, e, effet));
     if (r.error) {
       journal("gocardless_apply_event", e.id, codeDe(r.error));
       return "echec";
@@ -268,22 +370,28 @@ export async function traiterLot(deps: DepsLot, org: string, events: Json[]): Pr
       journal("gocardless_apply_event refusé", e.id, r.data?.code);
       return r.data?.code === "parametres_invalides" ? "ignore" : "echec";
     }
-    const consigne = String(r.data.effet ?? "");
-    switch (consigne) {
+    const rejoue = r.data.nouveau === false;
+    switch (String(r.data.effet ?? "")) {
       case "finaliser": return await effetFinaliser(e);
       case "rattacher": return await effetRattacher(e);
-      case "paiement_inconnu": return await effetPaiementInconnu(e, effet);
-      default: return r.data.nouveau === false ? "ignore" : "traite";
+      case "paiement_inconnu": return await effetPaiementInconnu(e, effet, rejoue);
+      default: return rejoue ? "ignore" : "traite";
     }
   }
 
   const resultat: ResultatLot = { echec: false, traites: 0, ignores: 0 };
-  for (const e of Array.isArray(events) ? events : []) {
+  const liste = Array.isArray(events) ? events : [];
+  for (let i = 0; i < liste.length; i++) {
+    if (resteLot() <= 0) {
+      journal("délai du lot dépassé, événements laissés au rejeu", org, `${liste.length - i}`);
+      resultat.echec = true;
+      break;
+    }
     let issue: Issue;
     try {
-      issue = await traiterUn(e);
+      issue = await traiterUn(liste[i]);
     } catch (err) {
-      journal("erreur inattendue", e?.id, err instanceof Error ? err.name : "erreur");
+      journal("erreur inattendue", liste[i]?.id, err instanceof Error ? err.name : "erreur");
       issue = "echec";
     }
     if (issue === "echec") resultat.echec = true;

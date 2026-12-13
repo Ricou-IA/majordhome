@@ -101,7 +101,7 @@ BEGIN
     RAISE EXCEPTION 'accord_enregistrer ne relit pas le contrat FOR SHARE';
   END IF;
 
-  -- Les 7 RPC : service_role seul
+  -- Les 8 RPC : service_role seul
   FOREACH f IN ARRAY ARRAY[
     'public.mensualisation_accord_enregistrer(uuid, jsonb)',
     'public.mensualisation_lier_demande(uuid, jsonb)',
@@ -109,6 +109,7 @@ BEGIN
     'public.mensualisation_noter(uuid, jsonb)',
     'public.mensualisation_rattacher_paiements(uuid, jsonb)',
     'public.gocardless_apply_event(uuid, jsonb, jsonb)',
+    'public.gocardless_event_classer(uuid, text, text)',
     'public.mensualisation_contexte(uuid)'
   ] LOOP
     IF to_regprocedure(f) IS NULL THEN RAISE EXCEPTION '% absente', f; END IF;
@@ -490,6 +491,34 @@ BEGIN
   SELECT count(*) INTO n FROM majordhome.gocardless_events WHERE event_id IN ('EV7', 'EV8', 'EV9', 'EV10', 'EV11', 'EV12', 'EV13', 'EV14');
   IF n <> 8 THEN RAISE EXCEPTION 'événements sans effet non consignés (% sur 8)', n; END IF;
   IF (SELECT org_id FROM majordhome.gocardless_events WHERE event_id = 'EV8') <> v_autre_org THEN RAISE EXCEPTION 'EV8 consigné dans la mauvaise organisation'; END IF;
+  -- Paiement établi étranger par l'edge : paiement_inconnu → paiement_etranger, une fois, dans l'organisation seule
+  r := public.gocardless_apply_event(v_autre_org, '{"id": "EV7", "resource_type": "payments", "action": "failed", "links": {"payment": "PM_INCONNU"}}', '{"cible": "echeance", "etat": "echouee"}');
+  IF r ->> 'effet' IS DISTINCT FROM 'paiement_inconnu' THEN RAISE EXCEPTION 'EV7 voisin : %', r; END IF;
+  r := public.gocardless_event_classer(v_org, 'EV7', 'paiement_etranger');
+  IF (r ->> 'ok')::boolean IS NOT TRUE OR (r ->> 'deja')::boolean IS NOT FALSE THEN RAISE EXCEPTION 'classer EV7 : %', r; END IF;
+  IF (SELECT effet FROM majordhome.gocardless_events WHERE org_id = v_org AND event_id = 'EV7') IS DISTINCT FROM 'paiement_etranger' THEN
+    RAISE EXCEPTION 'classer EV7 : effet non changé';
+  END IF;
+  IF (SELECT effet FROM majordhome.gocardless_events WHERE org_id = v_autre_org AND event_id = 'EV7') IS DISTINCT FROM 'paiement_inconnu'
+     OR (SELECT effet FROM majordhome.gocardless_events WHERE org_id = v_autre_org AND event_id = 'EV8') IS DISTINCT FROM 'paiement_inconnu' THEN
+    RAISE EXCEPTION 'classer EV7 : l''organisation voisine a été touchée';
+  END IF;
+  r := public.gocardless_event_classer(v_org, 'EV7', 'paiement_etranger');
+  IF (r ->> 'ok')::boolean IS NOT TRUE OR (r ->> 'deja')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'classer EV7 rejoué : %', r; END IF;
+  r := public.gocardless_apply_event(v_org, '{"id": "EV7", "resource_type": "payments", "action": "failed", "links": {"payment": "PM_INCONNU"}}', '{"cible": "echeance", "etat": "echouee"}');
+  IF (r ->> 'nouveau')::boolean IS NOT FALSE OR r ->> 'effet' IS DISTINCT FROM 'paiement_etranger' THEN RAISE EXCEPTION 'EV7 rejoué après classement : %', r; END IF;
+  r := public.gocardless_event_classer(v_org, 'EV12', 'paiement_etranger');
+  IF r ->> 'code' IS DISTINCT FROM 'transition_refusee'
+     OR (SELECT effet FROM majordhome.gocardless_events WHERE org_id = v_org AND event_id = 'EV12') IS DISTINCT FROM 'finaliser' THEN
+    RAISE EXCEPTION 'classer un événement finaliser accepté : %', r;
+  END IF;
+  r := public.gocardless_event_classer(v_org, 'EV8', 'paiement_etranger');
+  IF r ->> 'code' IS DISTINCT FROM 'evenement_inconnu' THEN RAISE EXCEPTION 'classer l''événement d''une autre organisation : %', r; END IF;
+  r := public.gocardless_event_classer(v_autre_org, 'EV8', 'echeance_confirmee');
+  IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides'
+     OR (SELECT effet FROM majordhome.gocardless_events WHERE org_id = v_autre_org AND event_id = 'EV8') IS DISTINCT FROM 'paiement_inconnu' THEN
+    RAISE EXCEPTION 'classer vers un autre effet accepté : %', r;
+  END IF;
   r := public.gocardless_apply_event(v_org, '{"resource_type": "payments"}', '{"cible": "aucun"}');
   IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides' THEN RAISE EXCEPTION 'événement sans identifiant accepté : %', r; END IF;
 
