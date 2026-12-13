@@ -52,6 +52,14 @@ function ajouterJours(texte, n) {
   return `${d.getUTCFullYear()}-${deux(d.getUTCMonth() + 1)}-${deux(d.getUTCDate())}`;
 }
 
+/** Vraie date du calendrier, au format AAAA-MM-JJ. */
+function dateValide(texte) {
+  if (typeof texte !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(texte)) return false;
+  const { a, m, j } = lireDate(texte);
+  const d = new Date(Date.UTC(a, m - 1, j));
+  return d.getUTCFullYear() === a && d.getUTCMonth() === m - 1 && d.getUTCDate() === j;
+}
+
 /** Première date de prélèvement estimée avant la signature : adhésion + délai. */
 export function premiereDateEstimee(dateAdhesion, delaiJours) {
   return ajouterJours(dateAdhesion, Number(delaiJours) || 0);
@@ -112,6 +120,8 @@ export function reglagesMensualisation(settings, maintenant = new Date()) {
  */
 export function calculerEcheancier({ totalCentimes, dateAdhesion, premiereDatePossible, jour, annee }) {
   if (!Number.isInteger(totalCentimes) || totalCentimes <= 0) return { ok: false, code: 'total_invalide' };
+  if (!dateValide(dateAdhesion) || !dateValide(premiereDatePossible) || premiereDatePossible < dateAdhesion
+    || !Number.isInteger(jour) || jour < 1 || jour > 28) return { ok: false, code: 'date_invalide' };
   const adhesion = lireDate(dateAdhesion);
   if (adhesion.a !== annee) return { ok: false, code: 'hors_annee' };
   const n = 12 - adhesion.m + 1;
@@ -195,14 +205,15 @@ const TRANSITIONS = {
   prevue: ['soumise', 'confirmee', 'versee', 'echouee', 'annulee'],
   soumise: ['confirmee', 'versee', 'echouee', 'annulee'],
   confirmee: ['versee', 'rejetee'],
+  // Une contestation (charged_back) arrive normalement APRÈS le versement.
   echouee: ['soumise', 'confirmee', 'reglee_hors_prelevement'],
   rejetee: ['reglee_hors_prelevement'],
   annulee: [],
-  versee: [],
+  versee: ['rejetee'],
   reglee_hors_prelevement: [],
 };
 
-/** Jamais de recul : `versee` et `reglee_hors_prelevement` sont finales. */
+/** Jamais de recul : `reglee_hors_prelevement` est finale ; `versee` n'accepte que `rejetee` (contestation après versement). */
 export function transitionEcheancePermise(de, vers) {
   return (TRANSITIONS[de] || []).includes(vers);
 }
@@ -229,6 +240,7 @@ export const MESSAGES_MENSUALISATION = {
   deja_mensualise: "Vous avez déjà choisi de régler votre entretien en plusieurs fois.",
   // Calcul de l'échéancier
   total_invalide: "Le montant de votre contrat est invalide. Contactez-nous.",
+  date_invalide: "Une date de votre échéancier est invalide. Contactez-nous.",
   hors_annee: "Cette date ne correspond pas à l'année de votre contrat. Contactez-nous.",
   montant_trop_faible: "Le montant de votre contrat est trop faible pour être réparti sur les mois restants. Contactez-nous.",
   // Edge

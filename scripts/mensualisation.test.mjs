@@ -129,6 +129,19 @@ test('refus', () => {
   assert.deepEqual(echeancier({ ...base, totalCentimes: -100 }), { ok: false, code: 'total_invalide' });
   assert.deepEqual(echeancier({ ...base, totalCentimes: 100.5 }), { ok: false, code: 'total_invalide' });
   assert.deepEqual(echeancier({ ...base, totalCentimes: '21300' }), { ok: false, code: 'total_invalide' });
+  const invalide = { ok: false, code: 'date_invalide' };
+  assert.deepEqual(echeancier({ ...base, dateAdhesion: '2027-02-30' }), invalide);
+  assert.deepEqual(echeancier({ ...base, dateAdhesion: '15/01/2027' }), invalide);
+  assert.deepEqual(echeancier({ ...base, dateAdhesion: undefined }), invalide);
+  assert.deepEqual(echeancier({ ...base, premiereDatePossible: '2027-13-01' }), invalide);
+  assert.deepEqual(echeancier({ ...base, premiereDatePossible: '2027-1-22' }), invalide);
+  assert.deepEqual(echeancier({ ...base, premiereDatePossible: '2027-01-14' }), invalide);
+  assert.deepEqual(echeancier({ ...base, jour: 0 }), invalide);
+  assert.deepEqual(echeancier({ ...base, jour: 29 }), invalide);
+  assert.deepEqual(echeancier({ ...base, jour: 10.5 }), invalide);
+  assert.deepEqual(echeancier({ ...base, jour: '10' }), invalide);
+  assert.equal(echeancier({ ...base, jour: 28 }).ok, true);
+  assert.equal(echeancier({ ...base, premiereDatePossible: '2027-01-15' }).ok, true);
   assert.deepEqual(
     echeancier({ ...base, dateAdhesion: '2026-12-30', premiereDatePossible: '2027-01-06' }),
     { ok: false, code: 'hors_annee' },
@@ -230,9 +243,11 @@ test('effetEvenement : chaque ligne du tableau du cahier ; inconnu → aucun', (
 test('transitionEcheancePermise : versee ne recule jamais ; echouee → reglee_hors_prelevement permis', () => {
   const t = transitionEcheancePermise;
   for (const vers of ETATS_ECHEANCE) {
-    assert.equal(t('versee', vers), false, `versee → ${vers}`);
+    assert.equal(t('versee', vers), vers === 'rejetee', `versee → ${vers}`);
     assert.equal(t('reglee_hors_prelevement', vers), false, `reglee_hors_prelevement → ${vers}`);
   }
+  assert.equal(t('versee', 'confirmee'), false);
+  assert.equal(t('versee', 'rejetee'), true);
   assert.equal(t('confirmee', 'versee'), true);
   assert.equal(t('confirmee', 'rejetee'), true);
   for (const vers of ['prevue', 'soumise', 'echouee', 'annulee', 'reglee_hors_prelevement']) {
@@ -282,7 +297,7 @@ test('formatEcheancierTexte : une ligne par échéance', () => {
 
 test('chaque code a son message', () => {
   const codesOffre = ['non_ouvert', 'offre_fermee', 'contrat_inactif', 'montant_absent', 'sous_le_minimum', 'deja_facture', 'email_manquant', 'deja_mensualise'];
-  const codesCalcul = ['total_invalide', 'hors_annee', 'montant_trop_faible'];
+  const codesCalcul = ['total_invalide', 'date_invalide', 'hors_annee', 'montant_trop_faible'];
   const codesEdge = [
     'invalid_token', 'signature_mismatch', 'token_expired', 'secret_non_configure', 'too_many_requests', 'action_inconnue',
     'nom_requis', 'accord_requis', 'offre_modifiee', 'gocardless_indisponible', 'mandat_incomplet', 'erreur_interne',
