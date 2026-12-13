@@ -272,7 +272,7 @@ export default function Territoire() {
           zonesLoading={zonesLoading}
           onInvalidateZones={handleRecalculerZones}
           stats={stats}
-          height="calc(100vh - 200px)"
+          height="calc(100vh / var(--mdh-echelle, 1) - 200px)"
           onPointClick={handlePointClick}
           onZoneClick={handleZoneClick}
         />
