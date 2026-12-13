@@ -1,5 +1,7 @@
 # Onboarding Habitat & Énergies — chemin d'onboarding réutilisable
 
+> **Lot 0.1 (gardes de `create_organization` / `update_organization` / `update_user_role`) : fait le 2026-12-13 par la migration `20261220_1`**, appliquée en production. Suite : `docs/superpowers/specs/2026-12-13-arpet-creer-mon-compte-design.md`.
+
 > Plan d'implémentation — 2026-09-03. **Statut : jamais validé, archivé le 2026-10-30** (trace de décision,
 > rapatrié de la branche `claude/new-majordhome-company-9oiki2` ; ne pas l'exécuter sans le relire contre `main`).
 > Décisions actées : org cible = **H&E**, périmètre complet (socle + leads entrants + mailing + Pennylane),
