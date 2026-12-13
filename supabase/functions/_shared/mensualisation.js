@@ -245,6 +245,9 @@ export function effetEvenement(evenement) {
   return effet ? { ...effet } : { cible: 'aucun' };
 }
 
+// ⚠️ Recopiée telle quelle dans la base : majordhome.mensualisation_transition_permise
+// (supabase/migrations/20261217_1_mensualisation.sql), vérifiée par scripts/migration-rehearsal/assert-mensualisation.sql.
+// Les deux tables doivent rester identiques : toute modification ici exige une migration qui la reporte.
 const TRANSITIONS = {
   prevue: ['soumise', 'confirmee', 'versee', 'echouee', 'annulee'],
   soumise: ['confirmee', 'versee', 'echouee', 'annulee'],
