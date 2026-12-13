@@ -275,7 +275,7 @@ export function SchedulingAssistant({
   // elle reste sous les créneaux. Classes écrites en entier : Tailwind ne lit pas les noms composés.
   const grilleColonnes = sidePanelClient
     ? (sidePanelBas
-      ? 'lg:grid-cols-[minmax(0,1fr)_17rem_17rem] 2xl:grid-cols-[minmax(28rem,1fr)_17rem_17rem_fit-content(39rem)] min-[1800px]:grid-cols-[minmax(28rem,1fr)_17rem_17rem_fit-content(39rem)_24rem]'
+      ? 'lg:grid-cols-[minmax(0,1fr)_17rem_17rem] 2xl:grid-cols-[minmax(28rem,1fr)_17rem_17rem_fit-content(39rem)] 3xl:grid-cols-[minmax(28rem,1fr)_17rem_17rem_fit-content(39rem)_24rem]'
       : 'lg:grid-cols-[minmax(0,1fr)_17rem_17rem]')
     : (sidePanelBas
       ? 'lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(28rem,1fr)_17rem_fit-content(39rem)] 2xl:grid-cols-[minmax(28rem,1fr)_17rem_fit-content(39rem)_24rem]'
@@ -671,7 +671,7 @@ export function SchedulingAssistant({
       )}
       {/* Écran étroit : la carte reste sous les créneaux ; large : sa propre colonne à droite */}
       {sideBySide && sidePanelCarte && (
-        <div className={sidePanelClient ? 'min-[1800px]:hidden' : '2xl:hidden'}>{sidePanelCarte}</div>
+        <div className={sidePanelClient ? '3xl:hidden' : '2xl:hidden'}>{sidePanelCarte}</div>
       )}
       </div>
       {/* Parcours (itinéraire + carte) : colonne de droite quand l'écran est assez large — la
@@ -685,7 +685,7 @@ export function SchedulingAssistant({
         </div>
       )}
       {sideBySide && sidePanelCarte && (
-        <div className={sidePanelClient ? 'hidden min-[1800px]:block min-[1800px]:sticky min-[1800px]:top-0' : 'hidden 2xl:block 2xl:sticky 2xl:top-0'}>
+        <div className={sidePanelClient ? 'hidden 3xl:block 3xl:sticky 3xl:top-0' : 'hidden 2xl:block 2xl:sticky 2xl:top-0'}>
           {sidePanelCarte}
         </div>
       )}

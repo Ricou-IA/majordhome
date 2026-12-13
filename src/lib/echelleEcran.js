@@ -1,0 +1,134 @@
+/**
+ * echelleEcran.js — Échelle d'affichage de l'application sur ordinateur.
+ *
+ * Tous les écrans ont été réglés dans un navigateur à 75 % de zoom (Eric 2026-12-12) :
+ * c'est la taille de référence. Sur un appareil à pointeur précis (souris, pavé tactile),
+ * l'application se réduit donc elle-même à 75 % (`zoom` sur <html>, src/index.css), et le
+ * navigateur reste à 100 %. Tablette et téléphone (pointeur grossier) ne sont pas concernés,
+ * les pages ouvertes aux clients non plus (`echelleDeLaPage`).
+ *
+ * Une réduction interne n'est pas un zoom du navigateur : la fenêtre garde sa taille en
+ * pixels. Deux compensations la rendent équivalente, et elles n'ont qu'une définition, ici :
+ *   - les longueurs en `vh` / `vw` sont divisées par l'échelle (plugin PostCSS, à la
+ *     compilation), sinon « toute la hauteur » n'en ferait que les trois quarts ;
+ *   - les seuils de largeur de Tailwind sont multipliés par l'échelle pour un pointeur
+ *     précis (`seuilsTailwind`), sinon une fenêtre de 1 536 px perdrait les mises en page
+ *     qu'elle avait à 75 % (2 048 px).
+ *
+ * Module sans dépendance, lu par tailwind.config.js, postcss.config.js, les kanbans (styleGlisse) et son test.
+ */
+
+export const ECHELLE_ORDINATEUR = 0.75;
+
+/** Média qui désigne « ordinateur » : pointeur principal précis. Même condition dans index.css. */
+export const MEDIA_ORDINATEUR = '(pointer: fine)';
+
+// `3xl` remplace l'ancien `min-[1800px]:` : avec des seuils composés, Tailwind n'accepte plus de seuil libre.
+const SEUILS = { sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536, '3xl': 1800 };
+
+/** Variantes `max-*` employées dans le code : à déclarer à la main dès que les seuils sont composés. */
+const SEUILS_MAX = ['sm', 'md'];
+
+const UNITE_FENETRE = /(?<![\w.-])(\d*\.?\d+)([dsl]?v[hw])\b/g;
+
+/**
+ * Divise par l'échelle toute longueur relative à la fenêtre d'une valeur CSS.
+ * `100vh` → `calc(100vh / var(--mdh-echelle, 1))` ; le reste de la valeur est inchangé.
+ * @param {string} valeur
+ * @returns {string}
+ */
+export function compenserFenetre(valeur) {
+  if (typeof valeur !== 'string' || !/v[hw]\b/.test(valeur)) return valeur;
+  if (valeur.includes('--mdh-echelle')) return valeur; // déjà compensée
+  return valeur.replace(UNITE_FENETRE, (longueur) => `calc(${longueur} / var(--mdh-echelle, 1))`);
+}
+
+/**
+ * Seuils de Tailwind : le seuil ordinaire, ou le seuil réduit pour un pointeur précis.
+ * @param {number} [echelle]
+ * @returns {Record<string, { raw: string }>}
+ */
+export function seuilsTailwind(echelle = ECHELLE_ORDINATEUR) {
+  const reduit = (px) => Math.round(px * echelle);
+  const seuils = {};
+  for (const [nom, px] of Object.entries(SEUILS)) {
+    seuils[nom] = { raw: `(min-width: ${px}px), (min-width: ${reduit(px)}px) and ${MEDIA_ORDINATEUR}` };
+  }
+  for (const nom of SEUILS_MAX) {
+    const px = SEUILS[nom];
+    seuils[`max-${nom}`] = {
+      raw: `(max-width: ${reduit(px) - 0.02}px), (max-width: ${px - 0.02}px) and (not ${MEDIA_ORDINATEUR})`,
+    };
+  }
+  return seuils;
+}
+
+/** Plugin PostCSS : compense les `vh` / `vw` de toutes les déclarations de la feuille compilée. */
+export function echelleEcranPostcss() {
+  return {
+    postcssPlugin: 'mdh-echelle-ecran',
+    Declaration(decl) {
+      if (decl.prop === '--mdh-echelle') return;
+      const compensee = compenserFenetre(decl.value);
+      if (compensee !== decl.value) decl.value = compensee;
+    },
+  };
+}
+echelleEcranPostcss.postcss = true;
+
+/**
+ * Pages ouvertes à un client sans compte, et portail client : elles gardent la taille du
+ * navigateur du client (rien ne change pour lui, la signature à la souris comprise).
+ */
+const CHEMINS_SANS_ECHELLE = ['/gaillac/', '/pv/', '/accord/', '/rdv/', '/client'];
+
+/**
+ * Échelle d'une page d'après son chemin et le pointeur de l'appareil — fonction pure.
+ * @param {string} chemin - `location.pathname`
+ * @param {boolean} pointeurPrecis
+ * @returns {number}
+ */
+export function echelleDeLaPage(chemin, pointeurPrecis) {
+  if (!pointeurPrecis) return 1;
+  const c = String(chemin || '/');
+  if (CHEMINS_SANS_ECHELLE.some((prefixe) => c === prefixe || c.startsWith(prefixe.endsWith('/') ? prefixe : `${prefixe}/`))) return 1;
+  return ECHELLE_ORDINATEUR;
+}
+
+/**
+ * Pose `data-echelle="ordinateur"` sur <html> quand la page est à l'échelle : c'est ce repère
+ * que lit index.css. À appeler une fois au démarrage, avant le premier rendu.
+ */
+export function initEchelleEcran() {
+  if (typeof window === 'undefined' || !window.matchMedia) return;
+  const echelle = echelleDeLaPage(window.location.pathname, window.matchMedia(MEDIA_ORDINATEUR).matches);
+  if (echelle === 1) delete document.documentElement.dataset.echelle;
+  else document.documentElement.dataset.echelle = 'ordinateur';
+}
+
+/** Échelle en vigueur sur la page affichée (1 hors ordinateur et sur les pages des clients). */
+export function echelleCourante() {
+  if (typeof document === 'undefined') return 1;
+  return document.documentElement.dataset.echelle === 'ordinateur' ? ECHELLE_ORDINATEUR : 1;
+}
+
+const POSITIONS = ['top', 'left', 'width', 'height'];
+
+/**
+ * Style d'une carte glissée (@hello-pangea/dnd) ramené dans l'échelle de la page. La
+ * bibliothèque mesure l'écran tel qu'il est affiché et écrit ces mesures dans un style qui,
+ * lui, est réduit par l'échelle : sans cette division la carte se décale du curseur.
+ * @param {object | undefined} style - `provided.draggableProps.style`
+ * @param {number} [echelle]
+ */
+export function styleGlisse(style, echelle = echelleCourante()) {
+  if (!style || echelle === 1) return style;
+  const sortie = { ...style };
+  for (const cle of POSITIONS) {
+    if (typeof sortie[cle] === 'number') sortie[cle] = sortie[cle] / echelle;
+  }
+  if (typeof sortie.transform === 'string') {
+    sortie.transform = sortie.transform.replace(/(-?\d*\.?\d+)px/g, (_, n) => `${Number(n) / echelle}px`);
+  }
+  return sortie;
+}

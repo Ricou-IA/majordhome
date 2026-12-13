@@ -67,7 +67,8 @@ function useLargeur() {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    setLargeur(el.getBoundingClientRect().width);
+    // offsetWidth, pas getBoundingClientRect : la largeur se compare à LARGEUR_ETROITE, hors échelle d'écran.
+    setLargeur(el.offsetWidth);
     const obs = new ResizeObserver(([entree]) => setLargeur(Math.round(entree.contentRect.width)));
     obs.observe(el);
     return () => obs.disconnect();

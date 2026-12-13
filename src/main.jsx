@@ -8,6 +8,7 @@ import App from './App';
 import { AuthProvider } from './contexts/AuthContext';
 import { Toaster } from '@components/ui/sonner';
 import { initDeviceViewport } from '@lib/deviceViewport';
+import { initEchelleEcran } from '@lib/echelleEcran';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/figtree';
 import '@fontsource/geist-mono/400.css';
@@ -16,6 +17,7 @@ import './index.css';
 // Adapte le viewport selon l'appareil (dézoom sur tablette, PC inchangé).
 // Appelé avant le render pour éviter tout flash de re-layout.
 initDeviceViewport();
+initEchelleEcran();
 
 // Récupération auto post-déploiement : si un chunk hashé de l'ancienne version
 // a disparu de Vercel (le rewrite SPA renvoie index.html → erreur MIME sur le

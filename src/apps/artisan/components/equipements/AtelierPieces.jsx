@@ -118,7 +118,7 @@ export default function AtelierPieces({ titre = '', onglets, ongletId = null, on
       </div>
 
       {cote ? (
-        <div ref={corpsRef} className="relative flex" style={{ height: 'calc(100vh - 12rem)', minHeight: 420 }}>
+        <div ref={corpsRef} className="relative flex" style={{ height: 'calc(100vh / var(--mdh-echelle, 1) - 12rem)', minHeight: 420 }}>
           <div className="min-w-0 flex-shrink-0" style={{ width: `${part * 100}%` }}>{zoneDocument}</div>
           <div
             role="separator" aria-orientation="vertical" aria-label="Régler la part du document et de la liste"
@@ -137,7 +137,7 @@ export default function AtelierPieces({ titre = '', onglets, ongletId = null, on
         </div>
       ) : (
         <>
-          <div style={isPhone ? { height: '60vh' } : { height: 'calc(100vh - 12rem)', minHeight: 420 }}>{zoneDocument}</div>
+          <div style={isPhone ? { height: '60vh' } : { height: 'calc(100vh / var(--mdh-echelle, 1) - 12rem)', minHeight: 420 }}>{zoneDocument}</div>
           {liste && <div className="border-t border-secondary-200 p-3 space-y-3">{liste}</div>}
         </>
       )}

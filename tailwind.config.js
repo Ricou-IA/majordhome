@@ -1,4 +1,5 @@
 import tailwindcssAnimate from 'tailwindcss-animate';
+import { seuilsTailwind } from './src/lib/echelleEcran.js';
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -7,6 +8,8 @@ export default {
       "./src/**/*.{js,ts,jsx,tsx}",
     ],
     theme: {
+      // Seuils de largeur réduits pour un pointeur précis : voir src/lib/echelleEcran.js.
+      screens: seuilsTailwind(),
       extend: {
         colors: {
           // Tokens sémantiques shadcn/ui (CSS variables)
