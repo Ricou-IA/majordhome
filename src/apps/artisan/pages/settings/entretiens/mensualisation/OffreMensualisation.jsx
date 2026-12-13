@@ -39,7 +39,7 @@ export default function OffreMensualisation({ form, set, erreurs }) {
           {nombre('jour_prelevement', { min: 1, max: 28 })}
         </Champ>
         <Champ label="Délai estimé du premier prélèvement" unite="jours" erreur={erreurs.delai_premier_prelevement_jours}
-          hint="Sert à estimer la première date avant la signature du mandat ; la date réelle vient de GoCardless.">
+          hint="Délai entre la signature du mandat et le premier prélèvement.">
           {nombre('delai_premier_prelevement_jours', { min: 0 })}
         </Champ>
         <Champ label="Montant annuel minimum" unite="€" erreur={erreurs.montant_annuel_minimum} hint="En dessous, l’offre n’est pas proposée. 0 : aucun minimum.">

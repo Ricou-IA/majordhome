@@ -4,7 +4,7 @@
 // mensuel par Stripe). Un seul import admis : './datesFr.js' (module pur, jours
 // fériés), copié lui aussi à plat vers supabase/functions/_shared/. Ce fichier est
 // copié tel quel vers supabase/functions/_shared/ (scripts/sync-tournee-engine.mjs).
-// Spec : docs/superpowers/specs/2026-12-12-mensualisation-entretien-gocardless-design.md
+// Spec : cahier d'origine du 2026-12-12 (docs/superpowers/specs/2026-12-12-mensualisation-entretien-*-design.md)
 // Passage à Stripe (avenant) : docs/superpowers/specs/2026-12-13-mensualisation-passage-stripe-design.md
 //
 // Montants : TOUS en centimes entiers. Seule enCentimes() convertit des euros.
@@ -519,4 +519,59 @@ export function urlParcoursSure(url) {
   let u;
   try { u = new URL(url); } catch { return false; }
   return u.protocol === 'https:' && (u.hostname === 'stripe.com' || u.hostname.endsWith('.stripe.com'));
+}
+
+// ── Connexion Stripe (réglages du bureau) ──
+// settings.stripe = { enabled, mode: 'test' | 'live', payment_method_configuration }. Les secrets (clé restreinte,
+// secret du webhook) vont au coffre de l'organisation, jamais dans settings : ces règles ne les gardent pas.
+
+const MODES_STRIPE = ['test', 'live'];
+const CLE_RESTREINTE = /^rk_(test|live)_[A-Za-z0-9]{10,}$/;
+
+/**
+ * Clé saisie dans le bureau : clé restreinte (rk_) du mode choisi seulement. Une clé secrète (sk_) est refusée.
+ * @param {unknown} cle
+ * @param {'test'|'live'} mode
+ * @returns {{ ok: true } | { ok: false, message: string }}
+ */
+export function cleRestreinteAdmise(cle, mode) {
+  const v = typeof cle === 'string' ? cle : '';
+  if (/^sk_/.test(v)) return { ok: false, message: 'Collez une clé restreinte (rk_…), jamais la clé secrète du compte.' };
+  const m = CLE_RESTREINTE.exec(v);
+  if (!m) return { ok: false, message: "Cette valeur n'est pas une clé restreinte Stripe (elle commence par rk_test_ ou rk_live_)." };
+  if (m[1] === 'test' && mode !== 'test') {
+    return { ok: false, message: "Cette clé est une clé d'essai : choisissez le mode Essai ou collez la clé du compte réel." };
+  }
+  if (m[1] === 'live' && mode !== 'live') {
+    return { ok: false, message: "Cette clé est une clé du compte réel : choisissez le mode Réel ou collez la clé d'essai." };
+  }
+  return { ok: true };
+}
+
+/**
+ * Secret de signature du point de réception (webhook) saisi dans le bureau.
+ * @returns {{ ok: true } | { ok: false, message: string }}
+ */
+export function secretWebhookAdmis(valeur) {
+  return typeof valeur === 'string' && /^whsec_[A-Za-z0-9]{10,}$/.test(valeur)
+    ? { ok: true }
+    : { ok: false, message: 'Le secret du webhook commence par whsec_.' };
+}
+
+/**
+ * Valide le bloc « Connexion Stripe » des réglages. `secretsPresents` : la clé restreinte et le secret du webhook sont
+ * enregistrés au coffre (état lu, jamais la valeur). On peut toujours couper ; on n'allume qu'avec les deux secrets.
+ * @returns {{ ok: boolean, erreurs: Record<string, string> }}
+ */
+export function validerConnexionStripe({ mode, payment_method_configuration, enabled, secretsPresents } = {}) {
+  const erreurs = {};
+  if (!MODES_STRIPE.includes(mode)) erreurs.mode = 'Choisissez le mode Essai ou Réel.';
+  const pmc = typeof payment_method_configuration === 'string' ? payment_method_configuration : '';
+  if (!(pmc === '' && enabled !== true) && !/^pmc_[A-Za-z0-9]+$/.test(pmc)) {
+    erreurs.payment_method_configuration = "L'identifiant de la configuration commence par pmc_.";
+  }
+  if (enabled === true && secretsPresents !== true) {
+    erreurs.enabled = "Enregistrez d'abord la clé restreinte et le secret du webhook.";
+  }
+  return { ok: Object.keys(erreurs).length === 0, erreurs };
 }

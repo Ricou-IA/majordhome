@@ -10,7 +10,7 @@
  *
  * Ce que chaque écran montre est décidé par `vueDeLaPage` (src/lib/mensualisation.js, testé) ;
  * la page n'ajoute que l'état de saisie (nom, case) et les appels à l'edge.
- * Spec : docs/superpowers/specs/2026-12-12-mensualisation-entretien-gocardless-design.md (§ 4)
+ * Spec : cahier d'origine du 2026-12-12 (docs/superpowers/specs/2026-12-12-mensualisation-entretien-*-design.md, § 4)
  * Passage à Stripe : docs/superpowers/specs/2026-12-13-mensualisation-passage-stripe-design.md
  * ============================================================================
  */

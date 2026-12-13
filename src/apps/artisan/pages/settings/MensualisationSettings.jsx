@@ -1,5 +1,5 @@
 // src/apps/artisan/pages/settings/MensualisationSettings.jsx
-// Settings → Entretiens → Mensualisation (/settings/mensualisation) : connexion GoCardless,
+// Settings → Entretiens → Mensualisation (/settings/mensualisation) : connexion Stripe,
 // offre de paiement mensuel du contrat, texte de l'engagement.
 import SettingsPage from './SettingsPage';
 import MensualisationTab from './entretiens/MensualisationTab';

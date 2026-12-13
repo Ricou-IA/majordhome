@@ -99,18 +99,13 @@ test('mensualisation résiliée cette année : fermé, comme l\'edge (pas de ré
   assert.equal(r.raison, 'Mensualisation résiliée cette année : pas de nouveau lien (ré-adhésion prévue en tranche 2)');
 });
 
-test('incident (échéancier non programmé chez GoCardless) : avertissement à la place de l\'état habituel', () => {
+test('une ancienne colonne incident_code n\'a plus d\'effet : même résultat que sans, aucune alerte', () => {
   for (const etat of ['active', 'en_defaut', 'en_attente_mandat']) {
-    const r = etatLienAdhesion({
-      ...base, mensualisation: { etat, nb_echeances: 12, incident_code: 'echeancier_refuse' }, echeances: echeances(['prevue']),
-    });
-    assert.equal(r.resume, 'Prélèvements non programmés chez GoCardless (echeancier_refuse) — à reprendre', etat);
-    assert.equal(r.alerte, true, etat);
+    const sans = { ...base, mensualisation: { etat, nb_echeances: 12 }, echeances: echeances(['prevue']) };
+    const r = etatLienAdhesion({ ...sans, mensualisation: { ...sans.mensualisation, incident_code: 'x' } });
+    assert.deepEqual(r, etatLienAdhesion(sans), etat);
+    assert.equal(r.alerte, undefined, etat);
   }
-  const actif = etatLienAdhesion({ ...base, mensualisation: { etat: 'active', incident_code: 'date_depassee' }, echeances: [] });
-  assert.equal(actif.ouvert, false);
-  // Sans incident : pas d'alerte.
-  assert.equal(etatLienAdhesion({ ...base, mensualisation: { etat: 'active', incident_code: null }, echeances: [] }).alerte, undefined);
 });
 
 test('copierLien : presse-papiers absent ou refusé ⇒ le lien est rendu pour être montré, jamais perdu', async () => {

@@ -19,27 +19,16 @@ function resumeMensualisation(mensualisation, echeances) {
   return mensualisation.etat === 'en_defaut' ? `${base}, incident de paiement à traiter` : base;
 }
 
-/** Avertissement du bureau : mandat signé mais échéancier absent chez GoCardless (incident noté par l'edge). */
-function resumeIncident(code) {
-  return `Prélèvements non programmés chez GoCardless (${code}) — à reprendre`;
-}
-
 /**
  * @param {object} p
  * @param {{ status?: string, amount?: number|string|null }} [p.contrat]
  * @param {string|null} [p.clientEmail]
- * @param {{ etat?: string, nb_echeances?: number, incident_code?: string|null }|null} [p.mensualisation] celle de
- *   l'année : vivante, terminée ou résiliée
+ * @param {{ etat?: string, nb_echeances?: number }|null} [p.mensualisation] celle de l'année : vivante, terminée
+ *   ou résiliée
  * @param {Array<{ etat: string }>} [p.echeances]
- * @returns {{ ouvert: boolean, raison?: string, resume?: string, alerte?: true }}
+ * @returns {{ ouvert: boolean, raison?: string, resume?: string }}
  */
 export function etatLienAdhesion({ contrat, clientEmail, mensualisation, echeances } = {}) {
-  const r = etatSansIncident({ contrat, clientEmail, mensualisation, echeances });
-  const incident = typeof mensualisation?.incident_code === 'string' && mensualisation.incident_code.trim();
-  return incident ? { ...r, resume: resumeIncident(incident), alerte: true } : r;
-}
-
-function etatSansIncident({ contrat, clientEmail, mensualisation, echeances }) {
   const etat = mensualisation?.etat;
 
   // Résiliée cette année : l'edge refuse un nouveau lien (une ré-adhésion sur le solde dû est de la tranche 2).

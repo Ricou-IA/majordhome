@@ -1,5 +1,5 @@
 // scripts/mensualisation.test.mjs — règles pures de la mensualisation (module pur).
-// Spec : docs/superpowers/specs/2026-12-12-mensualisation-entretien-gocardless-design.md (§ 0 et § 6)
+// Spec : cahier d'origine du 2026-12-12 (docs/superpowers/specs/2026-12-12-mensualisation-entretien-*-design.md, § 0 et § 6) et avenant Stripe du 2026-12-13
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -30,6 +30,9 @@ import {
   vueDeLaPage,
   MESSAGE_MISE_EN_PLACE,
   urlParcoursSure,
+  cleRestreinteAdmise,
+  secretWebhookAdmis,
+  validerConnexionStripe,
 } from '../src/lib/mensualisation.js';
 
 const echeancier = (o) => calculerEcheancier({ jour: 10, annee: 2027, ...o });
@@ -548,4 +551,49 @@ test('urlParcoursSure : https et stripe.com (ou sous-domaine) seulement', () => 
     '/c/pay/x', '', undefined, 42, {}]) {
     assert.equal(urlParcoursSure(ko), false, String(ko));
   }
+});
+
+// ── Connexion Stripe (réglages du bureau) ──
+
+test('cleRestreinteAdmise : rk_ du bon mode seulement', () => {
+  assert.deepEqual(cleRestreinteAdmise('rk_test_abcdefghij1234', 'test'), { ok: true });
+  assert.deepEqual(cleRestreinteAdmise('rk_live_abcdefghij1234', 'live'), { ok: true });
+  assert.equal(cleRestreinteAdmise('rk_test_abcdefghij1234', 'live').ok, false);
+  assert.equal(cleRestreinteAdmise('rk_live_abcdefghij1234', 'test').ok, false);
+  assert.match(cleRestreinteAdmise('sk_live_abcdefghij1234', 'live').message, /jamais la clé secrète/);
+  assert.equal(cleRestreinteAdmise('pk_test_abcdefghij1234', 'test').ok, false);
+  assert.equal(cleRestreinteAdmise('', 'test').ok, false);
+  assert.equal(cleRestreinteAdmise(' rk_test_abcdefghij1234', 'test').ok, false);
+});
+
+test('cleRestreinteAdmise : chaque refus a son message', () => {
+  assert.equal(cleRestreinteAdmise('sk_test_abcdefghij1234', 'test').message, 'Collez une clé restreinte (rk_…), jamais la clé secrète du compte.');
+  assert.equal(cleRestreinteAdmise('rk_test_abcdefghij1234', 'live').message,
+    "Cette clé est une clé d'essai : choisissez le mode Essai ou collez la clé du compte réel.");
+  assert.equal(cleRestreinteAdmise('rk_live_abcdefghij1234', 'test').message,
+    'Cette clé est une clé du compte réel : choisissez le mode Réel ou collez la clé d\'essai.');
+  for (const ko of ['pk_test_abcdefghij1234', 'rk_test_court', 'rk_test_abc-defghij1234', undefined, null, 42]) {
+    assert.equal(cleRestreinteAdmise(ko, 'test').message,
+      "Cette valeur n'est pas une clé restreinte Stripe (elle commence par rk_test_ ou rk_live_).", String(ko));
+  }
+});
+
+test('secretWebhookAdmis', () => {
+  assert.deepEqual(secretWebhookAdmis('whsec_abcdefghij1234'), { ok: true });
+  assert.equal(secretWebhookAdmis('rk_test_abcdefghij1234').ok, false);
+  assert.equal(secretWebhookAdmis('whsec_court').message, 'Le secret du webhook commence par whsec_.');
+  assert.equal(secretWebhookAdmis(undefined).ok, false);
+});
+
+test('validerConnexionStripe', () => {
+  assert.equal(validerConnexionStripe({ mode: 'test', payment_method_configuration: 'pmc_1AbC', enabled: true, secretsPresents: true }).ok, true);
+  assert.equal(validerConnexionStripe({ mode: 'test', payment_method_configuration: '', enabled: false, secretsPresents: false }).ok, true);
+  assert.ok(validerConnexionStripe({ mode: 'test', payment_method_configuration: '', enabled: true, secretsPresents: true }).erreurs.payment_method_configuration);
+  assert.ok(validerConnexionStripe({ mode: 'test', payment_method_configuration: 'card', enabled: false, secretsPresents: true }).erreurs.payment_method_configuration);
+  assert.ok(validerConnexionStripe({ mode: 'test', payment_method_configuration: 'pmc_1', enabled: true, secretsPresents: false }).erreurs.enabled);
+  assert.ok(validerConnexionStripe({ mode: 'sandbox', payment_method_configuration: 'pmc_1', enabled: false, secretsPresents: true }).erreurs.mode);
+  const r = validerConnexionStripe({ mode: 'live', payment_method_configuration: 'pmc_1', enabled: true, secretsPresents: false });
+  assert.equal(r.erreurs.enabled, "Enregistrez d'abord la clé restreinte et le secret du webhook.");
+  assert.equal(validerConnexionStripe({ mode: 'test', payment_method_configuration: 'card', enabled: false }).erreurs.payment_method_configuration,
+    "L'identifiant de la configuration commence par pmc_.");
 });

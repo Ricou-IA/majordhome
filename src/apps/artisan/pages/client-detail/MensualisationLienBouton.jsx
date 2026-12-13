@@ -2,7 +2,7 @@
  * MensualisationLienBouton.jsx
  * ============================================================================
  * Bouton « Copier le lien d'adhésion » de la fiche du contrat (paiement de l'entretien
- * en plusieurs fois). Visible si GoCardless et la mensualisation sont activés, pour le
+ * en plusieurs fois). Visible si les prélèvements Stripe et la mensualisation sont activés, pour le
  * responsable d'équipe et l'administrateur. Ce qui est ouvert, la raison d'une fermeture
  * et l'état en une ligne viennent de `etatLienAdhesion` (src/lib/mensualisationLien.js).
  * Le suivi complet de la mensualisation est la tranche 2.
@@ -23,7 +23,7 @@ export function MensualisationLienBouton({ contract, client }) {
   const { organization, isTeamLeaderOrAbove } = useAuth();
   const orgId = organization?.id;
   const { settings } = useOrgSettings();
-  const visible = !!isTeamLeaderOrAbove && !!settings?.gocardless?.enabled && !!settings?.mensualisation?.enabled;
+  const visible = !!isTeamLeaderOrAbove && !!settings?.stripe?.enabled && !!settings?.mensualisation?.enabled;
   const annee = reglagesMensualisation(settings).annee;
 
   const { mensualisation, echeances, isLoading, error } = useMensualisationContrat({
@@ -79,7 +79,7 @@ export function MensualisationLienBouton({ contract, client }) {
           Copier le lien d’adhésion
         </Button>
         {etat.resume && !lectureEchec && (
-          <span className={etat.alerte ? 'text-sm font-medium text-amber-700' : 'text-sm text-secondary-700'}>{etat.resume}</span>
+          <span className="text-sm text-secondary-700">{etat.resume}</span>
         )}
       </div>
       {ferme && raison && <p className="text-xs text-secondary-500">{raison}</p>}

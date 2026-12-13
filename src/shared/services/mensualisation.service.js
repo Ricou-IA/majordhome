@@ -1,7 +1,7 @@
 /**
  * mensualisation.service.js — Majord'home Artisan
  * ============================================================================
- * Paiement de l'entretien en plusieurs fois (prélèvement SEPA mensuel, GoCardless).
+ * Paiement de l'entretien en plusieurs fois (prélèvement SEPA mensuel, Stripe).
  * Côté bureau : obtenir le lien d'adhésion signé d'un contrat (edge `mensualisation`,
  * action `sign`) et LIRE l'état de la mensualisation (vues `org_id` = org CORE). Seule
  * l'edge écrit.
@@ -52,8 +52,7 @@ export const mensualisationService = {
   }, 'mensualisation.signerLien'),
 
   /**
-   * Mensualisation de l'année d'un contrat (vivante, terminée ou résiliée) et ses échéances. `incident_code` : mandat
-   * signé mais échéancier non programmé chez GoCardless (à reprendre par le bureau).
+   * Mensualisation de l'année d'un contrat (vivante, terminée ou résiliée) et ses échéances.
    * `null` si le contrat n'a pas de mensualisation cette année.
    * @param {string} orgId org CORE
    * @param {string} contractId
@@ -63,7 +62,7 @@ export const mensualisationService = {
   lirePourContrat: (orgId, contractId, annee) => withErrorHandling(async () => {
     const { data: m, error } = await supabase
       .from('majordhome_contract_mensualisations')
-      .select('id, org_id, contract_id, client_id, annee, etat, montant_annuel_centimes, nb_echeances, jour_prelevement, accord_nom, accord_at, accord_email, gc_flow_expires_at, confirmation_sent_at, incident_code, incident_at, resiliee_at, resiliation_motif, created_at, updated_at')
+      .select('id, org_id, contract_id, client_id, annee, etat, montant_annuel_centimes, nb_echeances, jour_prelevement, accord_nom, accord_at, accord_email, stripe_session_expires_at, confirmation_sent_at, resiliee_at, resiliation_motif, created_at, updated_at')
       .eq('org_id', orgId)
       .eq('contract_id', contractId)
       .eq('annee', annee)

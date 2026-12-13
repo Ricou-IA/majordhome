@@ -117,7 +117,7 @@ export default function App() {
         )}
       />
 
-      {/* Paiement de l'entretien en plusieurs fois, mandat SEPA GoCardless (lien signé, sans compte) */}
+      {/* Paiement de l'entretien en plusieurs fois, mandat SEPA par Stripe (lien signé, sans compte) */}
       <Route
         path="/mensualisation/:token"
         element={(

@@ -1,27 +1,29 @@
 // src/apps/artisan/pages/settings/entretiens/MensualisationTab.jsx
 // ============================================================================
-// Settings → Entretiens → Mensualisation (/settings/mensualisation) : connexion GoCardless,
+// Settings → Entretiens → Mensualisation (/settings/mensualisation) : connexion Stripe,
 // offre, texte d'engagement. Défauts et sémantique : source unique `src/lib/mensualisation.js`
-// (reglagesMensualisation, validerReglagesMensualisation).
+// (reglagesMensualisation, validerReglagesMensualisation, validerConnexionStripe).
 // ATTENTION : org_update_settings merge au niveau 1 : on renvoie les objets `mensualisation` et
-// `gocardless` COMPLETS (clés existantes + formulaire), jamais un sous-ensemble.
-// Aucun secret dans `settings` : clé d'accès et secret du webhook sont écrits dans le Vault.
+// `stripe` COMPLETS (clés existantes + formulaire), jamais un sous-ensemble.
+// Aucun secret dans `settings` : clé restreinte et secret du webhook sont écrits dans le coffre.
 // ============================================================================
 import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { reglagesMensualisation, validerReglagesMensualisation, enCentimes } from '@/lib/mensualisation.js';
+import { useStripeSecrets } from '@hooks/useStripeSecrets';
+import { reglagesMensualisation, validerReglagesMensualisation, validerConnexionStripe, enCentimes } from '@/lib/mensualisation.js';
 import { BarreEnregistrement } from '../BarreEnregistrement';
-import ConnexionGoCardless from './mensualisation/ConnexionGoCardless';
+import ConnexionStripe from './mensualisation/ConnexionStripe';
 import OffreMensualisation from './mensualisation/OffreMensualisation';
 import TexteEngagement from './mensualisation/TexteEngagement';
 
 function depuisSettings(settings) {
   const r = reglagesMensualisation(settings);
-  const gc = settings?.gocardless || {};
+  const stripe = settings?.stripe || {};
   return {
-    gc_enabled: gc.enabled === true,
-    gc_environment: gc.environment === 'live' ? 'live' : 'sandbox',
+    stripe_enabled: stripe.enabled === true,
+    stripe_mode: stripe.mode === 'live' ? 'live' : 'test',
+    stripe_pmc: typeof stripe.payment_method_configuration === 'string' ? stripe.payment_method_configuration : '',
     enabled: r.enabled,
     annee: r.annee,
     jour_prelevement: r.jourPrelevement,
@@ -34,6 +36,8 @@ function depuisSettings(settings) {
 
 export default function MensualisationTab() {
   const { settings, save, isSaving, isLoading } = useOrgSettings();
+  const secrets = useStripeSecrets();
+  const secretsPresents = secrets.etat?.restrictedKey?.exists === true && secrets.etat?.webhookSecret?.exists === true;
   const [form, setForm] = useState(() => depuisSettings({}));
   const [initial, setInitial] = useState(() => depuisSettings({}));
 
@@ -43,7 +47,12 @@ export default function MensualisationTab() {
     setInitial(picked);
   }, [settings]);
 
-  const { ok: isValid, erreurs } = useMemo(() => validerReglagesMensualisation(form), [form]);
+  const offre = useMemo(() => validerReglagesMensualisation(form), [form]);
+  const connexion = useMemo(() => validerConnexionStripe({
+    mode: form.stripe_mode, payment_method_configuration: form.stripe_pmc, enabled: form.stripe_enabled, secretsPresents,
+  }), [form, secretsPresents]);
+  const isValid = offre.ok && connexion.ok;
+  const erreurs = offre.erreurs;
   const isDirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(initial), [form, initial]);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -63,8 +72,13 @@ export default function MensualisationTab() {
         date_limite_adhesion: form.date_limite_adhesion,
         texte_engagement: form.texte_engagement,
       };
-      const gocardless = { ...(settings?.gocardless || {}), enabled: form.gc_enabled, environment: form.gc_environment };
-      await save({ mensualisation, gocardless });
+      const stripe = {
+        ...(settings?.stripe || {}),
+        enabled: form.stripe_enabled,
+        mode: form.stripe_mode,
+        payment_method_configuration: form.stripe_pmc,
+      };
+      await save({ mensualisation, stripe });
       toast.success('Réglages de la mensualisation enregistrés');
       setInitial(form);
     } catch (err) {
@@ -76,7 +90,7 @@ export default function MensualisationTab() {
 
   return (
     <div className="card space-y-8">
-      <ConnexionGoCardless form={form} set={set} />
+      <ConnexionStripe form={form} set={set} erreurs={connexion.erreurs} secrets={secrets} />
       <OffreMensualisation form={form} set={set} erreurs={erreurs} />
       <TexteEngagement form={form} set={set} erreurs={erreurs} />
       <BarreEnregistrement
