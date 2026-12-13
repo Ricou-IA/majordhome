@@ -174,6 +174,11 @@ verify_jwt = false
 [functions.mensualisation]
 verify_jwt = false
 
+# Webhook GoCardless de la mensualisation (webhook tiers) : pas de JWT, signature HMAC (Webhook-Signature) vérifiée
+# avec le secret de l'organisation (coffre, gocardless:webhook_secret), organisation lue dans l'URL (?org=).
+[functions.gocardless-webhook]
+verify_jwt = false
+
 [functions.auto-rdv-cron]
 verify_jwt = false
 
