@@ -1,0 +1,51 @@
+// src/lib/mensualisationLien.js
+// ============================================================================
+// État du bouton « Copier le lien d'adhésion » de la fiche du contrat (mensualisation).
+// Fonction PURE : ce qui est ouvert, pourquoi c'est fermé, et l'état en une ligne.
+// ============================================================================
+
+import { ETATS_PAYES, enCentimes } from './mensualisation.js';
+
+const VIVANTES = ['active', 'en_defaut'];
+
+const plus = (n, mot) => (n > 1 ? `${mot}s` : mot);
+
+function resumeMensualisation(mensualisation, echeances) {
+  const liste = Array.isArray(echeances) ? echeances : [];
+  const total = Number.isInteger(mensualisation.nb_echeances) ? mensualisation.nb_echeances : liste.length;
+  const prelevees = liste.filter((e) => ETATS_PAYES.includes(e.etat)).length;
+  const base = `Mensualisé, ${prelevees} ${plus(prelevees, 'échéance')} sur ${total} ${plus(prelevees, 'prélevée')}`;
+  return mensualisation.etat === 'en_defaut' ? `${base}, incident de paiement à traiter` : base;
+}
+
+/**
+ * @param {object} p
+ * @param {{ status?: string, amount?: number|string|null }} [p.contrat]
+ * @param {string|null} [p.clientEmail]
+ * @param {{ etat?: string, nb_echeances?: number }|null} [p.mensualisation] celle de l'année, vivante ou terminée
+ * @param {Array<{ etat: string }>} [p.echeances]
+ * @returns {{ ouvert: boolean, raison?: string, resume?: string }}
+ */
+export function etatLienAdhesion({ contrat, clientEmail, mensualisation, echeances } = {}) {
+  const etat = mensualisation?.etat;
+
+  // Mandat à signer : le lien peut être renvoyé tant que le client n'a pas fini.
+  const enAttente = etat === 'en_attente_mandat';
+  // Déjà mensualisé : plus d'offre, on montre où en est le contrat.
+  if (VIVANTES.includes(etat) || etat === 'terminee') {
+    return {
+      ouvert: false,
+      raison: 'Ce contrat est déjà mensualisé cette année.',
+      resume: resumeMensualisation(mensualisation, echeances),
+    };
+  }
+
+  const resume = enAttente ? 'Mandat en attente de signature' : undefined;
+  const ferme = (raison) => ({ ouvert: false, raison, ...(resume ? { resume } : {}) });
+
+  if (contrat?.status !== 'active') return ferme('Le contrat n’est pas en cours : le lien ne peut pas être créé.');
+  if (enCentimes(contrat?.amount) <= 0) return ferme('Le contrat n’a pas de montant : le lien ne peut pas être créé.');
+  if (typeof clientEmail !== 'string' || !clientEmail.trim()) return ferme('Le client n’a pas d’adresse e-mail : renseignez-la sur sa fiche.');
+
+  return resume ? { ouvert: true, resume } : { ouvert: true };
+}

@@ -21,6 +21,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DateInput } from '@/components/ui/date-input';
 import { CreateContractModal } from '@/apps/artisan/components/entretiens/CreateContractModal';
 import { ContractPricingSection } from './ContractPricingSection';
+import { MensualisationLienBouton } from './MensualisationLienBouton';
 import { ContractPdfSection } from './ContractPdfSection';
 import { useDevisByClient } from '@hooks/useDevis';
 import DevisStatusBadge from '@/apps/artisan/components/devis/DevisStatusBadge';
@@ -639,6 +640,7 @@ export const TabContrat = ({ clientId, orgId, userId, client }) => {
 
       {!isEditing && <ContractEquipmentsSection contractId={contract.id} />}
       {!isEditing && <ContractPricingSection contractId={contract.id} contract={contract} client={client} />}
+      {!isEditing && <MensualisationLienBouton contract={contract} client={client} />}
       {!isEditing && <ContractPdfSection contract={contract} clientId={clientId} client={client} orgId={orgId} />}
       {!isEditing && <ContractVisitsSection contract={contract} orgId={orgId} userId={userId} />}
 

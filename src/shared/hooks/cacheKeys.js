@@ -486,6 +486,13 @@ export const devisKeys = {
   accordDetail: (orgId, quoteId) => [...devisKeys.all(orgId), 'accord-detail', quoteId],
 };
 
+// --- Mensualisation du contrat d'entretien (vues majordhome_contract_mensualisations / _echeances) ---
+// `orgId` = org CORE, comme `org_id` dans ces vues.
+export const mensualisationKeys = {
+  all: (orgId) => ['mensualisation', orgId],
+  contrat: (orgId, contractId, annee) => [...mensualisationKeys.all(orgId), 'contrat', contractId, annee],
+};
+
 // --- Fumisterie (assistant devis fumisterie) ---
 export const fumisterieKeys = {
   all: (orgId) => ['fumisterie', orgId],
