@@ -140,3 +140,88 @@ export function styleGlisse(style, echelle = echelleCourante()) {
   }
   return sortie;
 }
+
+/* ───────────────────────── Taille d'affichage (sans zoom) ─────────────────────────
+ *
+ * Remplace l'échelle par `zoom` ci-dessus (coupée, cf. ECHELLE_ACTIVE). Même but : sur
+ * ordinateur, l'application a d'elle-même la taille sur laquelle ses écrans ont été réglés
+ * (navigateur à 75 %). Moyen : la taille de base de la page passe à 75 % (tout ce qui est en
+ * `rem` suit) et chaque longueur en `px` d'une feuille de style est multipliée par
+ * `--mdh-taille`. Rien n'est zoomé : ce que mesure une bibliothèque (calendrier, carte, menus,
+ * glisser-déposer) est ce qui est dessiné.
+ *
+ * Reste hors de portée : les `px` écrits dans le code d'un écran (style en ligne, constante).
+ * Un tel écran s'affiche plus gros, il ne se casse pas ; pour le réduire, passer par `px()`.
+ */
+
+/** Facteur de taille sur ordinateur. Même valeur dans index.css (`--mdh-taille`). */
+export const TAILLE_ORDINATEUR = 0.75;
+
+/** Interrupteur de la taille d'affichage. */
+export const TAILLE_ACTIVE = true;
+
+const RE_PX = /url\([^)]*\)|"[^"]*"|'[^']*'|(?<![\w.#-])(-?\d*\.?\d+)px\b/g;
+
+/**
+ * Multiplie par `--mdh-taille` chaque longueur en px d'une valeur CSS. Zéro, adresses et
+ * chaînes sont laissés tels quels ; une valeur déjà réduite ne l'est pas deux fois.
+ * @param {string} valeur
+ * @returns {string}
+ */
+export function reduirePx(valeur) {
+  const v = String(valeur ?? '');
+  if (!v.includes('px') || v.includes('var(--mdh-taille')) return v;
+  return v.replace(RE_PX, (tout, n) => {
+    if (n === undefined || Number(n) === 0) return tout;
+    return `calc(${n}px * var(--mdh-taille, 1))`;
+  });
+}
+
+/**
+ * Longueur en px pour un style en ligne, réduite avec la page : `style={{ height: px(28) }}`.
+ * @param {number} n
+ * @returns {string}
+ */
+export function px(n) {
+  return `calc(${n}px * var(--mdh-taille, 1))`;
+}
+
+/** Plugin PostCSS : réduit les px de toutes les feuilles de style (les nôtres et celles des bibliothèques). */
+export function tailleEcranPostcss() {
+  return {
+    postcssPlugin: 'mdh-taille-ecran',
+    Declaration(decl) {
+      if (decl.prop.startsWith('--mdh-')) return;
+      const reduit = reduirePx(decl.value);
+      if (reduit !== decl.value) decl.value = reduit;
+    },
+  };
+}
+tailleEcranPostcss.postcss = true;
+
+/**
+ * Facteur de taille d'une page : ordinateur seulement, jamais les pages ouvertes aux clients.
+ * @param {string} chemin
+ * @param {boolean} pointeurPrecis
+ * @returns {number}
+ */
+export function tailleDeLaPage(chemin, pointeurPrecis) {
+  if (!TAILLE_ACTIVE || !pointeurPrecis) return 1;
+  const c = String(chemin || '/');
+  if (CHEMINS_SANS_ECHELLE.some((prefixe) => c === prefixe || c.startsWith(prefixe.endsWith('/') ? prefixe : `${prefixe}/`))) return 1;
+  return TAILLE_ORDINATEUR;
+}
+
+/** Pose `data-taille="ordinateur"` sur <html> : c'est ce repère que lit index.css. Avant le premier rendu. */
+export function initTailleEcran() {
+  if (typeof window === 'undefined' || !window.matchMedia) return;
+  const taille = tailleDeLaPage(window.location.pathname, window.matchMedia(MEDIA_ORDINATEUR).matches);
+  if (taille === 1) delete document.documentElement.dataset.taille;
+  else document.documentElement.dataset.taille = 'ordinateur';
+}
+
+/** Facteur de taille de la page courante : pour comparer une mesure réelle à une constante en px. */
+export function tailleCourante() {
+  if (typeof document === 'undefined') return 1;
+  return document.documentElement.dataset.taille === 'ordinateur' ? TAILLE_ORDINATEUR : 1;
+}

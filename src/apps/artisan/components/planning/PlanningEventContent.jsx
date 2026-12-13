@@ -12,6 +12,7 @@
  */
 
 import { useLayoutEffect, useRef, useState } from 'react';
+import { tailleCourante } from '@/lib/echelleEcran';
 import { ArrowLeftRight, Hourglass, Lock, CheckCircle2, PhoneCall, Ban } from 'lucide-react';
 import { estTypeAdaptable } from '@/lib/souplesse';
 import { etatConfirmation } from '@/lib/confirmationRdv';
@@ -67,9 +68,9 @@ function useLargeur() {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    // offsetWidth, pas getBoundingClientRect : la largeur se compare à LARGEUR_ETROITE, hors échelle d'écran.
-    setLargeur(el.offsetWidth);
-    const obs = new ResizeObserver(([entree]) => setLargeur(Math.round(entree.contentRect.width)));
+    // La largeur se compare à LARGEUR_ETROITE, écrite à la taille de référence : on y ramène la mesure.
+    setLargeur(el.offsetWidth / tailleCourante());
+    const obs = new ResizeObserver(([entree]) => setLargeur(Math.round(entree.contentRect.width / tailleCourante())));
     obs.observe(el);
     return () => obs.disconnect();
   }, []);

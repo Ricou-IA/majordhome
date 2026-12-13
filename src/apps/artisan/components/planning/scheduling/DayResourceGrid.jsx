@@ -14,7 +14,7 @@
  * ============================================================================
  */
 
-import { echelleCourante } from '@/lib/echelleEcran';
+import { tailleCourante, px } from '@/lib/echelleEcran';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, AlertTriangle, CalendarDays, Check } from 'lucide-react';
 import { getAppointmentTypeConfig } from '@services/appointments.service';
@@ -277,7 +277,7 @@ export function DayResourceGrid({
     e.preventDefault();
     e.stopPropagation();
     // Créneau attrapé dans le bloc : le bloc suit le pointeur depuis ce point
-    const prise = Math.max(0, Math.min(block.slotCount - 1, Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top) / (SLOT_HEIGHT * echelleCourante()))));
+    const prise = Math.max(0, Math.min(block.slotCount - 1, Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top) / (SLOT_HEIGHT * tailleCourante()))));
     setMoveState({ apt: block.apt, fromMemberId: memberId, slotCount: block.slotCount, prise, toMemberId: memberId, toStartIdx: block.startIdx });
   }, []);
 
@@ -501,7 +501,7 @@ export function DayResourceGrid({
                 {/* Label heure */}
                 <div
                   className="border-r border-b px-1 flex items-start justify-end"
-                  style={{ height: `${SLOT_HEIGHT}px` }}
+                  style={{ height: px(SLOT_HEIGHT) }}
                 >
                   {/* Libellé SOUS le trait, dans sa ligne (comme le Planning) : remonté à cheval
                       sur le trait, il était barré et un RDV de 8 h semblait entre deux lignes. */}
@@ -538,7 +538,7 @@ export function DayResourceGrid({
                       onMouseEnter={() => handleSlotMouseEnter(m.id, slot.index)}
                       className={cellClass}
                       title={occupied ? `${slot.time} · poser en chevauchement` : undefined}
-                      style={{ height: `${SLOT_HEIGHT}px` }}
+                      style={{ height: px(SLOT_HEIGHT) }}
                     >
                       {/* Heure survolée écrite DANS la case : l'infobulle native s'affichait sous
                           le pointeur, une demi-heure plus bas (« 8 h 00 tombe sur 8 h 30 », 2026-10-31). */}
@@ -559,7 +559,7 @@ export function DayResourceGrid({
                             deplacable?.ok ? 'cursor-grab active:cursor-grabbing hover:ring-2 hover:ring-blue-400' : 'pointer-events-none'
                           } ${enMouvement ? 'opacity-30' : 'opacity-80'} ${moveState ? 'pointer-events-none' : ''}`}
                           style={{
-                            height: `${busyBlock.slotCount * SLOT_HEIGHT - 4}px`,
+                            height: px(busyBlock.slotCount * SLOT_HEIGHT - 4),
                             backgroundColor: busyBlock.color,
                           }}
                         >
@@ -573,7 +573,7 @@ export function DayResourceGrid({
                       {fantome && (
                         <div
                           className="absolute inset-x-0.5 top-0.5 rounded-sm px-1 overflow-hidden pointer-events-none z-30 border-2 border-dashed border-blue-600 bg-blue-100/80"
-                          style={{ height: `${moveState.slotCount * SLOT_HEIGHT - 4}px` }}
+                          style={{ height: px(moveState.slotCount * SLOT_HEIGHT - 4) }}
                         >
                           <span className="text-[9px] font-semibold text-blue-800 leading-tight line-clamp-2">
                             {slotIndexToTime(moveState.toStartIdx)} · {moveState.apt.subject || 'RDV'}
@@ -589,7 +589,7 @@ export function DayResourceGrid({
                               ? 'bg-amber-400 border-amber-600'
                               : 'bg-blue-500 border-blue-700'
                           }`}
-                          style={{ height: `${draftBlock.slotCount * SLOT_HEIGHT - 4}px` }}
+                          style={{ height: px(draftBlock.slotCount * SLOT_HEIGHT - 4) }}
                         >
                           {draftBlock.conflict && <AlertTriangle className="w-2.5 h-2.5 text-amber-900 shrink-0" />}
                           <span className={`text-[9px] font-semibold leading-tight ${draftBlock.conflict ? 'text-amber-900' : 'text-white'}`}>
