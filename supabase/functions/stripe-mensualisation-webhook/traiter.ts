@@ -108,10 +108,6 @@ export async function traiterEvenement(
     }
     const code = String(r.code ?? "inconnu");
     if (code === "mandat_incomplet") return { echec: false, effet: effetBase };
-    if (code === "mandat_en_cours") {
-      journal(`${ref} : finaliser ${mensId} : mandat_en_cours (validation SEPA en cours)`);
-      return { echec: false, effet: effetBase };
-    }
     if (code === "stripe_indisponible") {
       // Coupé par l'organisation entre-temps : rien à rejouer. Sinon panne ou réponse incertaine : Stripe rejoue.
       let s: { active: boolean; erreur: boolean };

@@ -360,9 +360,9 @@ Deno.test("finaliser : stripe_indisponible (panne) ou erreur_interne ⇒ 500 ; m
   }
 });
 
-Deno.test("finaliser : mandat_en_cours ⇒ 200 (décision du contrôleur : la validation SEPA suit son cours)", async () => {
+Deno.test("finaliser : mandat_en_cours ⇒ 500 (Stripe rejoue jusqu'à ce que le mandat aboutisse)", async () => {
   const { deps } = simu({ finaliser: [{ ok: false, etat: "en_attente_mandat", code: "mandat_en_cours" }] });
-  assertEquals((await traiterRequete(deps, await poster(SESSION_COMPLETE()))).status, 200);
+  assertEquals((await traiterRequete(deps, await poster(SESSION_COMPLETE()))).status, 500);
 });
 
 Deno.test("finaliser : stripe_indisponible parce que l'organisation a coupé Stripe entre-temps ⇒ 200 journalisé ; relecture illisible ⇒ 500", async () => {
