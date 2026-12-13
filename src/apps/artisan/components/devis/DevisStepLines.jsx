@@ -24,6 +24,7 @@ import { typeChapitre, tvaDuDevis, TAUX_TVA } from '@/lib/devisConfig.js';
 import { marquesDesOffres, appliquerMarque } from '@/lib/catalogue/marqueLigne.js';
 import { lignesCaracteristiques } from '@/lib/devisCaracteristiques.js';
 import { realignerLigne } from '@/lib/devisLigneArticle.js';
+import { styleGlisse } from '@/lib/echelleEcran';
 import { canonicalFieldsForCategory } from '@/shared/specs';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { toast } from 'sonner';
@@ -345,7 +346,7 @@ export default function DevisStepLines({ orgId, lines, setLines, leadId, family,
                     return (
                       <Draggable key={`chap-${sec.sectionIndex}`} draggableId={`chap-${sec.sectionIndex}`} index={rang}>
                         {(drag) => (
-                          <div ref={drag.innerRef} {...drag.draggableProps}>
+                          <div ref={drag.innerRef} {...drag.draggableProps} style={styleGlisse(drag.draggableProps.style)}>
                             <SectionBlock
                               blocIndex={blocIndex}
                               sectionIndex={sec.sectionIndex}

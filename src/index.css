@@ -48,6 +48,29 @@
     @apply antialiased;
   }
 
+  /* Échelle d'affichage sur ordinateur (src/lib/echelleEcran.js) : les écrans ont été réglés à 75 %
+     de zoom, l'application s'y met d'elle-même et le navigateur reste à 100 %. La valeur est
+     la même que ECHELLE_ORDINATEUR ; le repère data-echelle est posé par initEchelleEcran ; --mdh-echelle sert à compenser les longueurs en vh / vw. */
+  @media (pointer: fine) {
+    html[data-echelle="ordinateur"] {
+      --mdh-echelle: 0.75;
+      zoom: 0.75;
+    }
+    /* Les menus et listes flottants (Radix) sont placés d'après des mesures de l'écran tel
+       qu'il est affiché : leur enveloppe sort de l'échelle, leur contenu y revient. */
+    html[data-echelle="ordinateur"] [data-radix-popper-content-wrapper] {
+      zoom: calc(1 / var(--mdh-echelle));
+    }
+    html[data-echelle="ordinateur"] [data-radix-popper-content-wrapper] > * {
+      zoom: var(--mdh-echelle);
+      --radix-popover-trigger-width: calc(var(--radix-popper-anchor-width) / var(--mdh-echelle)) !important;
+    }
+    /* Emplacement laissé par une carte glissée (@hello-pangea/dnd) : même raison. */
+    html[data-echelle="ordinateur"] [data-rfd-placeholder-context-id] {
+      zoom: calc(1 / var(--mdh-echelle));
+    }
+  }
+
   body {
     @apply bg-secondary-50 text-secondary-900 font-sans;
     font-size: 15px;

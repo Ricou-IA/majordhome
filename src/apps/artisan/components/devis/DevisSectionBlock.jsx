@@ -10,6 +10,7 @@ import { computeLineTotals } from '@services/devis.service';
 import { Droppable, Draggable } from '@hello-pangea/dnd';
 import DevisLineRow from './DevisLineRow';
 import { formatEuro } from '@/lib/utils';
+import { styleGlisse } from '@/lib/echelleEcran';
 import { Ruler, PenLine, BookOpen, GripVertical, RotateCcw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MenuActions } from '@/components/ui/menu-actions';
@@ -126,7 +127,7 @@ export function ListeLignes({ droppableId, childLines, type, onUpdate, onRemove,
           {childLines.map(({ line, globalIndex }, i) => (
             <Draggable key={`ligne-${globalIndex}`} draggableId={`ligne-${globalIndex}`} index={i}>
               {(drag) => (
-                <div ref={drag.innerRef} {...drag.draggableProps}>
+                <div ref={drag.innerRef} {...drag.draggableProps} style={styleGlisse(drag.draggableProps.style)}>
                   <DevisLineRow
                     line={line}
                     index={globalIndex}

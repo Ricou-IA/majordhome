@@ -26,6 +26,7 @@ import { useState, useMemo } from 'react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Search, X, ChevronsRightLeft } from 'lucide-react';
 import { formatEuroCeil, cn } from '@/lib/utils';
+import { styleGlisse } from '@/lib/echelleEcran';
 import { Tag } from '@/components/ui/tag';
 import { useColonnesRepliees } from '@/shared/hooks/useColonnesRepliees';
 import { KanbanColonneRepliee } from './KanbanColonneRepliee';
@@ -119,6 +120,7 @@ function ColumnContent({
                     ref={dragProvided.innerRef}
                     {...dragProvided.draggableProps}
                     {...dragProvided.dragHandleProps}
+                    style={styleGlisse(dragProvided.draggableProps.style)}
                     onClick={() => onCardClick?.(item)}
                     className={snapshot.isDragging ? 'opacity-90 rotate-1 shadow-md' : ''}
                   >

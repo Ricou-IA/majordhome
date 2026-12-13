@@ -14,6 +14,7 @@
  * ============================================================================
  */
 
+import { echelleCourante } from '@/lib/echelleEcran';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, AlertTriangle, CalendarDays, Check } from 'lucide-react';
 import { getAppointmentTypeConfig } from '@services/appointments.service';
@@ -276,7 +277,7 @@ export function DayResourceGrid({
     e.preventDefault();
     e.stopPropagation();
     // Créneau attrapé dans le bloc : le bloc suit le pointeur depuis ce point
-    const prise = Math.max(0, Math.min(block.slotCount - 1, Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top) / SLOT_HEIGHT)));
+    const prise = Math.max(0, Math.min(block.slotCount - 1, Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top) / (SLOT_HEIGHT * echelleCourante()))));
     setMoveState({ apt: block.apt, fromMemberId: memberId, slotCount: block.slotCount, prise, toMemberId: memberId, toStartIdx: block.startIdx });
   }, []);
 
