@@ -59,6 +59,7 @@ export const MODULES = [
     tiles: [
       { key: 'pricing', title: 'Tarification', description: 'Zones, grille de prix, remises, options, durées d\'entretien', icon: 'Calculator', href: '/settings/pricing', adminOnly: true },
       { key: 'tournees', title: 'Tournées', description: 'Horizons, pauses, souplesse des RDV, figeage des journées', icon: 'Route', href: '/settings/tournees', adminOnly: true },
+      { key: 'mensualisation', title: 'Mensualisation', description: 'Paiement du contrat par prélèvements mensuels', icon: 'CalendarClock', href: '/settings/mensualisation', adminOnly: true },
     ],
   },
   {
@@ -237,7 +238,7 @@ const ROUTES_PAR_MODULE = {
   ],
   entretiens: [
     'contrats', 'entretiens', 'sav', 'certificat/:interventionId', 'clients/:clientId/contrat/signer',
-    'settings/pricing', 'settings/tournees',
+    'settings/pricing', 'settings/tournees', 'settings/mensualisation',
   ],
   communication: ['mailing', 'settings/communication', 'settings/emails', 'settings/sms'],
   telephonie: ['settings/telephonie'],

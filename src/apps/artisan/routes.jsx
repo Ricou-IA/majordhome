@@ -33,6 +33,7 @@ const SolaireSettings = lazy(() => import('./pages/settings/SolaireSettings'));
 const ThermiqueSettings = lazy(() => import('./pages/settings/ThermiqueSettings'));
 const ActiviteSettings = lazy(() => import('./pages/settings/ActiviteSettings'));
 const TourneesSettings = lazy(() => import('./pages/settings/TourneesSettings'));
+const MensualisationSettings = lazy(() => import('./pages/settings/MensualisationSettings'));
 const FumisterieSettings = lazy(() => import('./pages/settings/FumisterieSettings'));
 const CommunicationSettings = lazy(() => import('./pages/settings/CommunicationSettings'));
 const TelephonieSettings = lazy(() => import('./pages/settings/TelephonieSettings'));
@@ -523,6 +524,16 @@ export const artisanRoutes = [
       <SuspenseWrapper>
         <RouteGuard resource="settings">
           <TourneesSettings />
+        </RouteGuard>
+      </SuspenseWrapper>
+    ),
+  },
+  {
+    path: 'settings/mensualisation',
+    element: (
+      <SuspenseWrapper>
+        <RouteGuard resource="settings">
+          <MensualisationSettings />
         </RouteGuard>
       </SuspenseWrapper>
     ),

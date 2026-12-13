@@ -110,6 +110,50 @@ export function reglagesMensualisation(settings, maintenant = new Date()) {
   };
 }
 
+/** Nombre saisi (nombre ou texte, virgule acceptée) ; vide ou illisible → NaN. */
+function nombreSaisi(v) {
+  if (typeof v === 'number') return v;
+  if (typeof v !== 'string' || !v.trim()) return NaN;
+  return Number(v.trim().replace(',', '.'));
+}
+
+/**
+ * Valide le formulaire des blocs « Offre » et « Texte de l'engagement » (mêmes clés snake_case que
+ * settings.mensualisation ; le minimum est saisi en euros). Messages en français pour l'administrateur.
+ * @returns {{ ok: boolean, erreurs: Record<string, string> }}
+ */
+export function validerReglagesMensualisation(form) {
+  const f = form || {};
+  const erreurs = {};
+
+  const jour = nombreSaisi(f.jour_prelevement);
+  if (!Number.isInteger(jour) || jour < 1 || jour > 28) erreurs.jour_prelevement = 'Un jour entre 1 et 28, pour que le mois le plus court le compte.';
+
+  const annee = nombreSaisi(f.annee);
+  if (!Number.isInteger(annee) || annee < 1000 || annee > 9999) erreurs.annee = 'Une année à 4 chiffres, par exemple 2027.';
+
+  const delai = nombreSaisi(f.delai_premier_prelevement_jours);
+  if (!Number.isInteger(delai) || delai < 0) erreurs.delai_premier_prelevement_jours = 'Un nombre entier de jours, 0 ou plus.';
+
+  const minimum = nombreSaisi(f.montant_annuel_minimum);
+  if (!Number.isFinite(minimum) || minimum < 0) {
+    erreurs.montant_annuel_minimum = 'Un montant en euros, 0 ou plus.';
+  }
+
+  const limite = f.date_limite_adhesion;
+  if (!dateValide(limite)) erreurs.date_limite_adhesion = 'Une date réelle, au format jour / mois / année.';
+  else if (!erreurs.annee && Number(limite.slice(0, 4)) !== annee) erreurs.date_limite_adhesion = `La date limite doit tomber en ${annee}.`;
+
+  const texte = typeof f.texte_engagement === 'string' ? f.texte_engagement : '';
+  if (!texte.trim()) erreurs.texte_engagement = 'Le texte de l’engagement ne peut pas être vide.';
+  else {
+    const inconnues = [...new Set((texte.match(/\{\{[^}]*\}\}/g) || []).filter((v) => v !== '{{ANNEE}}'))];
+    if (inconnues.length) erreurs.texte_engagement = `Variable non admise : ${inconnues.join(', ')}. Seule {{ANNEE}} est remplacée.`;
+  }
+
+  return { ok: Object.keys(erreurs).length === 0, erreurs };
+}
+
 // ── Échéancier ──
 
 /**

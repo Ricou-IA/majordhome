@@ -18,6 +18,7 @@ import {
   transitionEcheancePermise,
   soldeDuCentimes,
   formatEcheancierTexte,
+  validerReglagesMensualisation,
 } from '../src/lib/mensualisation.js';
 
 const echeancier = (o) => calculerEcheancier({ jour: 10, annee: 2027, ...o });
@@ -317,4 +318,44 @@ test('chaque code a son message', () => {
   ]) {
     assert.ok(MESSAGES_MENSUALISATION[r.code], r.code);
   }
+});
+
+test('validerReglagesMensualisation : formulaire correct accepté, champs en erreur nommés', () => {
+  const bon = {
+    jour_prelevement: 10, annee: 2027, delai_premier_prelevement_jours: 7, montant_annuel_minimum: '60,5',
+    date_limite_adhesion: '2027-11-30', texte_engagement: TEXTE_ENGAGEMENT_DEFAUT,
+  };
+  assert.deepEqual(validerReglagesMensualisation(bon), { ok: true, erreurs: {} });
+  assert.equal(validerReglagesMensualisation({ ...bon, jour_prelevement: '28', delai_premier_prelevement_jours: 0, montant_annuel_minimum: 0 }).ok, true);
+  assert.equal(validerReglagesMensualisation({ ...bon, jour_prelevement: 0 }).erreurs.jour_prelevement.length > 5, true);
+  assert.ok(validerReglagesMensualisation({ ...bon, jour_prelevement: 29 }).erreurs.jour_prelevement);
+  assert.ok(validerReglagesMensualisation({ ...bon, jour_prelevement: 10.5 }).erreurs.jour_prelevement);
+  assert.ok(validerReglagesMensualisation({ ...bon, jour_prelevement: '' }).erreurs.jour_prelevement);
+  assert.ok(validerReglagesMensualisation({ ...bon, annee: 27 }).erreurs.annee);
+  assert.ok(validerReglagesMensualisation({ ...bon, annee: 2027.5 }).erreurs.annee);
+  assert.ok(validerReglagesMensualisation({ ...bon, delai_premier_prelevement_jours: -1 }).erreurs.delai_premier_prelevement_jours);
+  assert.ok(validerReglagesMensualisation({ ...bon, delai_premier_prelevement_jours: 2.5 }).erreurs.delai_premier_prelevement_jours);
+  assert.ok(validerReglagesMensualisation({ ...bon, montant_annuel_minimum: -5 }).erreurs.montant_annuel_minimum);
+  assert.ok(validerReglagesMensualisation({ ...bon, montant_annuel_minimum: 'abc' }).erreurs.montant_annuel_minimum);
+});
+
+test('validerReglagesMensualisation : date limite réelle et dans l’année', () => {
+  const bon = { jour_prelevement: 10, annee: 2027, delai_premier_prelevement_jours: 7, montant_annuel_minimum: 0, texte_engagement: 'Année {{ANNEE}}.' };
+  assert.equal(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '2027-12-31' }).ok, true);
+  assert.ok(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '2028-01-05' }).erreurs.date_limite_adhesion);
+  assert.ok(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '2026-12-31' }).erreurs.date_limite_adhesion);
+  assert.ok(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '2027-02-30' }).erreurs.date_limite_adhesion);
+  assert.ok(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '30/11/2027' }).erreurs.date_limite_adhesion);
+  assert.ok(validerReglagesMensualisation({ ...bon, date_limite_adhesion: '' }).erreurs.date_limite_adhesion);
+});
+
+test('validerReglagesMensualisation : texte non vide, seule la variable {{ANNEE}} admise', () => {
+  const bon = { jour_prelevement: 10, annee: 2027, delai_premier_prelevement_jours: 7, montant_annuel_minimum: 0, date_limite_adhesion: '2027-11-30' };
+  assert.ok(validerReglagesMensualisation({ ...bon, texte_engagement: '   ' }).erreurs.texte_engagement);
+  assert.ok(validerReglagesMensualisation({ ...bon, texte_engagement: undefined }).erreurs.texte_engagement);
+  const inconnue = validerReglagesMensualisation({ ...bon, texte_engagement: 'Bonjour {{PRENOM}}, année {{ANNEE}}' });
+  assert.ok(inconnue.erreurs.texte_engagement.includes('{{PRENOM}}'));
+  assert.ok(validerReglagesMensualisation({ ...bon, texte_engagement: 'Bonjour {{ annee }}' }).erreurs.texte_engagement);
+  assert.equal(validerReglagesMensualisation({ ...bon, texte_engagement: 'Sans variable.' }).ok, true);
+  assert.equal(validerReglagesMensualisation({ ...bon, texte_engagement: '{{ANNEE}} et {{ANNEE}}' }).ok, true);
 });
