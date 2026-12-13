@@ -85,12 +85,21 @@ BEGIN
                    AND pg_get_constraintdef(oid) = 'UNIQUE (org_id, event_id)') THEN
     RAISE EXCEPTION 'UNIQUE (org_id, event_id) absent';
   END IF;
-  FOREACH t IN ARRAY ARRAY['(org_id, annee, etat)', '(gc_billing_request_id)', '(gc_instalment_schedule_id)', '(gc_mandate_id)'] LOOP
+  FOREACH t IN ARRAY ARRAY['(org_id, annee, etat)', '(gc_billing_request_id)', '(gc_instalment_schedule_id)', '(gc_mandate_id)',
+                           '(contract_id, annee)', '(client_id)'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'majordhome' AND tablename = 'contract_mensualisations'
-                     AND indexdef LIKE '%' || t || '%') THEN
+                     AND indexdef LIKE 'CREATE INDEX %' || t) THEN
       RAISE EXCEPTION 'index % absent', t;
     END IF;
   END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'majordhome' AND tablename = 'gocardless_events'
+                   AND indexdef LIKE 'CREATE INDEX %(mensualisation_id)') THEN
+    RAISE EXCEPTION 'index gocardless_events (mensualisation_id) absent';
+  END IF;
+  -- Le contrat est relu sous verrou partagé à l'accord (montant et statut stables jusqu'à l'insertion)
+  IF pg_get_functiondef('public.mensualisation_accord_enregistrer(uuid, jsonb)'::regprocedure) NOT LIKE '%FROM majordhome.contracts WHERE id = p_contract_id FOR SHARE%' THEN
+    RAISE EXCEPTION 'accord_enregistrer ne relit pas le contrat FOR SHARE';
+  END IF;
 
   -- Les 7 RPC : service_role seul
   FOREACH f IN ARRAY ARRAY[
@@ -359,6 +368,11 @@ BEGIN
   IF (SELECT gc_payment_id FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m4 AND rang = 1) <> 'PM01' THEN
     RAISE EXCEPTION 'paiement déjà posé remplacé : %', r;
   END IF;
+  -- Paires mal formées : parametres_invalides, rien d'écrit
+  r := public.mensualisation_rattacher_paiements(m4, '[{"rang": "x", "payment_id": "PMY"}]');
+  IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides' THEN RAISE EXCEPTION 'rang non numérique : %', r; END IF;
+  r := public.mensualisation_rattacher_paiements(m4, '[3]');
+  IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides' THEN RAISE EXCEPTION 'paire non objet : %', r; END IF;
 
   -- ── Contexte ───────────────────────────────────────────────────────────
   IF public.mensualisation_contexte(gen_random_uuid()) IS NOT NULL THEN RAISE EXCEPTION 'contexte rendu pour un contrat inconnu'; END IF;
@@ -408,6 +422,7 @@ BEGIN
   SELECT string_agg(rang || ':' || ctid::text || ':' || etat || ':' || COALESCE(derniere_cause, ''), ',' ORDER BY rang) INTO apres
     FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m4;
   IF (r ->> 'ok')::boolean IS NOT TRUE OR (r ->> 'nouveau')::boolean IS NOT FALSE OR avant <> apres
+     OR r ->> 'effet' IS DISTINCT FROM 'echeance_echouee' OR (r ->> 'mensualisation_id')::uuid IS DISTINCT FROM m4
      OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m4) <> 'en_defaut'
      OR (SELECT count(*) FROM majordhome.gocardless_events WHERE event_id = 'EV1') <> 1 THEN
     RAISE EXCEPTION 'EV1 rejoué : % (avant %, après %)', r, avant, apres;
@@ -456,7 +471,14 @@ BEGIN
   IF r ->> 'effet' IS DISTINCT FROM 'effet_invalide' THEN RAISE EXCEPTION 'EV11 : cible inconnue : %', r; END IF;
   -- Cibles consignées sans effet (l'edge finalise / rattache elle-même) ; l'identifiant de la mensualisation est rendu
   r := public.gocardless_apply_event(v_org, '{"id": "EV12", "resource_type": "billing_requests", "action": "fulfilled", "links": {"billing_request": "BRQ1"}}', '{"cible": "finaliser"}');
-  IF r ->> 'effet' IS DISTINCT FROM 'finaliser' OR (r ->> 'nouveau')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'EV12 : %', r; END IF;
+  IF r ->> 'effet' IS DISTINCT FROM 'finaliser' OR (r ->> 'nouveau')::boolean IS NOT TRUE OR (r ->> 'mensualisation_id')::uuid IS DISTINCT FROM m1 THEN
+    RAISE EXCEPTION 'EV12 : %', r;
+  END IF;
+  -- Rejeu après un échec de l'edge : l'effet et la mensualisation consignés sont rendus, pour refaire le travail hors base
+  r := public.gocardless_apply_event(v_org, '{"id": "EV12", "resource_type": "billing_requests", "action": "fulfilled", "links": {"billing_request": "BRQ1"}}', '{"cible": "finaliser"}');
+  IF (r ->> 'nouveau')::boolean IS NOT FALSE OR r ->> 'effet' IS DISTINCT FROM 'finaliser' OR (r ->> 'mensualisation_id')::uuid IS DISTINCT FROM m1 THEN
+    RAISE EXCEPTION 'EV12 rejoué : effet ou mensualisation non rendus : %', r;
+  END IF;
   r := public.gocardless_apply_event(v_org, '{"id": "EV13", "resource_type": "instalment_schedules", "action": "created", "links": {"instalment_schedule": "IS1"}}', '{"cible": "rattacher"}');
   IF r ->> 'effet' IS DISTINCT FROM 'rattacher' OR (r ->> 'mensualisation_id')::uuid IS DISTINCT FROM m4 THEN RAISE EXCEPTION 'EV13 : %', r; END IF;
   r := public.gocardless_apply_event(v_org, '{"id": "EV14", "resource_type": "subscriptions", "action": "finished"}', '{"cible": "aucun"}');
@@ -472,6 +494,10 @@ BEGIN
   IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides' THEN RAISE EXCEPTION 'événement sans identifiant accepté : %', r; END IF;
 
   -- ── Mandat annulé ──────────────────────────────────────────────────────
+  -- Échéance 4 déjà soumise à la banque (payments/submitted) ; échéance 12 sans paiement GoCardless (fixture).
+  r := public.gocardless_apply_event(v_org, '{"id": "EV14b", "resource_type": "payments", "action": "submitted", "links": {"payment": "PM04"}}', '{"cible": "echeance", "etat": "soumise"}');
+  IF (SELECT etat FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m4 AND rang = 4) <> 'soumise' THEN RAISE EXCEPTION 'EV14b : %', r; END IF;
+  UPDATE majordhome.mensualisation_echeances SET gc_payment_id = NULL WHERE mensualisation_id = m4 AND rang = 12;
   r := public.gocardless_apply_event(v_org, '{"id": "EV15", "resource_type": "mandates", "action": "cancelled", "links": {"mandate": "MD1"}, "details": {"cause": "bank_account_closed"}}',
          '{"cible": "mensualisation", "etat": "resiliee"}');
   IF (r ->> 'mensualisation_id')::uuid IS DISTINCT FROM m4 THEN RAISE EXCEPTION 'EV15 : %', r; END IF;
@@ -480,8 +506,17 @@ BEGIN
     RAISE EXCEPTION 'EV15 : mensualisation non résiliée';
   END IF;
   SELECT string_agg(rang || ':' || etat, ',' ORDER BY rang) INTO s FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m4;
-  IF s <> '1:confirmee,2:rejetee,3:annulee,4:annulee,5:annulee,6:annulee,7:annulee,8:annulee,9:annulee,10:annulee,11:annulee,12:annulee' THEN
+  -- Les échéances qui ont un paiement GoCardless suivent leurs propres événements ; seule celle sans paiement est annulée.
+  IF s <> '1:confirmee,2:rejetee,3:prevue,4:soumise,5:prevue,6:prevue,7:prevue,8:prevue,9:prevue,10:prevue,11:prevue,12:annulee' THEN
     RAISE EXCEPTION 'EV15 : échéances inattendues : %', s;
+  END IF;
+  -- GoCardless annule ce qu'il n'a pas soumis (payments/cancelled) ; ce qui était soumis peut encore être confirmé.
+  PERFORM public.gocardless_apply_event(v_org, '{"id": "EV15b", "resource_type": "payments", "action": "cancelled", "links": {"payment": "PM05"}, "details": {"cause": "mandate_cancelled"}}', '{"cible": "echeance", "etat": "annulee"}');
+  PERFORM public.gocardless_apply_event(v_org, '{"id": "EV15c", "resource_type": "payments", "action": "confirmed", "links": {"payment": "PM04"}}', '{"cible": "echeance", "etat": "confirmee"}');
+  IF (SELECT etat FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m4 AND rang = 5) <> 'annulee'
+     OR (SELECT etat FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m4 AND rang = 4) <> 'confirmee'
+     OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m4) <> 'resiliee' THEN
+    RAISE EXCEPTION 'après résiliation : annulation ou confirmation d''un paiement rattaché mal appliquée';
   END IF;
   -- Une résiliée ne ressuscite pas : versement puis contestation de l'échéance 1
   PERFORM public.gocardless_apply_event(v_org, '{"id": "EV16", "resource_type": "payments", "action": "paid_out", "links": {"payment": "PM01"}}', '{"cible": "echeance", "etat": "versee"}');
@@ -506,6 +541,9 @@ BEGIN
   IF (SELECT gc_payment_id FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m5) <> 'PMZ1' THEN RAISE EXCEPTION 'paiement réutilisé'; END IF;
   PERFORM public.gocardless_apply_event(v_org, '{"id": "EV20", "resource_type": "payments", "action": "confirmed", "links": {"payment": "PMZ1"}}', '{"cible": "echeance", "etat": "confirmee"}');
   IF (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m5) <> 'terminee' THEN RAISE EXCEPTION 'toutes payées : non terminée'; END IF;
+  -- L'année entièrement payée : pas de seconde adhésion
+  r := public.mensualisation_accord_enregistrer(v_contrat2, v_base || jsonb_build_object('montant_annuel_centimes', 8250, 'nb_echeances', 1, 'empreinte', e1));
+  IF r ->> 'code' IS DISTINCT FROM 'deja_mensualise' THEN RAISE EXCEPTION 'accord sur une année terminée : %', r; END IF;
   PERFORM public.gocardless_apply_event(v_org, '{"id": "EV21", "resource_type": "payments", "action": "paid_out", "links": {"payment": "PMZ1"}}', '{"cible": "echeance", "etat": "versee"}');
   IF (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m5) <> 'terminee' THEN RAISE EXCEPTION 'versee : plus terminée'; END IF;
   r := public.mensualisation_activer(m5, jsonb_build_object('mandate_id', 'MD2', 'customer_id', 'CU2', 'echeances', '[]'::jsonb));

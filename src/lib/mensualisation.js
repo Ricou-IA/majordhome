@@ -222,6 +222,7 @@ export function offreOuverte({ reglages, gocardlessActif, contrat, mensualisatio
 
 const EFFETS = {
   'billing_requests/fulfilled': { cible: 'finaliser' },
+  'payments/submitted': { cible: 'echeance', etat: 'soumise' },
   'payments/confirmed': { cible: 'echeance', etat: 'confirmee' },
   'payments/paid_out': { cible: 'echeance', etat: 'versee' },
   'payments/failed': { cible: 'echeance', etat: 'echouee' },

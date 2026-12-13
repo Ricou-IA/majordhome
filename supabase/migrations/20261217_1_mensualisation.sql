@@ -61,6 +61,8 @@ CREATE INDEX contract_mensualisations_org_annee_etat_idx ON majordhome.contract_
 CREATE INDEX contract_mensualisations_billing_request_idx ON majordhome.contract_mensualisations (gc_billing_request_id);
 CREATE INDEX contract_mensualisations_schedule_idx ON majordhome.contract_mensualisations (gc_instalment_schedule_id);
 CREATE INDEX contract_mensualisations_mandate_idx ON majordhome.contract_mensualisations (gc_mandate_id);
+CREATE INDEX contract_mensualisations_contrat_annee_idx ON majordhome.contract_mensualisations (contract_id, annee);
+CREATE INDEX contract_mensualisations_client_idx ON majordhome.contract_mensualisations (client_id);
 
 COMMENT ON TABLE majordhome.contract_mensualisations IS
   'Mensualisation d''un contrat d''entretien pour une année (prélèvements GoCardless). Écrite par les seules RPC mensualisation_* / gocardless_apply_event (service_role).';
@@ -103,6 +105,8 @@ CREATE TABLE majordhome.gocardless_events (
   updated_at         timestamptz NOT NULL DEFAULT now(),
   UNIQUE (org_id, event_id)
 );
+
+CREATE INDEX gocardless_events_mensualisation_idx ON majordhome.gocardless_events (mensualisation_id);
 
 COMMENT ON TABLE majordhome.gocardless_events IS
   'Événements GoCardless reçus (un par identifiant et par organisation) et leur effet. Écrite par gocardless_apply_event (service_role).';
@@ -246,7 +250,7 @@ REVOKE ALL ON FUNCTION majordhome.mensualisation_recalculer_etat(uuid) FROM PUBL
 -- Sous verrou du contrat :
 --   1. une attente de mandat dont le parcours GoCardless a expiré (ou, sans parcours, accordée il y a plus
 --      d'une heure) passe abandonnee ;
---   2. une mensualisation active / en défaut ⇒ deja_mensualise ;
+--   2. une mensualisation active / en défaut, ou terminée la même année ⇒ deja_mensualise ;
 --   3. contrat relu : actif, et montant = celui de l'offre, sinon contrat_inactif / offre_modifiee (avant de
 --      toucher à une attente de mandat : une requête au montant périmé n'abandonne pas le parcours en cours) ;
 --   4. une attente de mandat à la même empreinte ⇒ reprise (même ligne, même parcours) ; une autre empreinte
@@ -295,7 +299,7 @@ BEGIN
 
   PERFORM pg_advisory_xact_lock(hashtext(p_contract_id::text));
 
-  SELECT * INTO v_contrat FROM majordhome.contracts WHERE id = p_contract_id;
+  SELECT * INTO v_contrat FROM majordhome.contracts WHERE id = p_contract_id FOR SHARE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('ok', false, 'code', 'contrat_inconnu');
   END IF;
@@ -309,6 +313,11 @@ BEGIN
    WHERE contract_id = p_contract_id AND annee = v_annee AND etat IN ('en_attente_mandat', 'active', 'en_defaut')
    FOR UPDATE;
   IF FOUND AND v_vivante.etat IN ('active', 'en_defaut') THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'deja_mensualise');
+  END IF;
+  -- L'année déjà entièrement payée par prélèvements : pas de seconde adhésion.
+  IF EXISTS (SELECT 1 FROM majordhome.contract_mensualisations
+              WHERE contract_id = p_contract_id AND annee = v_annee AND etat = 'terminee') THEN
     RETURN jsonb_build_object('ok', false, 'code', 'deja_mensualise');
   END IF;
 
@@ -564,8 +573,14 @@ BEGIN
         v_rattachees := v_rattachees + 1;
       END IF;
     END LOOP;
-  EXCEPTION WHEN others THEN -- paire mal formée : rien n'est écrit (sous-transaction annulée)
-    RETURN jsonb_build_object('ok', false, 'code', 'parametres_invalides');
+  -- Paire mal formée : rien n'est écrit (sous-transaction annulée). Paiement posé au même moment par un
+  -- autre appel : conflit. Toute autre erreur (verrou mortel, etc.) remonte telle quelle.
+  EXCEPTION
+    WHEN invalid_text_representation OR numeric_value_out_of_range OR invalid_parameter_value
+         OR datatype_mismatch OR invalid_datetime_format THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'parametres_invalides');
+    WHEN unique_violation THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'conflit');
   END;
 
   RETURN jsonb_build_object('ok', true, 'rattachees', v_rattachees, 'inchangees', v_inchangees, 'conflits', v_conflits);
@@ -580,11 +595,13 @@ $$;
 --   echeance       : l'échéance du paiement links.payment DANS l'organisation ; transition si permise
 --                    (mensualisation_transition_permise), puis état de la mensualisation recalculé.
 --   mensualisation : les mensualisations du mandat links.mandate ou de l'échéancier links.instalment_schedule ;
---                    resiliee (active / en défaut ⇒ résiliée, échéances prévues / soumises annulées) ou
+--                    resiliee (active / en défaut ⇒ résiliée ; échéances prévues / soumises SANS paiement GoCardless
+--                    annulées — celles qui ont un paiement suivent leurs propres événements payments/*, car GoCardless
+--                    n'annule que les paiements pas encore soumis et le dit par payments/cancelled) ou
 --                    en_defaut (active ⇒ en défaut).
 --   finaliser, rattacher, aucun : consignés, sans autre effet (l'edge agit) ; la mensualisation concernée est
 --                    rendue quand elle se trouve (demande de mandat, échéancier).
--- Rend { ok, nouveau, effet, mensualisation_id }.
+-- Rend { ok, nouveau, effet, mensualisation_id } — au rejeu aussi (effet et mensualisation déjà consignés).
 CREATE FUNCTION public.gocardless_apply_event(p_org_id uuid, p_event jsonb, p_effet jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -620,7 +637,10 @@ BEGIN
   ON CONFLICT (org_id, event_id) DO NOTHING
   RETURNING id INTO v_ligne_id;
   IF v_ligne_id IS NULL THEN
-    RETURN jsonb_build_object('ok', true, 'nouveau', false);
+    -- Rejeu (GoCardless redélivre si l'edge a échoué après ce commit) : l'effet déjà décidé est rendu, pour que
+    -- l'edge refasse ce qui se fait hors de la base (finaliser, rattacher, avis au bureau). Rien n'est réappliqué.
+    RETURN (SELECT jsonb_build_object('ok', true, 'nouveau', false, 'effet', g.effet, 'mensualisation_id', g.mensualisation_id)
+              FROM majordhome.gocardless_events g WHERE g.org_id = p_org_id AND g.event_id = v_event_id);
   END IF;
 
   BEGIN
@@ -671,7 +691,7 @@ BEGIN
          WHERE id = v_m.id;
         UPDATE majordhome.mensualisation_echeances
            SET etat = 'annulee', dernier_evenement_at = v_quand, derniere_cause = v_cause
-         WHERE mensualisation_id = v_m.id AND etat IN ('prevue', 'soumise');
+         WHERE mensualisation_id = v_m.id AND etat IN ('prevue', 'soumise') AND gc_payment_id IS NULL;
         v_change := true;
       ELSIF v_etat = 'en_defaut' AND v_m.etat = 'active' THEN
         UPDATE majordhome.contract_mensualisations SET etat = 'en_defaut' WHERE id = v_m.id;

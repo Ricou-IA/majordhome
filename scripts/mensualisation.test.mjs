@@ -223,6 +223,7 @@ test('offreOuverte : chaque code, dans l’ordre', () => {
 test('effetEvenement : chaque ligne du tableau du cahier ; inconnu → aucun', () => {
   const e = (resource_type, action) => effetEvenement({ resource_type, action });
   assert.deepEqual(e('billing_requests', 'fulfilled'), { cible: 'finaliser' });
+  assert.deepEqual(e('payments', 'submitted'), { cible: 'echeance', etat: 'soumise' });
   assert.deepEqual(e('payments', 'confirmed'), { cible: 'echeance', etat: 'confirmee' });
   assert.deepEqual(e('payments', 'paid_out'), { cible: 'echeance', etat: 'versee' });
   assert.deepEqual(e('payments', 'failed'), { cible: 'echeance', etat: 'echouee' });
