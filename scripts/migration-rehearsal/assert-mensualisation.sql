@@ -173,8 +173,15 @@ BEGIN
   IF pg_get_functiondef('public.mensualisation_accord_enregistrer(uuid, jsonb)'::regprocedure) NOT LIKE '%FROM majordhome.contracts WHERE id = p_contract_id FOR SHARE%' THEN
     RAISE EXCEPTION 'accord_enregistrer ne relit pas le contrat FOR SHARE';
   END IF;
-  IF pg_get_functiondef('public.mensualisation_echeances_prendre(date, integer)'::regprocedure) NOT LIKE '%FOR UPDATE OF e SKIP LOCKED%' THEN
+  IF pg_get_functiondef('public.mensualisation_echeances_prendre(date, integer, uuid[])'::regprocedure) NOT LIKE '%FOR UPDATE OF e SKIP LOCKED%' THEN
     RAISE EXCEPTION 'echeances_prendre ne prend pas sous verrou SKIP LOCKED';
+  END IF;
+  -- Une seule signature de la prise : l'ancienne (date, integer) n'existe plus.
+  IF to_regprocedure('public.mensualisation_echeances_prendre(date, integer)') IS NOT NULL THEN
+    RAISE EXCEPTION 'ancienne signature mensualisation_echeances_prendre(date, integer) encore là';
+  END IF;
+  IF (SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = 'mensualisation_echeances_prendre') <> 1 THEN
+    RAISE EXCEPTION 'mensualisation_echeances_prendre : plus d''une signature';
   END IF;
 
   -- Les 9 RPC : service_role seul
@@ -184,7 +191,7 @@ BEGIN
     'public.mensualisation_lier_session(uuid, jsonb)',
     'public.mensualisation_activer(uuid, jsonb)',
     'public.mensualisation_noter(uuid, jsonb)',
-    'public.mensualisation_echeances_prendre(date, integer)',
+    'public.mensualisation_echeances_prendre(date, integer, uuid[])',
     'public.mensualisation_echeance_noter(uuid, jsonb)',
     'public.mensualisation_echeances_a_signaler(date, integer, integer)',
     'public.stripe_apply_event(uuid, jsonb, jsonb)'
@@ -557,6 +564,20 @@ BEGIN
   r := public.mensualisation_echeances_prendre(pg_temp.j('2027-02-10'), -1);
   IF r ->> 'code' IS DISTINCT FROM 'parametres_invalides' THEN RAISE EXCEPTION 'prendre avec un retard négatif : %', r; END IF;
 
+  -- Organisation exclue (coupe-circuit de l'edge) : rien n'est pris, aucun bail posé ; une autre exclue ou une liste
+  -- vide ne gênent pas.
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-02-10'), 10, ARRAY[v_org]);
+  IF (r ->> 'ok')::boolean IS NOT TRUE OR r -> 'echeance' <> 'null'::jsonb
+     OR EXISTS (SELECT 1 FROM majordhome.mensualisation_echeances WHERE prise_at IS NOT NULL OR tentatives <> 0) THEN
+    RAISE EXCEPTION 'prendre : organisation exclue prise : %', r;
+  END IF;
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-02-10'), 10, ARRAY[gen_random_uuid(), v_autre_org]);
+  IF (r #>> '{echeance,id}')::uuid IS DISTINCT FROM pg_temp.ech(m2, 2) THEN RAISE EXCEPTION 'prendre : exclusion d''une autre organisation : %', r; END IF;
+  UPDATE majordhome.mensualisation_echeances SET prise_at = NULL, tentatives = 0 WHERE id = pg_temp.ech(m2, 2);
+  r := public.mensualisation_echeances_prendre(pg_temp.j('2027-02-10'), 10, ARRAY[]::uuid[]);
+  IF (r #>> '{echeance,id}')::uuid IS DISTINCT FROM pg_temp.ech(m2, 2) THEN RAISE EXCEPTION 'prendre : liste d''exclusion vide : %', r; END IF;
+  UPDATE majordhome.mensualisation_echeances SET prise_at = NULL, tentatives = 0 WHERE id = pg_temp.ech(m2, 2);
+
   r := public.mensualisation_echeances_prendre(pg_temp.j('2027-02-10'), 10);
   e := pg_temp.ech(m2, 2);
   IF (r ->> 'ok')::boolean IS NOT TRUE OR (r #>> '{echeance,id}')::uuid IS DISTINCT FROM e THEN
@@ -657,6 +678,28 @@ BEGIN
         FROM majordhome.mensualisation_echeances WHERE id = e) IS NOT TRUE THEN
     RAISE EXCEPTION 'noter panne : état, bail ou paiement touchés';
   END IF;
+  -- Paiement soumis sur une échéance close entre la prise et la note (résiliation) : effet dédié, le paiement est
+  -- posé pour être retrouvé, l'état ne bouge pas.
+  e := pg_temp.ech(m2, 8);
+  UPDATE majordhome.mensualisation_echeances SET etat = 'annulee' WHERE id = e;
+  r := public.mensualisation_echeance_noter(e, '{"issue": "soumise", "payment_intent_id": "pi_Z"}');
+  IF (r ->> 'ok')::boolean IS NOT TRUE OR r ->> 'effet' IS DISTINCT FROM 'echeance_plus_prevue' THEN RAISE EXCEPTION 'soumise sur échéance annulée : %', r; END IF;
+  IF (SELECT etat || '|' || stripe_payment_intent_id FROM majordhome.mensualisation_echeances WHERE id = e) <> 'annulee|pi_Z' THEN
+    RAISE EXCEPTION 'soumise sur échéance annulée : état changé ou paiement non posé';
+  END IF;
+  -- Rejouée (même paiement) : toujours signalée.
+  r := public.mensualisation_echeance_noter(e, '{"issue": "soumise", "payment_intent_id": "pi_Z"}');
+  IF r ->> 'effet' IS DISTINCT FROM 'echeance_plus_prevue' THEN RAISE EXCEPTION 'soumise rejouée sur échéance annulée : %', r; END IF;
+  FOREACH s IN ARRAY ARRAY['reglee_hors_prelevement', 'rejetee'] LOOP
+    UPDATE majordhome.mensualisation_echeances SET etat = s WHERE id = e;
+    r := public.mensualisation_echeance_noter(e, '{"issue": "soumise", "payment_intent_id": "pi_Z"}');
+    IF r ->> 'effet' IS DISTINCT FROM 'echeance_plus_prevue' THEN RAISE EXCEPTION 'soumise sur échéance % : %', s, r; END IF;
+  END LOOP;
+  -- Déjà soumise ou confirmée par le webhook avec ce paiement : sans_changement (pas d'alerte).
+  UPDATE majordhome.mensualisation_echeances SET etat = 'confirmee' WHERE id = e;
+  r := public.mensualisation_echeance_noter(e, '{"issue": "soumise", "payment_intent_id": "pi_Z"}');
+  IF r ->> 'effet' IS DISTINCT FROM 'sans_changement' THEN RAISE EXCEPTION 'soumise sur échéance confirmée : %', r; END IF;
+  UPDATE majordhome.mensualisation_echeances SET etat = 'prevue', stripe_payment_intent_id = NULL WHERE id = e;
   RAISE NOTICE 'assert-mensualisation E (prise, bail, issues) : OK';
 
   -- ── F. Échéances à signaler (Review Focus 3) ───────────────────────────

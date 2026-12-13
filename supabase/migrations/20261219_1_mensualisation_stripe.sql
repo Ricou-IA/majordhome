@@ -26,7 +26,7 @@
 --
 -- RETOUR ARRIÈRE (tables vides, aucun prélèvement Stripe) — dans une transaction :
 --   SELECT cron.unschedule('mensualisation-echeances');
---   DROP FUNCTION public.mensualisation_lier_session(uuid, jsonb), public.mensualisation_echeances_prendre(date, integer),
+--   DROP FUNCTION public.mensualisation_lier_session(uuid, jsonb), public.mensualisation_echeances_prendre(date, integer, uuid[]),
 --     public.mensualisation_echeance_noter(uuid, jsonb), public.mensualisation_echeances_a_signaler(date, integer, integer),
 --     public.stripe_apply_event(uuid, jsonb, jsonb);
 --   DROP VIEW public.majordhome_contract_mensualisations, public.majordhome_mensualisation_echeances;
@@ -454,8 +454,11 @@ $$;
 -- d'une mensualisation active ou en défaut dont le mandat Stripe est complet, d'une organisation où Stripe est activé
 -- et dans le mode de la session. Bail : prise_at = now(), tentatives + 1 ; une prise de moins de 30 minutes n'est pas
 -- reprise (deux passages en même temps, edge arrêtée en cours de route). p_aujourdhui au plus le jour de Paris + 1. SKIP LOCKED : deux appels simultanés ne
--- prennent jamais la même ligne. Rend { ok, echeance: null } quand il n'y a rien.
-CREATE FUNCTION public.mensualisation_echeances_prendre(p_aujourdhui date, p_retard_max_jours int)
+-- prennent jamais la même ligne. p_exclure_orgs : organisations écartées pour ce passage (coupe-circuit de l'edge :
+-- Stripe mal réglé ou en panne pour elles) ; NULL ou vide ⇒ aucune. Rend { ok, echeance: null } quand il n'y a rien.
+-- Une seule signature : une éventuelle version (date, integer) est supprimée.
+DROP FUNCTION IF EXISTS public.mensualisation_echeances_prendre(date, integer);
+CREATE FUNCTION public.mensualisation_echeances_prendre(p_aujourdhui date, p_retard_max_jours int, p_exclure_orgs uuid[] DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -478,6 +481,7 @@ BEGIN
      WHERE e.etat = 'prevue' AND e.stripe_payment_intent_id IS NULL
        AND e.date_prevue <= p_aujourdhui AND p_aujourdhui - e.date_prevue <= p_retard_max_jours
        AND (e.prise_at IS NULL OR e.prise_at < now() - interval '30 minutes')
+       AND (p_exclure_orgs IS NULL OR (m.org_id = ANY (p_exclure_orgs)) IS NOT TRUE)
        AND m.etat IN ('active', 'en_defaut')
        AND m.stripe_customer_id IS NOT NULL AND m.stripe_payment_method_id IS NOT NULL AND m.stripe_mandate_id IS NOT NULL
        AND (o.settings #>> '{stripe,enabled}') = 'true'
@@ -520,7 +524,10 @@ $$;
 --   panne          : rien n'a été créé chez Stripe : derniere_cause notée, ni l'état ni le bail ne bougent ;
 --   alerte_retard / alerte_blocage : la première date reste.
 -- Un état déjà plus avancé (le webhook est passé avant) ⇒ sans_changement, jamais de recul (le paiement est seulement
--- posé s'il manquait). Rend { ok, effet, mensualisation_id, mensualisation_etat }.
+-- posé s'il manquait). soumise sur une échéance close entre la prise et la note (annulee, rejetee,
+-- reglee_hors_prelevement : résiliation, règlement à la main) ⇒ effet echeance_plus_prevue, le paiement est posé (pour être
+-- retrouvé), l'état ne bouge pas : l'edge alerte le bureau (un paiement est parti pour une échéance qui ne devait plus
+-- l'être). Rend { ok, effet, mensualisation_id, mensualisation_etat }.
 CREATE FUNCTION public.mensualisation_echeance_noter(p_id uuid, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -571,6 +578,8 @@ BEGIN
     IF v_e.etat = 'prevue' THEN
       UPDATE majordhome.mensualisation_echeances SET etat = 'soumise' WHERE id = p_id;
       v_effet := 'echeance_soumise';
+    ELSIF v_e.etat IN ('annulee', 'rejetee', 'reglee_hors_prelevement') THEN
+      v_effet := 'echeance_plus_prevue';
     END IF;
   ELSIF v_issue = 'echouee' THEN
     IF v_e.etat IN ('prevue', 'soumise') AND majordhome.mensualisation_transition_permise(v_e.etat, 'echouee') IS TRUE THEN
@@ -957,7 +966,7 @@ REVOKE ALL ON FUNCTION public.mensualisation_accord_enregistrer(uuid, jsonb) FRO
 REVOKE ALL ON FUNCTION public.mensualisation_lier_session(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.mensualisation_activer(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.mensualisation_noter(uuid, jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.mensualisation_echeances_prendre(date, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.mensualisation_echeances_prendre(date, integer, uuid[]) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.mensualisation_echeance_noter(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.mensualisation_echeances_a_signaler(date, integer, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.stripe_apply_event(uuid, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
@@ -966,7 +975,7 @@ GRANT EXECUTE ON FUNCTION public.mensualisation_accord_enregistrer(uuid, jsonb) 
 GRANT EXECUTE ON FUNCTION public.mensualisation_lier_session(uuid, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mensualisation_activer(uuid, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mensualisation_noter(uuid, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.mensualisation_echeances_prendre(date, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.mensualisation_echeances_prendre(date, integer, uuid[]) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mensualisation_echeance_noter(uuid, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mensualisation_echeances_a_signaler(date, integer, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.stripe_apply_event(uuid, jsonb, jsonb) TO service_role;

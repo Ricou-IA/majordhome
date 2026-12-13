@@ -335,13 +335,20 @@ export function creerStripe(opts: { cleRestreinte: string; fetchImpl?: typeof fe
       );
     },
 
-    /** Une page de 100 au plus ; complet = false si Stripe signale d'autres paiements (has_more). */
-    listerPaiementsClient(customerId: string): Promise<
+    /**
+     * Une page de 100 au plus ; complet = false si Stripe signale d'autres paiements (has_more). `creeDepuis` (secondes
+     * Unix, entier positif) : seulement les paiements créés depuis cet instant (`created[gte]`), pour ne pas buter sur la
+     * limite de 100 ; une valeur invalide est ignorée (liste sans filtre).
+     */
+    listerPaiementsClient(customerId: string, opts: { creeDepuis?: number } = {}): Promise<
       StripeResultat<{ paiements: Array<{ id: string; status: string; echeanceId: string | null }>; complet: boolean }>
     > {
+      const depuis = Number.isSafeInteger(opts.creeDepuis) && (opts.creeDepuis as number) > 0
+        ? `&created%5Bgte%5D=${opts.creeDepuis}`
+        : "";
       return executer(
         "GET",
-        `/v1/payment_intents?customer=${id(customerId)}&limit=100`,
+        `/v1/payment_intents?customer=${id(customerId)}&limit=100${depuis}`,
         undefined,
         undefined,
         (r) => {

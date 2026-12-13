@@ -265,6 +265,17 @@ Deno.test("listerPaiementsClient : URL exacte, echeanceId lu, complet selon has_
   assertEquals(r2, { ok: true, data: { paiements: [], complet: true } });
 });
 
+Deno.test("listerPaiementsClient : creeDepuis ⇒ filtre created[gte] (secondes entières) ; valeur invalide ignorée", async () => {
+  const { appels, fetchImpl } = fauxFetch(200, { object: "list", has_more: false, data: [] });
+  const s = creerStripe({ cleRestreinte: CLE, fetchImpl });
+  await s.listerPaiementsClient("cus_1", { creeDepuis: 1_801_008_000 });
+  assertEquals(appels[0].url, "https://api.stripe.com/v1/payment_intents?customer=cus_1&limit=100&created%5Bgte%5D=1801008000");
+  await s.listerPaiementsClient("cus_1", { creeDepuis: -5 });
+  await s.listerPaiementsClient("cus_1", { creeDepuis: 1.5 });
+  assertEquals(appels[1].url, "https://api.stripe.com/v1/payment_intents?customer=cus_1&limit=100");
+  assertEquals(appels[2].url, "https://api.stripe.com/v1/payment_intents?customer=cus_1&limit=100");
+});
+
 Deno.test("listerPaiementsClient : data absent ⇒ reponse_invalide", async () => {
   const { fetchImpl } = fauxFetch(200, { object: "list", has_more: false });
   const r = await creerStripe({ cleRestreinte: CLE, fetchImpl }).listerPaiementsClient("cus_1");

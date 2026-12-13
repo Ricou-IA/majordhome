@@ -5,8 +5,9 @@
 // 20261219_1) ; n'agit qu'un jour ouvré de Paris, à 7 h ou 8 h de Paris (passage.ts). verify_jwt = false :
 // protégée par MDH_CRON_SECRET (`Authorization: Bearer <secret>`, comparaison en temps constant ; secret absent ⇒
 // refus).
-// Corps : `{}` ou `{ "force": true }` (ignore l'horaire : recette à la main).
-// Réponse : 200 { ok: true, ouvert, prises, soumises, echouees, pannes, signalees, arret } ; 500 si une RPC a échoué ;
+// Corps : `{}` ou `{ "force": true }` (ignore l'horaire, pour la recette à la main ; un jour non ouvré, il ne vaut que
+// pour le mode essai).
+// Réponse : 200 { ok: true, ouvert, prises, soumises, echouees, pannes, signalees, ecartees, arret } ; 500 si une RPC a échoué ;
 // 401 sans le secret.
 // Toute la logique est dans passage.ts ; ce fichier ne fait que brancher la base, Stripe et l'e-mail.
 // Jamais journalisés : la clé restreinte, une adresse, un nom, un montant ; seulement des identifiants et des codes.
@@ -84,11 +85,28 @@ async function envoyerAlerteReelle(
 function depsReelles(admin: SupabaseClient): DepsPassage {
   const reglages = lecteurReglages(admin);
   return {
-    prendre: async (aujourdhui, retardMaxJours) => {
+    prendre: async (aujourdhui, retardMaxJours, exclureOrgs) => {
       const { data, error } = await admin.rpc("mensualisation_echeances_prendre", {
-        p_aujourdhui: aujourdhui, p_retard_max_jours: retardMaxJours,
+        p_aujourdhui: aujourdhui, p_retard_max_jours: retardMaxJours, p_exclure_orgs: exclureOrgs.length ? exclureOrgs : null,
       });
       return { data, error };
+    },
+    // Relue juste avant la création : toujours prévue, sans paiement, d'une mensualisation active ou en défaut.
+    verifier: async (echeanceId) => {
+      const { data: e, error } = await admin.from("majordhome_mensualisation_echeances")
+        .select("etat, stripe_payment_intent_id, mensualisation_id").eq("id", echeanceId).maybeSingle();
+      if (error || !e) return null;
+      const { data: m, error: errM } = await admin.from("majordhome_contract_mensualisations")
+        .select("etat").eq("id", (e as Json).mensualisation_id).maybeSingle();
+      if (errM || !m) return null;
+      return {
+        prelevable: (e as Json).etat === "prevue" && (e as Json).stripe_payment_intent_id === null &&
+          ["active", "en_defaut"].includes((m as Json).etat),
+      };
+    },
+    journal: (code, details) => {
+      const champs = Object.entries(details).map(([k, v]) => `${k}=${v}`).join(" ");
+      console.error(`[mensualisation-echeances] ${code} ${champs}`);
     },
     noter: async (echeanceId, payload) => {
       const { data, error } = await admin.rpc("mensualisation_echeance_noter", { p_id: echeanceId, p_payload: payload });
@@ -129,7 +147,8 @@ Deno.serve((req: Request) =>
       const bilan = await executerPassage(depsReelles(getAdminClient()), { force });
       console.log(
         `[mensualisation-echeances] ouvert=${bilan.ouvert} prises=${bilan.prises} soumises=${bilan.soumises} ` +
-          `echouees=${bilan.echouees} pannes=${bilan.pannes} signalees=${bilan.signalees} arret=${bilan.arret} erreur=${bilan.erreur}`,
+          `echouees=${bilan.echouees} pannes=${bilan.pannes} signalees=${bilan.signalees} ecartees=${bilan.ecartees} ` +
+          `arret=${bilan.arret} erreur=${bilan.erreur}`,
       );
       return bilan;
     },
