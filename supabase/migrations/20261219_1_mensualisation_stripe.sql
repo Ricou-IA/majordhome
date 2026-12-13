@@ -156,6 +156,7 @@ GRANT SELECT ON public.majordhome_mensualisation_echeances TO authenticated, ser
 
 -- Accord du client : même corps que 20261217_1, sur les colonnes Stripe. Une attente de mandat dont la session a
 -- expiré (ou, sans session, accordée il y a plus d'une heure) passe abandonnee ; la reprise rend session_url.
+-- Une mensualisation résiliée la même année ferme l'accord (deja_resiliee), comme une terminée (deja_mensualise).
 CREATE OR REPLACE FUNCTION public.mensualisation_accord_enregistrer(p_contract_id uuid, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -219,6 +220,12 @@ BEGIN
   IF EXISTS (SELECT 1 FROM majordhome.contract_mensualisations
               WHERE contract_id = p_contract_id AND annee = v_annee AND etat = 'terminee') THEN
     RETURN jsonb_build_object('ok', false, 'code', 'deja_mensualise');
+  END IF;
+  -- Résiliée dans l'année : pas de nouvelle adhésion au montant annuel complet (les mois déjà payés seraient
+  -- reprélevés). Une reprise « sur le solde dû » est de la tranche 2 (C11).
+  IF EXISTS (SELECT 1 FROM majordhome.contract_mensualisations
+              WHERE contract_id = p_contract_id AND annee = v_annee AND etat = 'resiliee') THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'deja_resiliee');
   END IF;
 
   IF (v_contrat.status = 'active') IS NOT TRUE THEN

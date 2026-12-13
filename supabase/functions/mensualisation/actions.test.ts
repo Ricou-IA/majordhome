@@ -32,6 +32,8 @@ interface Base {
   settings: Json;
   customerConnu: string | null;
   codeLier: string | null;
+  /** Refus forcé de mensualisation_accord_enregistrer (code de la base). */
+  codeAccord?: string | null;
   rpcs: Array<{ nom: string; args: Json }>;
 }
 
@@ -67,6 +69,7 @@ function fauxAdmin(lignes: Json[] = [], extra: Partial<Base> = {}): { admin: Jso
         });
       }
       if (nom === "mensualisation_accord_enregistrer") {
+        if (base.codeAccord) return ok({ ok: false, code: base.codeAccord });
         const p = args.p_payload;
         for (const l of base.lignes) {
           if (l.etat === "en_attente_mandat" && (!l.stripe_session_expires_at || Date.parse(l.stripe_session_expires_at) < MAINTENANT.getTime())) {
@@ -261,6 +264,24 @@ Deno.test("accept, nouvelle adhésion : client Stripe neuf (mens-client-<id>), s
     customer_id: "cus_neuf", session_id: "cs_test_neuve", session_url: "https://checkout.stripe.com/c/pay/cs_test_neuve",
     session_expires_at: new Date(1800000000 * 1000).toISOString(), livemode: false,
   });
+});
+
+Deno.test("accept (F1) : mensualisation résiliée dans l'année ⇒ deja_mensualise, aucun accord, rien chez Stripe", async () => {
+  const { admin, base } = fauxAdmin([ligneEnAttente({ etat: "resiliee", stripe_mandate_id: "mandate_1", resiliee_at: "2027-01-10T08:00:00Z" })]);
+  const { stripe, appels } = fauxStripe();
+  const r = await accepter(admin, stripe);
+  assertEquals([r.status, r.json.error], [409, "deja_mensualise"]);
+  assertEquals(noms(base), []);
+  assertEquals(appels, []);
+});
+
+Deno.test("accept (F1) : la base refuse deja_resiliee ⇒ deja_mensualise (409), rien chez Stripe", async () => {
+  const { admin, base } = fauxAdmin([], { codeAccord: "deja_resiliee" });
+  const { stripe, appels } = fauxStripe();
+  const r = await silencieux(() => accepter(admin, stripe));
+  assertEquals([r.status, r.json.error], [409, "deja_mensualise"]);
+  assertEquals(noms(base), ["mensualisation_accord_enregistrer"]);
+  assertEquals(appels, []);
 });
 
 Deno.test("accept : client Stripe déjà connu repris, aucun client créé", async () => {

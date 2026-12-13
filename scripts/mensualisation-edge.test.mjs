@@ -211,6 +211,8 @@ test('codes des RPC : internes masqués, ceux du client relayés', () => {
     assert.equal(codePublicRpc(c), 'erreur_interne');
   }
   for (const c of ['nom_requis', 'deja_mensualise', 'contrat_inactif', 'offre_modifiee']) assert.equal(codePublicRpc(c), c);
+  // Résiliée la même année (F1) : le client lit le message existant « déjà mensualisé ».
+  assert.equal(codePublicRpc('deja_resiliee'), 'deja_mensualise');
 });
 
 test('statut HTTP d\'un refus', () => {

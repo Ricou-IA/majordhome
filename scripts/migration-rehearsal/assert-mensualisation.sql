@@ -930,6 +930,15 @@ BEGIN
   IF r ->> 'effet' IS DISTINCT FROM 'echeance_confirmee' OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m2) <> 'resiliee' THEN
     RAISE EXCEPTION 'evt_19 : % (une résiliée ne ressuscite pas)', r;
   END IF;
+  -- Ré-adhésion la même année après résiliation (F1) : refusée par la base, aucune ligne créée (les mois payés ne
+  -- sont jamais reprélevés par une nouvelle adhésion au montant annuel complet).
+  SELECT count(*) INTO n FROM majordhome.contract_mensualisations WHERE contract_id = v_contrat;
+  r := public.mensualisation_accord_enregistrer(v_contrat, jsonb_build_object('annee', v_annee, 'montant_annuel_centimes', 21300, 'nb_echeances', 12,
+         'jour_prelevement', 10, 'nom', 'Marie DURAND', 'empreinte', e4, 'texte', 'T'));
+  IF r ->> 'code' IS DISTINCT FROM 'deja_resiliee'
+     OR (SELECT count(*) FROM majordhome.contract_mensualisations WHERE contract_id = v_contrat) <> n THEN
+    RAISE EXCEPTION 'ré-adhésion après résiliation acceptée : %', r;
+  END IF;
 
   -- Session expirée ⇒ abandonnée ; une autre session ⇒ étranger
   r := public.mensualisation_accord_enregistrer(v_contrat_b, jsonb_build_object('annee', v_annee, 'montant_annuel_centimes', 21300, 'nb_echeances', 12,

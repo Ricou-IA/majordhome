@@ -122,8 +122,12 @@ export function reponsePublique(contexte, calcul) {
   return sortie;
 }
 
-/** Code de refus d'une RPC tel que le client peut le lire ; les codes de forme ou d'état internes ⇒ erreur_interne. */
+/**
+ * Code de refus d'une RPC tel que le client peut le lire ; les codes de forme ou d'état internes ⇒ erreur_interne.
+ * `deja_resiliee` (mensualisation résiliée la même année : pas de nouvelle adhésion) ⇒ le message « déjà mensualisé ».
+ */
 export function codePublicRpc(code) {
+  if (code === 'deja_resiliee') return 'deja_mensualise';
   return CODES_RPC_PUBLICS.includes(code) ? code : 'erreur_interne';
 }
 
