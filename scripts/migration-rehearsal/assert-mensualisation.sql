@@ -801,6 +801,14 @@ BEGIN
      OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m2) <> 'en_defaut' THEN
     RAISE EXCEPTION 'evt_5b : événement en retard appliqué : %', r;
   END IF;
+  -- Événement sans date lisible alors qu'une date est déjà notée : refusé de même
+  r := pg_temp.ev_t(v_org, 'evt_5c', 'payment_intent.processing', NULL, jsonb_build_object('cible', 'echeance', 'etat', 'soumise',
+         'payment_intent_id', 'pi_6', 'echeance_id', e, 'mensualisation_id', m2));
+  IF r ->> 'effet' IS DISTINCT FROM 'transition_refusee'
+     OR (SELECT etat || '|' || dernier_evenement_at::text FROM majordhome.mensualisation_echeances WHERE id = e) <> 'echouee|' || to_timestamp(1800000000)::text
+     OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m2) <> 'en_defaut' THEN
+    RAISE EXCEPTION 'evt_5c : événement sans date appliqué : %', r;
+  END IF;
   -- Représentée et payée, puis contestée : confirmée ⇒ rejetée, en défaut
   PERFORM pg_temp.ev(v_org, 'evt_6', 'payment_intent.succeeded', jsonb_build_object('cible', 'echeance', 'etat', 'confirmee', 'payment_intent_id', 'pi_6',
          'echeance_id', e, 'mensualisation_id', m2));

@@ -653,7 +653,8 @@ $$;
 -- la mensualisation déjà consignés, rien n'est réappliqué. Tout se cherche DANS p_org_id (Review Focus 2).
 --   echeance (soumise, confirmee, echouee, annulee, rejetee) : l'échéance du paiement payment_intent_id, à défaut
 --       celle d'id echeance_id (paiement posé si elle n'en a pas ; un autre ⇒ paiement_different) ; introuvable ⇒
---       etranger ; même état ⇒ sans_changement ; événement plus ancien que dernier_evenement_at ⇒ transition_refusee ;
+--       etranger ; même état ⇒ sans_changement ; événement plus ancien que dernier_evenement_at (ou sans date alors
+--       qu'elle est renseignée) ⇒ transition_refusee ;
 --       transition permise ⇒ état, dernier_evenement_at = created, derniere_cause (gardée si l'événement n'en porte pas),
 --       état de la mensualisation recalculé ; sinon transition_refusee ;
 --   mensualisation resiliee (mandate_id) : active / en défaut ⇒ résiliée (motif « mandat »), échéances prévues
@@ -783,8 +784,9 @@ BEGIN
         IF v_e_etat = v_etat THEN
           -- Même état reçu deux fois (processing après soumise par la tâche, etc.)
           v_effet := 'sans_changement';
-        ELSIF v_e_dernier IS NOT NULL AND v_quand < v_e_dernier THEN
-          -- Événement plus ancien que le dernier appliqué (Stripe ne garantit pas l'ordre) : ignoré
+        ELSIF v_e_dernier IS NOT NULL AND (v_quand IS NULL OR v_quand < v_e_dernier) THEN
+          -- Événement plus ancien que le dernier appliqué (Stripe ne garantit pas l'ordre), ou sans date lisible alors
+          -- qu'une date est déjà notée : ignoré
           v_effet := 'transition_refusee';
         ELSIF majordhome.mensualisation_transition_permise(v_e_etat, v_etat) IS TRUE THEN
           UPDATE majordhome.mensualisation_echeances
