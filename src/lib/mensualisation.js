@@ -360,3 +360,14 @@ export function vueDeLaPage(reponse) {
   }
   return vide('message');
 }
+
+/**
+ * Adresse que la page peut suivre pour la signature du mandat : https, et gocardless.com ou l'un de ses
+ * sous-domaines (pay.gocardless.com, pay-sandbox.gocardless.com). Tout le reste est refusé.
+ */
+export function urlParcoursSure(url) {
+  if (typeof url !== 'string') return false;
+  let u;
+  try { u = new URL(url); } catch { return false; }
+  return u.protocol === 'https:' && (u.hostname === 'gocardless.com' || u.hostname.endsWith('.gocardless.com'));
+}

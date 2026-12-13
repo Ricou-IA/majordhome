@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { FileWarning, Hourglass, Landmark } from 'lucide-react';
-import { MESSAGES_MENSUALISATION, vueDeLaPage } from '@/lib/mensualisation';
+import { MESSAGES_MENSUALISATION, urlParcoursSure, vueDeLaPage } from '@/lib/mensualisation';
 import { prenomLisible } from '@/lib/pagePublique';
 import { appelerEdge } from './public/appelEdge';
 import {
@@ -57,6 +57,7 @@ export default function Mensualisation() {
   const [retourFait, setRetourFait] = useState(false); // la page vient de relire l'état après la signature
   const enVol = useRef(false); // double envoi : un seul `accept` à la fois
   const retourDemande = useRef(new URLSearchParams(window.location.search).get('retour') === '1');
+  const retourDu = useRef(retourDemande.current); // le POST retour n'a pas encore réussi : « Réessayer » le rejoue
 
   /** Relit l'état : `retour` (POST) au retour de GoCardless, sinon GET. Rend la réponse, ou null. */
   const charger = useCallback(async ({ retour = false } = {}) => {
@@ -65,7 +66,9 @@ export default function Mensualisation() {
       ? await appelerEdge(EDGE, { method: 'POST', body: { action: 'retour', token } })
       : await appelerEdge(EDGE, { token });
     let note = null;
+    if (retour && reponse.ok) retourDu.current = false;
     if (retour && !reponse.ok && reponse.json?.error === 'mandat_incomplet') {
+      retourDu.current = false;
       // Mandat non terminé : on montre où en est le dossier, avec la raison.
       note = MESSAGES_MENSUALISATION.mandat_incomplet;
       reponse = await appelerEdge(EDGE, { token });
@@ -129,6 +132,13 @@ export default function Mensualisation() {
       body: { action: 'accept', token, nom: nom.trim(), accord: true, empreinte: donnees.offre.empreinte },
     });
     const adresse = json?.data?.authorisation_url;
+    if (ok && adresse && !urlParcoursSure(adresse)) {
+      // Une adresse qui n'est pas celle de GoCardless n'est jamais suivie.
+      enVol.current = false;
+      setRefus(MESSAGES_MENSUALISATION.erreur_interne);
+      setEtat('pret');
+      return;
+    }
     if (ok && adresse) {
       // On quitte la page : le bouton reste en attente, il ne se rouvre pas.
       setEtat('redirection');
@@ -152,6 +162,10 @@ export default function Mensualisation() {
 
   const reprendre = () => {
     if (enVol.current || !donnees?.reprise_url) return;
+    if (!urlParcoursSure(donnees.reprise_url)) {
+      setInfo(MESSAGES_MENSUALISATION.erreur_interne);
+      return;
+    }
     enVol.current = true;
     setEtat('redirection');
     window.location.assign(donnees.reprise_url);
@@ -180,7 +194,7 @@ export default function Mensualisation() {
         <PageMessage
           icone={FileWarning} titre={erreur?.message || MESSAGE_INDISPONIBLE}
           action={!SANS_REESSAI.includes(erreur?.code) && (
-            <PageBoutonSecondaire onClick={() => charger()}>Réessayer</PageBoutonSecondaire>
+            <PageBoutonSecondaire onClick={() => charger({ retour: retourDu.current })}>Réessayer</PageBoutonSecondaire>
           )}
         >
           Contactez-nous si le problème continue.

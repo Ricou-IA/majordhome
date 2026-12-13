@@ -20,6 +20,7 @@ import {
   formatEcheancierTexte,
   validerReglagesMensualisation,
   vueDeLaPage,
+  urlParcoursSure,
 } from '../src/lib/mensualisation.js';
 
 const echeancier = (o) => calculerEcheancier({ jour: 10, annee: 2027, ...o });
@@ -385,7 +386,7 @@ test('vueDeLaPage : offre, 12 lignes, la première « vers le 22 janvier », san
   assert.ok(v.lignesEcheancier.every((l) => l.libelleEtat === ''));
 });
 
-test('vueDeLaPage : offre non estimée, « 22 janvier » sans « vers le » ; 1er du mois en « 1er »', () => {
+test('vueDeLaPage : offre non estimée, « 22 janvier » sans « vers le » ; le 1er du mois s’écrit « 1 mars », montant à milliers', () => {
   const v = vueDeLaPage({ etat: 'offre', offre: offre({ estimee: false, echeances: [{ rang: 1, date: '2027-03-01', montant_centimes: 100050 }] }) });
   assert.equal(v.lignesEcheancier[0].libelleDate, '1 mars');
   assert.equal(plat(v.lignesEcheancier[0].libelleMontant), '1 000,50 €');
@@ -424,4 +425,14 @@ test('vueDeLaPage : réponse absente ou état inconnu → message, rien d’ouve
   assert.equal(vueDeLaPage({ etat: 'autre' }).boutonOuvert, false);
   assert.equal(vueDeLaPage({ etat: 'offre' }).ecran, 'message');
   assert.equal(vueDeLaPage({ etat: 'active' }).ecran, 'message');
+});
+
+test('urlParcoursSure : https et gocardless.com (ou sous-domaine) seulement', () => {
+  for (const ok of ['https://pay.gocardless.com/flow/BRF123', 'https://pay-sandbox.gocardless.com/x?y=1', 'https://gocardless.com/']) {
+    assert.equal(urlParcoursSure(ok), true, ok);
+  }
+  for (const ko of ['javascript:alert(1)', 'http://pay.gocardless.com/x', 'https://gocardless.com.evil.tld/x', 'https://evilgocardless.com/x',
+    'https://evil.tld/?https://pay.gocardless.com', 'https://pay.gocardless.com@evil.tld/x', '/flow/x', '', null, undefined, 42, {}]) {
+    assert.equal(urlParcoursSure(ko), false, String(ko));
+  }
 });
