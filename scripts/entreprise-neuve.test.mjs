@@ -14,26 +14,39 @@ import { buildCompanyInfo } from '../src/lib/orgBranding.js';
 import { buildDevisConfig } from '../src/lib/devisConfig.js';
 import { getOrgHeadquarters } from '../src/lib/territoire-config.js';
 
-const NEUVE = { statut_commercial: 'essai', essai_depuis: '2026-12-13' };
+// Depuis la migration 20261222_1 (Eric 2026-12-13 : « CRM pour commencer »), la création pose aussi le nom
+// commercial et ferme les modules ouverts par défaut au catalogue : une entreprise neuve n'a que le CRM.
+const NEUVE = {
+  statut_commercial: 'essai', essai_depuis: '2026-12-13', brand_name: 'Atelier Martin',
+  modules: { entretiens: false, solaire: false, thermique: false },
+};
+const MIGRATION = readFileSync(
+  fileURLToPath(new URL('../supabase/migrations/20261222_1_inscription_crm_seul_nom_commercial.sql', import.meta.url)),
+  'utf8',
+);
 const ADMIN = { isOrgAdmin: true, can: () => true };
 
-test('sans clé modules, chaque module suit le défaut du catalogue', () => {
-  for (const entree of CATALOGUE) assert.equal(moduleActif(NEUVE, entree.key), entree.parDefaut, entree.key);
-  for (const ouvert of ['crm', 'entretiens', 'solaire', 'thermique']) assert.equal(moduleActif(NEUVE, ouvert), true, ouvert);
-  // Ce qui coûte reste fermé pendant l'essai : rien ne s'ouvre à tort.
-  for (const ferme of ['communication', 'telephonie', 'ia', 'ia_service', 'webshop', 'maintenance', 'dpe']) {
-    assert.equal(moduleActif(NEUVE, ferme), false, ferme);
-  }
-  assert.deepEqual(modulesEffectifs(NEUVE), modulesEffectifs({}));
+test('une entreprise neuve n’a que le CRM', () => {
+  for (const entree of CATALOGUE) assert.equal(moduleActif(NEUVE, entree.key), entree.key === 'crm', entree.key);
   assert.equal(crmActif(NEUVE), true);
+  assert.doesNotThrow(() => modulesEffectifs(NEUVE));
+});
+
+test('la création ferme tout module ouvert par défaut au catalogue, sauf le CRM', () => {
+  // Un module ajouté au catalogue avec `parDefaut: true` doit être fermé dans la migration de création.
+  const aFermer = CATALOGUE.filter((m) => m.parDefaut && m.key !== 'crm').map((m) => m.key).sort();
+  assert.deepEqual(aFermer, Object.keys(NEUVE.modules).sort());
+  for (const cle of aFermer) assert.ok(MIGRATION.includes(`'${cle}', false`), cle);
+  assert.ok(!MIGRATION.includes("'crm', false"));
+  assert.ok(MIGRATION.includes("'brand_name', v_nom"));
 });
 
 test('menu et Paramètres se construisent, l’accueil reste l’accueil', () => {
   const groupes = modulesVisibles(NEUVE, ADMIN);
   assert.ok(Array.isArray(groupes) && groupes.length > 0);
   const cles = groupes.map((g) => g.key);
-  assert.ok(cles.includes('socle') && cles.includes('entretiens'));
-  for (const ferme of ['communication', 'telephonie', 'ia_service', 'webshop']) assert.ok(!cles.includes(ferme), ferme);
+  assert.ok(cles.includes('socle'));
+  for (const ferme of ['entretiens', 'solaire', 'thermique', 'communication', 'telephonie', 'ia_service', 'webshop']) assert.ok(!cles.includes(ferme), ferme);
   assert.ok(tuilesParametrage().length > 0);
   assert.equal(peutOuvrirParametres(NEUVE, ADMIN), true);
   // accueilSansCrm ne sert que sans CRM : avec le CRM ouvert, l'index reste la page d'accueil.

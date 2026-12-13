@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import RetourDemarrage from '@components/navigation/RetourDemarrage';
 import { useAuth } from '@contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useOrgSettings } from '@hooks/useOrgSettings';
@@ -307,6 +308,7 @@ export default function AppLayout() {
         {/* Page Content — sur téléphone, marge basse = hauteur de la barre du bas plus la zone
             de sécurité iOS (barre d'accueil) : le bas de la page ne passe jamais dessous. */}
         <main className="p-4 sm:p-6 lg:p-8 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-8">
+          <RetourDemarrage />
           <Outlet />
         </main>
       </div>

@@ -34,9 +34,17 @@ function pickIdentityFields(settings) {
   return out;
 }
 
-export default function IdentityTab() {
+/**
+ * @param {{ onEnregistre?: () => void, onModifie?: (modifie: boolean) => void }} [p]
+ *   Pour l'hôte qui ouvre l'onglet dans une fenêtre (« Pour bien démarrer ») : `onEnregistre` après un
+ *   enregistrement réussi, `onModifie` à chaque changement de l'état « saisie non enregistrée ».
+ */
+export default function IdentityTab({ onEnregistre, onModifie } = {}) {
   const { organization } = useAuth();
   const { form, setForm, initial, setInitial, isDirty, save, isSaving, isLoading } = useSettingsForm(pickIdentityFields);
+
+  // Fenêtre hôte : elle demande confirmation avant de fermer sur une saisie non enregistrée.
+  useEffect(() => { onModifie?.(isDirty); }, [isDirty, onModifie]);
 
   // Entreprise choisie dans l'annuaire, pas encore enregistrée : message et adresse du siège à joindre.
   const [annuaire, setAnnuaire] = useState(null);
@@ -108,6 +116,7 @@ export default function IdentityTab() {
       setChanger(false);
       // Entreprise reliée à HésiaSun : l'identité enregistrée y part (un refus se dit, sans défaire l'enregistrement).
       envoyerApresEnregistrement();
+      onEnregistre?.();
     } catch (err) {
       toast.error(err.message || 'Erreur lors de l’enregistrement');
     }

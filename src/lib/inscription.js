@@ -171,3 +171,38 @@ export function retourDuLien({ search = '', hash = '', session = null } = {}) {
   if (parametres.get('code')) return 'confirme_ailleurs';
   return 'lien_invalide';
 }
+
+/** Types de jeton qu'une confirmation d'adresse peut porter (`verifyOtp`). */
+const TYPES_DE_JETON = ['email', 'signup'];
+
+/**
+ * Le lien de l'e-mail porte-t-il un jeton que la page vérifie elle-même ?
+ * Ce lien (`/auth/callback?token_hash=…&type=email`, écrit par le modèle d'e-mail du projet) ouvre la
+ * session dans N'IMPORTE QUEL navigateur, à la différence de l'ancien lien (`code`), qui ne connecte que
+ * dans celui qui a rempli le formulaire. Un jeton ne sert qu'une fois et expire au bout d'une heure.
+ * @param {{ search?: string }} [retour]
+ * @returns {{ token_hash: string, type: 'email'|'signup' }|null}
+ */
+export function jetonDuLien({ search = '' } = {}) {
+  const parametres = new URLSearchParams(String(search).replace(/^\?/, ''));
+  const token_hash = texte(parametres.get('token_hash'));
+  const type = parametres.get('type');
+  if (token_hash === '' || !TYPES_DE_JETON.includes(type)) return null;
+  return { token_hash, type };
+}
+
+/**
+ * Ce qu'a donné la vérification du jeton (`supabase.auth.verifyOtp`).
+ * Un jeton déjà utilisé ou trop vieux répond « expiré » : l'adresse est peut-être confirmée, on propose
+ * de se connecter. Sans session rendue, on ne dit jamais « connecté ».
+ * @param {{ data?: { session?: object|null }|null, error?: { code?: string, message?: string }|null }} [resultat]
+ * @returns {'connecte'|'lien_expire'|'lien_invalide'}
+ */
+export function issueDuJeton(resultat) {
+  const { data, error } = resultat || {};
+  if (error) {
+    const expire = error.code === 'otp_expired' || /expired|invalid or has expired/i.test(String(error.message || ''));
+    return expire ? 'lien_expire' : 'lien_invalide';
+  }
+  return data?.session ? 'connecte' : 'lien_invalide';
+}

@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@lib/supabaseClient';
 import { CircleAlert, CircleCheck, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { logger } from '@lib/logger';
-import { retourDuLien } from '@lib/inscription';
+import { issueDuJeton, jetonDuLien, retourDuLien } from '@lib/inscription';
 
 // =============================================================================
 // RETOUR D'UN LIEN (confirmation d'adresse, connexion par un tiers)
-// Le lien de confirmation ne connecte que dans le navigateur qui a rempli le formulaire : ouvert
-// ailleurs, l'adresse est confirmée mais il faut se connecter. Quoi dire : `retourDuLien`
+// Le lien de l'e-mail porte un jeton (`token_hash`) que cette page vérifie : la session s'ouvre dans
+// n'importe quel navigateur, et l'entreprise se crée aussitôt (AuthContext). L'ancien lien (`code`) ne
+// connecte que dans le navigateur qui a rempli le formulaire : ouvert ailleurs, l'adresse est confirmée
+// mais il faut se connecter. Quoi dire : `jetonDuLien`, `issueDuJeton`, `retourDuLien`
 // (src/lib/inscription.js). Jamais de redirection muette ni de message brut du serveur.
 // =============================================================================
 
@@ -36,10 +38,24 @@ export default function AuthCallback() {
   // L'adresse d'arrivée est lue au premier rendu : le client d'authentification la nettoie ensuite.
   const [arrivee] = useState(() => ({ search: window.location.search, hash: window.location.hash }));
   const [issue, setIssue] = useState(null);
+  // Promesse de la vérification du jeton : il ne sert qu'une fois, alors que l'effet peut être rejoué.
+  const verification = useRef(null);
 
   useEffect(() => {
     let actif = true;
     (async () => {
+      // Lien à jeton : la page l'échange elle-même contre une session.
+      const jeton = jetonDuLien(arrivee);
+      if (jeton) {
+        if (verification.current === null) {
+          verification.current = supabase.auth.verifyOtp(jeton).catch((error) => ({ data: null, error }));
+        }
+        const issueJeton = issueDuJeton(await verification.current);
+        if (!actif) return;
+        if (issueJeton === 'connecte') navigate('/', { replace: true });
+        else setIssue(issueJeton);
+        return;
+      }
       let session = null;
       try {
         const { data, error } = await supabase.auth.getSession();

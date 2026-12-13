@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MOT_DE_PASSE_MIN, CODES_REFUS, validerInscription, metadonneesInscription, issueInscription,
-  doitFinaliser, codeRefus, messageRefus, retourDuLien,
+  doitFinaliser, codeRefus, messageRefus, retourDuLien, jetonDuLien, issueDuJeton,
 } from '../src/lib/inscription.js';
 
 const BON = { entreprise: 'Démonstration', nom: 'Camille Durand', email: 'gerant@exemple.fr', motDePasse: 'motdepasse' };
@@ -126,4 +126,25 @@ test('retour du lien de confirmation', () => {
   assert.equal(retourDuLien({ search: '?error=server_error', hash: '', session: null }), 'lien_invalide');
   assert.equal(retourDuLien({ search: '', hash: '', session: null }), 'lien_invalide');
   assert.equal(retourDuLien(), 'lien_invalide');
+});
+
+test('jeton du lien : le lien de l’e-mail porte un jeton que la page vérifie elle-même', () => {
+  assert.deepEqual(jetonDuLien({ search: '?token_hash=abc123&type=email' }), { token_hash: 'abc123', type: 'email' });
+  assert.deepEqual(jetonDuLien({ search: '?type=signup&token_hash=xyz' }), { token_hash: 'xyz', type: 'signup' });
+  // Un type inconnu, un jeton vide ou l'ancien lien (code) : pas de jeton.
+  assert.equal(jetonDuLien({ search: '?token_hash=abc&type=recovery' }), null);
+  assert.equal(jetonDuLien({ search: '?token_hash=&type=email' }), null);
+  assert.equal(jetonDuLien({ search: '?token_hash=abc' }), null);
+  assert.equal(jetonDuLien({ search: '?code=abc' }), null);
+  assert.equal(jetonDuLien(), null);
+});
+
+test('issue de la vérification du jeton', () => {
+  assert.equal(issueDuJeton({ data: { session: { user: {} } }, error: null }), 'connecte');
+  assert.equal(issueDuJeton({ data: { session: null }, error: { code: 'otp_expired' } }), 'lien_expire');
+  assert.equal(issueDuJeton({ data: null, error: { message: 'Email link is invalid or has expired' } }), 'lien_expire');
+  assert.equal(issueDuJeton({ data: null, error: { code: 'unexpected_failure' } }), 'lien_invalide');
+  // Vérifié sans session rendue : on ne dit jamais « connecté ».
+  assert.equal(issueDuJeton({ data: { session: null }, error: null }), 'lien_invalide');
+  assert.equal(issueDuJeton(), 'lien_invalide');
 });

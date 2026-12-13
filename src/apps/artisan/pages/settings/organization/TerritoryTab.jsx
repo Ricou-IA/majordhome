@@ -118,8 +118,16 @@ function validate(state) {
   return errors;
 }
 
-export default function TerritoryTab() {
+/**
+ * @param {{ onEnregistre?: () => void, onModifie?: (modifie: boolean) => void }} [p]
+ *   Pour l'hôte qui ouvre l'onglet dans une fenêtre (« Pour bien démarrer ») : `onEnregistre` après un
+ *   enregistrement réussi, `onModifie` à chaque changement de l'état « saisie non enregistrée ».
+ */
+export default function TerritoryTab({ onEnregistre, onModifie } = {}) {
   const { form: state, setForm: setState, initial, setInitial, isDirty, save, isSaving, isLoading } = useSettingsForm(deserialize);
+
+  // Fenêtre hôte : elle demande confirmation avant de fermer sur une saisie non enregistrée.
+  useEffect(() => { onModifie?.(isDirty); }, [isDirty, onModifie]);
   const [editingBranchIdx, setEditingBranchIdx] = useState(null);
   // Les réglages de visibilité locale ne servent qu'au module GeoGrid : fermés avec lui.
   const { settings: orgSettings } = useOrgSettings();
@@ -156,6 +164,7 @@ export default function TerritoryTab() {
       });
       toast.success('Territoire enregistré');
       setInitial(state);
+      onEnregistre?.();
     } catch (err) {
       toast.error(err.message || 'Erreur lors de l’enregistrement');
     }

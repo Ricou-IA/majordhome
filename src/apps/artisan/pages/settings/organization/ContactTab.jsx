@@ -1,7 +1,7 @@
 // Settings → Organisation → Coordonnées : adresse du siège, téléphone, site web.
 // Règles (formats, contrôles) : src/lib/organisation/identite.js.
 // Emails (from_email, reply_to, domaine d'envoi) : Paramètres → E-mails & SMS (communication/EmailsTab.jsx).
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Globe, Phone } from 'lucide-react';
@@ -23,8 +23,16 @@ function pickFields(settings) {
   return out;
 }
 
-export default function ContactTab() {
+/**
+ * @param {{ onEnregistre?: () => void, onModifie?: (modifie: boolean) => void }} [p]
+ *   Pour l'hôte qui ouvre l'onglet dans une fenêtre (« Pour bien démarrer ») : `onEnregistre` après un
+ *   enregistrement réussi, `onModifie` à chaque changement de l'état « saisie non enregistrée ».
+ */
+export default function ContactTab({ onEnregistre, onModifie } = {}) {
   const { form, setForm, initial, setInitial, isDirty, save, isSaving, isLoading } = useSettingsForm(pickFields);
+
+  // Fenêtre hôte : elle demande confirmation avant de fermer sur une saisie non enregistrée.
+  useEffect(() => { onModifie?.(isDirty); }, [isDirty, onModifie]);
 
   const { envoyerApresEnregistrement } = useLiaisonHesiasun();
 
@@ -45,6 +53,7 @@ export default function ContactTab() {
       setForm(payload);
       // Entreprise reliée à HésiaSun : les coordonnées enregistrées y partent.
       envoyerApresEnregistrement();
+      onEnregistre?.();
     } catch (err) {
       toast.error(err.message || 'Erreur lors de l’enregistrement');
     }

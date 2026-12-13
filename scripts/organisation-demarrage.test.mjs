@@ -99,3 +99,20 @@ test('chaque étape mène à un écran qui existe', () => {
     assert.ok(e.titre && e.detail, e.cle);
   }
 });
+
+test('une étape courte s’ouvre dans une fenêtre, une grande reste une page', () => {
+  const etapes = etapesDeDemarrage({ modules: { communication: true } }, RIEN);
+  const fenetre = Object.fromEntries(etapes.map((e) => [e.cle, e.fenetre]));
+  assert.deepEqual(fenetre, {
+    identite: 'identite', coordonnees: 'coordonnees', logo: 'logo', activite: 'metiers', equipements: 'metiers',
+    tarifs: null, siege: 'siege', equipe: null, clients: null, expediteur: null,
+  });
+  // Toute étape garde son écran : la fenêtre ne remplace pas l'adresse.
+  assert.ok(etapes.every((e) => typeof e.vers === 'string' && e.vers.startsWith('/')));
+});
+
+test('le nom commercial seul (posé à l’inscription) ne fait pas l’identité', () => {
+  assert.equal(fait({ brand_name: 'Atelier Martin' }).identite, false);
+  assert.equal(fait({ brand_name: 'Atelier Martin', legal_name: 'ATELIER MARTIN', siret: '100 288 224 00015' }).identite, false);
+  assert.equal(fait({ brand_name: 'Atelier Martin', legal_name: 'ATELIER MARTIN', siret: '100 288 224 00015', legal_form: 'SAS' }).identite, true);
+});

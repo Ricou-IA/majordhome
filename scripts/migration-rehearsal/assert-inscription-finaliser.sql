@@ -156,8 +156,9 @@ BEGIN
     IF (SELECT count(*) FROM jsonb_object_keys(v_res::jsonb)) <> 2 THEN v_echecs := v_echecs || format('retour : exactement org_id et cree attendus (%s)', v_res); END IF;
     SELECT settings INTO v_settings FROM core.organizations WHERE id = v_org AND name = 'Chauffage Essai' AND app_id = 'majordhome' AND is_active AND slug = 'chauffage-essai';
     IF NOT FOUND THEN v_echecs := v_echecs || text 'core.organizations : nom (sans blancs autour), slug, app_id ou is_active inattendu';
-    ELSIF v_settings IS DISTINCT FROM jsonb_build_object('statut_commercial', 'essai', 'essai_depuis', v_jour) THEN
-      v_echecs := v_echecs || format('settings : exactement statut_commercial et essai_depuis attendus (%s)', v_settings);
+    ELSIF v_settings IS DISTINCT FROM jsonb_build_object('statut_commercial', 'essai', 'essai_depuis', v_jour, 'brand_name', 'Chauffage Essai',
+                                                        'modules', jsonb_build_object('entretiens', false, 'solaire', false, 'thermique', false)) THEN
+      v_echecs := v_echecs || format('settings : statut_commercial, essai_depuis, brand_name et modules (CRM seul, 20261222_1) attendus (%s)', v_settings);
     END IF;
     SELECT count(*), min(id::text)::uuid INTO v_n, v_mdh FROM majordhome.organizations WHERE core_org_id = v_org;
     IF v_n <> 1 THEN v_echecs := v_echecs || format('1 ligne majordhome.organizations attendue, %s trouvée(s)', v_n); END IF;
