@@ -8,6 +8,7 @@ import {
   EMAILS_AUTOMATIQUES, VARIABLES_MARQUE, ESSAI_CODES,
   emailAutomatique, texteEffectif, emailsAffiches, variablesDe, messageErreurEssai,
 } from '../src/lib/emailsAutomatiques.js';
+import { MENSUALISATION_CONFIRMATION_TEMPLATE_KEY, DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL } from '../src/lib/mensualisationEmailTemplates.js';
 import { CATALOGUE } from '../src/lib/modules.js';
 import { PROPOSITION_CONTRAT_PLACEHOLDERS_REQUIS, DEFAULT_PROPOSITION_CONTRAT_EMAIL } from '../src/lib/contratEmailTemplates.js';
 
@@ -58,6 +59,16 @@ test('le module d’un e-mail existe au catalogue', () => {
 test('la proposition de contrat par défaut porte le montant, l’équipement et le lien', () => {
   for (const v of PROPOSITION_CONTRAT_PLACEHOLDERS_REQUIS) {
     assert.ok(DEFAULT_PROPOSITION_CONTRAT_EMAIL.html_body.includes(v), v);
+  }
+});
+
+test('la confirmation de mensualisation est transactionnelle et porte ses cinq variables', () => {
+  const e = emailAutomatique(MENSUALISATION_CONFIRMATION_TEMPLATE_KEY);
+  assert.equal(e.gabarit, DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL);
+  assert.equal(e.gabarit.key, 'mensualisation_confirmation');
+  assert.equal(e.gabarit.is_transactional, true);
+  for (const v of ['{{PRENOM}}', '{{CONTRAT}}', '{{MONTANT_ANNUEL}}', '{{ECHEANCIER}}', '{{ANNEE}}']) {
+    assert.ok(e.gabarit.html_body.includes(v), v);
   }
 });
 

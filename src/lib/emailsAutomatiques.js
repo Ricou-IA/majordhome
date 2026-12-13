@@ -25,6 +25,7 @@ import { DEFAULT_DEVIS_ENVOI_EMAIL } from './devisAccord.js';
 import { DEFAULT_DPE_RAPPORT_EMAIL } from './dpeRapportEmailTemplate.js';
 import { DEFAULT_LEAD_WELCOME_EMAIL } from './leadWelcomeEmail.js';
 import { DEFAULT_PROPOSITION_CONTRAT_EMAIL, DEFAULT_CONTRAT_SIGNE_EMAIL } from './contratEmailTemplates.js';
+import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL } from './mensualisationEmailTemplates.js';
 import { sequenceEmail } from './sequencesEmails.js';
 
 /**
@@ -79,6 +80,11 @@ export const EMAILS_AUTOMATIQUES = Object.freeze([
     'Confirmer au client la signature de son contrat',
     'Envoyé quand le client a signé son contrat d’entretien : le contrat signé part en pièce jointe.',
     { '{{CLIENT_NAME}}': 'Jean Dupont' },
+    { module: 'entretiens' }),
+  entree(DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL,
+    'Confirmer la mensualisation du contrat',
+    'Envoyé quand le client a signé son mandat de prélèvement.',
+    { '{{PRENOM}}': 'Jean', '{{CONTRAT}}': 'CTR-00457', '{{MONTANT_ANNUEL}}': '213,00 €', '{{ECHEANCIER}}': '22 janvier : 17,75 €', '{{ANNEE}}': '2027' },
     { module: 'entretiens' }),
   entree(DEFAULT_INVOICE_EMAIL,
     'Envoyer la facture d’entretien au client',
