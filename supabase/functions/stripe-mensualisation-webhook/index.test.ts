@@ -31,8 +31,6 @@ interface Simu {
   finaliser?: Array<{ ok: boolean; etat: string; code?: string; confirmation_envoyee?: boolean; confirmation_possible?: boolean; durable?: boolean }>;
   secret?: { secret: string | null; erreur: boolean };
   org?: { active: boolean; mode: "test" | "live" | null; erreur: boolean };
-  /** Relecture de l'interrupteur après un stripe_indisponible. */
-  orgApres?: { active: boolean; mode: "test" | "live" | null; erreur: boolean };
 }
 
 /** Effet tel que stripe_apply_event le décide pour une ligne trouvée dans l'organisation. */
@@ -45,11 +43,9 @@ function effetBase(effet: Json): string {
 
 function simu(s: Partial<Simu> = {}): { deps: DepsRequete; s: Simu } {
   const etat: Simu = { appels: [], ...s };
-  let lecturesOrg = 0;
   const lireOrg = (org: string) => {
     etat.appels.push({ nom: "orgActive", args: org });
-    lecturesOrg += 1;
-    const r = lecturesOrg > 1 && etat.orgApres ? etat.orgApres : (etat.org ?? { active: true, mode: "test", erreur: false });
+    const r = etat.org ?? { active: true, mode: "test" as const, erreur: false };
     return Promise.resolve(r);
   };
   const depsEvenement: DepsEvenement = {
@@ -73,7 +69,6 @@ function simu(s: Partial<Simu> = {}): { deps: DepsRequete; s: Simu } {
       etat.appels.push({ nom: "lireSecret", args: org });
       return Promise.resolve(etat.secret ?? { secret: SECRET, erreur: false });
     },
-    orgActive: (org) => lireOrg(org),
     traiterEvenement(org, evenement) {
       etat.appels.push({ nom: "traiterEvenement", args: { org } });
       return traiterEvenement(depsEvenement, org, evenement);
@@ -208,7 +203,6 @@ Deno.test("?org= en majuscules ⇒ même traitement, organisation en minuscules 
   const r = await traiterRequete(deps, await poster(SESSION_COMPLETE(), { url: URL_ORG.replace(ORG, ORG.toUpperCase()) }));
   assertEquals(r.status, 200);
   assertEquals(appelsDe(s, "lireSecret")[0].args, ORG);
-  assertEquals(appelsDe(s, "orgActive")[0].args, ORG);
   assertEquals(appelsDe(s, "appliquer")[0].args.org, ORG);
 });
 
@@ -224,20 +218,46 @@ Deno.test("organisation inconnue ou sans secret ⇒ 500 secret_non_configure ; c
   assertEquals((await corpsDe(r2)).error, "erreur_interne");
 });
 
-Deno.test("organisation inactive ou sans mode ⇒ 503 non_active ; organisation illisible ⇒ 500 ; rien n'est appliqué", async () => {
-  for (const org of [{ active: false, mode: "test" as const, erreur: false }, { active: true, mode: null, erreur: false }]) {
+Deno.test("I2 : Stripe coupé (enabled faux, ou sans mode) ⇒ signature vérifiée, événement d'échéance appliqué, 200 ; réglages non lus", async () => {
+  for (const org of [{ active: false, mode: "test" as const, erreur: false }, { active: true, mode: null, erreur: false }, { active: false, mode: null, erreur: true }]) {
     const { deps, s } = simu({ org });
-    const r = await traiterRequete(deps, await poster(SESSION_COMPLETE()));
-    assertEquals(r.status, 503);
-    assertEquals((await corpsDe(r)).error, "non_active");
-    assertEquals(appelsDe(s, "traiterEvenement").length, 0);
+    const corps = evenement("payment_intent.succeeded", {
+      id: "pi_1", object: "payment_intent", status: "succeeded", metadata: { org_id: ORG, mensualisation_id: MENS, echeance_id: ECH },
+    });
+    const r = await traiterRequete(deps, await poster(corps));
+    assertEquals(r.status, 200);
+    assertEquals((await corpsDe(r)).effet, "echeance_confirmee");
+    assertEquals(appelsDe(s, "appliquer").length, 1);
+    assertEquals(appelsDe(s, "orgActive").length, 0);
+    // Signature fausse : toujours refusée, rien n'est appliqué.
+    const f = simu({ org });
+    const faux = await traiterRequete(f.deps, await poster(corps, { secret: "whsec_autre" }));
+    assertEquals(faux.status, 400);
+    assertEquals(appelsDe(f.s, "appliquer").length, 0);
   }
-  const { deps, s } = simu({ org: { active: false, mode: null, erreur: true } });
-  const r = await traiterRequete(deps, await poster(SESSION_COMPLETE()));
-  assertEquals(r.status, 500);
-  assertEquals(appelsDe(s, "traiterEvenement").length, 0);
 });
 
+Deno.test("I2 : Stripe coupé ⇒ mandat résilié et litige appliqués (200)", async () => {
+  const { deps, s } = simu({ org: { active: false, mode: "live", erreur: false } });
+  const mandat = evenement("mandate.updated", { id: "mandate_1", object: "mandate", status: "inactive" }, { id: "evt_m" });
+  assertEquals((await traiterRequete(deps, await poster(mandat))).status, 200);
+  const litige = evenement("charge.dispute.created", { id: "dp_1", object: "dispute", payment_intent: "pi_1", reason: "fraudulent" }, { id: "evt_d" });
+  assertEquals((await traiterRequete(deps, await poster(litige))).status, 200);
+  assertEquals(appelsDe(s, "appliquer").map((a) => a.args.effet.cible), ["mensualisation", "echeance"]);
+});
+
+Deno.test("I2 : Stripe coupé ⇒ la finalisation d'un mandat reste refusée (finaliser rend stripe_indisponible), 200 journalisé", async () => {
+  const { deps, s } = simu({
+    org: { active: false, mode: "test", erreur: false },
+    finaliser: [{ ok: false, etat: "en_attente_mandat", code: "stripe_indisponible" }],
+  });
+  const lignes = await journalDe(async () => {
+    assertEquals((await traiterRequete(deps, await poster(SESSION_COMPLETE()))).status, 200);
+  });
+  assertEquals(appelsDe(s, "finaliser").length, 1);
+  assertEquals(appelsDe(s, "orgActive").length, 1);
+  assert(lignes.some((l) => l.includes("stripe_desactive")), lignes.join(" / "));
+});
 Deno.test("corps non JSON, ou sans id / type texte ⇒ 400 corps_invalide", async () => {
   for (const corps of ["pas du json", "[]", '{"id":"evt_1"}', '{"id":1,"type":"x"}', "null"]) {
     const { deps, s } = simu();
@@ -378,23 +398,22 @@ Deno.test("finaliser : mandat_en_cours ⇒ 500 (Stripe rejoue jusqu'à ce que le
   assertEquals((await traiterRequete(deps, await poster(SESSION_COMPLETE()))).status, 500);
 });
 
-Deno.test("finaliser : stripe_indisponible parce que l'organisation a coupé Stripe entre-temps ⇒ 200 journalisé ; relecture illisible ⇒ 500", async () => {
+Deno.test("finaliser : stripe_indisponible parce que l'organisation a coupé Stripe ⇒ 200 journalisé ; relecture illisible ⇒ 500", async () => {
   const a = simu({
     finaliser: [{ ok: false, etat: "en_attente_mandat", code: "stripe_indisponible" }],
-    orgApres: { active: false, mode: "test", erreur: false },
+    org: { active: false, mode: "test", erreur: false },
   });
   const lignes = await journalDe(async () => {
     assertEquals((await traiterRequete(a.deps, await poster(SESSION_COMPLETE()))).status, 200);
   });
-  assertEquals(appelsDe(a.s, "orgActive").length, 2);
+  assertEquals(appelsDe(a.s, "orgActive").length, 1);
   assert(lignes.some((l) => l.includes("stripe_desactive")), lignes.join(" / "));
   const b = simu({
     finaliser: [{ ok: false, etat: "en_attente_mandat", code: "stripe_indisponible" }],
-    orgApres: { active: false, mode: null, erreur: true },
+    org: { active: false, mode: null, erreur: true },
   });
   assertEquals((await traiterRequete(b.deps, await poster(SESSION_COMPLETE()))).status, 500);
 });
-
 Deno.test("finaliser ok mais confirmation non partie ⇒ 500 (Stripe rejoue) ; partie ⇒ 200", async () => {
   const a = simu({ finaliser: [{ ok: true, etat: "active", confirmation_envoyee: false }] });
   assertEquals((await traiterRequete(a.deps, await poster(SESSION_COMPLETE()))).status, 500);

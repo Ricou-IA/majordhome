@@ -1,8 +1,11 @@
 // supabase/functions/stripe-mensualisation-webhook/requete.ts
 // Réception d'un événement Stripe pour l'organisation de l'adresse (?org=<uuid core>), jamais celle du contenu.
 // Ordre : corps brut lu en premier ; organisation de l'adresse ; secret du coffre ; signature (rien d'autre n'est lu
-// avant qu'elle soit bonne) ; réglages Stripe de l'organisation ; JSON.parse du corps brut (jamais resérialisé) ;
-// traitement. Journal : identifiants et codes seulement, jamais le corps, la signature ni un secret. Pas de CORS.
+// avant qu'elle soit bonne) ; JSON.parse du corps brut (jamais resérialisé) ; traitement.
+// L'interrupteur settings.stripe.enabled n'arrête PAS la réception (I2 de la revue finale) : l'issue des prélèvements
+// déjà partis (succès, échecs, litiges, mandats révoqués) est toujours appliquée ; seule la finalisation d'un nouveau
+// mandat est refusée, par finaliser lui-même (stripe_indisponible). Plus de 503 « non activé ».
+// Journal : identifiants et codes seulement, jamais le corps, la signature ni un secret. Pas de CORS.
 import { UUID_RE } from "../_shared/jetonLien.ts";
 import { signatureStripeValide } from "../_shared/stripe.ts";
 
@@ -11,8 +14,6 @@ export type Json = any;
 
 export interface DepsRequete {
   lireSecret(org: string): Promise<{ secret: string | null; erreur: boolean }>;
-  /** settings.stripe : enabled === true, et son mode. */
-  orgActive(org: string): Promise<{ active: boolean; mode: "test" | "live" | null; erreur: boolean }>;
   traiterEvenement(org: string, evenement: Json): Promise<{ echec: boolean; effet: string }>;
   maintenant?: () => number;
 }
@@ -100,22 +101,6 @@ export async function traiterRequete(deps: DepsRequete, req: Request): Promise<R
   if (!valide) {
     journal(`${org} : signature invalide`);
     return refuser(400, "signature_invalide");
-  }
-
-  let reglages: { active: boolean; mode: "test" | "live" | null; erreur: boolean };
-  try {
-    reglages = await deps.orgActive(org);
-  } catch {
-    reglages = { active: false, mode: null, erreur: true };
-  }
-  if (reglages.erreur) {
-    journal(`${org} : réglages de l'organisation illisibles`);
-    return refuser(500, "erreur_interne");
-  }
-  if (reglages.active !== true || (reglages.mode !== "test" && reglages.mode !== "live")) {
-    // 503 : Stripe rejoue ; un événement reçu pendant une coupure n'est pas perdu.
-    journal(`${org} : Stripe non activé pour l'organisation`);
-    return refuser(503, "non_active");
   }
 
   let evenement: Json;

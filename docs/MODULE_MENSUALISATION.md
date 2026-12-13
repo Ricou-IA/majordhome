@@ -181,21 +181,24 @@ arret }`, 500 si une RPC a échoué, 401 sans le secret. Détail au paragraphe s
 
 **`stripe-mensualisation-webhook`** (`verify_jwt = false`) : `…/functions/v1/stripe-mensualisation-webhook?org=<uuid
 core>`, une adresse par organisation ; l'organisation vient **toujours** de l'adresse. Ordre : corps brut lu en
-premier (plafond 256 Ko), organisation, secret du coffre, signature, réglages, `JSON.parse` du corps brut. Réponses :
+premier (plafond 256 Ko), organisation, secret du coffre, signature, `JSON.parse` du corps brut. Réponses :
 - GET / HEAD ⇒ 200 ; autre méthode ⇒ 405 ; **corps > 256 Ko ⇒ 413** ; `org` invalide, signature fausse ou corps
   illisible ⇒ 400 ; coffre illisible ou secret absent ⇒ 500 ;
-- **organisation dont `settings.stripe.enabled` n'est pas vrai (Stripe coupé) ⇒ 503** : Stripe rejoue, rien n'est
-  perdu pendant une coupure (mais plusieurs jours de refus font désactiver le point de réception par Stripe) ; si
-  Stripe est coupé pendant qu'un événement est traité (`finaliser` rend `stripe_indisponible` et les réglages relus
-  disent coupé) ⇒ 200, journalisé ;
+- **Stripe coupé (`settings.stripe.enabled` faux) n'arrête pas la réception** : la signature est toujours vérifiée
+  et les événements des échéances et des mensualisations existantes sont appliqués (succès, échecs, litiges, mandats
+  révoqués : l'issue d'un prélèvement déjà parti n'est jamais perdue). Seule la finalisation d'un nouveau mandat est
+  refusée : `finaliser` rend `stripe_indisponible`, les réglages relus disent coupé ⇒ 200, journalisé
+  (`stripe_desactive`), la ligne reste en attente. Plus de 503 ;
 - événement appliqué ⇒ 200 `{ ok, effet }` ; écriture en échec ⇒ 500 (Stripe rejoue) ;
 - `checkout.session.completed` : **`mandat_en_cours` ⇒ 500** (rejoué jusqu'à la validation) ; `mandat_incomplet`
   ⇒ 200 ; **refus durable ⇒ 200 journalisé** « à examiner » (sinon trois jours de 500 feraient désactiver le point
   de réception) ; confirmation non partie ⇒ 500, sauf client sans adresse ⇒ 200.
 
-Effets (`effetEvenement`, puis `stripe_apply_event`) ; un événement dont `livemode` n'est pas le mode de
-l'organisation, ou sans les métadonnées de la mensualisation (webshop, Pennylane), est consigné « étranger », sans
-effet :
+Effets (`effetEvenement`, puis `stripe_apply_event`). **Un événement s'applique à une ligne de SON mode** (son
+`livemode` = `stripe_livemode` de la ligne), jamais selon le mode actuel de l'organisation : une ligne réelle reçoit
+ses événements réels même si l'organisation est repassée en Essai, et inversement. Un événement qui ne correspond à
+aucune ligne de ce mode, ou sans les métadonnées de la mensualisation (webshop, Pennylane), est consigné
+« étranger », sans effet, 200 :
 
 | Événement | Effet |
 |---|---|
@@ -337,8 +340,11 @@ plan du 2026-12-13, qui fait foi.
   (`checkout.session.completed`, `checkout.session.expired`, `payment_intent.processing`,
   `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`,
   `charge.dispute.created`, `mandate.updated`). Tout autre type serait consigné « étranger » pour rien.
-- **Pour couper, désactiver d'abord le point de réception chez Stripe**, puis décocher dans Majord'home : une
-  organisation coupée répond 503 à chaque événement, que Stripe rejoue puis finit par désactiver lui-même.
+- **Pour couper, décocher « Activer » dans Réglages → Mensualisation, et laisser le point de réception ACTIF chez
+  Stripe** tant qu'il reste des prélèvements en cours (échéances `soumise`, litiges possibles jusqu'à 13 mois après
+  un prélèvement SEPA). La coupure arrête la création : plus de prise d'échéance, plus de nouvelle session, plus
+  d'activation de mandat ; le webhook continue d'appliquer l'issue des prélèvements déjà partis. Désactiver le point
+  de réception chez Stripe rend Majord'home aveugle : à ne faire qu'une fois tout réglé.
 - **Retirer les lignes d'essai avant le mode réel** : elles ne seraient jamais prélevées en réel, mais elles
   occupent l'index « une mensualisation vivante par contrat et par année ».
 - **Restes de l'ancien prestataire à nettoyer** : l'objet `settings.gocardless` des organisations s'il a été posé,

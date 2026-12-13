@@ -37,8 +37,6 @@ Deno.serve((req) => {
       if (error) return { secret: null, erreur: true };
       return { secret: typeof data === "string" && data ? data : null, erreur: false };
     },
-    // Réglages lus une fois par requête ; relus seulement si finaliser rend stripe_indisponible (coupure entre-temps ?).
-    orgActive: lireReglages,
     traiterEvenement: (org, evenement) =>
       traiterEvenement({
         appliquer: async (orgId, evenementReduit, effet) => {
@@ -46,6 +44,7 @@ Deno.serve((req) => {
           return { data, error: error ? { code: error.code } : null };
         },
         finaliser: (mensualisationId) => finaliser(admin, mensualisationId),
+        // Réglages lus seulement si finaliser rend stripe_indisponible (Stripe coupé, ou panne ?).
         stripeActive: lireReglages,
       }, org, evenement),
   }, req);
