@@ -11,8 +11,10 @@
 //      l'accord ; mensualisation_activer (déjà active ⇒ rien de réécrit).
 //   2. pas d'échéancier GoCardless noté : créé à partir des échéances ENREGISTRÉES (jamais d'un nouveau
 //      calcul), clé d'idempotence `is-<id>` ; puis noté. Un échec laisse l'état rejouable.
-//   3. confirmation non notée : e-mail ; noté seulement si l'envoi a réussi.
-// Codes rendus : mandat_incomplet, gocardless_indisponible, erreur_interne (le vrai motif est journalisé,
+//   3. confirmation non notée : e-mail (clé d'idempotence Resend `mens-confirmation-<id>` : deux appels
+//      simultanés n'envoient qu'un e-mail) ; noté seulement si l'envoi a réussi.
+// Codes rendus : mandat_incomplet, gocardless_indisponible (panne passagère, rejouable), echeancier_refuse
+// (refus définitif de GoCardless : mandat signé, échéancier à reprendre par le bureau), erreur_interne (le vrai motif est journalisé,
 // jamais un jeton, une adresse ni un nom).
 // ============================================================================
 
@@ -49,6 +51,8 @@ export interface EnvoiConfirmation {
   totalCentimes: number;
   echeances: EcheanceEnregistree[];
   settings: Record<string, unknown>;
+  /** Clé d'idempotence Resend (`mens-confirmation-<id>`) : deux finaliser simultanés n'envoient qu'un e-mail. */
+  idempotencyKey: string;
 }
 
 export interface DepsFinaliser {
@@ -124,6 +128,20 @@ function echeancesCoherentes(l: Ligne, e: EcheanceEnregistree[]): boolean {
     e.reduce((s, x) => s + x.montantCentimes, 0) === l.montant_annuel_centimes;
 }
 
+/** Clé d'idempotence de l'e-mail de confirmation d'une mensualisation. */
+export function cleConfirmation(mensualisationId: string): string {
+  return `mens-confirmation-${mensualisationId}`;
+}
+
+/**
+ * Refus DÉFINITIF de GoCardless à la création de l'échéancier (validation, 4xx), à distinguer d'une panne
+ * passagère (réseau, délai, 5xx, 408 / 429, conflit d'idempotence) qu'un nouvel appel peut résoudre.
+ */
+export function refusDefinitif(r: { status: number; code: string }): boolean {
+  if (r.code === "echeancier_invalide" || r.code === "metadata_invalide") return true;
+  return r.status >= 400 && r.status < 500 && ![408, 409, 429].includes(r.status);
+}
+
 /** E-mail de confirmation, texte du registre (`mensualisation_confirmation`). Ne lève pas. */
 async function envoyerConfirmationReelle(e: EnvoiConfirmation): Promise<boolean> {
   const cle = Deno.env.get("RESEND_API_KEY") || "";
@@ -148,7 +166,7 @@ async function envoyerConfirmationReelle(e: EnvoiConfirmation): Promise<boolean>
   );
   const res = await sendResendEmail(cle, {
     from: b.fromName ? `${b.fromName} <${b.fromEmail}>` : b.fromEmail,
-    to: [e.email], replyTo: b.replyTo || undefined, subject, html,
+    to: [e.email], replyTo: b.replyTo || undefined, subject, html, idempotencyKey: e.idempotencyKey,
   });
   const logErr = await insertMailingLog(e.admin, {
     client_id: e.clientId, org_id: e.orgId, campaign_name: MENSUALISATION_CONFIRMATION_TEMPLATE_KEY, subject, email_to: e.email,
@@ -172,7 +190,10 @@ export async function finaliser(
   const maintenant = deps.maintenant ?? (() => new Date());
   const journal = (etape: string, motif?: unknown) =>
     console.error(`[mensualisation] finaliser ${mensualisationId} : ${etape}`, motif === undefined ? "" : String(motif));
-  const echec = (etat: string, code: "mandat_incomplet" | "gocardless_indisponible" | "erreur_interne"): ResultatFinaliser =>
+  const echec = (
+    etat: string,
+    code: "mandat_incomplet" | "gocardless_indisponible" | "echeancier_refuse" | "erreur_interne",
+  ): ResultatFinaliser =>
     ({ ok: false, etat, code });
 
   const lu = await lireLigne(admin, mensualisationId);
@@ -221,10 +242,12 @@ export async function finaliser(
       return echec(l.etat, "gocardless_indisponible");
     }
     const mandat = await g.lireMandat(demande.data.mandateId);
-    if (!mandat.ok || !mandat.data.next_possible_charge_date) {
-      journal("lireMandat", mandat.ok ? "sans next_possible_charge_date" : mandat.code);
+    if (!mandat.ok) {
+      journal("lireMandat", mandat.code);
       return echec(l.etat, "gocardless_indisponible");
     }
+    // Mandat pas encore prélevable (GoCardless ne donne pas de date) : le client ou la banque n'a pas fini.
+    if (!mandat.data.next_possible_charge_date) return echec(l.etat, "mandat_incomplet");
     const adhesion = jourDeParis(new Date(l.accord_at)) as string;
     const possible = mandat.data.next_possible_charge_date;
     const calcul = calculerEcheancier({
@@ -291,6 +314,11 @@ export async function finaliser(
       idempotencyKey: `is-${l.id}`,
     });
     if (!cree.ok) {
+      // Seuls l'identifiant de la mensualisation, le statut HTTP et le code GoCardless sont journalisés.
+      if (refusDefinitif(cree)) {
+        console.error(`[mensualisation] échéancier refusé par GoCardless : mensualisation ${l.id}, HTTP ${cree.status}, ${cree.code}`);
+        return echec(l.etat, "echeancier_refuse");
+      }
       journal("creerEcheancier", cree.code);
       return echec(l.etat, "gocardless_indisponible");
     }
@@ -315,6 +343,7 @@ export async function finaliser(
           email: l.accord_email || c.client?.email || null, prenom: String(c.client?.first_name ?? "").trim(),
           contractNumber: String(c.contrat?.contract_number ?? "").trim(), annee: l.annee,
           totalCentimes: l.montant_annuel_centimes, echeances: e, settings: (c.settings ?? {}) as Record<string, unknown>,
+          idempotencyKey: cleConfirmation(l.id),
         });
       } catch (err) {
         journal("confirmation", err instanceof Error ? err.name : "erreur");

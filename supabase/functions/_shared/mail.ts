@@ -127,6 +127,8 @@ export interface ResendPayload {
   subject: string;
   html: string;
   attachments?: ResendAttachment[];
+  /** Envoyé en en-tête `Idempotency-Key` : Resend n'envoie qu'une fois pour une même clé (24 h). */
+  idempotencyKey?: string;
 }
 
 export interface ResendResult {
@@ -149,12 +151,14 @@ export async function sendResendEmail(apiKey: string, payload: ResendPayload): P
   if (payload.attachments?.length) body.attachments = payload.attachments;
 
   try {
+    const headers: Record<string, string> = {
+      "Authorization": `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    };
+    if (payload.idempotencyKey) headers["Idempotency-Key"] = payload.idempotencyKey;
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify(body),
     });
     let data: { id?: string; message?: string } = {};

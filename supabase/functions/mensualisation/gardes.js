@@ -109,7 +109,7 @@ export function codePublicRpc(code) {
 export function statutDuRefus(code) {
   if (['offre_modifiee', 'deja_mensualise', 'mandat_incomplet'].includes(code)) return 409;
   if (code === 'too_many_requests') return 429;
-  if (code === 'gocardless_indisponible') return 502;
+  if (code === 'gocardless_indisponible' || code === 'echeancier_refuse') return 502;
   if (code === 'erreur_interne' || code === 'secret_non_configure') return 500;
   return 400;
 }

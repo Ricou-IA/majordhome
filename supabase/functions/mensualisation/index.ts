@@ -30,8 +30,11 @@ import { finDuJourParis, reponsePublique } from "./gardes.js";
 import { actionAccepter } from "./accepter.ts";
 import { APP_URL, chargerContexte, evaluer, jeton, journal, type Json, refuser, reussir, tropDeRequetes } from "./commun.ts";
 
-/** États où la mensualisation existe déjà pour l'année : plus d'offre à signer. */
-const DEJA_MENSUALISE = ["active", "en_defaut", "terminee"];
+/**
+ * États où un lien n'a plus d'offre à montrer : déjà mensualisé, ou résilié (une nouvelle adhésion sur le solde
+ * dû, C11, n'est pas de la tranche 1 ; `accept` la refuse aussi).
+ */
+const DEJA_MENSUALISE = ["active", "en_defaut", "terminee", "resiliee"];
 
 // ── Bureau ────────────────────────────────────────────────────────────────
 
@@ -99,6 +102,7 @@ async function actionRetour(req: Request, body: Record<string, unknown>): Promis
   if (!r.ok) {
     if (r.code === "mandat_incomplet") return refuser(req, "mandat_incomplet");
     if (r.code === "gocardless_indisponible") return refuser(req, "gocardless_indisponible");
+    if (r.code === "echeancier_refuse") return refuser(req, "echeancier_refuse");
     journal(`retour : finaliser ${m.id}`, r.code);
     return refuser(req, "erreur_interne");
   }

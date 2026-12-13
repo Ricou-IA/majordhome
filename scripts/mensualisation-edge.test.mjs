@@ -169,6 +169,7 @@ test('statut HTTP d\'un refus', () => {
   assert.equal(statutDuRefus('deja_mensualise'), 409);
   assert.equal(statutDuRefus('mandat_incomplet'), 409);
   assert.equal(statutDuRefus('gocardless_indisponible'), 502);
+  assert.equal(statutDuRefus('echeancier_refuse'), 502);
   assert.equal(statutDuRefus('too_many_requests'), 429);
   assert.equal(statutDuRefus('erreur_interne'), 500);
   assert.equal(statutDuRefus('secret_non_configure'), 500);
@@ -203,4 +204,12 @@ test('l\'edge ne prend jamais le montant, l\'organisation ni l\'adresse dans la 
   assert.ok(source.includes('`br-${'), 'clé br-<id>');
   assert.ok(source.includes('`flow-${'), 'clé flow-<id>');
   assert.ok(FINALISER.includes('`is-${'), 'clé is-<id>');
+});
+
+test('le lien du bureau est refusé pour une mensualisation de l\'année résiliée, comme l\'accord', () => {
+  const source = SOURCES_EDGE.join('\n');
+  const deja = source.match(/const DEJA_MENSUALISE = \[([^\]]*)\]/);
+  assert.ok(deja, 'DEJA_MENSUALISE introuvable');
+  for (const etat of ['active', 'en_defaut', 'terminee', 'resiliee']) assert.ok(deja[1].includes(`"${etat}"`), etat);
+  assert.ok(source.includes('refuser(req, "echeancier_refuse")'));
 });

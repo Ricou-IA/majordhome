@@ -303,6 +303,7 @@ export const MESSAGES_MENSUALISATION = {
   offre_modifiee: "L'offre a changé depuis votre dernière visite. Rechargez la page pour la relire avant de valider.",
   gocardless_indisponible: "Le service de prélèvement ne répond pas pour le moment. Réessayez dans quelques minutes.",
   mandat_incomplet: "Votre autorisation de prélèvement n'a pas été terminée. Vous pouvez recommencer depuis cette page.",
+  echeancier_refuse: "Votre mandat est bien signé, mais nous n'avons pas pu programmer vos prélèvements. Nous vous recontactons très vite.",
   erreur_interne: "Une erreur est survenue de notre côté. Réessayez dans quelques instants ou contactez-nous.",
 };
 

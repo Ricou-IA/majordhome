@@ -1,7 +1,7 @@
 // deno test --node-modules-dir=none --allow-env supabase/functions/_shared/mensualisationFinaliser.test.ts
 // (--allow-env : _shared/auth.ts lit SUPABASE_URL à l'import)
 // finaliser() avec un client GoCardless et un client Supabase simulés : jamais de réseau, jamais de base réelle.
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assertEquals } from "jsr:@std/assert@1";
 import { echeancierHtml, finaliser, type EnvoiConfirmation, type GcClient } from "./mensualisationFinaliser.ts";
 
 const ID = "11111111-2222-4333-8444-555555555555";
@@ -143,8 +143,8 @@ Deno.test("deux appels de suite : un échéancier GoCardless (clé is-<id>), une
   assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active" });
 
   const creations = appels.filter((a) => a.methode === "creerEcheancier");
-  assert(creations.length >= 1);
-  for (const c of creations) assertEquals(c.args.idempotencyKey, `is-${ID}`);
+  assertEquals(creations.length, 1);
+  assertEquals(creations[0].args.idempotencyKey, `is-${ID}`);
   const p = creations[0].args;
   assertEquals(p.mandateId, "MD1");
   assertEquals(p.totalCentimes, 21300);
@@ -159,6 +159,7 @@ Deno.test("deux appels de suite : un échéancier GoCardless (clé is-<id>), une
   assertEquals(etat.echeances.length, 12);
   assertEquals(envois.length, 1);
   assertEquals(envois[0].echeances.length, 12);
+  assertEquals(envois[0].idempotencyKey, `mens-confirmation-${ID}`);
   assertEquals(etat.ligne.gc_instalment_schedule_id, "IS1");
   assertEquals(etat.ligne.confirmation_sent_at, "2027-01-12T08:00:00.000Z");
   // L'activation a reçu l'échéancier calculé sur le jour de Paris de l'accord et la date du mandat.
@@ -290,4 +291,60 @@ Deno.test("échéancier de l'e-mail : une ligne par échéance, échappée, join
     "22 janvier : 17,75 €<br>1er février : 1 234,56 €",
   );
   assertEquals(echeancierHtml([]), "");
+});
+
+Deno.test("webhook et retour simultanés : les deux envois portent la MÊME clé d'idempotence (un seul e-mail chez Resend)", async () => {
+  // A a activé, créé et noté l'échéancier ; A et B relisent la ligne avant que l'un ou l'autre ait noté l'envoi.
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  const { gc } = fauxGc();
+  await finaliser(admin, ID, { gocardless: gc, envoyerConfirmation: () => Promise.resolve(false), maintenant: MAINTENANT });
+  assertEquals(etat.ligne.gc_instalment_schedule_id, "IS1");
+  assertEquals(etat.ligne.confirmation_sent_at, null);
+
+  const cles: string[] = [];
+  let ouvrir = () => {};
+  const porte = new Promise<void>((r) => (ouvrir = r));
+  const envoyer = async (e: EnvoiConfirmation) => {
+    cles.push(e.idempotencyKey);
+    if (cles.length === 2) ouvrir();
+    await porte; // aucun des deux n'a noté l'envoi quand l'autre envoie
+    return true;
+  };
+  const deps = { gocardless: gc, envoyerConfirmation: envoyer, maintenant: MAINTENANT };
+  const [a, b] = await Promise.all([finaliser(admin, ID, deps), finaliser(admin, ID, deps)]);
+  assertEquals(a, { ok: true, etat: "active" });
+  assertEquals(b, { ok: true, etat: "active" });
+  assertEquals(cles, [`mens-confirmation-${ID}`, `mens-confirmation-${ID}`]);
+  assertEquals(etat.insertions, 1);
+});
+
+Deno.test("refus définitif de l'échéancier (4xx, validation locale) ⇒ echeancier_refuse ; panne (5xx, 429, réseau) ⇒ gocardless_indisponible", async () => {
+  const cas: Array<[Reponse, string]> = [
+    [{ ok: false, status: 422, code: "validation_failed", message: "charge_date" }, "echeancier_refuse"],
+    [{ ok: false, status: 400, code: "invalid_api_usage", message: "x" }, "echeancier_refuse"],
+    [{ ok: false, status: 0, code: "echeancier_invalide", message: "somme" }, "echeancier_refuse"],
+    [{ ok: false, status: 0, code: "metadata_invalide", message: "metadata" }, "echeancier_refuse"],
+    [{ ok: false, status: 503, code: "http_503", message: "x" }, "gocardless_indisponible"],
+    [{ ok: false, status: 429, code: "rate_limit_exceeded", message: "x" }, "gocardless_indisponible"],
+    [{ ok: false, status: 409, code: "idempotent_creation_conflict", message: "x" }, "gocardless_indisponible"],
+    [{ ok: false, status: 0, code: "reseau", message: "délai dépassé" }, "gocardless_indisponible"],
+  ];
+  for (const [reponse, code] of cas) {
+    const { admin, etat } = fauxAdmin(ligneEnAttente());
+    const { gc } = fauxGc({ echeancier: [reponse] });
+    const { envoyer, envois } = fauxEnvoi();
+    const r = await finaliser(admin, ID, { gocardless: gc, envoyerConfirmation: envoyer, maintenant: MAINTENANT });
+    assertEquals(r, { ok: false, etat: "active", code }, JSON.stringify(reponse));
+    assertEquals(etat.ligne.gc_instalment_schedule_id, null);
+    assertEquals(envois.length, 0);
+  }
+});
+
+Deno.test("mandat sans date de prélèvement possible ⇒ mandat_incomplet, aucune écriture", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  const { gc, appels } = fauxGc({ mandat: [{ ok: true, data: { status: "pending_customer_approval", next_possible_charge_date: null } }] });
+  const r = await finaliser(admin, ID, { gocardless: gc, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT });
+  assertEquals(r, { ok: false, etat: "en_attente_mandat", code: "mandat_incomplet" });
+  assertEquals(ecritures(etat), []);
+  assertEquals(appels.filter((a) => a.methode === "creerEcheancier").length, 0);
 });
