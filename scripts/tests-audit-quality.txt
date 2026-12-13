@@ -163,6 +163,7 @@ scripts/planning-vignette.test.mjs
 scripts/app-update.test.mjs
 scripts/compte-organisation.test.mjs
 scripts/inscription.test.mjs
+scripts/entreprise-neuve.test.mjs
 scripts/pennylane-identity.test.mjs
 scripts/device-viewport.test.mjs
 scripts/itineraire.test.mjs
