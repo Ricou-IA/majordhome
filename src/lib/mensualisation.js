@@ -522,11 +522,20 @@ export function urlParcoursSure(url) {
 }
 
 // ── Connexion Stripe (réglages du bureau) ──
-// settings.stripe = { enabled, mode: 'test' | 'live', payment_method_configuration }. Les secrets (clé restreinte,
-// secret du webhook) vont au coffre de l'organisation, jamais dans settings : ces règles ne les gardent pas.
+// settings.stripe = { enabled, mode: 'test' | 'live', payment_method_configuration, secrets_mode }. Les secrets (clé
+// restreinte, secret du webhook) vont au coffre de l'organisation, jamais dans settings, et ne sont jamais relus :
+// `secrets_mode` (non secret, ignoré des edges) retient le mode de la dernière clé restreinte enregistrée.
+// Textes affichés tels quels à l'écran : apostrophes typographiques.
 
 const MODES_STRIPE = ['test', 'live'];
 const CLE_RESTREINTE = /^rk_(test|live)_[A-Za-z0-9]{10,}$/;
+const NOM_MODE = { test: 'essai', live: 'réel' };
+
+/** Mode d'une clé restreinte valide (`test` | `live`), sinon null. */
+export function modeDeLaCle(cle) {
+  const m = typeof cle === 'string' ? CLE_RESTREINTE.exec(cle) : null;
+  return m ? m[1] : null;
+}
 
 /**
  * Clé saisie dans le bureau : clé restreinte (rk_) du mode choisi seulement. Une clé secrète (sk_) est refusée.
@@ -535,15 +544,16 @@ const CLE_RESTREINTE = /^rk_(test|live)_[A-Za-z0-9]{10,}$/;
  * @returns {{ ok: true } | { ok: false, message: string }}
  */
 export function cleRestreinteAdmise(cle, mode) {
-  const v = typeof cle === 'string' ? cle : '';
-  if (/^sk_/.test(v)) return { ok: false, message: 'Collez une clé restreinte (rk_…), jamais la clé secrète du compte.' };
-  const m = CLE_RESTREINTE.exec(v);
-  if (!m) return { ok: false, message: "Cette valeur n'est pas une clé restreinte Stripe (elle commence par rk_test_ ou rk_live_)." };
-  if (m[1] === 'test' && mode !== 'test') {
-    return { ok: false, message: "Cette clé est une clé d'essai : choisissez le mode Essai ou collez la clé du compte réel." };
+  if (typeof cle === 'string' && /^sk_/.test(cle)) {
+    return { ok: false, message: 'Collez une clé restreinte (rk_…), jamais la clé secrète du compte.' };
   }
-  if (m[1] === 'live' && mode !== 'live') {
-    return { ok: false, message: "Cette clé est une clé du compte réel : choisissez le mode Réel ou collez la clé d'essai." };
+  const modeCle = modeDeLaCle(cle);
+  if (!modeCle) return { ok: false, message: 'Cette valeur n’est pas une clé restreinte Stripe (elle commence par rk_test_ ou rk_live_).' };
+  if (modeCle === 'test' && mode !== 'test') {
+    return { ok: false, message: 'Cette clé est une clé d’essai : choisissez le mode Essai ou collez la clé du compte réel.' };
+  }
+  if (modeCle === 'live' && mode !== 'live') {
+    return { ok: false, message: 'Cette clé est une clé du compte réel : choisissez le mode Réel ou collez la clé d’essai.' };
   }
   return { ok: true };
 }
@@ -560,18 +570,25 @@ export function secretWebhookAdmis(valeur) {
 
 /**
  * Valide le bloc « Connexion Stripe » des réglages. `secretsPresents` : la clé restreinte et le secret du webhook sont
- * enregistrés au coffre (état lu, jamais la valeur). On peut toujours couper ; on n'allume qu'avec les deux secrets.
+ * enregistrés au coffre (état lu, jamais la valeur) ; `secrets_mode` : mode de la clé restreinte enregistrée. On peut
+ * toujours couper ; on n'allume qu'avec les deux secrets, enregistrés pour le mode choisi.
  * @returns {{ ok: boolean, erreurs: Record<string, string> }}
  */
-export function validerConnexionStripe({ mode, payment_method_configuration, enabled, secretsPresents } = {}) {
+export function validerConnexionStripe({ mode, payment_method_configuration, enabled, secretsPresents, secrets_mode } = {}) {
   const erreurs = {};
   if (!MODES_STRIPE.includes(mode)) erreurs.mode = 'Choisissez le mode Essai ou Réel.';
   const pmc = typeof payment_method_configuration === 'string' ? payment_method_configuration : '';
   if (!(pmc === '' && enabled !== true) && !/^pmc_[A-Za-z0-9]+$/.test(pmc)) {
-    erreurs.payment_method_configuration = "L'identifiant de la configuration commence par pmc_.";
+    erreurs.payment_method_configuration = 'L’identifiant de la configuration commence par pmc_.';
   }
-  if (enabled === true && secretsPresents !== true) {
-    erreurs.enabled = "Enregistrez d'abord la clé restreinte et le secret du webhook.";
+  if (enabled === true) {
+    if (secretsPresents !== true) {
+      erreurs.enabled = 'Enregistrez d’abord la clé restreinte et le secret du webhook.';
+    } else if (!MODES_STRIPE.includes(secrets_mode)) {
+      erreurs.enabled = 'Le mode des clés enregistrées est inconnu : enregistrez à nouveau la clé restreinte du mode choisi.';
+    } else if (secrets_mode !== mode) {
+      erreurs.enabled = `Les clés enregistrées sont celles du mode ${NOM_MODE[secrets_mode]} : enregistrez les clés du mode choisi.`;
+    }
   }
   return { ok: Object.keys(erreurs).length === 0, erreurs };
 }

@@ -2,12 +2,13 @@
 // Bloc 1 : connexion à Stripe. `settings.stripe` = { enabled, mode, payment_method_configuration } seulement ;
 // la clé restreinte et le secret du webhook vivent dans le coffre (ChampSecret), le formulaire n'en porte aucun
 // et ne les réaffiche jamais, même en partie. Règles : cleRestreinteAdmise, secretWebhookAdmis,
-// validerConnexionStripe (src/lib/mensualisation.js).
+// validerConnexionStripe, modeDeLaCle (src/lib/mensualisation.js). Les secrets ne s'enregistrent que pour le mode
+// déjà enregistré ; la clé restreinte enregistrée fait noter son mode (`secrets_mode`) par l'appelant.
 import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { CLES_STRIPE } from '@services/stripeSecrets.service';
-import { cleRestreinteAdmise, secretWebhookAdmis } from '@/lib/mensualisation.js';
+import { cleRestreinteAdmise, secretWebhookAdmis, modeDeLaCle } from '@/lib/mensualisation.js';
 import ChampSecret from './ChampSecret';
 import { SECTION_TITLE, INPUT_CLASS, LABEL_CLASS, HINT_CLASS, ERROR_CLASS } from './styles';
 
@@ -31,15 +32,22 @@ const EVENEMENTS = [
  * @param {(k: string) => (v: unknown) => void} p.set
  * @param {Record<string, string>} p.erreurs  de validerConnexionStripe
  * @param {ReturnType<import('@hooks/useStripeSecrets').useStripeSecrets>} p.secrets
+ * @param {boolean} p.secretsPresents  les deux secrets sont au coffre (calculé par l'appelant)
+ * @param {boolean} p.etatConnu  l'état des secrets est lu (ni en chargement, ni illisible)
+ * @param {'test'|'live'} p.modeEnregistre  mode actuellement enregistré dans les réglages
+ * @param {(mode: 'test'|'live'|null) => Promise<void>} p.onCleEnregistree  après l'enregistrement de la clé restreinte
  */
-export default function ConnexionStripe({ form, set, erreurs, secrets }) {
+export default function ConnexionStripe({ form, set, erreurs, secrets, secretsPresents, etatConnu, modeEnregistre, onCleEnregistree }) {
   const { orgId, etat, isLoadingEtat, etatError, definir, isDefinissant } = secrets;
-  const secretsPresents = etat?.restrictedKey?.exists === true && etat?.webhookSecret?.exists === true;
   // On peut toujours couper ; on ne peut allumer qu'avec les deux secrets.
   const interrupteurFerme = !form.stripe_enabled && !secretsPresents;
   const raison = etatError
-    ? 'L’état des secrets est illisible : réessayez plus tard.'
-    : isLoadingEtat ? 'Vérification des secrets…' : 'Enregistrez d’abord la clé restreinte et le secret du webhook.';
+    ? 'État des clés illisible : réessayez plus tard.'
+    : isLoadingEtat ? 'Vérification des clés…' : 'Enregistrez d’abord la clé restreinte et le secret du webhook.';
+  // Tant que l'état des clés n'est pas lu, on ne conclut pas à leur absence.
+  const erreurActivation = etatConnu ? erreurs.enabled : null;
+  // Une clé se contrôle contre le mode enregistré : changer de mode s'enregistre d'abord.
+  const secretsFermes = form.stripe_mode !== modeEnregistre ? 'Enregistrez d’abord le mode choisi.' : null;
 
   const urlWebhook = orgId ? `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/stripe-mensualisation-webhook?org=${orgId}` : '';
   const copier = async () => {
@@ -57,6 +65,9 @@ export default function ConnexionStripe({ form, set, erreurs, secrets }) {
           {erreurs.mode
             ? <p className={ERROR_CLASS}>{erreurs.mode}</p>
             : <p className={HINT_CLASS}>Essai ne prélève personne. Changer de mode demande de ressaisir la clé et le secret du webhook.</p>}
+          {form.stripe_mode === 'live' && (
+            <p className="mt-1 text-xs font-medium text-amber-700" role="note">Mode réel : les clients seront réellement prélevés.</p>
+          )}
         </div>
         <div>
           <label className="flex items-start gap-3 text-sm text-secondary-700">
@@ -68,7 +79,9 @@ export default function ConnexionStripe({ form, set, erreurs, secrets }) {
           </label>
           {interrupteurFerme
             ? <p className={HINT_CLASS} role="status">{raison}</p>
-            : erreurs.enabled && <p className={ERROR_CLASS}>{erreurs.enabled}</p>}
+            : !etatConnu && form.stripe_enabled
+              ? <p className={HINT_CLASS} role="status">{raison}</p>
+              : erreurActivation && <p className={ERROR_CLASS}>{erreurActivation}</p>}
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="stripe-pmc" className={LABEL_CLASS}>Identifiant de la configuration de moyens de paiement</label>
@@ -85,8 +98,11 @@ export default function ConnexionStripe({ form, set, erreurs, secrets }) {
         <div>
           <ChampSecret
             label="Clé restreinte" etat={etat?.restrictedKey} chargement={isLoadingEtat} occupe={isDefinissant}
-            valider={(v) => cleRestreinteAdmise(v, form.stripe_mode)}
-            onEnregistrer={(v) => definir(CLES_STRIPE.restrictedKey, v)}
+            valider={(v) => cleRestreinteAdmise(v, form.stripe_mode)} ferme={secretsFermes}
+            onEnregistrer={async (v) => {
+              await definir(CLES_STRIPE.restrictedKey, v);
+              await onCleEnregistree(modeDeLaCle(v));
+            }}
           />
           <p className={HINT_CLASS}>
             Droits de la clé : Clients (écriture), Sessions Checkout (écriture), SetupIntents (lecture), PaymentIntents (écriture),
@@ -95,7 +111,7 @@ export default function ConnexionStripe({ form, set, erreurs, secrets }) {
         </div>
         <ChampSecret
           label="Secret du webhook" etat={etat?.webhookSecret} chargement={isLoadingEtat} occupe={isDefinissant}
-          valider={secretWebhookAdmis}
+          valider={secretWebhookAdmis} ferme={secretsFermes}
           onEnregistrer={(v) => definir(CLES_STRIPE.webhookSecret, v)}
         />
         <div className="sm:col-span-2">

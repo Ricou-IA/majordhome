@@ -33,6 +33,7 @@ import {
   cleRestreinteAdmise,
   secretWebhookAdmis,
   validerConnexionStripe,
+  modeDeLaCle,
 } from '../src/lib/mensualisation.js';
 
 const echeancier = (o) => calculerEcheancier({ jour: 10, annee: 2027, ...o });
@@ -554,6 +555,7 @@ test('urlParcoursSure : https et stripe.com (ou sous-domaine) seulement', () => 
 });
 
 // ── Connexion Stripe (réglages du bureau) ──
+// Textes affichés tels quels à l'écran : apostrophes typographiques (’).
 
 test('cleRestreinteAdmise : rk_ du bon mode seulement', () => {
   assert.deepEqual(cleRestreinteAdmise('rk_test_abcdefghij1234', 'test'), { ok: true });
@@ -569,12 +571,20 @@ test('cleRestreinteAdmise : rk_ du bon mode seulement', () => {
 test('cleRestreinteAdmise : chaque refus a son message', () => {
   assert.equal(cleRestreinteAdmise('sk_test_abcdefghij1234', 'test').message, 'Collez une clé restreinte (rk_…), jamais la clé secrète du compte.');
   assert.equal(cleRestreinteAdmise('rk_test_abcdefghij1234', 'live').message,
-    "Cette clé est une clé d'essai : choisissez le mode Essai ou collez la clé du compte réel.");
+    'Cette clé est une clé d’essai : choisissez le mode Essai ou collez la clé du compte réel.');
   assert.equal(cleRestreinteAdmise('rk_live_abcdefghij1234', 'test').message,
-    'Cette clé est une clé du compte réel : choisissez le mode Réel ou collez la clé d\'essai.');
+    'Cette clé est une clé du compte réel : choisissez le mode Réel ou collez la clé d’essai.');
   for (const ko of ['pk_test_abcdefghij1234', 'rk_test_court', 'rk_test_abc-defghij1234', undefined, null, 42]) {
     assert.equal(cleRestreinteAdmise(ko, 'test').message,
-      "Cette valeur n'est pas une clé restreinte Stripe (elle commence par rk_test_ ou rk_live_).", String(ko));
+      'Cette valeur n’est pas une clé restreinte Stripe (elle commence par rk_test_ ou rk_live_).', String(ko));
+  }
+});
+
+test('modeDeLaCle : le mode se déduit du préfixe d’une clé restreinte valide', () => {
+  assert.equal(modeDeLaCle('rk_test_abcdefghij1234'), 'test');
+  assert.equal(modeDeLaCle('rk_live_abcdefghij1234'), 'live');
+  for (const ko of ['sk_live_abcdefghij1234', 'rk_live_court', ' rk_test_abcdefghij1234', '', undefined, null]) {
+    assert.equal(modeDeLaCle(ko), null, String(ko));
   }
 });
 
@@ -586,14 +596,29 @@ test('secretWebhookAdmis', () => {
 });
 
 test('validerConnexionStripe', () => {
-  assert.equal(validerConnexionStripe({ mode: 'test', payment_method_configuration: 'pmc_1AbC', enabled: true, secretsPresents: true }).ok, true);
+  const pret = { mode: 'test', payment_method_configuration: 'pmc_1AbC', enabled: true, secretsPresents: true, secrets_mode: 'test' };
+  assert.equal(validerConnexionStripe(pret).ok, true);
   assert.equal(validerConnexionStripe({ mode: 'test', payment_method_configuration: '', enabled: false, secretsPresents: false }).ok, true);
-  assert.ok(validerConnexionStripe({ mode: 'test', payment_method_configuration: '', enabled: true, secretsPresents: true }).erreurs.payment_method_configuration);
+  assert.ok(validerConnexionStripe({ ...pret, payment_method_configuration: '' }).erreurs.payment_method_configuration);
   assert.ok(validerConnexionStripe({ mode: 'test', payment_method_configuration: 'card', enabled: false, secretsPresents: true }).erreurs.payment_method_configuration);
-  assert.ok(validerConnexionStripe({ mode: 'test', payment_method_configuration: 'pmc_1', enabled: true, secretsPresents: false }).erreurs.enabled);
+  assert.ok(validerConnexionStripe({ ...pret, payment_method_configuration: 'pmc_1', secretsPresents: false }).erreurs.enabled);
   assert.ok(validerConnexionStripe({ mode: 'sandbox', payment_method_configuration: 'pmc_1', enabled: false, secretsPresents: true }).erreurs.mode);
   const r = validerConnexionStripe({ mode: 'live', payment_method_configuration: 'pmc_1', enabled: true, secretsPresents: false });
-  assert.equal(r.erreurs.enabled, "Enregistrez d'abord la clé restreinte et le secret du webhook.");
+  assert.equal(r.erreurs.enabled, 'Enregistrez d’abord la clé restreinte et le secret du webhook.');
   assert.equal(validerConnexionStripe({ mode: 'test', payment_method_configuration: 'card', enabled: false }).erreurs.payment_method_configuration,
-    "L'identifiant de la configuration commence par pmc_.");
+    'L’identifiant de la configuration commence par pmc_.');
+});
+
+test('validerConnexionStripe : activation refusée tant que les clés enregistrées ne sont pas du mode choisi', () => {
+  const base = { payment_method_configuration: 'pmc_1AbC', enabled: true, secretsPresents: true };
+  assert.equal(validerConnexionStripe({ ...base, mode: 'live', secrets_mode: 'test' }).erreurs.enabled,
+    'Les clés enregistrées sont celles du mode essai : enregistrez les clés du mode choisi.');
+  assert.equal(validerConnexionStripe({ ...base, mode: 'test', secrets_mode: 'live' }).erreurs.enabled,
+    'Les clés enregistrées sont celles du mode réel : enregistrez les clés du mode choisi.');
+  assert.equal(validerConnexionStripe({ ...base, mode: 'live', secrets_mode: 'live' }).ok, true);
+  // Mode des clés inconnu (champ absent) : refusé aussi.
+  assert.equal(validerConnexionStripe({ ...base, mode: 'test' }).erreurs.enabled,
+    'Le mode des clés enregistrées est inconnu : enregistrez à nouveau la clé restreinte du mode choisi.');
+  // Couper reste toujours possible.
+  assert.equal(validerConnexionStripe({ ...base, enabled: false, mode: 'live', secrets_mode: 'test' }).ok, true);
 });
