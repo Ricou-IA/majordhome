@@ -2369,7 +2369,7 @@ export const CARTE_BASE = {
     {"nom":"commentaire","type":"text","description":"","remplissage":0,"jamaisRemplie":true,"valeurUnique":false,"valeur":null,"valeurs":null,"vers":null},
     {"nom":"intervention_id","type":"uuid","description":"","remplissage":0,"jamaisRemplie":true,"valeurUnique":false,"valeur":null,"valeurs":null,"vers":"majordhome_interventions.id"},
   ] },
-  { ...{"nom":"majordhome_quotes_all","description":"Devis de toutes origines (majordhome | pennylane), une ligne par devis, sans doublon : un devis Majord'home envoyé à Pennylane compte une fois (statut de Pennylane). lignes_connues faux = contenu Pennylane pas encore relevé. Lignes : majordhome_quote_lines_all (jointure par cle).","portee":"entreprise","org":"core","lignes":729}, colonnes: [
+  { ...{"nom":"majordhome_quotes_all","description":"Devis de toutes origines (majordhome | pennylane), une ligne par devis, sans doublon : un devis Arpet envoyé à Pennylane compte une fois (statut de Pennylane). lignes_connues faux = contenu Pennylane pas encore relevé. Lignes : majordhome_quote_lines_all (jointure par cle).","portee":"entreprise","org":"core","lignes":729}, colonnes: [
     {"nom":"cle","type":"text","description":"","remplissage":1,"jamaisRemplie":false,"valeurUnique":false,"valeur":null,"valeurs":null,"vers":null},
     {"nom":"origine","type":"text","description":"","remplissage":1,"jamaisRemplie":false,"valeurUnique":false,"valeur":null,"valeurs":["majordhome","pennylane"],"vers":null},
     {"nom":"org_id","type":"uuid","description":"","remplissage":1,"jamaisRemplie":false,"valeurUnique":false,"valeur":null,"valeurs":null,"vers":null},
