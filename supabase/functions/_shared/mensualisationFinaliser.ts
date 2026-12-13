@@ -52,6 +52,12 @@ export type ResultatFinaliser = {
    * ni sur sa fiche) : rejouer n'y changerait rien, le webhook répond 200.
    */
   confirmation_possible?: false;
+  /**
+   * Refus qui ne changera jamais (ligne inconnue ou dans un état sans suite, session d'un autre mode, d'un autre
+   * environnement, d'une autre mensualisation ou d'un autre client, moyen de paiement autre que SEPA) : présent (true)
+   * seulement dans ces cas, à côté du code inchangé. Le webhook répond alors 200 au lieu de faire rejouer Stripe.
+   */
+  durable?: true;
   /** mandat_incomplet lu sur la session : son statut chez Stripe (open, expired, complete). */
   session_statut?: string;
 };
@@ -229,18 +235,19 @@ export async function finaliser(
   const journal = (etape: string, motif?: unknown) =>
     console.error(`[mensualisation] finaliser ${mensualisationId} : ${etape}`, motif === undefined ? "" : String(motif));
   const echec = (etat: string, code: CodeFinaliser): ResultatFinaliser => ({ ok: false, etat, code });
+  const echecDurable = (etat: string): ResultatFinaliser => ({ ok: false, etat, code: "erreur_interne", durable: true });
 
   // ── 1. État de la ligne ──
   const lu = await lireLigne(admin, mensualisationId);
   if (lu.erreur || !lu.ligne) {
     journal(lu.erreur ? "ligne illisible" : "ligne inconnue");
-    return { ok: false, etat: "inconnue", code: "erreur_interne" };
+    return lu.erreur ? { ok: false, etat: "inconnue", code: "erreur_interne" } : echecDurable("inconnue");
   }
   let l = lu.ligne;
   if (l.etat === "terminee") return { ok: true, etat: l.etat };
   if (!["en_attente_mandat", "active", "en_defaut"].includes(l.etat)) {
     journal("état sans suite", l.etat);
-    return echec(l.etat, "erreur_interne");
+    return echecDurable(l.etat);
   }
 
   // Lu à la demande, une fois.
@@ -278,14 +285,14 @@ export async function finaliser(
     // Une session qui n'est pas d'enregistrement, ou d'un autre environnement que le mode de l'organisation : anomalie.
     if (session.data.mode !== "setup" || session.data.livemode !== ((c.settings as Json)?.stripe?.mode === "live")) {
       journal("session d'un autre mode ou d'un autre environnement", session.data.id);
-      return echec(l.etat, "erreur_interne");
+      return echecDurable(l.etat);
     }
     if (session.data.status !== "complete" || !session.data.setupIntentId) {
       return { ok: false, etat: l.etat, code: "mandat_incomplet", session_statut: session.data.status };
     }
     if (session.data.mensualisationId !== l.id || !l.stripe_customer_id || session.data.customerId !== l.stripe_customer_id) {
       journal("session d'une autre mensualisation ou d'un autre client Stripe", session.data.id);
-      return echec(l.etat, "erreur_interne");
+      return echecDurable(l.etat);
     }
 
     const si = await stripe.lireSetupIntent(session.data.setupIntentId);
@@ -313,7 +320,7 @@ export async function finaliser(
     }
     if (moyen.data.type !== "sepa_debit") {
       journal("moyen de paiement autre que le prélèvement SEPA", moyen.data.type);
-      return echec(l.etat, "erreur_interne");
+      return echecDurable(l.etat);
     }
     const mandat = await stripe.lireMandat(mandateId);
     if (!mandat.ok) {

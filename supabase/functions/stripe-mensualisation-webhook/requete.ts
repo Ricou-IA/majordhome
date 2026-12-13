@@ -17,6 +17,9 @@ export interface DepsRequete {
   maintenant?: () => number;
 }
 
+/** Plafond du corps : bien au-delà d'un événement Stripe, en deçà d'un envoi abusif. */
+export const TAILLE_MAX_CORPS = 256 * 1024;
+
 const journal = (message: string) => console.error(`[stripe-mensualisation-webhook] ${message}`);
 
 function repondre(status: number, corps: Record<string, unknown>): Response {
@@ -24,17 +27,49 @@ function repondre(status: number, corps: Record<string, unknown>): Response {
 }
 const refuser = (status: number, error: string) => repondre(status, { ok: false, error });
 
+/**
+ * Corps brut, décodé en UTF-8 comme req.text(), lu par morceaux et abandonné dès qu'il dépasse TAILLE_MAX_CORPS
+ * (null). Lève si la lecture échoue.
+ */
+async function lireCorps(req: Request): Promise<string | null> {
+  if (!req.body) return "";
+  const lecteur = req.body.getReader();
+  const morceaux: Uint8Array[] = [];
+  let taille = 0;
+  for (;;) {
+    const { done, value } = await lecteur.read();
+    if (done) break;
+    taille += value.byteLength;
+    if (taille > TAILLE_MAX_CORPS) {
+      await lecteur.cancel().catch(() => {});
+      return null;
+    }
+    morceaux.push(value);
+  }
+  const tout = new Uint8Array(taille);
+  let i = 0;
+  for (const m of morceaux) {
+    tout.set(m, i);
+    i += m.byteLength;
+  }
+  return new TextDecoder().decode(tout);
+}
+
 export async function traiterRequete(deps: DepsRequete, req: Request): Promise<Response> {
   if (req.method === "GET" || req.method === "HEAD") return repondre(200, { ok: true });
   if (req.method !== "POST") return refuser(405, "methode_non_permise");
 
-  // Corps brut lu en premier : c'est lui, octet pour octet, que Stripe a signé.
-  let corps: string;
+  // Corps brut lu en premier : c'est lui, octet pour octet, que Stripe a signé. Taille plafonnée.
+  const annonce = Number(req.headers.get("content-length") ?? "");
+  if (Number.isFinite(annonce) && annonce > TAILLE_MAX_CORPS) return refuser(413, "corps_trop_gros");
+  let lu: string | null;
   try {
-    corps = await req.text();
+    lu = await lireCorps(req);
   } catch {
     return refuser(400, "corps_invalide");
   }
+  if (lu === null) return refuser(413, "corps_trop_gros");
+  const corps = lu;
 
   let brut: string | null = null;
   try {

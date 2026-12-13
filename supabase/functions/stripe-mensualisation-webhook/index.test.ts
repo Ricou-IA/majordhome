@@ -28,7 +28,7 @@ interface Simu {
   appels: Array<{ nom: string; args: Json }>;
   /** Réponse de stripe_apply_event ; par défaut l'effet attendu de la base pour l'effet reçu. */
   appliquer?: (evenement: Json, effet: Json) => { data: Json; error: Json };
-  finaliser?: Array<{ ok: boolean; etat: string; code?: string; confirmation_envoyee?: boolean; confirmation_possible?: boolean }>;
+  finaliser?: Array<{ ok: boolean; etat: string; code?: string; confirmation_envoyee?: boolean; confirmation_possible?: boolean; durable?: boolean }>;
   secret?: { secret: string | null; erreur: boolean };
   org?: { active: boolean; mode: "test" | "live" | null; erreur: boolean };
   /** Relecture de l'interrupteur après un stripe_indisponible. */
@@ -469,4 +469,95 @@ Deno.test("journal : jamais le corps, la signature ni le secret", async () => {
   assert(!tout.includes(signature.slice(-20)));
   assert(!tout.includes("jeanne"));
   assert(!tout.includes("customer_details"));
+});
+
+// ── Corrections après relecture ─────────────────────────────────────────────
+
+Deno.test("finaliser : refus durable (ok: false, durable) ⇒ 200 journalisé par code ; le même code sans durable ⇒ 500", async () => {
+  for (const etat of ["resiliee", "abandonnee", "en_attente_mandat"]) {
+    const { deps } = simu({ finaliser: [{ ok: false, etat, code: "erreur_interne", durable: true }] });
+    const lignes = await journalDe(async () => {
+      assertEquals((await traiterRequete(deps, await poster(SESSION_COMPLETE()))).status, 200, etat);
+    });
+    assert(lignes.some((l) => l.includes("erreur_interne") && l.includes("durable") && l.includes(MENS)), lignes.join(" / "));
+  }
+  const { deps } = simu({ finaliser: [{ ok: false, etat: "en_attente_mandat", code: "erreur_interne" }] });
+  assertEquals((await traiterRequete(deps, await poster(SESSION_COMPLETE()))).status, 500);
+});
+
+Deno.test("corps trop gros : Content-Length > 256 Ko ⇒ 413 ; corps lu > 256 Ko ⇒ 413 ; rien n'est lu", async () => {
+  const a = simu();
+  const corps = SESSION_COMPLETE();
+  const req = new Request(URL_ORG, {
+    method: "POST", body: corps,
+    headers: { "Content-Length": String(256 * 1024 + 1), "Stripe-Signature": await signer(SECRET, T0, corps) },
+  });
+  const r1 = await traiterRequete(a.deps, req);
+  assertEquals(r1.status, 413);
+  assertEquals((await corpsDe(r1)).error, "corps_trop_gros");
+  assertEquals(a.s.appels.length, 0);
+
+  const b = simu();
+  const gros = evenement("invoice.paid", { id: "in_1", note: "x".repeat(256 * 1024) });
+  const r2 = await traiterRequete(b.deps, await poster(gros));
+  assertEquals(r2.status, 413);
+  assertEquals(b.s.appels.length, 0);
+
+  // Juste sous la limite : traité.
+  const c = simu();
+  const base = evenement("invoice.paid", { id: "in_1", note: "" });
+  const juste = evenement("invoice.paid", { id: "in_1", note: "x".repeat(256 * 1024 - new TextEncoder().encode(base).length) });
+  assertEquals(new TextEncoder().encode(juste).length, 256 * 1024);
+  assertEquals((await traiterRequete(c.deps, await poster(juste))).status, 200);
+});
+
+Deno.test("effet_invalide rendu par la base ⇒ 200 journalisé", async () => {
+  const { deps } = simu({ appliquer: () => ({ data: { ok: true, nouveau: true, effet: "effet_invalide", mensualisation_id: null }, error: null }) });
+  const lignes = await journalDe(async () => {
+    assertEquals((await traiterRequete(deps, await poster(SESSION_COMPLETE()))).status, 200);
+  });
+  assert(lignes.some((l) => l.includes("effet_invalide") && l.includes("evt_1")), lignes.join(" / "));
+});
+
+Deno.test("plusieurs v1 dont un seul bon ⇒ 200", async () => {
+  const { deps } = simu();
+  const corps = SESSION_COMPLETE();
+  const bonne = (await signer(SECRET, T0, corps)).split(",")[1];
+  const signature = `t=${T0},v1=${"0".repeat(64)},${bonne},v1=${"f".repeat(64)}`;
+  assertEquals((await traiterRequete(deps, await poster(corps, { signature }))).status, 200);
+});
+
+Deno.test("horodatage dans le futur au-delà de 300 s ⇒ 400", async () => {
+  const { deps, s } = simu();
+  assertEquals((await traiterRequete(deps, await poster(SESSION_COMPLETE(), { t: T0 + 301 }))).status, 400);
+  assertEquals(noms(s), ["lireSecret"]);
+});
+
+Deno.test("litige du webshop (paiement inconnu de l'organisation) ⇒ 200, seule la consignation, finaliser non appelée", async () => {
+  const { deps, s } = simu({ appliquer: () => ({ data: { ok: true, nouveau: true, effet: "etranger", mensualisation_id: null }, error: null }) });
+  const corps = evenement("charge.dispute.created", { id: "dp_1", object: "dispute", payment_intent: "pi_shop", reason: "fraudulent" });
+  const r = await traiterRequete(deps, await poster(corps));
+  assertEquals(r.status, 200);
+  assertEquals(await corpsDe(r), { ok: true, effet: "etranger" });
+  assertEquals(appelsDe(s, "appliquer").length, 1);
+  assertEquals(appelsDe(s, "finaliser").length, 0);
+});
+
+Deno.test("session Checkout en mode paiement (webshop) ⇒ effet { cible: 'aucun' }, 200, finaliser non appelée", async () => {
+  const { deps, s } = simu();
+  const corps = evenement("checkout.session.completed", {
+    id: "cs_shop", object: "checkout.session", mode: "payment", status: "complete", metadata: { mensualisation_id: MENS },
+  });
+  const r = await traiterRequete(deps, await poster(corps));
+  assertEquals(r.status, 200);
+  assertEquals(appelsDe(s, "appliquer").map((a) => a.args.effet), [{ cible: "aucun" }]);
+  assertEquals(appelsDe(s, "finaliser").length, 0);
+});
+
+Deno.test("secret vide au coffre ⇒ traité comme absent (500 secret_non_configure), aucune signature acceptée", async () => {
+  const { deps, s } = simu({ secret: { secret: "", erreur: false } });
+  const r = await traiterRequete(deps, await poster(SESSION_COMPLETE()));
+  assertEquals(r.status, 500);
+  assertEquals((await corpsDe(r)).error, "secret_non_configure");
+  assertEquals(noms(s), ["lireSecret"]);
 });

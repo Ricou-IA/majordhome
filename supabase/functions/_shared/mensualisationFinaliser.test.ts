@@ -322,22 +322,22 @@ Deno.test("session d'une autre mensualisation ou d'un autre client Stripe ⇒ er
     const { admin, etat } = fauxAdmin(ligneEnAttente());
     const { stripe, appels } = fauxStripe({ session: [{ ok: true, data }] });
     const r = await finaliser(admin, ID, { stripe, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT });
-    assertEquals(r, { ok: false, etat: "en_attente_mandat", code: "erreur_interne" }, JSON.stringify(data));
+    assertEquals(r, { ok: false, etat: "en_attente_mandat", code: "erreur_interne", durable: true }, JSON.stringify(data));
     assertEquals(ecritures(etat), []);
     assertEquals(appels.map((a) => a.methode), ["lireSession"]);
   }
 });
 
 Deno.test("moyen de paiement autre que SEPA ⇒ erreur_interne ; mandat inactif ⇒ mandat_incomplet ; aucune écriture", async () => {
-  const cas: Array<[Json, string]> = [
-    [{ moyen: [{ ok: true, data: { type: "card" } }] }, "erreur_interne"],
-    [{ mandat: [{ ok: true, data: { status: "inactive" } }] }, "mandat_incomplet"],
+  const cas: Array<[Json, Json]> = [
+    [{ moyen: [{ ok: true, data: { type: "card" } }] }, { code: "erreur_interne", durable: true }],
+    [{ mandat: [{ ok: true, data: { status: "inactive" } }] }, { code: "mandat_incomplet" }],
   ];
-  for (const [files, code] of cas) {
+  for (const [files, attendu] of cas) {
     const { admin, etat } = fauxAdmin(ligneEnAttente());
     const { stripe } = fauxStripe(files);
     const r = await finaliser(admin, ID, { stripe, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT });
-    assertEquals(r as unknown, { ok: false, etat: "en_attente_mandat", code }, JSON.stringify(files));
+    assertEquals(r as unknown, { ok: false, etat: "en_attente_mandat", ...attendu }, JSON.stringify(files));
     assertEquals(ecritures(etat), []);
   }
   // Mandat en attente de la banque (pending) : activé, Stripe tranchera au premier prélèvement.
@@ -440,10 +440,10 @@ Deno.test("mensualisation inconnue, abandonnée ou résiliée : rien n'est fait 
   const { stripe, appels } = fauxStripe();
   const { envoyer, envois } = fauxEnvoi();
   const deps = { stripe, envoyerConfirmation: envoyer, maintenant: MAINTENANT };
-  assertEquals(await finaliser(admin, "99999999-2222-4333-8444-555555555555", deps), { ok: false, etat: "inconnue", code: "erreur_interne" });
-  for (const e of ["abandonnee", "resiliee"]) {
+  assertEquals(await finaliser(admin, "99999999-2222-4333-8444-555555555555", deps), { ok: false, etat: "inconnue", code: "erreur_interne", durable: true });
+  for (const e of ["abandonnee", "resiliee", "annulee"]) {
     etat.ligne.etat = e;
-    assertEquals(await finaliser(admin, ID, deps), { ok: false, etat: e, code: "erreur_interne" });
+    assertEquals(await finaliser(admin, ID, deps), { ok: false, etat: e, code: "erreur_interne", durable: true });
   }
   etat.ligne.etat = "terminee";
   assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "terminee" });
@@ -477,7 +477,7 @@ Deno.test("session d'un autre mode (setup exigé) ou d'un autre environnement (l
     const { admin, etat } = fauxAdmin(ligneEnAttente());
     const { stripe, appels } = fauxStripe({ session: [{ ok: true, data }] });
     const r = await finaliser(admin, ID, { stripe, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT });
-    assertEquals(r, { ok: false, etat: "en_attente_mandat", code: "erreur_interne" }, JSON.stringify(data));
+    assertEquals(r, { ok: false, etat: "en_attente_mandat", code: "erreur_interne", durable: true }, JSON.stringify(data));
     assertEquals(ecritures(etat), []);
     assertEquals(appels.map((a) => a.methode), ["lireSession"]);
   }
@@ -520,4 +520,10 @@ Deno.test("client sans aucune adresse (ni à l'accord ni sur la fiche) : confirm
   // Adresse présente (sur la fiche) mais envoi en échec : le champ n'apparaît pas (rejouable).
   const b = fauxAdmin(ligneEnAttente({ accord_email: null }));
   assertEquals(await finaliser(b.admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: false });
+});
+
+Deno.test("ligne illisible : erreur_interne sans durable (rejouable)", async () => {
+  const { admin } = fauxAdmin(ligneEnAttente());
+  const casse = { ...admin, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: { code: "XX000" } }) }) }) }) };
+  assertEquals(await finaliser(casse as Json, ID, { maintenant: MAINTENANT }), { ok: false, etat: "inconnue", code: "erreur_interne" });
 });

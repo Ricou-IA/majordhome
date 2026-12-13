@@ -18,6 +18,8 @@ export interface ResultatFinaliserWebhook {
   code?: string;
   confirmation_envoyee?: boolean;
   confirmation_possible?: boolean;
+  /** Refus qui ne changera jamais : rejouer est inutile. */
+  durable?: boolean;
 }
 
 export interface DepsEvenement {
@@ -108,6 +110,12 @@ export async function traiterEvenement(
     }
     const code = String(r.code ?? "inconnu");
     if (code === "mandat_incomplet") return { echec: false, effet: effetBase };
+    if (r.durable === true) {
+      // Ligne sans suite, session ou moyen de paiement d'un autre genre : rejouer n'y changerait rien, et 500 pendant
+      // trois jours ferait désactiver par Stripe le point de réception de toute l'organisation.
+      journal(`${ref} : finaliser ${mensId} : ${code} durable (état ${r.etat}), ignoré — à examiner`);
+      return { echec: false, effet: effetBase };
+    }
     if (code === "stripe_indisponible") {
       // Coupé par l'organisation entre-temps : rien à rejouer. Sinon panne ou réponse incertaine : Stripe rejoue.
       let s: { active: boolean; erreur: boolean };
@@ -133,6 +141,10 @@ export async function traiterEvenement(
       `${ref} : paiement_different — l'échéance de la mensualisation ${mensId ?? "?"} porte déjà un autre paiement ` +
         `que ${String(effet?.payment_intent_id ?? "?")} : deux paiements pour une échéance, à vérifier`,
     );
+  }
+
+  if (effetBase === "effet_invalide") {
+    journal(`${ref} : effet_invalide — effet refusé par la base (cible ${String(effet?.cible ?? "?")}), consigné sans effet`);
   }
 
   // ── 5. Tout le reste ──
