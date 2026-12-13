@@ -178,6 +178,10 @@ verify_jwt = false
 [functions.mensualisation-echeances]
 verify_jwt = false
 
+# Webhook Stripe de la mensualisation (webhook tiers) : pas de JWT, signature Stripe-Signature vérifiée avec le secret de l'organisation (coffre, stripe:webhook_secret), organisation lue dans l'adresse (?org=).
+[functions.stripe-mensualisation-webhook]
+verify_jwt = false
+
 [functions.auto-rdv-cron]
 verify_jwt = false
 

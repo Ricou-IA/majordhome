@@ -20,12 +20,14 @@ interface Etat {
   settings: Json;
   /** Code forcé de mensualisation_activer (ex. setup_intent_deja_pose). */
   codeActiver: string | null;
+  /** Adresse du client sur sa fiche (contexte). */
+  emailClient: string | null;
 }
 
 /** Base simulée : la ligne de mensualisation, ses échéances, et les RPC telles que la migration 20261219_1 les décrit. */
 function fauxAdmin(ligne: Json): { admin: Json; etat: Etat } {
   const etat: Etat = {
-    ligne: { ...ligne }, echeances: [], rpcs: [], insertions: 0, codeActiver: null,
+    ligne: { ...ligne }, echeances: [], rpcs: [], insertions: 0, codeActiver: null, emailClient: "jeanne@exemple.fr",
     settings: {
       brand_name: "Chauffage Dupont",
       stripe: { enabled: true, mode: "test", payment_method_configuration: "pmc_1" },
@@ -41,7 +43,7 @@ function fauxAdmin(ligne: Json): { admin: Json; etat: Etat } {
         return ok({
           annee: 2027,
           contrat: { id: CONTRAT, org_id: ORG, contract_number: "CTR-00457", status: "active", amount: 213, client_id: "k1" },
-          client: { first_name: "Jeanne", last_name: "Martin", email: "jeanne@exemple.fr" },
+          client: { first_name: "Jeanne", last_name: "Martin", email: etat.emailClient },
           equipements: ["Poêle à granulés"],
           settings: etat.settings,
         });
@@ -507,4 +509,15 @@ Deno.test("ligne active, confirmation absente et adresse manquante : confirmatio
   assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: false });
   assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: false });
   assertEquals(etat.insertions, 1);
+});
+
+Deno.test("client sans aucune adresse (ni à l'accord ni sur la fiche) : confirmation_possible false, le webhook ne rejoue pas pour rien", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente({ accord_email: null }));
+  etat.emailClient = null;
+  const { stripe } = fauxStripe();
+  const deps = { stripe, envoyerConfirmation: () => Promise.resolve(false), maintenant: MAINTENANT };
+  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: false, confirmation_possible: false });
+  // Adresse présente (sur la fiche) mais envoi en échec : le champ n'apparaît pas (rejouable).
+  const b = fauxAdmin(ligneEnAttente({ accord_email: null }));
+  assertEquals(await finaliser(b.admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: false });
 });

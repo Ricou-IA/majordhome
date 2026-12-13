@@ -47,6 +47,11 @@ export type ResultatFinaliser = {
    * sera renvoyée au prochain appel ; le webhook répond 500 pour être rejoué.
    */
   confirmation_envoyee?: boolean;
+  /**
+   * Présent (false) seulement si la confirmation n'est pas partie parce que le client n'a aucune adresse (ni à l'accord
+   * ni sur sa fiche) : rejouer n'y changerait rien, le webhook répond 200.
+   */
+  confirmation_possible?: false;
   /** mandat_incomplet lu sur la session : son statut chez Stripe (open, expired, complete). */
   session_statut?: string;
 };
@@ -353,11 +358,13 @@ export async function finaliser(
 
   // ── 4. Confirmation au client, une fois ──
   let confirmationEnvoyee = Boolean(l.confirmation_sent_at);
+  let sansAdresse = false;
   if (!l.confirmation_sent_at) {
     const e = await lireEcheances(admin, l.id);
     const c = await contexte();
     if (!e || !echeancesCoherentes(l, e)) journal("échéances illisibles ou incohérentes");
     else if (c) {
+      sansAdresse = !(l.accord_email || c.client?.email);
       let envoye = false;
       try {
         envoye = await (deps.envoyerConfirmation ?? envoyerConfirmationReelle)({
@@ -381,5 +388,7 @@ export async function finaliser(
     }
   }
 
-  return { ok: true, etat: l.etat, confirmation_envoyee: confirmationEnvoyee };
+  return confirmationEnvoyee || !sansAdresse
+    ? { ok: true, etat: l.etat, confirmation_envoyee: confirmationEnvoyee }
+    : { ok: true, etat: l.etat, confirmation_envoyee: false, confirmation_possible: false };
 }
