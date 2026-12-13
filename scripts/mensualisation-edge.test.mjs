@@ -3,12 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import {
-  reponsePublique, validerAccept, etatPublic, statutDuRefus, codePublicRpc, finDuJourParis, NOM_MAX,
+  reponsePublique, validerAccept, etatPublic, statutDuRefus, codePublicRpc, finDuJourParis, NOM_MAX, finaliserARejouer,
 } from '../supabase/functions/mensualisation/gardes.js';
 import { MESSAGES_MENSUALISATION } from '../src/lib/mensualisation.js';
 
 const DOSSIER_EDGE = new URL('../supabase/functions/mensualisation/', import.meta.url);
-const SOURCES_EDGE = readdirSync(DOSSIER_EDGE).filter((f) => f.endsWith('.ts'))
+// Sources de l'edge seulement : les tests Deno du dossier n'en font pas partie.
+const SOURCES_EDGE = readdirSync(DOSSIER_EDGE).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
   .map((f) => readFileSync(new URL(f, DOSSIER_EDGE), 'utf8'));
 const FINALISER = readFileSync(new URL('../supabase/functions/_shared/mensualisationFinaliser.ts', import.meta.url), 'utf8');
 const EMPREINTE = 'a'.repeat(64);
@@ -274,4 +275,23 @@ test('l\'edge s\'appuie sur Stripe : réglage stripe.enabled, adresses de retour
   assert.ok(source.includes('mandat_url'), 'accept rend mandat_url');
   assert.ok(!source.includes('authorisation_url'));
   assert.ok(source.includes('refuser(req, "stripe_indisponible")'));
+});
+
+test('finaliserARejouer : session liée à une ligne en attente, ou ligne active sans confirmation (I1, I2)', () => {
+  const avec = (extra) => contexte({ mensualisation: mensualisation(extra) });
+  // En attente avec une session liée (ouverte, expirée ou signée) : finaliser est rejoué.
+  assert.equal(finaliserARejouer(avec({ etat: 'en_attente_mandat', stripe_setup_intent_id: null })), true);
+  assert.equal(finaliserARejouer(avec({ etat: 'en_attente_mandat', stripe_session_expires_at: '2020-01-01T00:00:00Z' })), true);
+  assert.equal(finaliserARejouer(avec({ etat: 'en_attente_mandat', stripe_setup_intent_id: 'seti_1' })), true);
+  // En attente sans session liée : rien à demander à Stripe.
+  assert.equal(finaliserARejouer(avec({ etat: 'en_attente_mandat', stripe_session_id: null })), false);
+  assert.equal(finaliserARejouer(avec({ etat: 'en_attente_mandat', stripe_session_id: '  ' })), false);
+  // Active ou en défaut : seulement si la confirmation n'est pas partie.
+  for (const etat of ['active', 'en_defaut']) {
+    assert.equal(finaliserARejouer(avec({ etat, confirmation_sent_at: null })), true, etat);
+    assert.equal(finaliserARejouer(avec({ etat, confirmation_sent_at: '2027-01-16T10:00:00Z' })), false, etat);
+  }
+  for (const etat of ['terminee', 'resiliee', 'abandonnee']) assert.equal(finaliserARejouer(avec({ etat, confirmation_sent_at: null })), false, etat);
+  assert.equal(finaliserARejouer(contexte()), false);
+  assert.equal(finaliserARejouer(null), false);
 });

@@ -16,6 +16,8 @@
 //      délai réglé (calculerEcheancier, inchangé) ; mensualisation_activer (déjà active ⇒ rien de réécrit) ; relue.
 //   4. confirmation non notée : e-mail (clé d'idempotence Resend `mens-confirmation-<id>` : deux appels
 //      simultanés n'envoient qu'un e-mail) ; noté seulement si l'envoi a réussi.
+// Résultat ok d'une ligne active ou en défaut : `confirmation_envoyee` (false ⇒ l'e-mail repartira au prochain appel).
+// mandat_incomplet lu sur la session : `session_statut` (l'edge ne rouvre une adhésion que sur open ou expired).
 // Codes rendus : mandat_incomplet, mandat_en_cours (mandat signé, validation SEPA en cours, rejouable),
 // stripe_indisponible (Stripe injoignable, désactivé ou non configuré, rejouable), erreur_interne (le vrai motif est
 // journalisé : des identifiants et des codes seulement, jamais une clé, une adresse, un nom ni une IP).
@@ -36,7 +38,18 @@ import { chargerTexteEmail } from "./texteEmail.ts";
 type Json = any;
 
 export type CodeFinaliser = "mandat_incomplet" | "mandat_en_cours" | "stripe_indisponible" | "erreur_interne";
-export type ResultatFinaliser = { ok: boolean; etat: string; code?: CodeFinaliser };
+export type ResultatFinaliser = {
+  ok: boolean;
+  etat: string;
+  code?: CodeFinaliser;
+  /**
+   * Ligne active ou en défaut (ok) : la confirmation au client est-elle partie (maintenant ou avant) ? false ⇒ elle
+   * sera renvoyée au prochain appel ; le webhook répond 500 pour être rejoué.
+   */
+  confirmation_envoyee?: boolean;
+  /** mandat_incomplet lu sur la session : son statut chez Stripe (open, expired, complete). */
+  session_statut?: string;
+};
 
 export interface EcheanceEnregistree {
   rang: number;
@@ -257,7 +270,14 @@ export async function finaliser(
       journal("lireSession", session.code);
       return echec(l.etat, "stripe_indisponible");
     }
-    if (session.data.status !== "complete" || !session.data.setupIntentId) return echec(l.etat, "mandat_incomplet");
+    // Une session qui n'est pas d'enregistrement, ou d'un autre environnement que le mode de l'organisation : anomalie.
+    if (session.data.mode !== "setup" || session.data.livemode !== ((c.settings as Json)?.stripe?.mode === "live")) {
+      journal("session d'un autre mode ou d'un autre environnement", session.data.id);
+      return echec(l.etat, "erreur_interne");
+    }
+    if (session.data.status !== "complete" || !session.data.setupIntentId) {
+      return { ok: false, etat: l.etat, code: "mandat_incomplet", session_statut: session.data.status };
+    }
     if (session.data.mensualisationId !== l.id || !l.stripe_customer_id || session.data.customerId !== l.stripe_customer_id) {
       journal("session d'une autre mensualisation ou d'un autre client Stripe", session.data.id);
       return echec(l.etat, "erreur_interne");
@@ -332,6 +352,7 @@ export async function finaliser(
   }
 
   // ── 4. Confirmation au client, une fois ──
+  let confirmationEnvoyee = Boolean(l.confirmation_sent_at);
   if (!l.confirmation_sent_at) {
     const e = await lireEcheances(admin, l.id);
     const c = await contexte();
@@ -350,6 +371,7 @@ export async function finaliser(
         journal("confirmation", err instanceof Error ? err.name : "erreur");
       }
       if (envoye) {
+        confirmationEnvoyee = true;
         const note = await rpcNoter(admin, l.id, { confirmation_sent_at: maintenant().toISOString() });
         // L'e-mail est parti : la mensualisation reste bonne pour le client ; on le signe au journal.
         if (!note.ok) journal("mensualisation_noter (confirmation)", note.code);
@@ -359,5 +381,5 @@ export async function finaliser(
     }
   }
 
-  return { ok: true, etat: l.etat };
+  return { ok: true, etat: l.etat, confirmation_envoyee: confirmationEnvoyee };
 }

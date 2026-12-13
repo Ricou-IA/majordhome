@@ -59,6 +59,20 @@ export function etatPublic(contexte, maintenant = new Date()) {
 }
 
 /**
+ * Faut-il rejouer finaliser (idempotente) avant de répondre à la page ? Oui si une session Stripe est liée à une ligne
+ * en attente de mandat (signée sans que le webhook soit arrivé, ou validation en cours), ou si une ligne active ou
+ * en défaut n'a pas encore envoyé sa confirmation. Une fois par requête.
+ * @returns {boolean}
+ */
+export function finaliserARejouer(contexte) {
+  const m = contexte?.mensualisation;
+  if (!m || typeof m !== 'object') return false;
+  if (m.etat === 'en_attente_mandat') return Boolean(texte(m.stripe_session_id));
+  if (m.etat === 'active' || m.etat === 'en_defaut') return !texte(m.confirmation_sent_at);
+  return false;
+}
+
+/**
  * Réponse de la page, construite champ par champ depuis une liste FERMÉE : jamais l'adresse, le téléphone ni le
  * nom de famille du client, jamais un identifiant Stripe (`stripe_*`), jamais l'accord enregistré.
  * @param {object} contexte retour de `mensualisation_contexte`

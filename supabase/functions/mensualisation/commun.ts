@@ -1,6 +1,7 @@
 // supabase/functions/mensualisation/commun.ts
 // Pièces communes aux actions de l'edge `mensualisation` : enveloppe { data, error }, jeton, limite de débit,
 // lecture du contrat, et l'offre recalculée côté serveur (jamais reçue de la page).
+import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { getAdminClient, jsonResponse } from "../_shared/auth.ts";
 import { creerJeton } from "../_shared/jetonLien.ts";
 import { creerLimite } from "../_shared/limiteDebit.ts";
@@ -31,10 +32,13 @@ export function journal(quoi: string, motif?: unknown): void {
 }
 
 /** Tout ce que l'edge lit pour un contrat (`mensualisation_contexte`). `ctx: null` = contrat inconnu. */
-export async function chargerContexte(contractId: string): Promise<{ ctx: Json | null; erreur: boolean }> {
-  const { data, error } = await getAdminClient().rpc("mensualisation_contexte", { p_contract_id: contractId });
+export async function chargerContexte(
+  contractId: string,
+  admin: SupabaseClient = getAdminClient(),
+): Promise<{ ctx: Json | null; erreur: boolean }> {
+  const { data, error } = await admin.rpc("mensualisation_contexte", { p_contract_id: contractId });
   if (error) {
-    journal(`contexte illisible (contrat ${contractId})`, error.message);
+    journal(`contexte illisible (contrat ${contractId})`, error.code || "erreur_base");
     return { ctx: null, erreur: true };
   }
   return { ctx: data ?? null, erreur: false };

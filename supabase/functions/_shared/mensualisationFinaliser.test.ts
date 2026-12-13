@@ -18,12 +18,14 @@ interface Etat {
   rpcs: Array<{ nom: string; args: Json }>;
   insertions: number;
   settings: Json;
+  /** Code forcé de mensualisation_activer (ex. setup_intent_deja_pose). */
+  codeActiver: string | null;
 }
 
 /** Base simulée : la ligne de mensualisation, ses échéances, et les RPC telles que la migration 20261219_1 les décrit. */
 function fauxAdmin(ligne: Json): { admin: Json; etat: Etat } {
   const etat: Etat = {
-    ligne: { ...ligne }, echeances: [], rpcs: [], insertions: 0,
+    ligne: { ...ligne }, echeances: [], rpcs: [], insertions: 0, codeActiver: null,
     settings: {
       brand_name: "Chauffage Dupont",
       stripe: { enabled: true, mode: "test", payment_method_configuration: "pmc_1" },
@@ -49,6 +51,7 @@ function fauxAdmin(ligne: Json): { admin: Json; etat: Etat } {
           return ok({ ok: true, deja: true, confirmation_envoyee: !!l.confirmation_sent_at });
         }
         if (l.etat !== "en_attente_mandat") return ok({ ok: false, code: "etat_invalide" });
+        if (etat.codeActiver) return ok({ ok: false, code: etat.codeActiver });
         const p = args.p_payload;
         if (l.stripe_customer_id !== p.customer_id) return ok({ ok: false, code: "client_different" });
         const e = p.echeances as Json[];
@@ -181,8 +184,8 @@ Deno.test("deux appels de suite : une série de 12 échéances, un seul e-mail, 
   const { envoyer, envois } = fauxEnvoi();
   const deps = { stripe, envoyerConfirmation: envoyer, maintenant: MAINTENANT };
 
-  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active" });
-  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active" });
+  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: true });
+  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: true });
 
   assertEquals(etat.insertions, 1);
   assertEquals(etat.echeances.length, 12);
@@ -202,7 +205,7 @@ Deno.test("échéancier définitif : jour de Paris de l'activation + délai, pui
   const { admin, etat } = fauxAdmin(ligneEnAttente());
   const { stripe, appels } = fauxStripe();
   const r = await finaliser(admin, ID, { stripe, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT });
-  assertEquals(r, { ok: true, etat: "active" });
+  assertEquals(r, { ok: true, etat: "active", confirmation_envoyee: true });
 
   const activer = etat.rpcs.find((x) => x.nom === "mensualisation_activer")!;
   assertEquals(activer.args.p_id, ID);
@@ -240,8 +243,9 @@ Deno.test("session ouverte ou sans SetupIntent ⇒ mandat_incomplet, aucune écr
     const { admin, etat } = fauxAdmin(ligneEnAttente());
     const { stripe, appels } = fauxStripe({ session: [session] });
     const { envoyer, envois } = fauxEnvoi();
+    // Le statut de la session est rendu : l'edge ne rouvre une adhésion que sur une session ouverte ou expirée.
     assertEquals(await finaliser(admin, ID, { stripe, envoyerConfirmation: envoyer, maintenant: MAINTENANT }), {
-      ok: false, etat: "en_attente_mandat", code: "mandat_incomplet",
+      ok: false, etat: "en_attente_mandat", code: "mandat_incomplet", session_statut: (session as Json).data.status,
     });
     assertEquals(ecritures(etat), []);
     assertEquals(envois.length, 0);
@@ -277,7 +281,7 @@ Deno.test("SetupIntent en cours (processing) ⇒ SetupIntent noté, mandat_en_co
   assertEquals(etat.ligne.etat, "en_attente_mandat");
   assertEquals(envois.length, 0);
 
-  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active" });
+  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: true });
   assertEquals(etat.insertions, 1);
   assertEquals(envois.length, 1);
 });
@@ -337,7 +341,7 @@ Deno.test("moyen de paiement autre que SEPA ⇒ erreur_interne ; mandat inactif 
   // Mandat en attente de la banque (pending) : activé, Stripe tranchera au premier prélèvement.
   const { admin, etat } = fauxAdmin(ligneEnAttente());
   const { stripe } = fauxStripe({ mandat: [{ ok: true, data: { status: "pending" } }] });
-  assertEquals(await finaliser(admin, ID, { stripe, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT }), { ok: true, etat: "active" });
+  assertEquals(await finaliser(admin, ID, { stripe, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT }), { ok: true, etat: "active", confirmation_envoyee: true });
   assertEquals(etat.insertions, 1);
 });
 
@@ -396,10 +400,11 @@ Deno.test("e-mail en échec : non noté, renvoyé au prochain appel ; la mensual
   const { envoyer, envois } = fauxEnvoi([false, true]);
   const deps = { stripe, envoyerConfirmation: envoyer, maintenant: MAINTENANT };
 
-  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active" });
+  // Confirmation non partie : signalée, pour que le webhook réponde 500 et soit rejoué.
+  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: false });
   assertEquals(etat.ligne.confirmation_sent_at, null);
   assertEquals(etat.ligne.etat, "active");
-  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active" });
+  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: true });
   assertEquals(envois.length, 2);
   assertEquals(envois.map((e) => e.idempotencyKey), [`mens-confirmation-${ID}`, `mens-confirmation-${ID}`]);
   assertEquals(etat.ligne.confirmation_sent_at, "2027-01-16T10:00:00.000Z");
@@ -421,8 +426,8 @@ Deno.test("webhook et retour simultanés : une seule série d'échéances, les d
   };
   const deps = { stripe, envoyerConfirmation: envoyer, maintenant: MAINTENANT };
   const [a, b] = await Promise.all([finaliser(admin, ID, deps), finaliser(admin, ID, deps)]);
-  assertEquals(a, { ok: true, etat: "active" });
-  assertEquals(b, { ok: true, etat: "active" });
+  assertEquals(a, { ok: true, etat: "active", confirmation_envoyee: true });
+  assertEquals(b, { ok: true, etat: "active", confirmation_envoyee: true });
   assertEquals(cles, [`mens-confirmation-${ID}`, `mens-confirmation-${ID}`]);
   assertEquals(etat.insertions, 1);
   assertEquals(etat.echeances.length, 12);
@@ -450,7 +455,7 @@ Deno.test("ligne déjà active (webhook arrivé avant) : rien n'est relu chez St
   etat.echeances = Array.from({ length: 12 }, (_, i) => ({ rang: i + 1, date_prevue: `2027-${String(i + 1).padStart(2, "0")}-10`, montant_centimes: 1775 }));
   const { stripe, appels } = fauxStripe();
   const { envoyer, envois } = fauxEnvoi();
-  assertEquals(await finaliser(admin, ID, { stripe, envoyerConfirmation: envoyer, maintenant: MAINTENANT }), { ok: true, etat: "active" });
+  assertEquals(await finaliser(admin, ID, { stripe, envoyerConfirmation: envoyer, maintenant: MAINTENANT }), { ok: true, etat: "active", confirmation_envoyee: true });
   assertEquals(appels, []);
   assertEquals(envois.length, 1);
   assertEquals(etat.rpcs.filter((x) => x.nom === "mensualisation_activer"), []);
@@ -462,4 +467,44 @@ Deno.test("échéancier de l'e-mail : une ligne par échéance, échappée, join
     "22 janvier : 17,75 €<br>1er février : 1 234,56 €",
   );
   assertEquals(echeancierHtml([]), "");
+});
+
+Deno.test("session d'un autre mode (setup exigé) ou d'un autre environnement (livemode ≠ mode) ⇒ erreur_interne, aucune écriture", async () => {
+  const base = { id: "cs_test_1", status: "complete", setupIntentId: "seti_1", customerId: "cus_1", mensualisationId: ID };
+  for (const data of [{ ...base, mode: "payment", livemode: false }, { ...base, mode: "setup", livemode: true }]) {
+    const { admin, etat } = fauxAdmin(ligneEnAttente());
+    const { stripe, appels } = fauxStripe({ session: [{ ok: true, data }] });
+    const r = await finaliser(admin, ID, { stripe, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT });
+    assertEquals(r, { ok: false, etat: "en_attente_mandat", code: "erreur_interne" }, JSON.stringify(data));
+    assertEquals(ecritures(etat), []);
+    assertEquals(appels.map((a) => a.methode), ["lireSession"]);
+  }
+  // Organisation en mode réel : une session réelle passe.
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  etat.settings = { ...etat.settings, stripe: { ...etat.settings.stripe, mode: "live" } };
+  const { stripe } = fauxStripe({ session: [{ ok: true, data: { ...base, mode: "setup", livemode: true } }] });
+  assertEquals(await finaliser(admin, ID, { stripe, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT }),
+    { ok: true, etat: "active", confirmation_envoyee: true });
+});
+
+Deno.test("activation refusée car un autre SetupIntent est déjà posé (setup_intent_deja_pose) ⇒ erreur_interne journalisée par son code", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  etat.codeActiver = "setup_intent_deja_pose";
+  const { stripe } = fauxStripe();
+  let r: unknown;
+  const lignes = await journalDe(async () => {
+    r = await finaliser(admin, ID, { stripe, envoyerConfirmation: fauxEnvoi().envoyer, maintenant: MAINTENANT });
+  });
+  assertEquals(r, { ok: false, etat: "en_attente_mandat", code: "erreur_interne" });
+  assert(lignes.some((l) => l.includes("setup_intent_deja_pose")), lignes.join(" / "));
+  assertEquals(etat.insertions, 0);
+});
+
+Deno.test("ligne active, confirmation absente et adresse manquante : confirmation_envoyee false à chaque appel", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  const { stripe } = fauxStripe();
+  const deps = { stripe, envoyerConfirmation: () => Promise.resolve(false), maintenant: MAINTENANT };
+  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: false });
+  assertEquals(await finaliser(admin, ID, deps), { ok: true, etat: "active", confirmation_envoyee: false });
+  assertEquals(etat.insertions, 1);
 });

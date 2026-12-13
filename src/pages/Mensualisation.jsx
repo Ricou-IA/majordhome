@@ -147,6 +147,14 @@ export default function Mensualisation() {
       window.location.assign(adresse);
       return;
     }
+    if (ok && !adresse && json?.data?.etat) {
+      // Mandat déjà signé chez Stripe (session liée finalisée) : l'edge rend l'état, jamais une seconde session.
+      enVol.current = false;
+      setDonnees(json.data);
+      setInfo(null);
+      setEtat('pret');
+      return;
+    }
     if (status === 409 && json?.error === 'offre_modifiee') {
       // Le montant ou l'échéancier a changé : le client relit l'offre à jour et redonne son accord.
       const relue = await charger();
