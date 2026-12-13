@@ -288,15 +288,113 @@ Deno.test("réponse 200 sans enveloppe : échec propre, sans exception", async (
   assertEquals(r.ok, false);
 });
 
-Deno.test("délai : l'appel reçoit un signal d'annulation", async () => {
-  let signal: AbortSignal | null | undefined;
-  const fetchImpl = ((_u: string, init?: RequestInit) => {
-    signal = init?.signal;
-    return Promise.resolve(new Response(JSON.stringify({ mandates: { status: "active" } }), { status: 200 }));
-  }) as unknown as typeof fetch;
+Deno.test("délai : l'abandon à l'échéance rend reseau / délai dépassé", async () => {
+  const fetchImpl = ((_u: string, init?: RequestInit) =>
+    new Promise((_res, rej) => {
+      init?.signal?.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError")));
+    })) as unknown as typeof fetch;
+  const gc = creerGocardless({ accessToken: TOKEN, environment: "sandbox", fetchImpl, timeoutMs: 20 });
+  const r = await gc.lireMandat("MD1");
+  assertEquals(r.ok, false);
+  if (!r.ok) {
+    assertEquals(r.status, 0);
+    assertEquals(r.code, "reseau");
+    assertStringIncludes(r.message, "délai dépassé");
+  }
+});
+
+Deno.test("lecture du corps interrompue sur un 2xx : reseau (réessayable)", async () => {
+  const fetchImpl = (() =>
+    Promise.resolve({ status: 201, text: () => Promise.reject(new Error(`coupure ${TOKEN}`)) } as unknown as Response)) as typeof fetch;
   const gc = creerGocardless({ accessToken: TOKEN, environment: "sandbox", fetchImpl });
-  await gc.lireMandat("MD1");
-  assert(signal instanceof AbortSignal);
+  const r = await gc.creerDemandeMandat({ metadata: {}, idempotencyKey: "k" });
+  assertEquals(r.ok, false);
+  if (!r.ok) {
+    assertEquals(r.status, 0);
+    assertEquals(r.code, "reseau");
+    assert(!r.message.includes(TOKEN));
+  }
+});
+
+Deno.test("corps abandonné par le délai pendant la lecture : reseau", async () => {
+  const fetchImpl = ((_u: string, init?: RequestInit) =>
+    Promise.resolve({
+      status: 200,
+      text: () =>
+        new Promise((_res, rej) => {
+          init?.signal?.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError")));
+        }),
+    } as unknown as Response)) as unknown as typeof fetch;
+  const gc = creerGocardless({ accessToken: TOKEN, environment: "sandbox", fetchImpl, timeoutMs: 20 });
+  const r = await gc.lireMandat("MD1");
+  assertEquals(r.ok, false);
+  if (!r.ok) {
+    assertEquals(r.code, "reseau");
+    assertStringIncludes(r.message, "délai dépassé");
+  }
+});
+
+async function code2xx(body: unknown, appel: (gc: ReturnType<typeof creerGocardless>) => Promise<{ ok: boolean }>) {
+  const { gc } = faux([{ status: 200, body }]);
+  const r = await appel(gc) as { ok: boolean; code?: string; status?: number };
+  assertEquals(r.ok, false);
+  assertEquals(r.code, "reponse_invalide");
+  assert(r.status === 200);
+}
+
+Deno.test("2xx incomplet : reponse_invalide, jamais « undefined » ni NaN", async () => {
+  const flux = { client: { given_name: "A", family_name: "B", email: "c@d.fr" } };
+  await code2xx({ billing_requests: {} }, (gc) => gc.creerDemandeMandat({ metadata: {}, idempotencyKey: "k" }));
+  await code2xx({ billing_request_flows: { id: "F1" } }, (gc) =>
+    gc.creerParcours({ billingRequestId: "B", redirectUri: "a", exitUri: "b", idempotencyKey: "k", ...flux }));
+  await code2xx({ billing_request_flows: { authorisation_url: "u" } }, (gc) =>
+    gc.creerParcours({ billingRequestId: "B", redirectUri: "a", exitUri: "b", idempotencyKey: "k", ...flux }));
+  await code2xx({ instalment_schedules: { status: "active" } }, (gc) =>
+    gc.creerEcheancier({ mandateId: "M", name: "n", totalCentimes: 100, echeances: [{ date: "2027-01-05", montantCentimes: 100 }], metadata: {}, idempotencyKey: "k" }));
+  await code2xx({ instalment_schedules: { id: "I" } }, (gc) =>
+    gc.creerEcheancier({ mandateId: "M", name: "n", totalCentimes: 100, echeances: [{ date: "2027-01-05", montantCentimes: 100 }], metadata: {}, idempotencyKey: "k" }));
+  await code2xx({ billing_requests: { links: {} } }, (gc) => gc.lireDemande("B"));
+  await code2xx({ mandates: {} }, (gc) => gc.lireMandat("M"));
+  await code2xx({ instalment_schedules: {} }, (gc) => gc.lireEcheancier("I"));
+  await code2xx({ payments: { charge_date: "2027-01-05", amount: 100 } }, (gc) => gc.lirePaiement("P"));
+  await code2xx({ payments: { status: "s", amount: 100 } }, (gc) => gc.lirePaiement("P"));
+  await code2xx({ payments: { status: "s", charge_date: "2027-01-05" } }, (gc) => gc.lirePaiement("P"));
+  await code2xx({ payments: { status: "s", charge_date: "2027-01-05", amount: "12.5" } }, (gc) => gc.lirePaiement("P"));
+});
+
+Deno.test("2xx sans corps JSON : reponse_invalide", async () => {
+  const fetchImpl = (() => Promise.resolve(new Response("pas du json", { status: 200 }))) as unknown as typeof fetch;
+  const gc = creerGocardless({ accessToken: TOKEN, environment: "sandbox", fetchImpl });
+  const r = await gc.lireMandat("MD1");
+  assertEquals(r.ok, false);
+  if (!r.ok) assertEquals(r.code, "reponse_invalide");
+});
+
+Deno.test("creerEcheancier : montants invalides refusés sans réseau", async () => {
+  const cas: Array<[number, number[]]> = [
+    [0, [0]],
+    [-100, [-100]],
+    [100.5, [100.5]],
+    [100, [50, 49]],
+    [100, [50, 60]],
+    [100, [100, 0]],
+    [100, [150, -50]],
+    [100, []],
+  ];
+  for (const [total, montants] of cas) {
+    const { gc, appels } = faux([{ status: 201, body: {} }]);
+    const r = await gc.creerEcheancier({
+      mandateId: "M", name: "n", totalCentimes: total,
+      echeances: montants.map((m, i) => ({ date: `2027-0${i + 1}-05`, montantCentimes: m })),
+      metadata: {}, idempotencyKey: "k",
+    });
+    assertEquals(r.ok, false);
+    if (!r.ok) {
+      assertEquals(r.status, 0);
+      assertEquals(r.code, "echeancier_invalide");
+    }
+    assertEquals(appels.length, 0);
+  }
 });
 
 async function hmacHex(corps: string, secret: string): Promise<string> {
@@ -319,5 +417,4 @@ Deno.test("signatureWebhookValide", async () => {
   assertEquals(await signatureWebhookValide(corps, "zz", secret), false);
   assertEquals(await signatureWebhookValide(corps, "x".repeat(64), secret), false);
   assertEquals(await signatureWebhookValide(corps, bonne.slice(0, 62), secret), false);
-  assertStringIncludes(bonne, bonne.slice(0, 4));
 });

@@ -22,6 +22,8 @@ const CONFLIT = "idempotent_creation_conflict";
 // deno-lint-ignore no-explicit-any
 type Json = any;
 
+const texte = (v: Json): string | null => (typeof v === "string" && v !== "" ? v : null);
+
 function echec(status: number, code: string, message: string): GcResultat<never> {
   return { ok: false, status, code, message };
 }
@@ -45,9 +47,10 @@ function lireConflit(corps: Json): { conflit: boolean; id: string | null } {
   return { conflit, id: typeof idBrut === "string" && idBrut ? idBrut : null };
 }
 
-export function creerGocardless(opts: { accessToken: string; environment: GcEnv; fetchImpl?: typeof fetch }) {
+export function creerGocardless(opts: { accessToken: string; environment: GcEnv; fetchImpl?: typeof fetch; timeoutMs?: number }) {
   const base = BASES[opts.environment];
   const jeton = opts.accessToken;
+  const delaiMs = opts.timeoutMs ?? DELAI_MS;
   const f: typeof fetch = opts.fetchImpl ?? ((...a) => fetch(...a));
 
   /** Appel brut : renvoie le statut et le corps JSON (ou null), ou un échec réseau. Ne lève jamais. */
@@ -64,7 +67,7 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
     };
     if (method === "POST") entetes["Idempotency-Key"] = idempotencyKey ?? crypto.randomUUID();
     const ctrl = new AbortController();
-    const minuteur = setTimeout(() => ctrl.abort(), DELAI_MS);
+    const minuteur = setTimeout(() => ctrl.abort(), delaiMs);
     try {
       const rep = await f(base + chemin, {
         method,
@@ -72,9 +75,18 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
         body: corps === undefined ? undefined : JSON.stringify(corps),
         signal: ctrl.signal,
       });
+      let texte: string;
+      try {
+        texte = await rep.text();
+      } catch (e) {
+        // Lecture du corps interrompue (délai, coupure) : sur un 2xx l'effet a pu avoir lieu côté serveur,
+        // l'échec doit rester réessayable (reseau), pas définitif.
+        if (rep.status >= 200 && rep.status < 300) throw e;
+        texte = "";
+      }
       let json: Json = null;
       try {
-        json = await rep.json();
+        json = texte ? JSON.parse(texte) : null;
       } catch {
         json = null;
       }
@@ -107,7 +119,7 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
     enveloppe: string,
     corps: unknown,
     idempotencyKey: string | undefined,
-    lire: (ressource: Json) => T,
+    lire: (ressource: Json) => T | null,
     relire?: (id: string) => string,
   ): Promise<GcResultat<T>> {
     const rep = await appeler(method, chemin, corps, idempotencyKey);
@@ -117,7 +129,9 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
       if (!ressource || typeof ressource !== "object") {
         return echec(rep.status, "reponse_invalide", `Réponse GoCardless sans « ${enveloppe} »`);
       }
-      return { ok: true, data: lire(ressource) };
+      const data = lire(ressource);
+      if (data === null) return echec(rep.status, "reponse_invalide", `Réponse GoCardless incomplète (« ${enveloppe} »)`);
+      return { ok: true, data };
     }
     if (rep.status === 409) {
       const { conflit, id } = lireConflit(rep.json);
@@ -126,7 +140,9 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
         if ("reseau" in rel) return echec(0, "reseau", rel.reseau);
         const ressource = rel.json?.[enveloppe];
         if (rel.status >= 200 && rel.status < 300 && ressource && typeof ressource === "object") {
-          return { ok: true, data: lire(ressource) };
+          const data = lire(ressource);
+          if (data === null) return echec(rel.status, "reponse_invalide", `Réponse GoCardless incomplète (« ${enveloppe} »)`);
+          return { ok: true, data };
         }
         return rel.status >= 200 && rel.status < 300
           ? echec(rel.status, "reponse_invalide", `Réponse GoCardless sans « ${enveloppe} »`)
@@ -153,7 +169,7 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
           },
         },
         p.idempotencyKey,
-        (r) => ({ id: String(r.id) }),
+        (r) => (texte(r.id) ? { id: r.id as string } : null),
         (id) => `/billing_requests/${encodeURIComponent(id)}`,
       );
     },
@@ -187,11 +203,10 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
           },
         },
         p.idempotencyKey,
-        (r) => ({
-          id: String(r.id),
-          authorisation_url: String(r.authorisation_url),
-          expires_at: String(r.expires_at),
-        }),
+        (r) =>
+          texte(r.id) && texte(r.authorisation_url)
+            ? { id: r.id as string, authorisation_url: r.authorisation_url as string, expires_at: String(r.expires_at ?? "") }
+            : null,
       );
     },
 
@@ -202,11 +217,14 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
         "billing_requests",
         undefined,
         undefined,
-        (r) => ({
-          status: String(r.status),
-          mandateId: r.links?.mandate_request_mandate ?? null,
-          customerId: r.links?.customer ?? null,
-        }),
+        (r) =>
+          texte(r.status)
+            ? {
+              status: r.status as string,
+              mandateId: texte(r.links?.mandate_request_mandate),
+              customerId: texte(r.links?.customer),
+            }
+            : null,
       );
     },
 
@@ -217,7 +235,10 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
         "mandates",
         undefined,
         undefined,
-        (r) => ({ status: String(r.status), next_possible_charge_date: r.next_possible_charge_date ?? null }),
+        (r) =>
+          texte(r.status)
+            ? { status: r.status as string, next_possible_charge_date: texte(r.next_possible_charge_date) }
+            : null,
       );
     },
 
@@ -231,6 +252,16 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
     }): Promise<GcResultat<{ id: string; status: string }>> {
       if (!metadataValide(p.metadata)) {
         return Promise.resolve(echec(0, "metadata_invalide", `metadata : ${METADATA_MAX} clés de texte au plus`));
+      }
+      const entier = (n: unknown) => Number.isInteger(n) && (n as number) > 0;
+      if (
+        !entier(p.totalCentimes) || !Array.isArray(p.echeances) || p.echeances.length === 0 ||
+        !p.echeances.every((e) => entier(e?.montantCentimes)) ||
+        p.echeances.reduce((s, e) => s + e.montantCentimes, 0) !== p.totalCentimes
+      ) {
+        return Promise.resolve(
+          echec(0, "echeancier_invalide", "Échéancier : montants entiers positifs dont la somme égale le total"),
+        );
       }
       return executer(
         "POST",
@@ -248,7 +279,7 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
           },
         },
         p.idempotencyKey,
-        (r) => ({ id: String(r.id), status: String(r.status) }),
+        (r) => (texte(r.id) && texte(r.status) ? { id: r.id as string, status: r.status as string } : null),
         (id) => `/instalment_schedules/${encodeURIComponent(id)}`,
       );
     },
@@ -260,10 +291,10 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
         "instalment_schedules",
         undefined,
         undefined,
-        (r) => ({
-          status: String(r.status),
-          paymentIds: Array.isArray(r.links?.payments) ? r.links.payments.map(String) : [],
-        }),
+        (r) =>
+          texte(r.status)
+            ? { status: r.status as string, paymentIds: Array.isArray(r.links?.payments) ? r.links.payments.map(String) : [] }
+            : null,
       );
     },
 
@@ -274,12 +305,15 @@ export function creerGocardless(opts: { accessToken: string; environment: GcEnv;
         "payments",
         undefined,
         undefined,
-        (r) => ({
-          status: String(r.status),
-          charge_date: String(r.charge_date),
-          amount: Number(r.amount),
-          instalmentScheduleId: r.links?.instalment_schedule ?? null,
-        }),
+        (r) =>
+          texte(r.status) && texte(r.charge_date) && Number.isInteger(r.amount)
+            ? {
+              status: r.status as string,
+              charge_date: r.charge_date as string,
+              amount: r.amount as number,
+              instalmentScheduleId: texte(r.links?.instalment_schedule),
+            }
+            : null,
       );
     },
   };
