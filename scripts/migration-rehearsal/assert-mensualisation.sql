@@ -271,6 +271,12 @@ CREATE FUNCTION pg_temp.ev_t(p_org uuid, p_id text, p_type text, p_created bigin
     jsonb_build_object('id', p_id, 'type', p_type, 'created', p_created, 'livemode', false,
                        'objet', jsonb_build_object('id', 'obj_' || p_id, 'metadata', '{}'::jsonb)),
     p_effet) $$;
+-- Même chose avec le livemode de l'événement choisi (I1 : il doit être celui de la LIGNE visée).
+CREATE FUNCTION pg_temp.ev_l(p_org uuid, p_id text, p_type text, p_live boolean, p_effet jsonb) RETURNS jsonb LANGUAGE sql AS $$
+  SELECT public.stripe_apply_event(p_org,
+    jsonb_build_object('id', p_id, 'type', p_type, 'created', 1800000000, 'livemode', p_live,
+                       'objet', jsonb_build_object('id', 'obj_' || p_id, 'metadata', '{}'::jsonb)),
+    p_effet) $$;
 CREATE FUNCTION pg_temp.ev(p_org uuid, p_id text, p_type text, p_effet jsonb) RETURNS jsonb LANGUAGE sql AS $$
   SELECT pg_temp.ev_t(p_org, p_id, p_type, 1800000000, p_effet) $$;
 -- prendre refuse un jour au-delà du jour de Paris + 1 et now() est figé : les dates de l'essai (écrites en 2027) sont
@@ -897,7 +903,19 @@ BEGIN
   IF r ->> 'effet' IS DISTINCT FROM 'etranger' THEN RAISE EXCEPTION 'evt_15 : cible aucun : %', r; END IF;
   r := pg_temp.ev(v_org, 'evt_16', 'mandate.updated', '{"cible": "mensualisation", "etat": "resiliee", "mandate_id": "mandate_V"}');
   IF r ->> 'effet' IS DISTINCT FROM 'etranger' THEN RAISE EXCEPTION 'evt_16 : mandat voisin trouvé : %', r; END IF;
-  IF pg_temp.photo() <> avant THEN RAISE EXCEPTION 'evt_8 à evt_16 ont modifié des lignes'; END IF;
+  -- I1 : un événement dont le livemode n'est pas celui de la ligne visée (ici une ligne d'essai) ne la touche pas,
+  -- quel que soit le mode de l'organisation : échéance par paiement ou par id, mandat.
+  r := pg_temp.ev_l(v_org, 'evt_16l', 'payment_intent.payment_failed', true, jsonb_build_object('cible', 'echeance', 'etat', 'echouee',
+         'payment_intent_id', 'pi_A', 'echeance_id', pg_temp.ech(m2, 2), 'mensualisation_id', m2));
+  IF r ->> 'effet' IS DISTINCT FROM 'etranger' THEN RAISE EXCEPTION 'evt_16l : événement réel appliqué à une ligne d''essai : %', r; END IF;
+  r := pg_temp.ev_l(v_org, 'evt_16m', 'payment_intent.processing', true, jsonb_build_object('cible', 'echeance', 'etat', 'soumise',
+         'payment_intent_id', 'pi_NEUF2', 'echeance_id', pg_temp.ech(m2, 7), 'mensualisation_id', m2));
+  IF r ->> 'effet' IS DISTINCT FROM 'etranger' THEN RAISE EXCEPTION 'evt_16m : événement réel appliqué par id à une ligne d''essai : %', r; END IF;
+  r := pg_temp.ev_l(v_org, 'evt_16n', 'mandate.updated', true, '{"cible": "mensualisation", "etat": "resiliee", "mandate_id": "mandate_A"}');
+  IF r ->> 'effet' IS DISTINCT FROM 'etranger' THEN RAISE EXCEPTION 'evt_16n : mandat d''essai résilié par un événement réel : %', r; END IF;
+  r := pg_temp.ev_l(v_org, 'evt_16o', 'mandate.updated', NULL, '{"cible": "mensualisation", "etat": "resiliee", "mandate_id": "mandate_A"}');
+  IF r ->> 'effet' IS DISTINCT FROM 'etranger' THEN RAISE EXCEPTION 'evt_16o : événement sans livemode appliqué : %', r; END IF;
+  IF pg_temp.photo() <> avant THEN RAISE EXCEPTION 'evt_8 à evt_16o ont modifié des lignes'; END IF;
   IF (SELECT count(*) FROM majordhome.stripe_events WHERE org_id = v_org AND event_id IN ('evt_8', 'evt_9', 'evt_10', 'evt_11', 'evt_11b', 'evt_12', 'evt_13', 'evt_14', 'evt_15', 'evt_16')) <> 10 THEN
     RAISE EXCEPTION 'événements sans effet non consignés';
   END IF;
@@ -949,6 +967,10 @@ BEGIN
   IF r ->> 'effet' IS DISTINCT FROM 'etranger' OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = mb) <> 'en_attente_mandat' THEN
     RAISE EXCEPTION 'evt_20 : autre session : %', r;
   END IF;
+  r := pg_temp.ev_l(v_org, 'evt_20l', 'checkout.session.expired', true, jsonb_build_object('cible', 'mensualisation', 'etat', 'abandonnee', 'mensualisation_id', mb, 'session_id', 'cs_B'));
+  IF r ->> 'effet' IS DISTINCT FROM 'etranger' OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = mb) <> 'en_attente_mandat' THEN
+    RAISE EXCEPTION 'evt_20l : session d''essai abandonnée par un événement réel : %', r;
+  END IF;
   r := pg_temp.ev(v_org, 'evt_21', 'checkout.session.expired', jsonb_build_object('cible', 'mensualisation', 'etat', 'abandonnee', 'mensualisation_id', mb, 'session_id', 'cs_B'));
   IF r ->> 'effet' IS DISTINCT FROM 'mensualisation_abandonnee' OR (r ->> 'mensualisation_id')::uuid IS DISTINCT FROM mb
      OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = mb) <> 'abandonnee' THEN
@@ -970,6 +992,8 @@ BEGIN
   IF r ->> 'effet' IS DISTINCT FROM 'finaliser' OR (r ->> 'nouveau')::boolean IS NOT FALSE OR (r ->> 'mensualisation_id')::uuid IS DISTINCT FROM mc THEN
     RAISE EXCEPTION 'evt_22 rejoué : %', r;
   END IF;
+  r := pg_temp.ev_l(v_org, 'evt_22l', 'checkout.session.completed', true, jsonb_build_object('cible', 'finaliser', 'mensualisation_id', mc, 'session_id', 'cs_C'));
+  IF r ->> 'effet' IS DISTINCT FROM 'etranger' THEN RAISE EXCEPTION 'evt_22l : session d''essai finalisée par un événement réel : %', r; END IF;
   r := pg_temp.ev(v_org, 'evt_23', 'checkout.session.completed', jsonb_build_object('cible', 'finaliser', 'mensualisation_id', mc, 'session_id', 'cs_AUTRE'));
   IF r ->> 'effet' IS DISTINCT FROM 'etranger' THEN RAISE EXCEPTION 'evt_23 : autre session finalisée : %', r; END IF;
   IF pg_temp.photo() <> avant THEN RAISE EXCEPTION 'finaliser a modifié des lignes'; END IF;
@@ -982,7 +1006,16 @@ BEGIN
   r := public.mensualisation_activer(m5, jsonb_build_object('customer_id', 'cus_5', 'setup_intent_id', 'seti_5', 'payment_method_id', 'pm_5',
          'mandate_id', 'mandate_5', 'echeances', jsonb_build_array(jsonb_build_object('rang', 1, 'date', '2027-12-10', 'montant_centimes', 8250))));
   IF (r ->> 'deja')::boolean IS NOT FALSE THEN RAISE EXCEPTION 'activation m5 : %', r; END IF;
-  r := pg_temp.ev(v_org, 'evt_24', 'payment_intent.succeeded', jsonb_build_object('cible', 'echeance', 'etat', 'confirmee', 'payment_intent_id', 'pi_T',
+  -- I1 : ligne RÉELLE, organisation repassée en Essai. Un événement d'essai ne la touche pas ; un événement réel
+  -- s'applique (l'issue d'un vrai prélèvement n'est jamais perdue).
+  UPDATE majordhome.contract_mensualisations SET stripe_livemode = true WHERE id = m5;
+  IF (SELECT settings #>> '{stripe,mode}' FROM core.organizations WHERE id = v_org) <> 'test' THEN RAISE EXCEPTION 'essai : organisation pas en mode test'; END IF;
+  r := pg_temp.ev(v_org, 'evt_24a', 'payment_intent.succeeded', jsonb_build_object('cible', 'echeance', 'etat', 'confirmee', 'payment_intent_id', 'pi_T',
+         'echeance_id', pg_temp.ech(m5, 1), 'mensualisation_id', m5));
+  IF r ->> 'effet' IS DISTINCT FROM 'etranger' OR (SELECT etat FROM majordhome.mensualisation_echeances WHERE id = pg_temp.ech(m5, 1)) <> 'prevue' THEN
+    RAISE EXCEPTION 'evt_24a : événement d''essai appliqué à une ligne réelle : %', r;
+  END IF;
+  r := pg_temp.ev_l(v_org, 'evt_24', 'payment_intent.succeeded', true, jsonb_build_object('cible', 'echeance', 'etat', 'confirmee', 'payment_intent_id', 'pi_T',
          'echeance_id', pg_temp.ech(m5, 1), 'mensualisation_id', m5));
   IF r ->> 'effet' IS DISTINCT FROM 'echeance_confirmee' OR (SELECT etat FROM majordhome.contract_mensualisations WHERE id = m5) <> 'terminee'
      OR (SELECT stripe_payment_intent_id FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m5) <> 'pi_T' THEN

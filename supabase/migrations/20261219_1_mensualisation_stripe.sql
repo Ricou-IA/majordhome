@@ -666,7 +666,9 @@ $$;
 -- l'adresse, jamais du contenu). `p_event` = evenementReduit (la seule forme consignée) ; `p_effet` = effetEvenement
 -- (module pur), auquel la base ne fait pas confiance : un couple cible / état hors liste est consigné sans effet
 -- (effet_invalide). Consigne l'événement une fois par (org, event_id) : rejoué ⇒ { nouveau: false } avec l'effet et
--- la mensualisation déjà consignés, rien n'est réappliqué. Tout se cherche DANS p_org_id (Review Focus 2).
+-- la mensualisation déjà consignés, rien n'est réappliqué. Tout se cherche DANS p_org_id (Review Focus 2), et parmi
+-- les lignes du mode de l'événement (p_event.livemode = stripe_livemode de la ligne) : une ligne réelle reçoit ses
+-- événements réels même si l'organisation est repassée en essai, et inversement ; sinon ⇒ etranger.
 --   echeance (soumise, confirmee, echouee, annulee, rejetee) : l'échéance du paiement payment_intent_id, à défaut
 --       celle d'id echeance_id (paiement posé si elle n'en a pas ; un autre ⇒ paiement_different) ; introuvable ⇒
 --       etranger ; même état ⇒ sans_changement ; événement plus ancien que dernier_evenement_at (ou sans date alors
@@ -709,6 +711,7 @@ DECLARE
   v_m         record;
   v_m_etat    text;
   v_change    boolean := false;
+  v_live      boolean;
 BEGIN
   IF p_org_id IS NULL OR p_event IS NULL OR jsonb_typeof(p_event) <> 'object' THEN
     RETURN jsonb_build_object('ok', false, 'code', 'parametres_invalides');
@@ -748,6 +751,11 @@ BEGIN
   EXCEPTION WHEN others THEN
     v_quand := NULL;
   END;
+  -- Mode de l'événement (I1) : il s'applique à une ligne du MÊME mode (stripe_livemode de la ligne), jamais selon le
+  -- mode actuel de l'organisation. Absent ou illisible ⇒ NULL : aucune ligne ne correspond (étranger).
+  IF jsonb_typeof(p_event -> 'livemode') = 'boolean' THEN
+    v_live := (p_event -> 'livemode')::boolean;
+  END IF;
 
   IF p_effet IS NOT NULL AND jsonb_typeof(p_effet) = 'object' THEN
     v_cible   := p_effet ->> 'cible';
@@ -770,7 +778,7 @@ BEGIN
         INTO v_e_id, v_e_etat, v_e_pi, v_e_mens, v_e_dernier
         FROM majordhome.mensualisation_echeances e
         JOIN majordhome.contract_mensualisations m ON m.id = e.mensualisation_id
-       WHERE e.stripe_payment_intent_id = v_pi AND e.org_id = p_org_id AND m.org_id = p_org_id
+       WHERE e.stripe_payment_intent_id = v_pi AND e.org_id = p_org_id AND m.org_id = p_org_id AND m.stripe_livemode = v_live
        FOR UPDATE OF m, e;
     END IF;
     IF v_e_id IS NULL AND v_ech_id IS NOT NULL THEN
@@ -778,7 +786,7 @@ BEGIN
         INTO v_e_id, v_e_etat, v_e_pi, v_e_mens, v_e_dernier
         FROM majordhome.mensualisation_echeances e
         JOIN majordhome.contract_mensualisations m ON m.id = e.mensualisation_id
-       WHERE e.id = v_ech_id AND e.org_id = p_org_id AND m.org_id = p_org_id
+       WHERE e.id = v_ech_id AND e.org_id = p_org_id AND m.org_id = p_org_id AND m.stripe_livemode = v_live
        FOR UPDATE OF m, e;
       IF v_e_id IS NOT NULL THEN
         IF v_e_pi IS NOT NULL OR (v_pi IS NOT NULL AND EXISTS (
@@ -821,7 +829,7 @@ BEGIN
     IF v_mandat IS NOT NULL THEN
       FOR v_m IN
         SELECT m.id, m.etat FROM majordhome.contract_mensualisations m
-         WHERE m.org_id = p_org_id AND m.stripe_mandate_id = v_mandat
+         WHERE m.org_id = p_org_id AND m.stripe_mandate_id = v_mandat AND m.stripe_livemode = v_live
          ORDER BY m.created_at, m.id
          FOR UPDATE
       LOOP
@@ -841,7 +849,7 @@ BEGIN
 
   ELSIF (v_cible = 'mensualisation' AND v_etat = 'abandonnee') IS TRUE THEN
     SELECT m.id, m.etat INTO v_mens, v_m_etat FROM majordhome.contract_mensualisations m
-     WHERE m.id = v_mens_id AND m.org_id = p_org_id AND m.stripe_session_id = v_session
+     WHERE m.id = v_mens_id AND m.org_id = p_org_id AND m.stripe_session_id = v_session AND m.stripe_livemode = v_live
      FOR UPDATE;
     IF v_mens IS NULL THEN
       v_effet := 'etranger';
@@ -854,7 +862,7 @@ BEGIN
 
   ELSIF (v_cible = 'finaliser' AND v_etat IS NULL) IS TRUE THEN
     SELECT m.id INTO v_mens FROM majordhome.contract_mensualisations m
-     WHERE m.id = v_mens_id AND m.org_id = p_org_id AND m.stripe_session_id = v_session;
+     WHERE m.id = v_mens_id AND m.org_id = p_org_id AND m.stripe_session_id = v_session AND m.stripe_livemode = v_live;
     v_effet := CASE WHEN v_mens IS NULL THEN 'etranger' ELSE 'finaliser' END;
 
   ELSIF (v_cible = 'aucun' AND v_etat IS NULL) IS TRUE THEN

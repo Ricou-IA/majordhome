@@ -13,7 +13,7 @@ export interface DepsRequete {
   lireSecret(org: string): Promise<{ secret: string | null; erreur: boolean }>;
   /** settings.stripe : enabled === true, et son mode. */
   orgActive(org: string): Promise<{ active: boolean; mode: "test" | "live" | null; erreur: boolean }>;
-  traiterEvenement(org: string, evenement: Json, mode: "test" | "live"): Promise<{ echec: boolean; effet: string }>;
+  traiterEvenement(org: string, evenement: Json): Promise<{ echec: boolean; effet: string }>;
   maintenant?: () => number;
 }
 
@@ -133,7 +133,7 @@ export async function traiterRequete(deps: DepsRequete, req: Request): Promise<R
 
   let resultat: { echec: boolean; effet: string };
   try {
-    resultat = await deps.traiterEvenement(org, evenement, reglages.mode);
+    resultat = await deps.traiterEvenement(org, evenement);
   } catch (e) {
     journal(`${org} ${evenement.id} : traitement interrompu (${e instanceof Error ? e.name : "erreur"})`);
     resultat = { echec: true, effet: "erreur" };

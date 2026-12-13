@@ -1,7 +1,9 @@
 // supabase/functions/stripe-mensualisation-webhook/traiter.ts
-// Un événement Stripe signé, pour l'organisation de l'adresse et son mode (test / live) :
-//   1. effet = effetEvenement(événement) si livemode correspond au mode de l'organisation, sinon { cible: 'aucun' } ;
-//      tout ce qui n'est pas à la mensualisation (webshop, Pennylane…) donne aussi { cible: 'aucun' } ;
+// Un événement Stripe signé, pour l'organisation de l'adresse :
+//   1. effet = effetEvenement(événement), quel que soit le mode actuel de l'organisation : la base n'applique un
+//      événement qu'à une ligne de SON mode (livemode de l'événement = stripe_livemode de la ligne ; I1 de la revue
+//      finale : une ligne réelle reçoit ses événements réels même si l'organisation est repassée en essai) ; tout ce
+//      qui n'est pas à la mensualisation (webshop, Pennylane…) donne { cible: 'aucun' } ;
 //   2. stripe_apply_event(org, evenementReduit(événement), effet) : consigné une fois par (org, id), rejoué ⇒ l'effet déjà
 //      décidé est rendu ; erreur de la base ⇒ échec (500 : Stripe rejoue) ;
 //   3. effet `finaliser` (premier passage comme rejeu) ⇒ finaliser(mensualisation_id) ;
@@ -39,19 +41,12 @@ export async function traiterEvenement(
   deps: DepsEvenement,
   org: string,
   evenement: Json,
-  mode: "test" | "live",
 ): Promise<{ echec: boolean; effet: string }> {
   const evtId = String(evenement?.id ?? "");
   const ref = `${org} ${evtId}`;
 
   // ── 1. Effet ──
-  let effet: Json;
-  if (evenement?.livemode === (mode === "live")) {
-    effet = effetEvenement(evenement);
-  } else {
-    journal(`${ref} : livemode différent du mode de l'organisation (${mode}), ignoré`);
-    effet = { cible: "aucun" };
-  }
+  const effet: Json = effetEvenement(evenement);
 
   // ── 2. Consigné et appliqué par la base (dédoublonnage par organisation et identifiant) ──
   let rep: Awaited<ReturnType<DepsEvenement["appliquer"]>>;

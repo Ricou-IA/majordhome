@@ -39,7 +39,7 @@ Deno.serve((req) => {
     },
     // Réglages lus une fois par requête ; relus seulement si finaliser rend stripe_indisponible (coupure entre-temps ?).
     orgActive: lireReglages,
-    traiterEvenement: (org, evenement, mode) =>
+    traiterEvenement: (org, evenement) =>
       traiterEvenement({
         appliquer: async (orgId, evenementReduit, effet) => {
           const { data, error } = await admin.rpc("stripe_apply_event", { p_org_id: orgId, p_event: evenementReduit, p_effet: effet });
@@ -47,6 +47,6 @@ Deno.serve((req) => {
         },
         finaliser: (mensualisationId) => finaliser(admin, mensualisationId),
         stripeActive: lireReglages,
-      }, org, evenement, mode),
+      }, org, evenement),
   }, req);
 });

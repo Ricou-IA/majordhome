@@ -74,9 +74,9 @@ function simu(s: Partial<Simu> = {}): { deps: DepsRequete; s: Simu } {
       return Promise.resolve(etat.secret ?? { secret: SECRET, erreur: false });
     },
     orgActive: (org) => lireOrg(org),
-    traiterEvenement(org, evenement, mode) {
-      etat.appels.push({ nom: "traiterEvenement", args: { org, mode } });
-      return traiterEvenement(depsEvenement, org, evenement, mode);
+    traiterEvenement(org, evenement) {
+      etat.appels.push({ nom: "traiterEvenement", args: { org } });
+      return traiterEvenement(depsEvenement, org, evenement);
     },
     maintenant: MAINTENANT,
   };
@@ -259,22 +259,35 @@ Deno.test("payment_intent.succeeded sans métadonnée (webshop) ⇒ effet { cibl
   assertEquals(appelsDe(s, "finaliser").length, 0);
 });
 
-Deno.test("événement livemode: true reçu par une organisation en mode test ⇒ { cible: 'aucun' }, 200", async () => {
+Deno.test("I1 : événement livemode: true reçu par une organisation en mode test ⇒ effet transmis à la base (elle compare au mode de la LIGNE), finaliser appelée si la base le dit", async () => {
   const { deps, s } = simu();
-  const lignes = await journalDe(async () => {
-    const r = await traiterRequete(deps, await poster(SESSION_COMPLETE().replace('"livemode":false', '"livemode":true')));
-    assertEquals(r.status, 200);
-  });
-  assertEquals(appelsDe(s, "appliquer")[0].args.effet, { cible: "aucun" });
-  assertEquals(appelsDe(s, "finaliser").length, 0);
-  assert(lignes.some((l) => l.includes("evt_1")), lignes.join(" / "));
+  const r = await traiterRequete(deps, await poster(SESSION_COMPLETE().replace('"livemode":false', '"livemode":true')));
+  assertEquals(r.status, 200);
+  assertEquals(appelsDe(s, "appliquer")[0].args.effet, { cible: "finaliser", mensualisation_id: MENS, session_id: "cs_test_1" });
+  assertEquals(appelsDe(s, "appliquer")[0].args.evenement.livemode, true);
+  assertEquals(appelsDe(s, "finaliser").length, 1);
 });
 
-Deno.test("événement livemode: false reçu par une organisation en mode live ⇒ { cible: 'aucun' }", async () => {
-  const { deps, s } = simu({ org: { active: true, mode: "live", erreur: false } });
+Deno.test("I1 : échec d'un vrai prélèvement reçu alors que l'organisation est repassée en essai ⇒ appliqué (effet échéance), 200", async () => {
+  const { deps, s } = simu({ org: { active: true, mode: "test", erreur: false } });
+  const corps = evenement("payment_intent.payment_failed", {
+    id: "pi_reel", object: "payment_intent", status: "requires_payment_method", last_payment_error: { code: "insufficient_funds" },
+    metadata: { org_id: ORG, mensualisation_id: MENS, echeance_id: ECH },
+  }, { livemode: true });
+  const r = await traiterRequete(deps, await poster(corps));
+  assertEquals(r.status, 200);
+  assertEquals((await corpsDe(r)).effet, "echeance_echouee");
+  assertEquals(appelsDe(s, "appliquer")[0].args.effet.cible, "echeance");
+});
+
+Deno.test("I1 : la base ne trouve aucune ligne de ce mode ⇒ etranger, 200 (consigné une fois)", async () => {
+  const { deps } = simu({
+    org: { active: true, mode: "live", erreur: false },
+    appliquer: () => ({ data: { ok: true, nouveau: true, effet: "etranger", mensualisation_id: null }, error: null }),
+  });
   const r = await traiterRequete(deps, await poster(SESSION_COMPLETE()));
   assertEquals(r.status, 200);
-  assertEquals(appelsDe(s, "appliquer")[0].args.effet, { cible: "aucun" });
+  assertEquals((await corpsDe(r)).effet, "etranger");
 });
 
 Deno.test("la charge utile passée à appliquer est l'extrait réduit : ni e-mail ni nom du client", async () => {
@@ -403,12 +416,12 @@ Deno.test("finaliser qui lève ⇒ 500", async () => {
   const { deps } = simu();
   const depsCassees: DepsRequete = {
     ...deps,
-    traiterEvenement: (org, ev, mode) =>
+    traiterEvenement: (org, ev) =>
       traiterEvenement({
         appliquer: () => Promise.resolve({ data: { ok: true, nouveau: true, effet: "finaliser", mensualisation_id: MENS }, error: null }),
         finaliser: () => Promise.reject(new Error("panne")),
         stripeActive: () => Promise.resolve({ active: true, mode: "test", erreur: false }),
-      }, org, ev, mode),
+      }, org, ev),
   };
   assertEquals((await traiterRequete(depsCassees, await poster(SESSION_COMPLETE()))).status, 500);
 });
