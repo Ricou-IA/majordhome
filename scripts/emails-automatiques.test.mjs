@@ -8,7 +8,10 @@ import {
   EMAILS_AUTOMATIQUES, VARIABLES_MARQUE, ESSAI_CODES,
   emailAutomatique, texteEffectif, emailsAffiches, variablesDe, messageErreurEssai,
 } from '../src/lib/emailsAutomatiques.js';
-import { MENSUALISATION_CONFIRMATION_TEMPLATE_KEY, DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL } from '../src/lib/mensualisationEmailTemplates.js';
+import {
+  MENSUALISATION_CONFIRMATION_TEMPLATE_KEY, DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL,
+  MENSUALISATION_INCIDENT_TEMPLATE_KEY, DEFAULT_MENSUALISATION_INCIDENT_EMAIL,
+} from '../src/lib/mensualisationEmailTemplates.js';
 import { CATALOGUE } from '../src/lib/modules.js';
 import { PROPOSITION_CONTRAT_PLACEHOLDERS_REQUIS, DEFAULT_PROPOSITION_CONTRAT_EMAIL } from '../src/lib/contratEmailTemplates.js';
 
@@ -70,6 +73,18 @@ test('la confirmation de mensualisation est transactionnelle et porte ses cinq v
   for (const v of ['{{PRENOM}}', '{{CONTRAT}}', '{{MONTANT_ANNUEL}}', '{{ECHEANCIER}}', '{{ANNEE}}']) {
     assert.ok(e.gabarit.html_body.includes(v), v);
   }
+});
+
+test('l’alerte de prélèvement en retard est transactionnelle, porte {{NOMBRE}} et {{LIGNES}}, module entretiens', () => {
+  const e = emailAutomatique(MENSUALISATION_INCIDENT_TEMPLATE_KEY);
+  assert.ok(e, 'mensualisation_incident absent du registre');
+  assert.equal(e.gabarit, DEFAULT_MENSUALISATION_INCIDENT_EMAIL);
+  assert.equal(e.gabarit.key, 'mensualisation_incident');
+  assert.equal(e.gabarit.is_transactional, true);
+  assert.equal(e.module, 'entretiens');
+  assert.equal(e.gabarit.subject, 'Mensualisation : prélèvements en retard');
+  assert.ok(Object.isFrozen(DEFAULT_MENSUALISATION_INCIDENT_EMAIL));
+  for (const v of ['{{NOMBRE}}', '{{LIGNES}}']) assert.ok(e.gabarit.html_body.includes(v), v);
 });
 
 test('texte effectif : celui de l’entreprise s’il est complet, sinon le défaut', () => {

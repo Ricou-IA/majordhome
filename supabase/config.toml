@@ -174,6 +174,10 @@ verify_jwt = false
 [functions.mensualisation]
 verify_jwt = false
 
+# mensualisation-echeances : prélèvement des échéances dues, passage toutes les 10 minutes de 7 h à 8 h 50 (Paris) les jours ouvrés — protégée par MDH_CRON_SECRET.
+[functions.mensualisation-echeances]
+verify_jwt = false
+
 [functions.auto-rdv-cron]
 verify_jwt = false
 

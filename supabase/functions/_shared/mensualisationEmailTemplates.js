@@ -28,3 +28,24 @@ export const DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL = Object.freeze({
   ].join(''),
   is_transactional: true,
 });
+
+// ── Alerte au bureau : prélèvements en retard ──
+// Envoyée par l'edge mensualisation-echeances à l'adresse de réponse de l'entreprise (à défaut son adresse de
+// contact), un e-mail par passage regroupant les échéances à signaler. {{NOMBRE}} : nombre d'échéances ;
+// {{LIGNES}} est du HTML : une ligne par échéance, déjà échappée.
+
+export const MENSUALISATION_INCIDENT_TEMPLATE_KEY = 'mensualisation_incident';
+
+export const DEFAULT_MENSUALISATION_INCIDENT_EMAIL = Object.freeze({
+  key: MENSUALISATION_INCIDENT_TEMPLATE_KEY,
+  label: 'Mensualisation — prélèvements en retard',
+  subject: 'Mensualisation : prélèvements en retard',
+  html_body: [
+    '<p>Bonjour,</p>',
+    '<p>Des prélèvements de mensualisation n’ont pas pu être faits à leur date. Échéances concernées : {{NOMBRE}}.</p>',
+    '<div style="margin:0 0 16px 0">{{LIGNES}}</div>',
+    '<p>Une échéance en retard est de nouveau tentée aux passages suivants. Au-delà de 10 jours de retard, elle n’est plus prélevée automatiquement : voyez avec le client comment la régler.</p>',
+    '<p>{{BRAND_NAME}}</p>',
+  ].join(''),
+  is_transactional: true,
+});
