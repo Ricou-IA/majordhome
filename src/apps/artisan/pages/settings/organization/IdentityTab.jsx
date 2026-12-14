@@ -15,7 +15,6 @@ import { appliquerImmatriculation } from '@/lib/organisation/bodacc';
 import { lireImmatriculationBodacc } from '@/lib/organisation/bodaccClient';
 import { useLiaisonHesiasun } from '@hooks/useLiaisonHesiasun';
 import EntrepriseSearch from './components/EntrepriseSearch';
-import LiaisonHesiasun from './components/LiaisonHesiasun';
 import LogoUpload from './components/LogoUpload';
 import SignatureUpload from './components/SignatureUpload';
 import { useSettingsForm } from './components/useSettingsForm';
@@ -307,8 +306,6 @@ export default function IdentityTab({ onEnregistre, onModifie } = {}) {
           </div>
         </SettingsSection>
       </SettingsSurface>
-
-      <LiaisonHesiasun formulaireModifie={isDirty} />
 
       <SaveBar
         isDirty={isDirty}

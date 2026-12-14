@@ -12,11 +12,12 @@ import { TECH_DOCS_BUCKET } from '@apps/solaire/lib/etudeExport';
 import { storageService } from '@services/storage.service';
 import {
   Calculator, Grid3x3, Car, Plus, X, Loader2,
-  FileText, Upload, ExternalLink, Trash2, ClipboardList, AlertTriangle,
+  FileText, Upload, ExternalLink, Trash2, ClipboardList, AlertTriangle, Link2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { FormField, SectionTitle, inputClass } from '../../components/FormFields';
 import DemarchesTab from './solaire/DemarchesTab';
+import LiaisonHesiasun from './organization/components/LiaisonHesiasun';
 import { validerDemarches } from '@apps/solaire/lib/demarches/parametres';
 import { logger } from '@lib/logger';
 import SettingsPage from './SettingsPage';
@@ -30,6 +31,7 @@ const TABS = [
   { key: 'vehicule', label: 'Véhicule électrique', icon: Car },
   { key: 'bibliotheque', label: 'Bibliothèque technique', icon: FileText },
   { key: 'demarches', label: 'Démarches', icon: ClipboardList },
+  { key: 'hesiasun', label: 'HésiaSun', icon: Link2 },
 ];
 
 const KWC_OPTIONS = Array.from({ length: 17 }, (_, i) => 1 + i * 0.5); // 1 → 9 kWc, pas 0,5
@@ -457,6 +459,8 @@ export default function SolaireSettings() {
             {activeTab === 'vehicule' && <VehiculeTab form={form} patch={patch} />}
             {activeTab === 'bibliotheque' && <BibliothequeTab form={form} patch={patch} orgId={organization?.id} />}
             {activeTab === 'demarches' && <DemarchesTab form={form} patch={patch} />}
+            {/* Liaison avec HésiaSun : elle envoie l'identité ENREGISTRÉE de l'entreprise, rien de ce formulaire. */}
+            {activeTab === 'hesiasun' && <LiaisonHesiasun formulaireModifie={false} />}
           </div>
           <BarreEnregistrement
             modifie={isDirty} enCours={isSaving} onEnregistrer={handleSave}

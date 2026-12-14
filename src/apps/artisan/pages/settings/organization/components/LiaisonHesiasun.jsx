@@ -1,4 +1,5 @@
-// Bloc « HésiaSun » de l'onglet Identité : relier l'entreprise à son compte HésiaSun pour ne saisir son
+// Bloc « HésiaSun » (Paramètres → Solaire → HésiaSun ; sorti de l'onglet Identité le 2026-12-14, il
+// compliquait la première étape d'une entreprise qui s'inscrit) : relier l'entreprise à son compte HésiaSun pour ne saisir son
 // identité qu'une fois (Majord'home est la source). Présentation et enchaînement des gestes ; les règles sont
 // dans @/lib/organisation/liaisonHesiasun, les appels dans useLiaisonHesiasun.
 import { useState } from 'react';
@@ -15,7 +16,7 @@ const PRINCIPAL = `${BOUTON} bg-primary-600 text-white hover:bg-primary-700`;
 const SECONDAIRE = `${BOUTON} border border-secondary-300 text-secondary-700 bg-white hover:bg-secondary-50`;
 
 /**
- * @param {{ formulaireModifie: boolean }} p  onglet Identité en cours de saisie : on relie et on envoie ce qui est ENREGISTRÉ
+ * @param {{ formulaireModifie: boolean }} p  formulaire d'identité en cours de saisie à côté du bloc (plus le cas depuis 2026-12-14) : on relie et on envoie ce qui est ENREGISTRÉ
  */
 export default function LiaisonHesiasun({ formulaireModifie }) {
   const { settings, save } = useOrgSettings();

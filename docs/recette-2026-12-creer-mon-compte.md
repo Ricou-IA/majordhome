@@ -240,6 +240,11 @@ Resend, geste d'Eric et choix de l'adresse), R3 (retrait du compte demo.fr), A1 
   `brand_name` = « Confer ». Reste à voir à l'écran. Sur ce compte neuf. Attendu : menu sans Contrats, Entretiens, SAV ni Études ; encadré
   « 0 sur 8 » sans « Tarifs d'entretien » ; Paramètres → Entreprise : nom commercial déjà rempli.
   Vérification : `settings.modules` et `settings.brand_name` de l'entreprise.
+- **A6 (2026-12-14, Eric, sur la fenêtre « Identité de l'entreprise »)** : le bloc « Études solaires HésiaSun » (clé
+  d'API à coller) n'a rien à faire là, « ça complique trop ». **Corrigé** : il devient l'onglet « HésiaSun » de
+  Paramètres → Solaire, visible seulement si le module Solaire est ouvert. Retest : C21.
+- [ ] **C21 (A6).** Sur « test3 » : la fenêtre « Identité de l'entreprise » s'arrête au signataire, plus de bloc
+  HésiaSun. Sur Mayer : Paramètres → Solaire → onglet « HésiaSun » montre la liaison telle qu'elle était.
 - [ ] **C17 (A5).** Cliquer « Logo », puis « Adresse et téléphone ». Attendu : une fenêtre sur l'accueil avec le
   seul formulaire ; à l'enregistrement elle se ferme et l'étape se coche ; fermer avec une saisie demande
   « Abandonner les modifications ? ». « Votre équipe » ouvre la page, avec le retour vers l'accueil.
