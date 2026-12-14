@@ -4,7 +4,7 @@
 // Run : node --test scripts/devis-ordre.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blocs, aplatir, deplacerLigne, deplacerChapitre, reclasserDansSections } from '../src/lib/devisOrdre.js';
+import { blocs, aplatir, deplacerLigne, deplacerChapitre, reclasserDansSections, ajouterAuChapitre } from '../src/lib/devisOrdre.js';
 
 const T = (d) => ({ line_type: 'section_title', designation: d });
 const L = (d) => ({ line_type: 'product', designation: d });
@@ -56,4 +56,27 @@ test('changer d\'installation : aucune ligne perdue, rangées par titre puis par
 test('changer d\'installation : un chapitre sans type acceptable est gardé en fin de devis', () => {
   const r = reclasserDansSections([T('MO'), L('pose')], [T('POELE')], { typeAvant: () => 'main_oeuvre', typeApres: () => 'equipement' });
   assert.deepEqual(noms(r), ['#POELE', '#MO', 'pose']);
+});
+
+test('ajouterAuChapitre : fin du chapitre visé, quantité cumulée pour un article déjà posé dans ce chapitre', () => {
+  const A = (id, q, ref = '') => ({ line_type: 'product', designation: id, catalog_item_id: id, reference: ref, quantity: q });
+  const d = [T('EQ'), A('poele', 1), T('FUM'), A('coude', 2), L('libre'), T('POSE'), A('coude', 1)];
+  // nouvel article : en fin du chapitre FUM, pas en fin de devis
+  let r = ajouterAuChapitre(d, 2, [A('chapeau', 1)]);
+  assert.deepEqual(noms(r), ['#EQ', 'poele', '#FUM', 'coude', 'libre', 'chapeau', '#POSE', 'coude']);
+  // article déjà dans le chapitre : quantité cumulée, le même article d'un AUTRE chapitre n'est pas touché
+  r = ajouterAuChapitre(d, 2, [A('coude', 1), A('coude', 1)]);
+  assert.equal(r.length, d.length);
+  assert.equal(r[3].quantity, 4);
+  assert.equal(r[6].quantity, 1);
+  assert.equal(d[3].quantity, 2, 'entrée non modifiée');
+  // même article sous une autre référence (pièce d'un autre fournisseur) : nouvelle ligne
+  r = ajouterAuChapitre(d, 2, [A('coude', 1, 'REF-2')]);
+  assert.equal(r.length, d.length + 1);
+  // ligne sans article : toujours une nouvelle ligne ; dernier chapitre : en fin de devis
+  r = ajouterAuChapitre(d, 5, [L('forfait'), L('forfait')]);
+  assert.deepEqual(noms(r).slice(-3), ['coude', 'forfait', 'forfait']);
+  // index qui n'est pas un chapitre : rien n'est perdu, les lignes vont en fin
+  assert.equal(ajouterAuChapitre(d, 1, [A('x', 1)]).at(-1).designation, 'x');
+  assert.deepEqual(ajouterAuChapitre([], 0, []), []);
 });

@@ -9,6 +9,8 @@
  * Recherche par mots séparés, sans accents, y compris les références fournisseur ; filtres marque, gamme et diamètre
  * (la marque resserre les gammes, marque et gamme resserrent les diamètres). La sélection survit à un changement de
  * recherche ou de filtre : chaque article choisi est gardé avec sa quantité, visible ou non dans la liste.
+ * Deux présentations : fenêtre (quantités puis « Ajouter au devis ») ou panneau à côté du devis (`enPanneau` : un clic
+ * sur « + » pose l'article dans le chapitre actif, le panneau reste ouvert ; cliquer encore augmente la quantité).
  * La ligne reprend libellé, unité et prix de vente de l'article, la TVA du devis ; prix d'achat (marge) = le plus bas
  * des offres. Un admin crée un article manquant sans quitter le devis. Spec articles § 9 + plan 2026-10-25.
  * ============================================================================
@@ -55,9 +57,9 @@ const NATURE_PAR_TYPE = { equipement: 'main', option: 'accessory', stock: 'stock
 
 /**
  * @param {{ orgId: string, categories?: string[], typeChapitre?: string, tvaDevis?: number,
- *   onAddLines: (lines: object[]) => void, onClose: () => void }} p
+ *   onAddLines: (lines: object[]) => void, onClose: () => void, enPanneau?: boolean, titreChapitre?: string }} p
  */
-export default function DevisProductPicker({ orgId, categories = [], typeChapitre = 'libre', tvaDevis = 20, onAddLines, onClose }) {
+export default function DevisProductPicker({ orgId, categories = [], typeChapitre = 'libre', tvaDevis = 20, onAddLines, onClose, enPanneau = false, titreChapitre = '' }) {
   const { visibles: margesVisibles } = useAfficherMarges(); // prix d'achat masqués par défaut (devant le client)
   const { can } = useCanAccess();
   const filtres = FILTRES[typeChapitre] || FILTRES.libre;
@@ -123,7 +125,8 @@ export default function DevisProductPicker({ orgId, categories = [], typeChapitr
   });
 
   const [ajout, setAjout] = useState(false);
-  const handleConfirm = async () => {
+  /** Pose des articles dans le devis. @param {Array<{ item: object, qty: number }>} choisis */
+  const poser = async (choisis, fermer) => {
     if (ajout) return;
     // Une pièce détachée sans référence interne porte la référence du fournisseur (celle qu'on commande). La lecture
     // est secondaire : en cas d'échec la ligne est posée sans référence, avec un avertissement — jamais un refus.
@@ -138,21 +141,20 @@ export default function DevisProductPicker({ orgId, categories = [], typeChapitr
     }
     const lines = choisis.map((c) => versLigne(c.item, c.qty, references));
     if (lines.length > 0) onAddLines(lines);
-    onClose();
+    if (fermer) onClose();
   };
 
   const stockVide = filtre.key === 'stock' && !isLoading && count === 0 && !debounced && !brand && !gamme && !diametre;
 
-  return (
-    <CalqueModal onClose={onClose} z="z-[60]" titreId="catalogue-devis-titre" className="flex items-center justify-center bg-black/40">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[88vh] flex flex-col m-4">
+  const contenu = (
+      <div className={enPanneau ? 'flex h-full min-h-0 flex-col bg-white' : 'bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[88vh] flex flex-col m-4'}>
         {/* En-tête */}
         <div className="flex items-center justify-between px-5 py-3 border-b">
-          <div>
-            <h3 id="catalogue-devis-titre" className="text-base font-semibold text-secondary-900">Ajouter des articles</h3>
+          <div className="min-w-0">
+            <h3 id="catalogue-devis-titre" className="text-base font-semibold text-secondary-900 break-words">{enPanneau ? `Ajouter à « ${titreChapitre || 'chapitre sans titre'} »` : 'Ajouter des articles'}</h3>
             {cats.length > 0 && <p className="text-xs text-secondary-400">Catégorie{cats.length > 1 ? 's' : ''} : {cats.join(', ')}</p>}
           </div>
-          <button type="button" onClick={onClose} className="p-1 hover:bg-secondary-100 rounded" aria-label="Retour au devis" title="Retour au devis"><X className="w-5 h-5 text-secondary-500" /></button>
+          {!enPanneau && <button type="button" onClick={onClose} className="p-1 hover:bg-secondary-100 rounded" aria-label="Retour au devis" title="Retour au devis"><X className="w-5 h-5 text-secondary-500" /></button>}
         </div>
 
         {/* Filtres */}
@@ -205,7 +207,7 @@ export default function DevisProductPicker({ orgId, categories = [], typeChapitr
               defaultKind={NATURE_PAR_TYPE[typeChapitre] || 'main'}
               defaultCategory={['equipement', 'option'].includes(typeChapitre) ? (categories[0] || null) : null}
               defaultName={search}
-              onCreated={(item) => { onAddLines([versLigne(item, 1)]); onClose(); }}
+              onCreated={(item) => { onAddLines([versLigne(item, 1)]); if (enPanneau) setCreation(false); else onClose(); }}
               onCancel={() => setCreation(false)}
             />
           )}
@@ -229,7 +231,7 @@ export default function DevisProductPicker({ orgId, categories = [], typeChapitr
               {items.map((it) => {
                 const qty = selection[it.id]?.qty || 0;
                 return (
-                  <div key={it.id} className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-colors ${qty > 0 ? 'border-primary-300 bg-primary-50/50' : 'border-secondary-100 hover:border-secondary-200'}`}>
+                  <div key={it.id} className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-colors ${qty > 0 && !enPanneau ? 'border-primary-300 bg-primary-50/50' : 'border-secondary-100 hover:border-secondary-200'}`}>
                     {it.image_url ? <img src={it.image_url} alt="" className="w-9 h-9 object-contain rounded border border-secondary-100 bg-white flex-shrink-0" />
                       : <div className="w-9 h-9 rounded bg-secondary-100 flex-shrink-0" />}
                     <div className="flex-1 min-w-0">
@@ -245,6 +247,12 @@ export default function DevisProductPicker({ orgId, categories = [], typeChapitr
                     <span className={`text-sm font-medium w-24 text-right flex-shrink-0 ${Number(it.selling_price_ht) > 0 ? 'text-secondary-700' : 'text-amber-600'}`} title={Number(it.selling_price_ht) > 0 ? 'Prix de vente HT' : 'Prix de vente à saisir sur la ligne'}>
                       {Number(it.selling_price_ht) > 0 ? formatEuro(it.selling_price_ht) : 'à chiffrer'}
                     </span>
+                    {enPanneau ? (
+                      <button type="button" onClick={() => poser([{ item: it, qty: 1 }], false)} disabled={ajout} aria-label={`Ajouter ${it.name} au chapitre`} title="Ajouter au chapitre"
+                        className="w-8 h-8 flex-shrink-0 rounded-full bg-primary-600 text-white flex items-center justify-center hover:bg-primary-700 disabled:opacity-50">
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    ) : (
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <button type="button" onClick={() => setQty(it, qty - 1)} disabled={qty === 0} className="w-7 h-7 rounded-full border border-secondary-300 flex items-center justify-center hover:bg-secondary-100 disabled:opacity-30">
                         <Minus className="w-3.5 h-3.5" />
@@ -255,6 +263,7 @@ export default function DevisProductPicker({ orgId, categories = [], typeChapitr
                         <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                    )}
                   </div>
                 );
               })}
@@ -270,7 +279,7 @@ export default function DevisProductPicker({ orgId, categories = [], typeChapitr
           )}
         </div>
 
-        {horsListe.length > 0 && (
+        {!enPanneau && horsListe.length > 0 && (
           <div className="px-5 py-2 border-t bg-primary-50/50 flex flex-wrap items-center gap-1.5 text-xs text-secondary-700">
             <span className="text-secondary-500">Aussi dans la sélection :</span>
             {horsListe.map(({ item, qty }) => (
@@ -285,19 +294,27 @@ export default function DevisProductPicker({ orgId, categories = [], typeChapitr
         {/* Pied */}
         <div className="flex items-center justify-between gap-2 px-5 py-3 border-t bg-secondary-50 rounded-b-xl">
           <div className="flex items-center gap-3">
-            <span className="text-sm text-secondary-600">{totalSelected > 0 ? `${totalSelected} article${totalSelected > 1 ? 's' : ''} sélectionné${totalSelected > 1 ? 's' : ''}` : 'Aucune sélection'}</span>
+            {enPanneau && <span className="text-xs text-secondary-500">Un clic sur « + » ajoute au chapitre.</span>}
+            {!enPanneau && <span className="text-sm text-secondary-600">{totalSelected > 0 ? `${totalSelected} article${totalSelected > 1 ? 's' : ''} sélectionné${totalSelected > 1 ? 's' : ''}` : 'Aucune sélection'}</span>}
             {can('articles', 'create') && !creation && (
               <button type="button" onClick={() => setCreation(true)} className="text-xs text-primary-700 hover:underline flex items-center gap-1"><Plus className="w-3 h-3" /> Créer un article</button>
             )}
           </div>
+          {!enPanneau && (
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="btn-secondary btn-sm">Retour au devis</button>
-            <button type="button" onClick={handleConfirm} disabled={totalSelected === 0 || ajout} className="btn-primary btn-sm">
+            <button type="button" onClick={() => poser(choisis, true)} disabled={totalSelected === 0 || ajout} className="btn-primary btn-sm">
               <ShoppingCart className="w-4 h-4 mr-1" /> Ajouter au devis
             </button>
           </div>
+          )}
         </div>
       </div>
+  );
+  if (enPanneau) return contenu;
+  return (
+    <CalqueModal onClose={onClose} z="z-[60]" titreId="catalogue-devis-titre" className="flex items-center justify-center bg-black/40">
+      {contenu}
     </CalqueModal>
   );
 }
