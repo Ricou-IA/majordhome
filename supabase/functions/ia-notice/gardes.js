@@ -196,8 +196,13 @@ export function statutDocument(ligne, maintenant) {
  */
 export const PAGES_PAR_LOT = 4;
 
-/** Jetons de sortie au plus pour la transcription d'un lot. */
-export const MAX_TOKENS_TRANSCRIPTION = 8000;
+/**
+ * Jetons de sortie au plus pour la transcription d'un lot. Une page d'abaques (plusieurs tableaux denses) fait à elle
+ * seule près de 8 000 jetons : à 8 000 pour le lot, la réponse était coupée avant la fin de la première page, la page
+ * abandonnée et l'appel payé (AFMA-1, 2026-12-14 : 16 pages sur 19 perdues). 16 000 jetons tiennent dans le délai de
+ * 120 s (≈ 170 jetons par seconde mesurés) ; une réponse coupée garde ses pages complètes, les autres sont redemandées.
+ */
+export const MAX_TOKENS_TRANSCRIPTION = 16000;
 
 /**
  * Que faire d'un lot quand l'appel au modèle a échoué ?

@@ -110,7 +110,7 @@ test('pagesRestantes : pages à lire moins les pages déjà présentes', () => {
   assert.deepEqual(pagesRestantes([2, 9, 18, 54], [{ page: 9, texte: 'x' }, { page: 1, texte: 'y' }]), [2, 18, 54]);
   assert.deepEqual(pagesRestantes([], []), []);
   assert.equal(PAGES_PAR_LOT, 4);
-  assert.equal(MAX_TOKENS_TRANSCRIPTION, 8000);
+  assert.equal(MAX_TOKENS_TRANSCRIPTION, 16000);
 });
 
 test("consigneTranscription : numéros d'origine dans l'ordre, séparateur demandé", () => {
