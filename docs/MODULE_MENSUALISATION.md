@@ -455,6 +455,9 @@ dit oui à chaque geste. Ordre :
    l'identique, avec en plus `contrat.maintenance_month` et `mensualisation.accord_texte` (le texte d'engagement accepté,
    repris par le contrat PDF ; jamais renvoyé au navigateur). Vérification :
    `SELECT public.mensualisation_contexte('<id du contrat>') #> '{contrat,maintenance_month}';` et `… #> '{mensualisation,accord_texte}'`.
+   **Appliquée en production et vérifiée le 2026-12-14** (répétée d'abord sur le banc, chaîne des quatre migrations au
+   vert) : fonction relue au catalogue (empreinte du corps identique au fichier, `SECURITY DEFINER`, `search_path`,
+   exécution réservée à `service_role`), `contrat.maintenance_month` rendu sur CTR-00930.
 2. **Migration `20261223_2_mensualisation_recap_hebdo.sql`** (après la première) : deux colonnes
    `paiement_a_verifier_at` et `paiement_a_verifier_ref`, les fonctions `public.mensualisation_incidents`,
    `public.mensualisation_organisations` et `public.mensualisation_echeance_paiement_a_verifier`, la tâche
