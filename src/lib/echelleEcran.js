@@ -88,7 +88,7 @@ echelleEcranPostcss.postcss = true;
  * Pages ouvertes à un client sans compte, et portail client : elles gardent la taille du
  * navigateur du client (rien ne change pour lui, la signature à la souris comprise).
  */
-const CHEMINS_SANS_ECHELLE = ['/gaillac/', '/pv/', '/accord/', '/rdv/', '/client'];
+const CHEMINS_SANS_ECHELLE = ['/gaillac/', '/pv/', '/accord/', '/rdv/', '/mensualisation/', '/client'];
 
 /**
  * Échelle d'une page d'après son chemin et le pointeur de l'appareil — fonction pure.

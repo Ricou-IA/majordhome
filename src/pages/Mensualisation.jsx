@@ -17,33 +17,72 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { FileWarning, Hourglass, Landmark } from 'lucide-react';
+import { Download, FileWarning, Hourglass, Lock, PenLine } from 'lucide-react';
 import { MESSAGE_MISE_EN_PLACE, MESSAGES_MENSUALISATION, urlParcoursSure, vueDeLaPage } from '@/lib/mensualisation';
 import { prenomLisible } from '@/lib/pagePublique';
 import { appelerEdge } from './public/appelEdge';
 import {
-  PageAlerte, PageAttente, PageBouton, PageBoutonSecondaire, PageCoche, PageCoque, PageEtape, PageFiche, PageMessage, PageTitre,
+  PageAlerte, PageAttente, PageBouton, PageBoutonSecondaire, PageCoche, PageCoque, PageDepliable, PageEtapesNumerotees,
+  PageListeCochee, PageMessage, PageMontant, PageReleve, PageSection, PageTitre,
 } from './public/pageUi';
 
 const EDGE = 'mensualisation';
 const NOM_MAX = 120;
 const AIDE_COORDONNEES = 'Vos coordonnées bancaires sont saisies sur la page sécurisée de notre partenaire de paiement. Nous ne les voyons pas et ne les conservons pas.';
-const PHRASE_PIECES = "Les pièces éventuelles restent réglées lors de l'entretien.";
-const PHRASE_OFFRE_MODIFIEE = "Le montant de votre contrat a changé, voici l'offre à jour";
-const PHRASE_SIGNATURE_INCOMPLETE = "La signature n'est pas terminée";
-const MESSAGE_RESILIEE = "Votre autorisation de prélèvement a pris fin. Contactez-nous pour en parler.";
+const PHRASE_PIECES = 'Les pièces éventuelles restent réglées lors de l’entretien.';
+const PHRASE_OFFRE_MODIFIEE = 'Le montant de votre contrat a changé, voici l’offre à jour';
+const PHRASE_SIGNATURE_INCOMPLETE = 'La signature n’est pas terminée';
+const MESSAGE_RESILIEE = 'Votre autorisation de prélèvement a pris fin. Contactez-nous pour en parler.';
 const MESSAGE_INDISPONIBLE = 'Cette page est momentanément indisponible. Réessayez dans quelques instants ou contactez-nous.';
 const SANS_REESSAI = ['invalid_token', 'token_expired', 'secret_non_configure'];
+const FICHIER_CONTRAT = 'Contrat-mensualisation.pdf';
 
 const ZONE = 'w-full rounded-xl border border-secondary-300 bg-white px-4 py-3 text-base text-secondary-900 placeholder:text-secondary-400 focus:border-secondary-900 focus:outline-none focus:ring-1 focus:ring-secondary-900 disabled:opacity-60';
 
-const formatEuros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
-const euros = (centimes) => formatEuros.format((Number(centimes) || 0) / 100);
+/**
+ * Sur téléphone, le montant suit le titre ; sur ordinateur, il reste en vue dans une colonne à droite
+ * (deux emplacements, un seul affiché : jamais lu deux fois).
+ */
+function MiseEnPage({ montant, children }) {
+  return (
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-12">
+      <div className="min-w-0 space-y-8">{children}</div>
+      <div className="hidden lg:sticky lg:top-8 lg:block">{montant}</div>
+    </div>
+  );
+}
 
 /** Message en clair d'un code de l'edge ; `reseau` quand l'edge n'a pas répondu. */
 function messageDeCode(code, status) {
   if (MESSAGES_MENSUALISATION[code]) return MESSAGES_MENSUALISATION[code];
   return status === 0 ? 'Le réseau ne répond pas. Vérifiez votre connexion puis réessayez.' : MESSAGES_MENSUALISATION.erreur_interne;
+}
+
+const majuscule = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+
+/**
+ * Échéancier : deux lignes résumées et la liste complète repliée quand `vue.resumeEcheancier` existe,
+ * sinon la liste seule (une à trois échéances, ou des dates irrégulières).
+ */
+function Echeancier({ vue }) {
+  const lignes = vue.lignesEcheancier.map((l) => ({
+    libelle: majuscule(l.libelleDate), valeur: l.libelleMontant, note: majuscule(l.libelleEtat),
+  }));
+  if (!vue.resumeEcheancier) return <PageReleve lignes={lignes} />;
+  return (
+    <div className="space-y-4">
+      <PageReleve lignes={vue.resumeEcheancier} />
+      <PageDepliable libelle={`Voir les ${lignes.length} dates`} ouvert={vue.echeancierDeplie}>
+        <PageReleve lignes={lignes} />
+      </PageDepliable>
+    </div>
+  );
+}
+
+/** Nom du fichier annoncé par l'edge (`Content-Disposition`), sinon un nom par défaut. */
+function nomDuFichier(disposition) {
+  const nom = /filename="?([^";]+)"?/i.exec(String(disposition || ''))?.[1]?.trim();
+  return nom || FICHIER_CONTRAT;
 }
 
 export default function Mensualisation() {
@@ -58,6 +97,8 @@ export default function Mensualisation() {
   const [info, setInfo] = useState(null); // phrase d'information en tête de l'écran
   const [retourFait, setRetourFait] = useState(false); // la page vient de relire l'état après la signature
   const enVol = useRef(false); // double envoi : un seul `accept` à la fois
+  const [pdf, setPdf] = useState({ attente: false, erreur: null }); // téléchargement du contrat
+  const pdfEnVol = useRef(false);
   const retourDemande = useRef(new URLSearchParams(window.location.search).get('retour') === '1');
   const retourDu = useRef(retourDemande.current); // le POST retour n'a pas encore réussi : « Réessayer » le rejoue
 
@@ -113,7 +154,7 @@ export default function Mensualisation() {
 
   const marque = donnees?.marque;
   useEffect(() => {
-    if (marque?.nom) document.title = `Paiement en plusieurs fois - ${marque.nom}`;
+    if (marque?.nom) document.title = `Votre entretien en plusieurs fois - ${marque.nom}`;
   }, [marque?.nom]);
 
   const vue = donnees ? vueDeLaPage(donnees) : null;
@@ -181,16 +222,32 @@ export default function Mensualisation() {
     window.location.assign(donnees.reprise_url);
   };
 
+  /** Contrat de mensualisation en PDF : un seul appel à la fois ; un refus s'affiche sous le bouton. */
+  const telecharger = async () => {
+    if (pdfEnVol.current) return;
+    pdfEnVol.current = true;
+    setPdf({ attente: true, erreur: null });
+    const { ok, status, json, blob, disposition } = await appelerEdge(EDGE, {
+      method: 'POST', body: { action: 'contrat_pdf', token }, binaire: true,
+    });
+    pdfEnVol.current = false;
+    if (!ok || !blob) {
+      setPdf({ attente: false, erreur: messageDeCode(json?.error, status) });
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const lien = document.createElement('a');
+    lien.href = url;
+    lien.download = nomDuFichier(disposition);
+    document.body.appendChild(lien);
+    lien.click();
+    lien.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    setPdf({ attente: false, erreur: null });
+  };
+
   const prenom = prenomLisible(donnees?.prenom);
-  const contrat = donnees?.contrat;
-  const echeancier = vue?.lignesEcheancier.map((l) => ({
-    libelle: l.libelleDate,
-    valeur: l.libelleEtat ? `${l.libelleMontant}, ${l.libelleEtat}` : l.libelleMontant,
-  })) || [];
-  const fiche = [
-    { libelle: 'Contrat', valeur: contrat?.numero },
-    { libelle: 'Équipements', valeur: (contrat?.equipements || []).join(', ') },
-  ];
+  const montant = vue?.montant ? <PageMontant titre={vue.montant.titre} sousTitre={vue.montant.sousTitre} /> : null;
 
   return (
     <PageCoque
@@ -212,53 +269,71 @@ export default function Mensualisation() {
       )}
 
       {donnees && etat !== 'erreur' && vue.ecran === 'offre' && (
-        <div className="space-y-10">
-          <PageTitre surtitre={prenom ? `Bonjour ${prenom}` : undefined} titre="Payer votre entretien en plusieurs fois">
-            {`${euros(donnees.offre.montant_annuel_centimes)} par an, soit ${vue.lignesEcheancier.length} prélèvements.`}
-          </PageTitre>
-          <PageFiche lignes={fiche} />
+        <MiseEnPage montant={montant}>
+          <PageTitre surtitre={prenom ? `Bonjour ${prenom}` : undefined} titre={vue.titre} />
+          <div className="lg:hidden">{montant}</div>
           {info && <PageAlerte>{info}</PageAlerte>}
 
-          <PageEtape numero={1} titre="Votre échéancier" aide={PHRASE_PIECES}>
-            <PageFiche lignes={echeancier} />
-          </PageEtape>
+          <PageSection titre="Votre contrat">
+            <PageReleve lignes={vue.lignesContrat} />
+          </PageSection>
 
-          <PageEtape numero={2} titre="Votre accord">
-            <p className="max-w-prose text-base leading-relaxed text-secondary-800">
-              {String(donnees.offre.texte_engagement || '').replaceAll('{{ANNEE}}', String(donnees.offre.annee))}
-            </p>
-            <div>
-              <label htmlFor="mensualisation-nom" className="mb-1.5 block text-sm font-medium text-secondary-700">Votre nom</label>
-              <input
-                id="mensualisation-nom" type="text" autoComplete="name" maxLength={NOM_MAX}
-                value={nom} disabled={occupe} onChange={(e) => { setRefus(null); setNom(e.target.value); }}
-                className={`${ZONE} sm:max-w-md`}
-              />
-            </div>
-            <label className="flex items-start gap-3 text-base">
-              <input
-                type="checkbox" checked={accord} disabled={occupe}
-                onChange={(e) => { setRefus(null); setAccord(e.target.checked); }}
-                className="mt-1 h-5 w-5 shrink-0 rounded border-secondary-400"
-              />
-              <span>{`J'accepte de régler mon entretien ${donnees.offre.annee} par prélèvements, selon l'échéancier ci-dessus.`}</span>
-            </label>
+          {vue.prestations.length > 0 && (
+            <PageSection titre="Ce qui est compris" pied={PHRASE_PIECES}>
+              <PageListeCochee lignes={vue.prestations} />
+            </PageSection>
+          )}
+
+          <PageSection titre="Votre échéancier" pied={vue.prestations.length > 0 ? undefined : PHRASE_PIECES}>
+            <Echeancier vue={vue} />
+          </PageSection>
+
+          <div className="space-y-6">
+            <PageSection titre="Votre accord">
+              <div className="space-y-5">
+                <p className="max-w-prose text-base leading-relaxed text-secondary-800">
+                  {String(donnees.offre.texte_engagement || '').replaceAll('{{ANNEE}}', String(donnees.offre.annee))}
+                </p>
+                <div>
+                  <label htmlFor="mensualisation-nom" className="mb-1.5 block text-sm font-medium text-secondary-700">Votre nom</label>
+                  <input
+                    id="mensualisation-nom" type="text" autoComplete="name" maxLength={NOM_MAX}
+                    value={nom} disabled={occupe} onChange={(e) => { setRefus(null); setNom(e.target.value); }}
+                    className={`${ZONE} sm:max-w-md`}
+                  />
+                </div>
+                <label className="flex cursor-pointer items-start gap-3 text-base">
+                  <input
+                    type="checkbox" checked={accord} disabled={occupe}
+                    onChange={(e) => { setRefus(null); setAccord(e.target.checked); }}
+                    className="mt-1 h-5 w-5 shrink-0 rounded border-secondary-400"
+                  />
+                  <span>{`J’accepte de régler mon entretien ${donnees.offre.annee} par prélèvements, selon l’échéancier ci-dessus.`}</span>
+                </label>
+              </div>
+            </PageSection>
             {refus && <PageAlerte>{refus}</PageAlerte>}
             <div className="space-y-3">
               <PageBouton
-                icone={Landmark} onClick={continuer} attente={occupe} libelleAttente="Ouverture de la page sécurisée…"
+                icone={PenLine} onClick={continuer} attente={occupe} libelleAttente="Ouverture de la page sécurisée…"
                 disabled={occupe || !vue.boutonOuvert || raisonFermee !== null}
                 aria-describedby={raisonFermee ? 'mensualisation-raison' : undefined}
               >
-                Continuer vers la signature du mandat
+                Signer mon mandat
               </PageBouton>
               {raisonFermee && !occupe && (
                 <p id="mensualisation-raison" className="text-sm text-secondary-700">{raisonFermee}</p>
               )}
             </div>
-            <p className="max-w-prose text-sm leading-relaxed text-secondary-600">{AIDE_COORDONNEES}</p>
-          </PageEtape>
-        </div>
+            <div className="space-y-2">
+              <p className="flex items-center gap-2 text-sm font-medium text-secondary-800">
+                <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Page bancaire sécurisée · 2 minutes
+              </p>
+              <p className="max-w-prose text-sm leading-relaxed text-secondary-600">{AIDE_COORDONNEES}</p>
+            </div>
+          </div>
+        </MiseEnPage>
       )}
 
       {donnees && etat !== 'erreur' && vue.ecran === 'en_attente_mandat' && (
@@ -272,8 +347,8 @@ export default function Mensualisation() {
             )}
           >
             {retourFait
-              ? 'Vous pouvez reprendre la signature là où vous vous êtes arrêté. Rien n\'est prélevé tant que le mandat n\'est pas signé.'
-              : 'Reprenez la signature de votre mandat de prélèvement là où vous vous êtes arrêté. Rien n\'est prélevé tant que le mandat n\'est pas signé.'}
+              ? 'Vous pouvez reprendre la signature là où vous vous êtes arrêté. Rien n’est prélevé tant que le mandat n’est pas signé.'
+              : 'Reprenez la signature de votre mandat de prélèvement là où vous vous êtes arrêté. Rien n’est prélevé tant que le mandat n’est pas signé.'}
           </PageMessage>
         </div>
       )}
@@ -285,20 +360,40 @@ export default function Mensualisation() {
       )}
 
       {donnees && etat !== 'erreur' && vue.ecran === 'suivi' && (
-        <div className="space-y-10">
+        <MiseEnPage montant={montant}>
           <div className="space-y-5">
             <PageCoche />
-            <PageTitre titre="C'est noté">
-              {retourFait
-                ? 'Votre mandat de prélèvement est signé. Un e-mail de confirmation vous est envoyé avec cet échéancier.'
-                : `${euros(donnees.mensualisation.montant_annuel_centimes)} par an, réglés par prélèvements. Voici où vous en êtes.`}
-            </PageTitre>
+            <PageTitre
+              titre={retourFait
+                ? `Merci${prenom ? ` ${prenom}` : ''}, c’est en place`
+                : `Votre mensualisation${vue.annee ? ` ${vue.annee}` : ''}`}
+            />
           </div>
-          <PageFiche lignes={fiche} />
-          <PageEtape numero={1} titre="Votre échéancier" aide={PHRASE_PIECES}>
-            <PageFiche lignes={echeancier} />
-          </PageEtape>
-        </div>
+          <div className="lg:hidden">{montant}</div>
+
+          {retourFait && vue.etapes.length > 0 && (
+            <PageSection titre="Et maintenant">
+              <PageEtapesNumerotees lignes={vue.etapes} />
+            </PageSection>
+          )}
+
+          <PageSection titre="Votre contrat">
+            <PageReleve lignes={vue.lignesContrat} />
+          </PageSection>
+
+          <PageSection titre="Votre échéancier" pied={PHRASE_PIECES}>
+            <Echeancier vue={vue} />
+          </PageSection>
+
+          {vue.contratTelechargeable && (
+            <div className="space-y-3">
+              <PageBoutonSecondaire icone={Download} onClick={telecharger} attente={pdf.attente}>
+                Télécharger mon contrat de mensualisation
+              </PageBoutonSecondaire>
+              {pdf.erreur && <PageAlerte>{pdf.erreur}</PageAlerte>}
+            </div>
+          )}
+        </MiseEnPage>
       )}
 
       {donnees && etat !== 'erreur' && vue.ecran === 'message' && (

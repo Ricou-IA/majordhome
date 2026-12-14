@@ -637,11 +637,42 @@ export function phraseMontant({ totalCentimes, echeances }) {
   return { titre: montant(courantCentimes), sousTitre: 'en 1 prélèvement · sans frais' };
 }
 
-function lignesDuContrat(contrat) {
+/** « de mars », « d’avril » : préposition élidée devant un mois. */
+function deMois(mois) {
+  return `${/^[aeiouyhâéèêîôû]/i.test(mois) ? 'd’' : 'de '}${mois}`;
+}
+
+/**
+ * Échéancier en deux lignes « libellé / montant » quand il compte plus de 3 échéances : la première
+ * (« Vers le 12 janvier » si sa date est estimée, sinon « Le 12 janvier »), puis « Le 10 de chaque mois, de février
+ * à décembre ». Seulement si les échéances 2 à N tombent le même jour de mois consécutifs, pour le même montant ;
+ * sinon null (la page montre la liste complète).
+ */
+export function resumeEcheancier(echeances, { estimee = false } = {}) {
+  const liste = Array.isArray(echeances) ? echeances : [];
+  if (liste.length <= 3) return null;
+  const suite = liste.slice(1);
+  const dates = suite.map((e) => lireDate(e.date));
+  const { j } = dates[0];
+  const reguliere = dates.every((d, i) => d.j === j && (i === 0 || d.a * 12 + d.m === dates[i - 1].a * 12 + dates[i - 1].m + 1))
+    && suite.every((e) => e.montant_centimes === suite[0].montant_centimes);
+  if (!reguliere) return null;
+  const montant = (c) => formatMontantPage.format(c / 100);
+  return [
+    { libelle: `${estimee ? 'Vers le' : 'Le'} ${libelleDatePage(liste[0].date)}`, valeur: montant(liste[0].montant_centimes) },
+    {
+      libelle: `Le ${j === 1 ? '1er' : j} de chaque mois, ${deMois(MOIS[dates[0].m - 1])} à ${MOIS[dates[dates.length - 1].m - 1]}`,
+      valeur: montant(suite[0].montant_centimes),
+    },
+  ];
+}
+
+/** `montantCentimes` : montant annuel à montrer (celui convenu, sur le suivi) ; absent → celui du contrat. */
+function lignesDuContrat(contrat, montantCentimes = contrat?.montant_annuel_centimes) {
   const mois = libelleMois(contrat?.mois_visite);
   const equipements = Array.isArray(contrat?.equipements) ? contrat.equipements : [];
-  const montant = Number.isInteger(contrat?.montant_annuel_centimes) && contrat.montant_annuel_centimes > 0
-    ? formatMontantPage.format(contrat.montant_annuel_centimes / 100) : '';
+  const montant = Number.isInteger(montantCentimes) && montantCentimes > 0
+    ? formatMontantPage.format(montantCentimes / 100) : '';
   return [
     { libelle: 'Contrat', valeur: contrat?.numero || '' },
     { libelle: 'Équipements', valeur: equipements.join(', ') },
@@ -655,7 +686,7 @@ function etapesDuSuivi({ contrat, mensualisation, echeances }) {
   const jour = Number.isInteger(mensualisation?.jour_prelevement) ? mensualisation.jour_prelevement
     : (echeances[1] ? lireDate(echeances[1].date).j : null);
   const mois = libelleMois(contrat?.mois_visite);
-  const deMois = mois ? ` ${/^[aeiouyhâéèêîôû]/i.test(mois) ? 'd’' : 'de '}${mois}` : '';
+  const visite = mois ? ` ${deMois(mois)}` : '';
   let prelevements = '';
   if (echeances.length > 1) {
     prelevements = `Premier prélèvement le ${premiere}${jour ? `, puis le ${jour === 1 ? '1er' : jour} de chaque mois` : ''}.`;
@@ -665,7 +696,7 @@ function etapesDuSuivi({ contrat, mensualisation, echeances }) {
   return [
     'Vous recevez un e-mail avec votre contrat de mensualisation.',
     prelevements,
-    `Nous vous contactons pour fixer la date de votre visite${deMois}.`,
+    `Nous vous contactons pour fixer la date de votre visite${visite}.`,
   ].filter(Boolean);
 }
 
@@ -673,7 +704,8 @@ function etapesDuSuivi({ contrat, mensualisation, echeances }) {
  * Ce que la page /mensualisation/:token montre pour une réponse de l'edge.
  * `ecran` : 'offre' | 'en_attente_mandat' | 'mise_en_place' | 'suivi' | 'message'. `boutonOuvert` : vrai sur l'offre seulement ;
  * la page y ajoute ce que le client a saisi (nom, case cochée). Les écrans `offre` et `suivi` rendent aussi
- * `montant`, `lignesContrat`, `prestations` ; `suivi` rend en plus `etapes` et `contratTelechargeable`.
+ * `annee`, `montant`, `lignesContrat`, `prestations`, `resumeEcheancier` (null : liste seule) et `echeancierDeplie`
+ * (liste complète ouverte d'emblée) ; `offre` rend `titre` ; `suivi` rend en plus `etapes` et `contratTelechargeable`.
  */
 export function vueDeLaPage(reponse) {
   const vide = (ecran) => ({ ecran, lignesEcheancier: [], boutonOuvert: false });
@@ -681,11 +713,15 @@ export function vueDeLaPage(reponse) {
   const prestations = Array.isArray(reponse?.prestations) ? reponse.prestations : [];
 
   if (etat === 'offre' && Array.isArray(reponse.offre?.echeances)) {
-    const { echeances, estimee } = reponse.offre;
+    const { echeances, estimee, annee } = reponse.offre;
     return {
       ecran: 'offre',
       boutonOuvert: true,
+      annee,
+      titre: `Votre entretien ${annee}, réglé ${echeances.length > 1 ? 'en plusieurs fois' : 'par prélèvement'}`,
       montant: phraseMontant({ totalCentimes: reponse.offre.montant_annuel_centimes, echeances }),
+      resumeEcheancier: resumeEcheancier(echeances, { estimee: estimee === true }),
+      echeancierDeplie: false,
       lignesContrat: lignesDuContrat(reponse.contrat),
       prestations,
       contratTelechargeable: false,
@@ -701,11 +737,18 @@ export function vueDeLaPage(reponse) {
   if (etat === 'mise_en_place') return vide('mise_en_place');
   if (['active', 'en_defaut', 'terminee'].includes(etat) && Array.isArray(reponse.mensualisation?.echeances)) {
     const echeances = reponse.mensualisation.echeances;
+    const total = reponse.mensualisation.montant_annuel_centimes;
+    const annee = echeances[0] ? lireDate(echeances[0].date).a : null;
     return {
       ecran: 'suivi',
       boutonOuvert: false,
-      montant: phraseMontant({ totalCentimes: reponse.mensualisation.montant_annuel_centimes, echeances }),
-      lignesContrat: lignesDuContrat(reponse.contrat),
+      annee: Number.isInteger(annee) ? annee : null,
+      montant: phraseMontant({ totalCentimes: total, echeances }),
+      resumeEcheancier: resumeEcheancier(echeances),
+      // Dès qu'une échéance n'est plus « à venir », le client voit d'emblée où en est chacune.
+      echeancierDeplie: echeances.some((e) => !['prevue', 'soumise'].includes(e.etat)),
+      // Le montant convenu à l'adhésion, pas celui (peut-être modifié depuis) du contrat.
+      lignesContrat: lignesDuContrat(reponse.contrat, total),
       prestations,
       etapes: etapesDuSuivi({ contrat: reponse.contrat, mensualisation: reponse.mensualisation, echeances }),
       contratTelechargeable: true,

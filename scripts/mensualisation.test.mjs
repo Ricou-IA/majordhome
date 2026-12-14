@@ -42,6 +42,7 @@ import {
   resumeMontants,
   phraseMontant,
   libelleMois,
+  resumeEcheancier,
   motifIncident,
   semaineIso,
   classerIncidents,
@@ -651,6 +652,67 @@ test('vueDeLaPage : suivi à une échéance, élisions, mois absent, états de t
   assert.equal(base(4).etapes[2], 'Nous vous contactons pour fixer la date de votre visite d’avril.');
   assert.equal(base(3).etapes[2], 'Nous vous contactons pour fixer la date de votre visite de mars.');
   assert.deepEqual(['active', 'en_defaut', 'terminee'].map((e) => base(3, e).contratTelechargeable), [true, true, true]);
+});
+
+test('vueDeLaPage : suivi, « Montant annuel » = montant convenu de la mensualisation, pas celui du contrat', () => {
+  const v = vueDeLaPage({ etat: 'active', contrat: { numero: 'CTR-1', equipements: [], montant_annuel_centimes: 25000 },
+    mensualisation: { montant_annuel_centimes: 19000, jour_prelevement: 10, echeances: [
+      { rang: 1, date: '2027-01-12', montant_centimes: 19000, etat: 'prevue' }] } });
+  assert.equal(plat(v.lignesContrat.find((l) => l.libelle === 'Montant annuel').valeur), '190,00 €');
+  // Sur l'offre, le montant reste celui du contrat (c'est lui qui est proposé).
+  const o = vueDeLaPage({ etat: 'offre', contrat: { numero: 'CTR-1', montant_annuel_centimes: 25000 }, offre: offre() });
+  assert.equal(plat(o.lignesContrat.find((l) => l.libelle === 'Montant annuel').valeur), '250,00 €');
+});
+
+const douze = (premiere = '2027-01-12') => [
+  { rang: 1, date: premiere, montant_centimes: 1587 },
+  ...Array.from({ length: 11 }, (_, i) => ({ rang: i + 2, date: `2027-${String(i + 2).padStart(2, '0')}-10`, montant_centimes: 1583 })),
+];
+
+test('resumeEcheancier : deux lignes au-delà de 3 échéances, « Vers le » si la première est estimée', () => {
+  const r = resumeEcheancier(douze(), { estimee: true });
+  assert.deepEqual(r.map((l) => ({ libelle: l.libelle, valeur: plat(l.valeur) })), [
+    { libelle: 'Vers le 12 janvier', valeur: '15,87 €' },
+    { libelle: 'Le 10 de chaque mois, de février à décembre', valeur: '15,83 €' },
+  ]);
+  assert.equal(resumeEcheancier(douze())[0].libelle, 'Le 12 janvier');
+  // Élision, 1er du mois.
+  const avril = [{ rang: 1, date: '2027-03-20', montant_centimes: 500 },
+    ...[4, 5, 6].map((m, i) => ({ rang: i + 2, date: `2027-0${m}-01`, montant_centimes: 500 }))];
+  assert.equal(resumeEcheancier(avril)[1].libelle, 'Le 1er de chaque mois, d’avril à juin');
+});
+
+test('resumeEcheancier : rien à résumer (3 échéances ou moins, jours, mois ou montants irréguliers) → null', () => {
+  assert.equal(resumeEcheancier(douze().slice(0, 3)), null);
+  assert.equal(resumeEcheancier([{ rang: 1, date: '2027-12-14', montant_centimes: 1200 }]), null);
+  assert.equal(resumeEcheancier([]), null);
+  assert.equal(resumeEcheancier(undefined), null);
+  // Deuxième échéance repoussée au lendemain de la première : le jour n'est plus le même partout.
+  const decalee = douze('2027-02-10').map((e) => (e.rang === 2 ? { ...e, date: '2027-02-11' } : e));
+  assert.equal(resumeEcheancier(decalee), null);
+  const trou = douze().filter((e) => e.rang !== 5);
+  assert.equal(resumeEcheancier(trou), null);
+  const montants = douze().map((e) => (e.rang === 7 ? { ...e, montant_centimes: 1600 } : e));
+  assert.equal(resumeEcheancier(montants), null);
+});
+
+test('vueDeLaPage : titre, année, résumé de l’échéancier et dépliage', () => {
+  const o = vueDeLaPage({ etat: 'offre', offre: offre() });
+  assert.equal(o.titre, 'Votre entretien 2027, réglé en plusieurs fois');
+  assert.equal(o.annee, 2027);
+  assert.equal(o.resumeEcheancier[0].libelle, 'Vers le 22 janvier');
+  assert.equal(o.echeancierDeplie, false);
+  const une = vueDeLaPage({ etat: 'offre', offre: offre({ annee: 2026, echeances: [{ rang: 1, date: '2026-12-14', montant_centimes: 1200 }] }) });
+  assert.equal(une.titre, 'Votre entretien 2026, réglé par prélèvement');
+  assert.equal(une.resumeEcheancier, null);
+  const avant = vueDeLaPage({ etat: 'active', mensualisation: suivi(Array(12).fill('prevue')) });
+  assert.equal(avant.annee, 2027);
+  assert.equal(avant.resumeEcheancier[0].libelle, 'Le 10 janvier');
+  assert.equal(avant.echeancierDeplie, false);
+  // Dès qu'une échéance a bougé (prélevée, en échec…), la liste complète se montre dépliée.
+  const apres = vueDeLaPage({ etat: 'active', mensualisation: suivi(['versee', ...Array(11).fill('prevue')]) });
+  assert.equal(apres.echeancierDeplie, true);
+  assert.equal(vueDeLaPage({ etat: 'active', mensualisation: suivi(['soumise', 'prevue', 'prevue', 'prevue']) }).echeancierDeplie, false);
 });
 
 test('urlParcoursSure : https et stripe.com (ou sous-domaine) seulement', () => {

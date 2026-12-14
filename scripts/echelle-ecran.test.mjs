@@ -39,7 +39,7 @@ test('échelle d\'une page : ordinateur seulement, jamais les pages ouvertes aux
   assert.equal(echelleDeLaPage('/login', true), ECHELLE_ACTIVE ? ECHELLE_ORDINATEUR : 1);
   assert.equal(echelleDeLaPage('/clients/123', true), ECHELLE_ACTIVE ? ECHELLE_ORDINATEUR : 1);
   assert.equal(echelleDeLaPage('/planning', false), 1);
-  for (const chemin of ['/pv/abc', '/rdv/abc', '/accord/abc', '/gaillac/abc', '/client', '/client/factures']) {
+  for (const chemin of ['/pv/abc', '/rdv/abc', '/accord/abc', '/gaillac/abc', '/mensualisation/abc', '/client', '/client/factures']) {
     assert.equal(echelleDeLaPage(chemin, true), 1, chemin);
   }
 });
@@ -100,7 +100,7 @@ test('taille : adresses, chaînes et valeurs déjà réduites ne sont pas touch�
 test('taille d\'une page : ordinateur seulement, jamais les pages ouvertes aux clients', () => {
   assert.equal(tailleDeLaPage('/planning', true), TAILLE_ACTIVE ? TAILLE_ORDINATEUR : 1);
   assert.equal(tailleDeLaPage('/planning', false), 1);
-  for (const chemin of ['/pv/abc', '/rdv/abc', '/accord/abc', '/gaillac/abc', '/client']) {
+  for (const chemin of ['/pv/abc', '/rdv/abc', '/accord/abc', '/gaillac/abc', '/mensualisation/abc', '/client']) {
     assert.equal(tailleDeLaPage(chemin, true), 1, chemin);
   }
 });

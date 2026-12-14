@@ -5,7 +5,7 @@
  * Aucune règle ici : les teintes viennent de `teintesDeMarque` (src/lib/pagePublique.js),
  * posées en variables CSS sur la coque et lues par les classes `[color:var(--marque…)]`.
  */
-import { AlertTriangle, Check, Loader2, Phone } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Loader2, Phone } from 'lucide-react';
 import { teintesDeMarque } from '@/lib/pagePublique';
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-900 focus-visible:ring-offset-2';
@@ -191,6 +191,126 @@ export function PageCoche() {
     <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color:var(--marque)] text-[color:var(--marque-texte)]">
       <Check className="h-6 w-6" strokeWidth={3} aria-hidden="true" />
     </span>
+  );
+}
+
+/**
+ * Montant mis en avant, sur un fond teinté de la couleur de l'entreprise (teinte douce : le texte reste sombre,
+ * lisible quelle que soit la couleur). « 15,83 € par mois » : le montant en grand, la suite plus petite.
+ */
+export function PageMontant({ titre, sousTitre }) {
+  const [, montant = titre, suite = ''] = /^(.*?€)\s*(.*)$/.exec(String(titre ?? '')) || [];
+  return (
+    <div className="rounded-2xl bg-[color:var(--marque-doux)] px-5 py-6 ring-1 ring-inset ring-secondary-900/5 sm:px-8 sm:py-7">
+      <p className="flex flex-wrap items-baseline gap-x-2 text-secondary-950">
+        <span className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">{montant}</span>
+        {suite && <span className="text-lg font-medium text-secondary-800">{suite}</span>}
+      </p>
+      {sousTitre && (
+        <p className="mt-2 text-base text-secondary-700">
+          {/* « 190,00 € par an · 12 prélèvements · sans frais » : la ligne ne se coupe qu'entre deux parties. */}
+          {String(sousTitre).split(' · ').map((partie, i, parties) => (
+            <span key={`${i}-${partie}`}>
+              <span className="whitespace-nowrap">{i < parties.length - 1 ? `${partie} ·` : partie}</span>
+              {i < parties.length - 1 && ' '}
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Bloc à titre : carte blanche, titre, puis son contenu (même habillage que la fiche à titre).
+ * `pied` : une phrase discrète sous le contenu.
+ */
+export function PageSection({ titre, pied, children }) {
+  return (
+    <section className="rounded-2xl border border-secondary-200 bg-white p-5 shadow-sm sm:p-6">
+      <h2 className="text-lg font-semibold leading-snug">{titre}</h2>
+      <div className="mt-4 border-t border-secondary-100 pt-4">{children}</div>
+      {pied && <p className="mt-4 max-w-prose text-sm leading-relaxed text-secondary-600">{pied}</p>}
+    </section>
+  );
+}
+
+/** Liste cochée (« Ce qui est compris ») : une pastille à la couleur de l'entreprise devant chaque ligne. */
+export function PageListeCochee({ lignes }) {
+  const visibles = (lignes || []).filter(Boolean);
+  if (visibles.length === 0) return null;
+  return (
+    <ul className="space-y-3">
+      {visibles.map((l, i) => (
+        <li key={`${i}-${l}`} className="flex items-start gap-3 text-base leading-relaxed">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[color:var(--marque)] text-[color:var(--marque-texte)]"
+          >
+            <Check className="h-3 w-3" strokeWidth={3} />
+          </span>
+          <span className="min-w-0">{l}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Étapes numérotées (« Et maintenant ») : liste ordonnée, numéros à la couleur de l'entreprise. */
+export function PageEtapesNumerotees({ lignes }) {
+  const visibles = (lignes || []).filter(Boolean);
+  if (visibles.length === 0) return null;
+  return (
+    <ol className="space-y-4">
+      {visibles.map((l, i) => (
+        <li key={`${i}-${l}`} className="flex items-start gap-3 text-base leading-relaxed">
+          <span
+            aria-hidden="true"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[color:var(--marque)] text-sm font-semibold text-[color:var(--marque-texte)]"
+          >
+            {i + 1}
+          </span>
+          <span className="min-w-0 pt-0.5">{l}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * Lignes « libellé … valeur » séparées d'un filet (échéancier). `note` : une précision sous la valeur (état).
+ * @param {{ lignes: { libelle: string, valeur: string, note?: string }[] }} props
+ */
+export function PageReleve({ lignes }) {
+  const visibles = (lignes || []).filter((l) => l && l.valeur);
+  if (visibles.length === 0) return null;
+  return (
+    <dl className="divide-y divide-secondary-100">
+      {visibles.map((l, i) => (
+        <div key={`${i}-${l.libelle}`} className="flex items-baseline justify-between gap-4 py-3 first:pt-0 last:pb-0">
+          <dt className="min-w-0 flex-1 text-base text-secondary-700">{l.libelle}</dt>
+          <dd className="min-w-0 max-w-[60%] break-words text-right">
+            <span className="block text-base font-medium tabular-nums">{l.valeur}</span>
+            {l.note && <span className="block text-sm text-secondary-600">{l.note}</span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Contenu replié derrière un libellé (élément natif : clavier et lecteur d'écran compris). */
+export function PageDepliable({ libelle, ouvert = false, children }) {
+  return (
+    <details className="group" open={ouvert || undefined}>
+      <summary
+        className={`-mx-1.5 inline-flex min-h-[44px] cursor-pointer list-none items-center gap-2 rounded-lg px-1.5 text-base font-medium text-secondary-900 underline underline-offset-4 hover:text-secondary-700 [&::-webkit-details-marker]:hidden ${FOCUS}`}
+      >
+        <ChevronDown className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+        {libelle}
+      </summary>
+      <div className="pt-3">{children}</div>
+    </details>
   );
 }
 
