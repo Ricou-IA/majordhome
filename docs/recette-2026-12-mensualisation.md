@@ -1,6 +1,6 @@
 # Recette — mensualisation de l'entretien par prélèvements Stripe (tranche 1 « Adhésion »), bac à sable
 
-- Adresse : https://app.arpet.ai — commit déployé `e5aa0987`. L'ancienne adresse `majordhome.vercel.app` peut resservir une vieille copie de l'écran (bloc « Connexion GoCardless ») : ne pas l'utiliser.
+- Adresse : https://app.arpet.ai — commit déployé `09993d8c` (2026-12-14 ; C1 à C15 ont été faits sur `e5aa0987`). L'ancienne adresse `majordhome.vercel.app` peut resservir une vieille copie de l'écran (bloc « Connexion GoCardless ») : ne pas l'utiliser.
 - Compte : celui d'Eric (administrateur de Mayer). Aucun compte de test.
 - Stripe : environnement de test « environnement de test Mayer Energie » seulement. Rien sur le compte réel.
 - Légende : `[x]` validé, `[!]` anomalie, `[-]` non testable ou écarté (avec la raison).
@@ -147,6 +147,8 @@ Décision d'Eric (2026-12-14) : pas de contrats B, C, D ; **le contrat CTR-00930
   Vérification : 0 mensualisation, 0 échéance ; `settings` relus.
 
 ## Présentation de l'offre et récapitulatif (essais de la nouvelle version)
+
+**Mis en ligne le 2026-12-14 (soir)**, chaque geste sur l'accord d'Eric : répétition des quatre migrations sur le banc (au vert), migration `20261223_1` puis `20261223_2` appliquées et vérifiées en base, edges `mensualisation-echeances` (version 3), `mensualisation` (version 5) et `stripe-mensualisation-webhook` (version 3) déployés (`verify_jwt = false` relu), site poussé (commit `09993d8c`). État laissé : offre fermée, interrupteur Stripe éteint, aucune mensualisation en base. Détail des vérifications dans `docs/MODULE_MENSUALISATION.md`.
 
 Préalable commun à C16 à C21 : tout est en ligne dans l'ordre du document `docs/MODULE_MENSUALISATION.md` (migrations `20261223_1` puis `20261223_2`, les trois edges, le site). Les essais se font en bac à sable Stripe, sur le contrat CTR-00930 du client d'essai CLI-20590 (réutilisé, comme décidé plus haut). Un seul essai à la fois. IBAN d'essai qui réussit : `AT611904300234573201` ; IBAN d'essai refusé : `AT861904300235473202`.
 Ordre de la séance : **C20 (étape 1) d'abord**, l'offre étant encore fermée (état laissé par C15 : année 2027, date limite au 10 décembre 2027, que l'écran accepte) ; puis le contrôleur rouvre l'offre pour les essais (même écriture SQL que C1 à C3, sur l'accord d'Eric) ; puis C16 (qui constate aussi l'étape 2 de C20), C17, C18, C19, C21. Ne pas enregistrer l'écran des réglages une fois l'offre rouverte : la date limite du 31 décembre 2026 y serait refusée.
