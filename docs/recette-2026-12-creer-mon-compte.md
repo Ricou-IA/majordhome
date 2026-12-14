@@ -224,13 +224,18 @@ Resend, geste d'Eric et choix de l'adresse), R3 (retrait du compte demo.fr), A1 
   qu'après déconnexion et reconnexion (23:22:50). Les données restent protégées (le jeton est celui du nouveau
   compte), c'est l'affichage qui est faux. **Corrigé le 2026-12-14** : quand un autre utilisateur prend la session,
   la page est rechargée à l'accueil (`identiteChange`, `AuthContext.jsx`). Retest : C19.
-- [ ] **C20 (bouton de l'e-mail).** Modèle refait en tableaux le 2026-12-14 (bouton = cellule colorée), reposé dans
+- [x] **C20 (bouton de l'e-mail).** 2026-12-14, Eric : « le mail est pas mal, on valide pour l'instant, on changera
+  plus tard avec la DA du site ». Capture : bouton cuivre plein, carte centrée, thème sombre. Modèle refait en tableaux le 2026-12-14 (bouton = cellule colorée), reposé dans
   Supabase et relu. À voir sur le prochain e-mail de confirmation (celui de C19) : « Ouvrir mon espace » est un
   vrai bouton cuivre, y compris dans la messagerie d'Eric en thème sombre.
-- [ ] **C19 (R4).** Connecté à Mayer dans un navigateur, y ouvrir le lien de confirmation d'une NOUVELLE
+- [x] **C19 (R4).** 2026-12-14, Eric : « ça ouvre bien une nouvelle page alors que j'étais connecté ». En base : compte
+  `+essai3` confirmé et connecté à 08:55:57 UTC, entreprise « test3 » créée à 08:55:58 (une seconde après, contre
+  47 s et une déconnexion à C15), `org_admin` actif. **R4 réglée.** Connecté à Mayer dans un navigateur, y ouvrir le lien de confirmation d'une NOUVELLE
   inscription. Attendu : la page se recharge et arrive sur l'espace de la nouvelle entreprise, sans déconnexion
   manuelle. Vérification : entreprise créée dans la minute qui suit `last_sign_in_at`.
-- [ ] **C16 (A3, A4).** _Partiel, 2026-12-14_ : en base, `modules` ferme entretiens, solaire et thermique,
+- [ ] **C16 (A3, A4).** _Partiel, 2026-12-14, capture de « test3 »_ : menu sans Contrats, Entretiens, SAV ni Études ;
+  encadré « 0 sur 8 » sans « Tarifs d'entretien » ; `modules` et `brand_name` conformes en base. Reste : Paramètres →
+  Entreprise, nom commercial déjà rempli. _Partiel, 2026-12-14_ : en base, `modules` ferme entretiens, solaire et thermique,
   `brand_name` = « Confer ». Reste à voir à l'écran. Sur ce compte neuf. Attendu : menu sans Contrats, Entretiens, SAV ni Études ; encadré
   « 0 sur 8 » sans « Tarifs d'entretien » ; Paramètres → Entreprise : nom commercial déjà rempli.
   Vérification : `settings.modules` et `settings.brand_name` de l'entreprise.
