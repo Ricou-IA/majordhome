@@ -1090,6 +1090,7 @@ BEGIN
      OR r #>> '{client,email}' IS DISTINCT FROM 'essai.mensualisation@example.test' OR (r ->> 'annee')::int <> 2027 THEN
     RAISE EXCEPTION 'contexte : contrat ou client inattendu : %', r;
   END IF;
+  IF NOT ((r #> '{contrat}') ? 'maintenance_month') THEN RAISE EXCEPTION 'contexte : contrat.maintenance_month absent : %', r; END IF;
   IF NOT (r -> 'equipements') @> to_jsonb(ARRAY[v_label]) THEN RAISE EXCEPTION 'contexte : libellé d''équipement absent'; END IF;
   IF r::text LIKE '%1.2.3.4%' OR r::text LIKE '%Essai/1.0%' THEN RAISE EXCEPTION 'contexte : IP ou navigateur de l''accord rendus'; END IF;
   IF r #>> '{settings,stripe,payment_method_configuration}' IS DISTINCT FROM 'pmc_test' OR r #>> '{settings,mensualisation,enabled}' IS DISTINCT FROM 'true'
