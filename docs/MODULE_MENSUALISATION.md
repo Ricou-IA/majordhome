@@ -345,9 +345,10 @@ Le retard se compte en jours calendaires depuis `date_prevue`.
   (2000-2100), `jour_prelevement` (1-28), `delai_premier_prelevement_jours` (0-14 ; une valeur plus grande écrite à
   la main est ramenée à 14), `montant_annuel_minimum` (€),
   `date_limite_adhesion` (dans l'année, au plus tard le 10 décembre), `texte_engagement` (`{{ANNEE}}` seule
-  variable), `prestations` (liste de textes, une par ligne de l'écran, 10 au plus, 120 caractères chacun ; liste
-  vide ou absente : la liste par défaut `PRESTATIONS_DEFAUT` s'applique ; montrée sur la page de l'offre et dans le
-  contrat PDF). Toujours enregistrer l'objet entier (`org_update_settings` fusionne au niveau 1).
+  variable), `prestations` (liste de textes, une par ligne de l'écran, 10 au plus, 120 caractères chacun ; clé
+  absente, jamais enregistrée : la liste de départ `PRESTATIONS_DEFAUT`, que l'écran affiche dans le champ ; liste
+  enregistrée, même vide : montrée telle quelle sur la page de l'offre et dans le contrat PDF, sans repli, une liste
+  vide retirant la rubrique). Toujours enregistrer l'objet entier (`org_update_settings` fusionne au niveau 1).
 - `settings.stripe` (bloc « Connexion Stripe ») : `enabled`, `mode` (`test` | `live`),
   `payment_method_configuration` (`pmc_…`), **`secrets_mode`** (mode de la dernière clé restreinte enregistrée, lu
   sur son préfixe) et **`webhook_secret_mode`** (mode enregistré au moment où le secret du webhook l'a été), tous

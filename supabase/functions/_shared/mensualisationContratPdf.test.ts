@@ -48,6 +48,11 @@ Deno.test("contrat sans équipement ni mois, une échéance", async () => {
   });
 });
 
+Deno.test("aucune prestation : pas de rubrique, sans erreur", async () => {
+  const pdf = await genererContratPdf({ ...exemple(), prestations: [] });
+  assertEquals((await PDFDocument.load(pdf)).getPageCount(), 1);
+});
+
 Deno.test("beaucoup d'échéances : plusieurs pages, sans erreur", async () => {
   const echeances = Array.from({ length: 40 }, (_, i) => ({ rang: i + 1, date: "2026-12-14", montantCentimes: 100 }));
   const pdf = await genererContratPdf({ ...exemple(), echeances });

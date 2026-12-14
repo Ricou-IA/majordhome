@@ -187,7 +187,7 @@ export async function genererContratPdf(d: DonneesContratPdf): Promise<Uint8Arra
   if (d.contrat.moisVisite && d.contrat.moisVisite >= 1 && d.contrat.moisVisite <= 12) champ("Visite annuelle", MOIS[d.contrat.moisVisite - 1]);
   champ("Montant annuel", montant(d.montantAnnuelCentimes));
 
-  titreSection("Ce qui est compris");
+  if (d.prestations.length) titreSection("Ce qui est compris");
   for (const p of d.prestations) paragraphe(`- ${p}`, { x: MARGE + 8 });
 
   titreSection("Échéancier");

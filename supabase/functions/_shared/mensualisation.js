@@ -128,7 +128,7 @@ export function libelleNombrePrelevements(nombre) {
 
 // ── Réglages ──
 
-/** Ce que comprend la visite annuelle, tant que l'entreprise n'a pas écrit la sienne. */
+/** Ce que comprend la visite annuelle : liste de départ, tant que l'entreprise n'a rien enregistré (clé absente). */
 export const PRESTATIONS_DEFAUT = [
   'Contrôle général de l’installation et réglages',
   'Nettoyage des composants principaux',
@@ -139,14 +139,17 @@ export const PRESTATIONS_DEFAUT = [
 const PRESTATIONS_MAX = 10;
 const PRESTATION_LONGUEUR_MAX = 120;
 
-/** Lignes non vides (texte rogné), 10 au plus, 120 caractères chacune ; liste vide ou absente → défaut. */
+/**
+ * Lignes non vides (texte rogné), 10 au plus, 120 caractères chacune. Clé absente (jamais enregistrée) → liste de
+ * départ ; liste enregistrée, même vide → telle quelle (vide : la rubrique n'est pas montrée au client).
+ */
 function prestationsReglees(valeur) {
   if (!Array.isArray(valeur)) return PRESTATIONS_DEFAUT;
   const lignes = valeur
     .filter((l) => typeof l === 'string' && l.trim())
     .map((l) => l.trim().slice(0, PRESTATION_LONGUEUR_MAX).trim())
     .slice(0, PRESTATIONS_MAX);
-  return lignes.length ? lignes : PRESTATIONS_DEFAUT;
+  return lignes;
 }
 
 /**

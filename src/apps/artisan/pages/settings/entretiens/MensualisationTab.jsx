@@ -41,8 +41,8 @@ function depuisSettings(settings) {
     montant_annuel_minimum: r.montantAnnuelMinimumCentimes / 100,
     date_limite_adhesion: r.dateLimiteAdhesion,
     texte_engagement: r.texteEngagement,
-    // Texte saisi : une ligne par prestation, vide tant que l'entreprise n'a pas écrit la sienne (liste proposée).
-    prestations: lignesDePrestations(settings?.mensualisation?.prestations).join('\n'),
+    // Une ligne par prestation : ce que le client voit, liste de départ comprise tant que rien n'est enregistré.
+    prestations: r.prestations.join('\n'),
   };
 }
 
@@ -108,7 +108,7 @@ export default function MensualisationTab() {
         montant_annuel_minimum: enCentimes(form.montant_annuel_minimum) / 100,
         date_limite_adhesion: form.date_limite_adhesion,
         texte_engagement: form.texte_engagement,
-        // Vide : liste vide, la liste proposée s'applique (reglagesMensualisation).
+        // Vide : liste vide enregistrée, la rubrique n'est plus montrée au client.
         prestations: lignesDePrestations(form.prestations),
       };
       const stripe = {

@@ -623,10 +623,12 @@ test('libelleMois : 1 à 12, sinon null', () => {
   assert.equal(libelleMois(1), 'janvier'); assert.equal(libelleMois(8), 'août'); assert.equal(libelleMois(12), 'décembre');
   assert.equal(libelleMois(0), null); assert.equal(libelleMois(13), null); assert.equal(libelleMois(null), null);
 });
-test('reglagesMensualisation : prestations par défaut, puis celles de l’entreprise rognées', () => {
+test('reglagesMensualisation : prestations de départ si jamais enregistrées, sinon celles de l’entreprise, même vides', () => {
   assert.deepEqual(reglagesMensualisation({}).prestations, PRESTATIONS_DEFAUT);
   assert.deepEqual(reglagesMensualisation({ mensualisation: { prestations: [' A ', '', 3] } }).prestations, ['A']);
-  assert.deepEqual(reglagesMensualisation({ mensualisation: { prestations: ['', '  '] } }).prestations, PRESTATIONS_DEFAUT);
+  assert.deepEqual(reglagesMensualisation({ mensualisation: {} }).prestations, PRESTATIONS_DEFAUT);
+  assert.deepEqual(reglagesMensualisation({ mensualisation: { prestations: [] } }).prestations, []);
+  assert.deepEqual(reglagesMensualisation({ mensualisation: { prestations: ['', '  '] } }).prestations, []);
   const longues = reglagesMensualisation({ mensualisation: { prestations: Array(12).fill('x'.repeat(130)) } }).prestations;
   assert.equal(longues.length, 10); assert.equal(longues[0].length, 120);
 });

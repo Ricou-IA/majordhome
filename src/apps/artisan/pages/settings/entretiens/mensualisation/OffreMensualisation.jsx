@@ -1,7 +1,6 @@
 // src/apps/artisan/pages/settings/entretiens/mensualisation/OffreMensualisation.jsx
 // Bloc 2 : paramètres de l'offre (`settings.mensualisation`).
 import { DateInput } from '@/components/ui/date-input';
-import { PRESTATIONS_DEFAUT } from '@/lib/mensualisation.js';
 import { SECTION_TITLE, INPUT_CLASS, LABEL_CLASS, HINT_CLASS, ERROR_CLASS } from './styles';
 
 function Champ({ label, unite, hint, erreur, children }) {
@@ -59,8 +58,7 @@ export default function OffreMensualisation({ form, set, erreurs }) {
         {erreurs.prestations
           ? <p className={ERROR_CLASS}>{erreurs.prestations}</p>
           : <p className={HINT_CLASS}>
-            Montré au client sur la page de l’offre et dans son contrat. Laissé vide, la liste proposée s’applique :{' '}
-            {PRESTATIONS_DEFAUT.join(' ; ')}.
+            Le client voit exactement ces lignes, sur la page de l’offre et dans son contrat. Champ vide : la rubrique n’est pas affichée.
           </p>}
       </div>
     </section>

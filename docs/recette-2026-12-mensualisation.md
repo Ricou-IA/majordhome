@@ -107,7 +107,7 @@ Décision d'Eric (2026-12-14) : pas de contrats B, C, D ; **le contrat CTR-00930
 
 - **A5.** (constat de C10) Un refus ne prévient personne et la cause notée est un code technique (`payment_intent_payment_attempt_failed`) : e-mail au bureau à chaque refus et motif lisible, à faire avant le mode réel (rejoint I3). **Décidé par Eric le 2026-12-14** : « l'alerte doit aussi me parvenir par mail » ; un e-mail au bureau à chaque incident (refus, litige, mandat révoqué), en plus de la mention sur la fiche. Eric demande ensuite si un seul e-mail récapitulatif par semaine est possible (oui). **Tranché par Eric** : « il le remplace, un mail pour chaque incident c'est ingérable ». Donc un seul e-mail récapitulatif par semaine (lundi matin) au bureau : nouveaux incidents de la semaine et incidents toujours ouverts, motif en clair, aucun e-mail les semaines sans incident ; pas d'e-mail immédiat. **Fait (2026-12-14, code et migration `20261223_2`), à tester en C19** ; l'ancienne alerte envoyée à chaque passage n'existe plus.
 
-- **A6.** (constat de C20, 2026-12-14) Eric : le champ « Ce qui est compris » vide qui applique une liste cachée de cinq prestations, « c'est du mi-figue mi-raisin, pas génial ». Proposition en attente de son accord : le champ arrive rempli avec les cinq lignes, ce qui est écrit dans le champ est exactement ce que voit le client, et plus aucune liste de repli (champ vidé = pas de rubrique sur la page ni dans le PDF).
+- **A6.** (constat de C20, 2026-12-14) Eric : le champ « Ce qui est compris » vide qui applique une liste cachée de cinq prestations, « c'est du mi-figue mi-raisin, pas génial ». **Accordé par Eric** (« Oui, corrige ») et **fait le 2026-12-14 dans le code, pas encore en ligne** : tant que rien n'est enregistré, le champ arrive rempli avec les cinq lignes ; ce qui est écrit dans le champ est exactement ce que voit le client ; plus aucune liste de repli (champ vidé puis enregistré = pas de rubrique sur la page ni dans le PDF). À remettre en ligne : site et les trois fonctions (copie de `_shared`). À retester en C22.
 
 - [x] 2026-12-14 **C11. Litige (CTR-00930, troisième adhésion).** Eric : « C'est signé », avec l'IBAN `AT591904300235473203`.
   Lu en base avant : mensualisation `5167c313-d7ca-4beb-8188-236057587eef` `active`, mandat noté, échéance `e5b48b80-e0b1-4eb0-bf68-66886c0c840c` `prevue`.
@@ -195,7 +195,13 @@ Ordre de la séance : **C20 (étape 1) d'abord**, l'offre étant encore fermée 
   _Partiel_ — **Étape 1 faite le 2026-12-14** : Eric « C'est fait ». Lu en base : `prestations` = `["Trst1","TEst2","Test3"]` ; `autres_reglages` garde les sept clés (`enabled` false, `annee` 2027, `jour_prelevement` 10, `delai_premier_prelevement_jours` 7, `montant_annuel_minimum` 0, `date_limite_adhesion` 2027-12-10, `texte_engagement`). Refus au-delà de dix lignes ou de 120 caractères : non rapporté par Eric. Reste l'étape 2. Remarque d'Eric sur le champ vide : voir A6.
   **Étape 2, après la réouverture de l'offre, en même temps que C16.**
   Attendu : la page de l'offre (C16) puis le PDF (C17, C18) montrent les trois lignes enregistrées et non les cinq proposées par défaut.
-  Pour finir : vider le champ et enregistrer (offre refermée) doit rendre la liste proposée sur la page ; à constater à la prochaine ouverture de l'offre, sur accord d'Eric.
+  Pour finir : ~~vider le champ doit rendre la liste proposée~~ remplacé par C22 (A6).
+
+- [ ] **C22. « Ce qui est compris » sans liste cachée (A6).** Après remise en ligne du site et des trois fonctions.
+  Où : Réglages → Entretiens → Mensualisation, bloc « Offre », champ « Ce qui est compris ».
+  Saisir : remplacer les lignes d'essai par les vraies prestations, Enregistrer, recharger. Puis, offre ouverte, regarder la page de l'offre et le PDF.
+  Attendu : sous le champ, « Le client voit exactement ces lignes… » et plus de liste proposée ; la page et le PDF montrent les mêmes lignes que le champ, dans le même ordre. Champ vidé puis enregistré : la rubrique « Ce qui est compris » disparaît de la page et du PDF.
+  Vérification : même requête que C20 ; `prestations` = les lignes du champ (ou `[]` si vidé).
 
 - [ ] **C21. Section « À vérifier » : essai partiel.** _Partiel_ : trois signaux la remplissent, aucun ne se provoque proprement en bac à sable.
   Où : le même e-mail que C19 ; plus une lecture en base.
