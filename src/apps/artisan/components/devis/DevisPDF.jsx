@@ -126,7 +126,7 @@ function DevisDocument({ model: m }) {
             {c.lignes.map((l, i) => (
               <View key={i} style={[s.tableRow, i % 2 === 1 && s.tableRowAlt]}>
                 <View style={s.colDesignation}>
-                  <Text>{l.designation}</Text>
+                  <Text style={{ fontWeight: 'bold' }}>{l.designation}</Text>
                   {l.description ? <Text style={s.lineDescription}>{l.description}</Text> : null}
                   {l.caracteristiques.map((c, k) => <Text key={k} style={s.lineSpec}>{c}</Text>)}
                 </View>

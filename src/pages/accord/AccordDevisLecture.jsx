@@ -17,7 +17,7 @@ function Ligne({ ligne, colonnes, prixMasques }) {
     <li className="py-3">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-base font-medium">{ligne.designation}</p>
+          <p className="text-base font-semibold">{ligne.designation}</p>
           {colonnes.reference && ligne.reference && <p className="text-sm text-secondary-600">Réf. {ligne.reference}</p>}
         </div>
         {!prixMasques && ligne.total && <p className="shrink-0 text-base font-medium tabular-nums">{ligne.total}</p>}
