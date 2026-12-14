@@ -86,3 +86,16 @@ Deno.test("texteSur", () => {
 });
 
 Deno.test("nomFichierContrat", () => assertEquals(nomFichierContrat("CTR-00408"), "Contrat-mensualisation-CTR-00408.pdf"));
+
+Deno.test("déterminisme : deux générations (à plus d'une seconde d'écart) donnent les mêmes octets (idempotence Resend)", async () => {
+  const a = await genererContratPdf(exemple());
+  await new Promise((r) => setTimeout(r, 1100));
+  const b = await genererContratPdf(exemple());
+  assertEquals(a.length, b.length);
+  assert(a.every((o, i) => o === b[i]), "les deux PDF diffèrent");
+});
+
+Deno.test("nomFichierContrat : numéro vide ⇒ pas de tiret final", () => {
+  assertEquals(nomFichierContrat(""), "Contrat-mensualisation.pdf");
+  assertEquals(nomFichierContrat("CTR-1"), "Contrat-mensualisation-CTR-1.pdf");
+});

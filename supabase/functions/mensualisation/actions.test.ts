@@ -520,6 +520,7 @@ Deno.test("contrat_pdf : jeton valide et mensualisation active ⇒ 200, applicat
   assertEquals(rep.headers.get("Content-Type"), "application/pdf");
   assertEquals(rep.headers.get("Content-Disposition"), 'attachment; filename="Contrat-mensualisation-CTR-00457.pdf"');
   assertEquals(rep.headers.get("Access-Control-Allow-Origin") !== null, true);
+  assertEquals(rep.headers.get("Access-Control-Expose-Headers"), "Content-Disposition");
   assertEquals(new Uint8Array(await rep.arrayBuffer()), PDF_FAUX);
 });
 

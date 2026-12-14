@@ -44,7 +44,7 @@ export function texteSur(s: string): string {
 }
 
 export function nomFichierContrat(numero: string): string {
-  return `${sanitizeFilename(`Contrat-mensualisation-${numero}`)}.pdf`;
+  return `${sanitizeFilename(`Contrat-mensualisation-${numero}`).replace(/[-_]+$/, "")}.pdf`;
 }
 
 const montant = (centimes: number) => formatEuros.format((Number(centimes) || 0) / 100);
@@ -121,9 +121,19 @@ function enLignes(s: string, font: PDFFont, taille: number, largeur: number): st
   return lignes.length ? lignes : [""];
 }
 
-/** A4, Helvetica ; une page, deux ou plus si l'échéancier ne tient pas. */
+/**
+ * A4, Helvetica ; une page, deux ou plus si l'échéancier ne tient pas.
+ * DÉTERMINISTE : mêmes données ⇒ mêmes octets. Le PDF part en pièce jointe sous une clé d'idempotence Resend
+ * (`mens-confirmation-<id>`), qui refuse (409) une même clé avec un contenu différent : aucune date du jour ici,
+ * les métadonnées sont figées sur l'instant de l'accord.
+ */
 export async function genererContratPdf(d: DonneesContratPdf): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  const figee = new Date(Date.parse(d.accord.at) || 0);
+  doc.setCreationDate(figee);
+  doc.setModificationDate(figee);
+  doc.setProducer("pdf-lib");
+  doc.setCreator("pdf-lib");
   const normal = await doc.embedFont(StandardFonts.Helvetica);
   const gras = await doc.embedFont(StandardFonts.HelveticaBold);
   const utile = LARGEUR - 2 * MARGE;

@@ -106,6 +106,7 @@ export async function actionContratPdf(req: Request, body: Record<string, unknow
     status: 200,
     headers: {
       ...buildCorsHeaders(req),
+      "Access-Control-Expose-Headers": "Content-Disposition",
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${nomFichierContrat(donnees.contrat.numero)}"`,
       "Cache-Control": "no-store",

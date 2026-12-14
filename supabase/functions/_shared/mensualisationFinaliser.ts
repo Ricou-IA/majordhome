@@ -412,7 +412,8 @@ export async function finaliser(
     else if (c) {
       sansAdresse = !(l.accord_email || c.client?.email);
       let envoye = false;
-      const pieceJointe = await contratEnPieceJointe(admin, l.contract_id, deps.genererContrat ?? genererContratPdf, journal);
+      // Sans destinataire, aucun e-mail ne part : le PDF n'est pas généré pour rien.
+      const pieceJointe = sansAdresse ? null : await contratEnPieceJointe(admin, l.contract_id, deps.genererContrat ?? genererContratPdf, journal);
       try {
         envoye = await (deps.envoyerConfirmation ?? envoyerConfirmationReelle)({
           admin, orgId: l.org_id, clientId: c.contrat?.client_id ?? null,

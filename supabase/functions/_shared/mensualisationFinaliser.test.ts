@@ -565,3 +565,15 @@ Deno.test("contrat joint : génération en échec ⇒ e-mail sans pièce jointe,
   assertEquals(etat.ligne.etat, "active");
   assert(journal.some((l) => l.includes("confirmation_sans_contrat")), journal.join("\n"));
 });
+
+Deno.test("contrat joint : client sans adresse ⇒ le PDF n'est pas généré", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente({ accord_email: null }));
+  etat.emailClient = null as unknown as string;
+  const { stripe } = fauxStripe();
+  const { envoyer } = fauxEnvoi([false]);
+  let appels = 0;
+  const genererContrat = () => (appels++, Promise.resolve(PDF_FAUX));
+  const r = await finaliser(admin, ID, { stripe, envoyerConfirmation: envoyer, genererContrat, maintenant: MAINTENANT });
+  assertEquals(r.ok, true);
+  assertEquals(appels, 0);
+});
