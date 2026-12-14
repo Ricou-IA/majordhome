@@ -467,6 +467,12 @@ dit oui à chaque geste. Ordre :
    `SELECT jobname, schedule, active FROM cron.job WHERE jobname = 'mensualisation-recap-hebdo';` (`0 5,6 * * 1`,
    actif) ; droits des deux fonctions réservés au rôle de service (`has_function_privilege`) ; retour arrière dans
    l'en-tête du fichier.
+   **Appliquée en production et vérifiée le 2026-12-14 à 21 h 14 UTC** : deux colonnes nulles, trois fonctions au corps
+   identique au fichier (empreinte), `SECURITY DEFINER`, exécution réservée à `service_role`, tâche
+   `mensualisation-recap-hebdo` `0 5,6 * * 1` active ; `mensualisation_incidents` et `mensualisation_organisations`
+   rendent `[]` (aucune mensualisation en base). Edge `mensualisation-echeances` déployé dans la foulée (version 3,
+   `verify_jwt = false` relu) : `recap` forcé → 200 `organisations: 0`, `recap` hors heure → `ouvert: false`, action
+   inconnue → 400, passage → 200 `arret: ferme`.
    Chaque migration s'applique **sur l'accord explicite d'Eric**, **après une répétition sur le banc de répétition
    des migrations** (leur SQL n'a jamais été exécuté), puis se vérifie en base.
 3. **Edges** `mensualisation`, `mensualisation-echeances`, `stripe-mensualisation-webhook`. Le webhook embarque
