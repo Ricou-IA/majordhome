@@ -1,7 +1,7 @@
 // supabase/functions/mensualisation-echeances/passage.ts
 // ============================================================================
-// Un passage de la tâche planifiée des prélèvements de la mensualisation (Stripe), sans dépendance réelle : la base,
-// Stripe et l'e-mail sont injectés (tests : passage.test.ts ; branchement réel : index.ts).
+// Un passage de la tâche planifiée des prélèvements de la mensualisation (Stripe), sans dépendance réelle : la base
+// et Stripe sont injectés (tests : passage.test.ts ; branchement réel : index.ts).
 // Passage à Stripe : docs/superpowers/specs/2026-12-13-mensualisation-passage-stripe-design.md
 //
 // C'est la SEULE partie du système qui crée un prélèvement. Règle : ne jamais prélever deux fois une échéance, ni
@@ -23,13 +23,14 @@
 //        active ou en défaut), puis un paiement hors session, clé `mens-echeance-<id>` ;
 //      - issue notée (mensualisation_echeance_noter). Réponse incertaine (réseau, délai, 5xx, 429, 409, réponse
 //        invalide, erreur hors 402) ⇒ panne, jamais un refus : seul un 402 portant un paiement est un refus. Si la note
-//        révèle que l'échéance ou la mensualisation était close entre-temps, le paiement est journalisé et signalé au
-//        bureau dans l'alerte de ce passage ;
+//        révèle que l'échéance ou la mensualisation était close entre-temps, le paiement est journalisé
+//        (paiement_sur_echeance_close) ;
 //      - coupe-circuit PAR ORGANISATION : 3 pannes INCERTAINES de Stripe d'affilée ⇒ organisation écartée pour le passage
 //        (les autres continuent).
 //   3. Dans le budget : échéances à signaler (3 jours de retard ; plus de 10 jours ⇒ blocage ; contrat clos ; prélèvement
-//      soumis sans nouvelle depuis plus de 14 jours) et paiements inattendus,
-//      un e-mail par organisation, clé d'idempotence tirée des identifiants ; notées seulement si l'envoi a réussi.
+//      soumis sans nouvelle depuis plus de 14 jours) : leur colonne `alerte_*_at` est posée (la tâche planifiée s'en sert
+//      pour ne plus appeler l'edge). AUCUN e-mail n'est envoyé ici : le bureau reçoit un récapitulatif par semaine
+//      (recap.ts, action « recap » de l'edge).
 // ============================================================================
 
 import {
@@ -38,6 +39,7 @@ import {
 } from "../_shared/mensualisation.js";
 import { jsonResponse, requireSharedSecret } from "../_shared/auth.ts";
 import type { StripeClient, StripeMode } from "../_shared/stripe.ts";
+import type { BilanRecap } from "./recap.ts";
 
 // deno-lint-ignore no-explicit-any
 type Json = any;
@@ -66,22 +68,13 @@ export interface EcheancePrise {
 }
 
 /**
- * Ligne rendue par mensualisation_echeances_a_signaler (motif retard, blocage, contrat_clos ou soumise_sans_issue), ou
- * paiement parti pour une échéance close entre la prise et la note (motif paiement_inattendu, construit par le passage).
+ * Ligne rendue par mensualisation_echeances_a_signaler (motif retard, blocage, contrat_clos ou soumise_sans_issue). Seuls
+ * l'identifiant, l'organisation et le motif servent : la colonne `alerte_*_at` du motif est posée, rien n'est envoyé.
  */
 export interface EcheanceASignaler {
   id: string;
   org_id: string;
-  motif: "retard" | "blocage" | "contrat_clos" | "soumise_sans_issue" | "paiement_inattendu";
-  retard_jours: number;
-  rang: number;
-  nb_echeances: number;
-  date_prevue: string;
-  montant_centimes: number;
-  contract_number: string | null;
-  client_nom: string | null;
-  tentatives: number;
-  derniere_cause: string | null;
+  motif: "retard" | "blocage" | "contrat_clos" | "soumise_sans_issue";
 }
 
 export interface DepsPassage {
@@ -100,15 +93,10 @@ export interface DepsPassage {
   verifier(echeanceId: string): Promise<{ prelevable: boolean } | null>;
   /** Client Stripe de l'organisation ; null si Stripe est désactivé ou mal configuré. Lu une fois par organisation. */
   stripe(orgId: string): Promise<{ client: StripeClient; mode: StripeMode } | null>;
-  /**
-   * Rend vrai si l'e-mail est parti ; "sans_destinataire" si l'organisation n'a ni adresse de réponse ni contact
-   * (journalisé et compté à part : personne ne peut être prévenu tant qu'on ne la règle pas).
-   */
-  envoyerAlerte(orgId: string, echeances: EcheanceASignaler[], idempotencyKey: string): Promise<boolean | "sans_destinataire">;
   /** Journal : des codes et des identifiants seulement. */
   journal?: (code: string, details: Record<string, string>) => void;
   maintenant?: () => Date;
-  /** Durée au-delà de laquelle plus rien n'est entrepris (prise ou alerte). Défaut 80 000 ms. */
+  /** Durée au-delà de laquelle plus rien n'est entrepris (prise ou pose des alertes). Défaut 80 000 ms. */
   budgetMs?: number;
   /** Nombre maximal d'échéances prises par passage. Défaut 100. */
   lotMax?: number;
@@ -121,9 +109,8 @@ export interface Bilan {
   soumises: number;
   echouees: number;
   pannes: number;
+  /** Échéances dont la colonne `alerte_*_at` a été posée (plus aucun e-mail : voir recap.ts). */
   signalees: number;
-  /** Échéances à signaler restées sans e-mail faute d'adresse d'alerte dans l'organisation (I5). */
-  sans_destinataire: number;
   /** Organisations écartées pendant le passage (configuration, coupe-circuit, mode réel un jour non ouvré). */
   ecartees: number;
   arret: "ferme" | "fini" | "budget" | "lot";
@@ -202,90 +189,7 @@ async function sur<T>(f: () => Promise<T>): Promise<T | null> {
   }
 }
 
-/** Clé d'idempotence de l'alerte : `mens-alerte-<org>-<16 premiers caractères du SHA-256 des identifiants triés>`. */
-export async function cleAlerte(orgId: string, echeances: Array<{ id: string }>): Promise<string> {
-  const ids = echeances.map((e) => e.id).sort().join(",");
-  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ids)));
-  const hex = Array.from(h, (x) => x.toString(16).padStart(2, "0")).join("");
-  return `mens-alerte-${orgId}-${hex.slice(0, 16)}`;
-}
-
-const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-
-function montant(centimes: number): string {
-  const c = Math.max(0, Math.round(Number(centimes) || 0));
-  const euros = String(Math.floor(c / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  return `${euros},${String(c % 100).padStart(2, "0")} €`;
-}
-
-function dateCourte(date: string): string {
-  const [, m, j] = String(date).split("-").map(Number);
-  if (!m || !j || m < 1 || m > 12) return String(date);
-  return `${j === 1 ? "1er" : j} ${MOIS[m - 1]}`;
-}
-
-/** Causes notées (derniere_cause) dites au bureau, en clair, sans nommer d'entreprise. */
-const CAUSES_EN_CLAIR: Record<string, string> = {
-  reseau: "prestataire de paiement injoignable",
-  exception: "pas de réponse du prestataire de paiement",
-  api_error: "erreur chez le prestataire de paiement",
-  rate_limit: "trop de demandes envoyées au prestataire de paiement",
-  reponse_invalide: "réponse incomplète du prestataire de paiement",
-  idempotency_key_in_use: "demande déjà en cours chez le prestataire de paiement",
-  stripe_non_configure: "paiement en ligne désactivé ou non configuré",
-  mode_different: "mandat signé dans un autre mode (essai ou réel) que celui réglé",
-  hors_jour_ouvre: "lancement manuel un jour non ouvré",
-  liste_indisponible: "vérification des prélèvements déjà faits impossible",
-  liste_incomplete: "vérification des prélèvements déjà faits impossible",
-  echeance_invalide: "échéance incomplète (mandat ou réglage manquant)",
-  hors_fenetre: "hors de la période de prélèvement",
-  plus_prelevable: "échéance ou mensualisation close",
-  verification_impossible: "état de l’échéance illisible",
-};
-
-function causeEnClair(cause: string | null): string | null {
-  if (!texte(cause)) return null;
-  const c = cause.trim();
-  if (c === "paiements_multiples") {
-    return "ATTENTION : deux prélèvements trouvés chez le prestataire de paiement pour cette même échéance, à vérifier et à rembourser";
-  }
-  if (CAUSES_EN_CLAIR[c]) return `cause : ${CAUSES_EN_CLAIR[c]}`;
-  if (/^http_5\d\d$/.test(c)) return `cause : ${CAUSES_EN_CLAIR.api_error}`;
-  if (c === "http_429") return `cause : ${CAUSES_EN_CLAIR.rate_limit}`;
-  return `cause : code technique ${c}`;
-}
-
-/**
- * Une ligne de {{LIGNES}} (texte brut : l'appelant l'échappe) :
- * « CTR-00457 — Jeanne Martin — échéance 1/12 du 22 janvier, 17,75 € — 19 jours de retard, non prélevée », suivie de la
- * cause en clair si elle est notée.
- */
-export function ligneAlerte(e: EcheanceASignaler): string {
-  const tete = [
-    texte(e.contract_number) ? e.contract_number.trim() : null,
-    texte(e.client_nom) ? e.client_nom.trim() : null,
-    `échéance ${e.rang}/${e.nb_echeances} du ${dateCourte(e.date_prevue)}, ${montant(e.montant_centimes)}`,
-  ];
-  if (e.motif === "paiement_inattendu") {
-    return [...tete, "prélèvement envoyé alors que l’échéance ou la mensualisation venait d’être close : à vérifier, et à rembourser si besoin"]
-      .filter(Boolean).join(" — ");
-  }
-  if (e.motif === "contrat_clos") {
-    return [...tete, "contrat clos : prélèvement suspendu, à régler avec le client"].filter(Boolean).join(" — ");
-  }
-  const n = Number(e.retard_jours);
-  if (e.motif === "soumise_sans_issue") {
-    return [
-      ...tete,
-      `prélèvement envoyé, sans nouvelle du prestataire de paiement depuis ${n} jour${Math.abs(n) > 1 ? "s" : ""} : à vérifier dans son tableau de bord`,
-    ].filter(Boolean).join(" — ");
-  }
-  const retard = `${n} jour${Math.abs(n) > 1 ? "s" : ""} de retard`;
-  const suite = e.motif === "blocage" ? "non prélevée" : "nouvelle tentative au prochain passage";
-  return [...tete, `${retard}, ${suite}`, causeEnClair(e.derniere_cause)].filter(Boolean).join(" — ");
-}
-
-/** Motif rendu par la base ⇒ issue notée une fois l'e-mail parti (chaque alerte n'est envoyée qu'une fois). */
+/** Motif rendu par la base ⇒ issue notée (la colonne `alerte_*_at` est posée une fois, la tâche planifiée n'appelle plus l'edge pour elle). */
 const NOTE_ALERTE = {
   retard: "alerte_retard",
   blocage: "alerte_blocage",
@@ -307,7 +211,7 @@ export async function executerPassage(deps: DepsPassage, opts: { force?: boolean
   const debut = maintenant().getTime();
   const horsBudget = () => maintenant().getTime() - debut >= budgetMs;
   const bilan: Bilan = {
-    ouvert: true, erreur: false, prises: 0, soumises: 0, echouees: 0, pannes: 0, signalees: 0, sans_destinataire: 0, ecartees: 0, arret: "fini",
+    ouvert: true, erreur: false, prises: 0, soumises: 0, echouees: 0, pannes: 0, signalees: 0, ecartees: 0, arret: "fini",
   };
 
   const instant = maintenant();
@@ -325,7 +229,6 @@ export async function executerPassage(deps: DepsPassage, opts: { force?: boolean
   };
   const ecartees = new Set<string>();
   const incertainesDeSuite = new Map<string, number>();
-  const inattendus: EcheanceASignaler[] = [];
 
   async function prelever(e: EcheancePrise, aujourdhui: string): Promise<Issue> {
     if (!echeanceBienFormee(e)) return panne("echeance_invalide");
@@ -433,100 +336,79 @@ export async function executerPassage(deps: DepsPassage, opts: { force?: boolean
     const note = await sur(() => deps.noter(e.id, payload));
     if (!repOk(note)) bilan.erreur = true;
 
-    // Paiement parti alors que l'échéance ou la mensualisation venait d'être close : journal et alerte du bureau.
+    // Paiement parti alors que l'échéance ou la mensualisation venait d'être close : journal (aucun e-mail).
     if (issue.issue === "soumise" && repOk(note)) {
       const d = note!.data;
       const close = d.effet === "echeance_plus_prevue" ||
         (texte(d.mensualisation_etat) && !["active", "en_defaut", "terminee"].includes(d.mensualisation_etat));
       if (close) {
         journal("paiement_sur_echeance_close", { echeance_id: e.id, org_id: org, payment_intent_id: issue.payment_intent_id });
-        inattendus.push({
-          id: e.id, org_id: org, motif: "paiement_inattendu", retard_jours: joursEntre(e.date_prevue, aujourdhui), rang: e.rang,
-          nb_echeances: e.nb_echeances, date_prevue: e.date_prevue, montant_centimes: e.montant_centimes,
-          contract_number: e.contract_number, client_nom: null, tentatives: e.tentatives, derniere_cause: null,
-        });
       }
     }
   }
 
-  // Alertes au bureau : un e-mail par organisation, dans le budget.
+  // Échéances à signaler, dans le budget : la colonne d'alerte est posée (sans e-mail).
   if (horsBudget()) {
     bilan.arret = "budget";
-    for (const x of inattendus) journal("alerte_non_envoyee", { echeance_id: x.id, org_id: x.org_id });
     return bilan;
   }
   const aujourdhui = jourDeParis(maintenant()) as string;
   const rep = await sur(() => deps.aSignaler(aujourdhui, RETARD_ALERTE_JOURS, RETARD_BLOCAGE_JOURS));
-  const aSignaler: EcheanceASignaler[] = [];
   if (!repOk(rep) || !Array.isArray(rep!.data!.echeances)) {
     bilan.erreur = true;
-  } else {
-    for (const e of rep!.data!.echeances) {
-      if (texte(e?.id) && texte(e?.org_id) && Object.hasOwn(NOTE_ALERTE, e.motif)) aSignaler.push(e);
-    }
+    return bilan;
   }
-  const parOrg = new Map<string, EcheanceASignaler[]>();
-  for (const e of [...aSignaler, ...inattendus]) {
-    if (!parOrg.has(e.org_id)) parOrg.set(e.org_id, []);
-    parOrg.get(e.org_id)!.push(e);
-  }
-  for (const [orgId, liste] of parOrg) {
+  for (const e of rep!.data!.echeances) {
+    if (!(texte(e?.id) && texte(e?.org_id) && Object.hasOwn(NOTE_ALERTE, e.motif))) continue;
     if (horsBudget()) {
       bilan.arret = "budget";
-      for (const x of liste) if (x.motif === "paiement_inattendu") journal("alerte_non_envoyee", { echeance_id: x.id, org_id: orgId });
-      continue;
+      break;
     }
-    const cle = await cleAlerte(orgId, liste);
-    const envoye = await sur(() => deps.envoyerAlerte(orgId, liste, cle));
-    if (envoye === "sans_destinataire") {
-      // Personne à prévenir : code explicite au journal et compte au bilan (rien n'est noté, l'alerte repartira dès
-      // qu'une adresse de réponse ou de contact sera réglée).
-      journal("alerte_sans_destinataire", { org_id: orgId, echeances: String(liste.length) });
-      bilan.sans_destinataire += liste.length;
-    }
-    if (envoye !== true) {
-      // Rien n'est noté : les alertes de retard et de blocage repartent au passage suivant. Un paiement inattendu,
-      // lui, n'est relevé qu'une fois : son alerte n'est PAS renvoyée, seule la ligne du journal en garde la trace.
-      for (const x of liste) if (x.motif === "paiement_inattendu") journal("alerte_non_envoyee", { echeance_id: x.id, org_id: orgId });
-      continue;
-    }
-    for (const e of liste) {
-      if (e.motif === "paiement_inattendu") {
-        bilan.signalees += 1;
-        continue;
-      }
-      const note = await sur(() => deps.noter(e.id, { issue: NOTE_ALERTE[e.motif as keyof typeof NOTE_ALERTE] }));
-      if (repOk(note)) bilan.signalees += 1;
-      else bilan.erreur = true;
-    }
+    const note = await sur(() => deps.noter(e.id, { issue: NOTE_ALERTE[e.motif] }));
+    if (repOk(note)) bilan.signalees += 1;
+    else bilan.erreur = true;
   }
   return bilan;
 }
 
 /**
  * Requête HTTP : secret partagé d'abord (comparaison en temps constant ; secret absent de l'environnement ⇒ refus),
- * puis POST seulement. Corps `{}` ou `{ "force": true }` (force : ignore l'horaire, pour la recette à la main ; un jour
- * non ouvré, mode essai seulement). 200 `{ ok: true, …bilan }` ; 500 si une RPC a échoué.
+ * puis POST seulement. Corps :
+ * - `{}` ou `{ "force": true }` : le passage des prélèvements (force : ignore l'horaire, pour la recette à la main ; un
+ *   jour non ouvré, mode essai seulement). 200 `{ ok: true, …bilan }` ; 500 si une RPC a échoué ;
+ * - `{ "action": "recap" }` ou `{ "action": "recap", "force": true }` : le récapitulatif hebdomadaire (recap.ts ; force :
+ *   ignore l'heure et change la clé d'idempotence). 200 `{ ok: true, …bilan }` ; 500 si une lecture ou un envoi a échoué ;
+ * - toute autre `action` : 400, jamais un passage lancé par une faute de frappe.
  */
 export async function traiterRequete(
   req: Request,
-  o: { secret: string; lancer: (force: boolean) => Promise<Bilan> },
+  o: { secret: string; lancer: (force: boolean) => Promise<Bilan>; recap?: (force: boolean) => Promise<BilanRecap> },
 ): Promise<Response> {
   const refus = requireSharedSecret(req, o.secret, "MDH_CRON_SECRET");
   if (refus) return refus;
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
   let force = false;
+  let action: unknown;
   try {
     const corps = await req.json();
     force = corps?.force === true;
+    action = corps?.action;
   } catch {
     force = false;
   }
   try {
+    if (action === "recap" && o.recap) {
+      const b = await o.recap(force);
+      return jsonResponse({
+        ok: b.ok, ouvert: b.ouvert, organisations: b.organisations, envoyes: b.envoyes, sans_incident: b.sans_incident,
+        sans_destinataire: b.sans_destinataire, erreurs: b.erreurs,
+      }, b.ok ? 200 : 500);
+    }
+    if (action !== undefined && action !== null) return jsonResponse({ ok: false, error: "action_inconnue" }, 400);
     const b = await o.lancer(force);
     const corps = {
       ok: !b.erreur, ouvert: b.ouvert, prises: b.prises, soumises: b.soumises, echouees: b.echouees, pannes: b.pannes,
-      signalees: b.signalees, sans_destinataire: b.sans_destinataire, ecartees: b.ecartees, arret: b.arret,
+      signalees: b.signalees, ecartees: b.ecartees, arret: b.arret,
     };
     return jsonResponse(corps, b.erreur ? 500 : 200);
   } catch {

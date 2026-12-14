@@ -30,23 +30,24 @@ export const DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL = Object.freeze({
   is_transactional: true,
 });
 
-// ── Alerte au bureau : prélèvements en retard ──
-// Envoyée par l'edge mensualisation-echeances à l'adresse de réponse de l'entreprise (à défaut son adresse de
-// contact), un e-mail par passage regroupant les échéances à signaler. {{NOMBRE}} : nombre d'échéances ;
-// {{LIGNES}} est du HTML : une ligne par échéance, déjà échappée.
+// ── Récapitulatif hebdomadaire des incidents ──
+// Envoyé par l'edge mensualisation-echeances (action « recap ») chaque lundi à 7 h de Paris, à l'adresse de réponse de
+// l'entreprise (à défaut son adresse de contact) : un seul e-mail par entreprise. {{OBJET}} : « Mensualisation : 2 incidents
+// cette semaine, 1 toujours ouvert ». {{NOUVEAUX}} et {{OUVERTS}} sont du HTML (titre de section et une ligne par incident,
+// déjà échappés), vides quand la section l'est. Les anciens {{NOMBRE}} et {{LIGNES}} d'un texte enregistré avant le récapitulatif
+// restent remplis par l'edge (nombre total, toutes les lignes) : un texte personnalisé ne part jamais avec un repère brut.
 
 export const MENSUALISATION_INCIDENT_TEMPLATE_KEY = 'mensualisation_incident';
 
 export const DEFAULT_MENSUALISATION_INCIDENT_EMAIL = Object.freeze({
   key: MENSUALISATION_INCIDENT_TEMPLATE_KEY,
-  label: 'Mensualisation — prélèvements à vérifier',
-  subject: 'Mensualisation : prélèvements à vérifier',
+  label: 'Mensualisation — récapitulatif hebdomadaire des incidents',
+  subject: '{{OBJET}}',
   html_body: [
     '<p>Bonjour,</p>',
-    '<p>Des prélèvements de mensualisation demandent votre attention. Échéances concernées : {{NOMBRE}}.</p>',
-    '<div style="margin:0 0 16px 0">{{LIGNES}}</div>',
-    '<p>Une échéance en retard est de nouveau tentée aux passages suivants. Au-delà de 10 jours de retard, elle n’est plus prélevée automatiquement : voyez avec le client comment la régler.</p>',
-    '<p>Quand le contrat est clos, ses échéances ne sont plus prélevées : voyez avec le client ce qui reste dû. Un prélèvement envoyé et resté sans nouvelle plus de 14 jours est à vérifier dans le tableau de bord du prestataire de paiement.</p>',
+    '{{NOUVEAUX}}',
+    '{{OUVERTS}}',
+    '<p>Ouvrez la fiche du client dans Majord’home pour voir le détail.</p>',
     '<p>{{BRAND_NAME}}</p>',
   ].join(''),
   is_transactional: true,

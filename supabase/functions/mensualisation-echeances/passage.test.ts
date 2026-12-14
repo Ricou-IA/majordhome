@@ -2,10 +2,9 @@
 // (--allow-env : _shared/auth.ts lit SUPABASE_URL à l'import)
 // executerPassage() et traiterRequete() avec des dépendances simulées : jamais de réseau, jamais de base réelle,
 // jamais de Stripe réel.
-import { assert, assertEquals, assertMatch } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
-  type Bilan, cleAlerte, type DepsPassage, type EcheanceASignaler, type EcheancePrise, executerPassage, ligneAlerte,
-  traiterRequete,
+  type Bilan, type DepsPassage, type EcheanceASignaler, type EcheancePrise, executerPassage, traiterRequete,
 } from "./passage.ts";
 import type { StripeClient, StripeMode } from "../_shared/stripe.ts";
 
@@ -43,7 +42,6 @@ interface Simu {
     listerOpts: Json[];
     verifier: string[];
     journal: Array<[string, Json]>;
-    alertes: Array<[string, EcheanceASignaler[], string]>;
   };
 }
 
@@ -67,18 +65,16 @@ function simu(o: {
   /** Réponse de noter selon l'appel ; défaut { ok: true, effet: "x" }. */
   noterRep?: (id: string, payload: Json) => Json;
   noterAlerteErreur?: boolean;
-  envoyer?: (orgId: string) => boolean | "sans_destinataire";
   prendreErreur?: boolean;
   noterErreur?: boolean;
   signaler?: EcheanceASignaler[];
   signalerErreur?: boolean;
-  alerteOk?: boolean;
   budgetMs?: number;
   lotMax?: number;
 } = {}): Simu {
   const file = [...(o.file ?? [])];
   const appels: Simu["appels"] = {
-    prendre: [], noter: [], aSignaler: [], stripe: [], creer: [], lister: [], listerOpts: [], verifier: [], journal: [], alertes: [],
+    prendre: [], noter: [], aSignaler: [], stripe: [], creer: [], lister: [], listerOpts: [], verifier: [], journal: [],
   };
   let n = 0;
   const client = {
@@ -131,10 +127,6 @@ function simu(o: {
       appels.stripe.push(orgId);
       if (o.stripe === null || o.sansStripe?.includes(orgId)) return Promise.resolve(null);
       return Promise.resolve({ client, mode: o.modes?.[orgId] ?? o.mode ?? "test" });
-    },
-    envoyerAlerte(orgId, liste, cle) {
-      appels.alertes.push([orgId, structuredClone(liste), cle]);
-      return Promise.resolve(o.envoyer ? o.envoyer(orgId) : (o.alerteOk ?? true));
     },
     maintenant: horloge,
   };
@@ -191,7 +183,7 @@ Deno.test("deux échéances neuves : deux paiements, clé, montant, description 
     [E2, { issue: "soumise", payment_intent_id: "pi_2", cause: null }],
   ]);
   assertEquals(sansSignaler(b), sansSignaler({
-    ouvert: true, erreur: false, prises: 2, soumises: 2, echouees: 0, pannes: 0, signalees: 0, sans_destinataire: 0, ecartees: 0, arret: "fini",
+    ouvert: true, erreur: false, prises: 2, soumises: 2, echouees: 0, pannes: 0, signalees: 0, ecartees: 0, arret: "fini",
   }));
   // Stripe lu une fois par organisation.
   assertEquals(s.appels.stripe, [ORG]);
@@ -381,7 +373,7 @@ Deno.test("lotMax 2 avec 3 échéances ⇒ arret lot, 2 prises", async () => {
   assertEquals(s.appels.prendre.length, 2);
 });
 
-Deno.test("prendre en erreur (ou ok: false) ⇒ erreur, aucune création ; les alertes sont quand même tentées", async () => {
+Deno.test("prendre en erreur (ou ok: false) ⇒ erreur, aucune création ; la pose des alertes est quand même tentée", async () => {
   const s = simu({ prendreErreur: true });
   const b = await executerPassage(s.deps);
   assertEquals(b.erreur, true);
@@ -454,7 +446,6 @@ function monde() {
     aSignaler: () => Promise.resolve({ data: { ok: true, echeances: [] }, error: null }),
     verifier: (id) => Promise.resolve({ prelevable: lignes.get(id)!.etat === "prevue" && lignes.get(id)!.pi === null }),
     stripe: () => Promise.resolve({ client: stripeClient, mode: "test" }),
-    envoyerAlerte: () => Promise.resolve(true),
     maintenant: () => new Date(horloge),
   });
   return {
@@ -512,79 +503,51 @@ Deno.test("Review Focus 1 : deux passages en même temps ⇒ chaque échéance p
   assertEquals(new Set(m.paiements.map((p) => p.echeanceId)).size, 3);
 });
 
-// ── Alertes au bureau (Review Focus 3) ──────────────────────────────────────
+// ── Alertes : colonnes posées, aucun e-mail (le récapitulatif hebdomadaire est dans recap.ts) ──
 
 function aSignaler(id: string, motif: EcheanceASignaler["motif"], extra: Partial<EcheanceASignaler> = {}): EcheanceASignaler {
-  return {
-    id, org_id: ORG, motif, retard_jours: motif === "blocage" ? 19 : 5, rang: 1, nb_echeances: 12, date_prevue: "2027-01-22",
-    montant_centimes: 1775, contract_number: "CTR-00457", client_nom: "Jeanne Martin", tentatives: 3, derniere_cause: null,
-    ...extra,
-  };
+  return { id, org_id: ORG, motif, ...extra };
 }
 
-Deno.test("Review Focus 3 : un blocage et un retard de la même organisation ⇒ un seul e-mail, puis deux notes", async () => {
+Deno.test("le passage n'a plus aucune dépendance d'e-mail : envoyerAlerte n'existe plus", async () => {
+  const s = simu({ signaler: [aSignaler(E1, "retard")] });
+  assertEquals("envoyerAlerte" in s.deps, false);
+  const b = await executerPassage(s.deps);
+  assertEquals(b.signalees, 1);
+});
+
+Deno.test("un blocage et un retard ⇒ les deux colonnes d'alerte posées, dans l'ordre rendu par la base, signalees compte", async () => {
   const s = simu({ signaler: [aSignaler(E2, "blocage"), aSignaler(E1, "retard")] });
   const b = await executerPassage(s.deps);
   assertEquals(s.appels.aSignaler, [["2027-02-10", 3, 10]]);
-  assertEquals(s.appels.alertes.length, 1);
-  assertEquals(s.appels.alertes[0][0], ORG);
-  assertEquals(s.appels.alertes[0][1].map((e) => e.id), [E2, E1]);
-  assertMatch(s.appels.alertes[0][2], new RegExp(`^mens-alerte-${ORG}-[0-9a-f]{16}$`));
   assertEquals(s.appels.noter, [[E2, { issue: "alerte_blocage" }], [E1, { issue: "alerte_retard" }]]);
+  assertEquals([b.signalees, b.erreur], [2, false]);
+});
+
+Deno.test("contrat clos et soumise sans nouvelle ⇒ colonnes posées ; motif inconnu ignoré", async () => {
+  const s = simu({
+    signaler: [
+      aSignaler(E1, "contrat_clos"),
+      aSignaler(E2, "soumise_sans_issue"),
+      aSignaler(E3, "inconnu" as EcheanceASignaler["motif"]),
+    ],
+  });
+  const b = await executerPassage(s.deps);
+  assertEquals(s.appels.noter, [[E1, { issue: "alerte_contrat_clos" }], [E2, { issue: "alerte_soumise" }]]);
   assertEquals(b.signalees, 2);
 });
 
-Deno.test("Review Focus 3 : envoi en échec ⇒ rien n'est noté, l'alerte repart au passage suivant avec la même clé", async () => {
-  const s = simu({ signaler: [aSignaler(E1, "retard")], alerteOk: false });
-  const b = await executerPassage(s.deps);
-  assertEquals(s.appels.alertes.length, 1);
-  assertEquals(s.appels.noter.length, 0);
-  assertEquals(b.signalees, 0);
-
-  const s2 = simu({ signaler: [aSignaler(E1, "retard")] });
-  await executerPassage(s2.deps);
-  assertEquals(s2.appels.alertes[0][2], s.appels.alertes[0][2]);
-});
-
-Deno.test("Review Focus 3 : deux passages sur les mêmes échéances (dans un autre ordre) ⇒ même clé ; autre liste ⇒ autre clé", async () => {
-  const a = await cleAlerte(ORG, [aSignaler(E1, "retard"), aSignaler(E2, "blocage")]);
-  const b = await cleAlerte(ORG, [aSignaler(E2, "blocage"), aSignaler(E1, "retard")]);
-  const c = await cleAlerte(ORG, [aSignaler(E1, "retard")]);
-  assertEquals(a, b);
-  assert(a !== c);
-  // 16 premiers caractères du SHA-256 hexadécimal des identifiants triés, joints par une virgule.
-  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode([E1, E2].sort().join(","))));
-  const hex = Array.from(h, (x) => x.toString(16).padStart(2, "0")).join("").slice(0, 16);
-  assertEquals(a, `mens-alerte-${ORG}-${hex}`);
-});
-
-Deno.test("alertes groupées par organisation : un e-mail par organisation", async () => {
+Deno.test("plusieurs organisations ⇒ toutes les colonnes posées", async () => {
   const s = simu({ signaler: [aSignaler(E1, "retard"), aSignaler(E2, "retard", { org_id: ORG2 }), aSignaler(E3, "blocage")] });
   await executerPassage(s.deps);
-  assertEquals(s.appels.alertes.map((a) => [a[0], a[1].map((e) => e.id)]), [[ORG, [E1, E3]], [ORG2, [E2]]]);
-  assertEquals(s.appels.noter.length, 3);
+  assertEquals(s.appels.noter.map((n) => n[0]), [E1, E2, E3]);
 });
 
-Deno.test("aSignaler en erreur ⇒ erreur, aucun e-mail", async () => {
+Deno.test("aSignaler en erreur ⇒ erreur, rien n'est posé", async () => {
   const s = simu({ signalerErreur: true });
   const b = await executerPassage(s.deps);
   assertEquals(b.erreur, true);
-  assertEquals(s.appels.alertes.length, 0);
-});
-
-Deno.test("ligne de l'alerte : blocage et retard, échappée, sans nom ni numéro", () => {
-  assertEquals(
-    ligneAlerte(aSignaler(E1, "blocage")),
-    "CTR-00457 — Jeanne Martin — échéance 1/12 du 22 janvier, 17,75 € — 19 jours de retard, non prélevée",
-  );
-  assertEquals(
-    ligneAlerte(aSignaler(E1, "retard")),
-    "CTR-00457 — Jeanne Martin — échéance 1/12 du 22 janvier, 17,75 € — 5 jours de retard, nouvelle tentative au prochain passage",
-  );
-  assertEquals(
-    ligneAlerte(aSignaler(E1, "retard", { client_nom: null, contract_number: null, date_prevue: "2027-03-01", montant_centimes: 123456, retard_jours: 1 })),
-    "échéance 1/12 du 1er mars, 1 234,56 € — 1 jour de retard, nouvelle tentative au prochain passage",
-  );
+  assertEquals(s.appels.noter.length, 0);
 });
 
 // ── Requête HTTP : secret ────────────────────────────────────────────────────
@@ -596,7 +559,7 @@ function requete(auth: string | null, corps = "{}", method = "POST") {
 }
 
 const BILAN: Bilan = {
-  ouvert: true, erreur: false, prises: 1, soumises: 1, echouees: 0, pannes: 0, signalees: 0, sans_destinataire: 0, ecartees: 0, arret: "fini",
+  ouvert: true, erreur: false, prises: 1, soumises: 1, echouees: 0, pannes: 0, signalees: 0, ecartees: 0, arret: "fini",
 };
 
 Deno.test("secret absent de l'environnement ⇒ refus, aucun passage", async () => {
@@ -624,7 +587,7 @@ Deno.test("bon secret ⇒ 200 et le bilan ; force transmise seulement si true ; 
   const r = await traiterRequete(requete("Bearer s3cret"), { secret: "s3cret", lancer });
   assertEquals(r.status, 200);
   assertEquals(await r.json(), {
-    ok: true, ouvert: true, prises: 1, soumises: 1, echouees: 0, pannes: 0, signalees: 0, sans_destinataire: 0, ecartees: 0, arret: "fini",
+    ok: true, ouvert: true, prises: 1, soumises: 1, echouees: 0, pannes: 0, signalees: 0, ecartees: 0, arret: "fini",
   });
   await traiterRequete(requete("Bearer s3cret", '{"force":true}'), { secret: "s3cret", lancer });
   await traiterRequete(requete("Bearer s3cret", '{"force":"oui"}'), { secret: "s3cret", lancer });
@@ -635,6 +598,28 @@ Deno.test("bon secret ⇒ 200 et le bilan ; force transmise seulement si true ; 
   assertEquals(r500.status, 500);
   const rLeve = await traiterRequete(requete("Bearer s3cret"), { secret: "s3cret", lancer: () => Promise.reject(new Error("x")) });
   assertEquals(rLeve.status, 500);
+});
+
+Deno.test("action recap ⇒ le récapitulatif, jamais le passage, même secret ; force transmise ; échec ⇒ 500 ; action inconnue ⇒ 400", async () => {
+  let passages = 0;
+  const lancer = () => (passages += 1, Promise.resolve(BILAN));
+  const forces: boolean[] = [];
+  const bilanRecap = { ok: true, ouvert: true, organisations: 2, envoyes: 1, sans_incident: 1, sans_destinataire: 0, erreurs: 0 };
+  const recap = (force: boolean) => (forces.push(force), Promise.resolve(bilanRecap));
+  const r = await traiterRequete(requete("Bearer s3cret", '{"action":"recap"}'), { secret: "s3cret", lancer, recap });
+  assertEquals(r.status, 200);
+  assertEquals(await r.json(), bilanRecap);
+  await traiterRequete(requete("Bearer s3cret", '{"action":"recap","force":true}'), { secret: "s3cret", lancer, recap });
+  assertEquals([passages, forces], [0, [false, true]]);
+  // Sans le secret : rien.
+  const r401 = await traiterRequete(requete("Bearer faux", '{"action":"recap"}'), { secret: "s3cret", lancer, recap });
+  assertEquals([r401.status, forces.length], [401, 2]);
+  const r500 = await traiterRequete(requete("Bearer s3cret", '{"action":"recap"}'), {
+    secret: "s3cret", lancer, recap: () => Promise.resolve({ ...bilanRecap, ok: false, erreurs: 1 }),
+  });
+  assertEquals(r500.status, 500);
+  const r400 = await traiterRequete(requete("Bearer s3cret", '{"action":"recpa"}'), { secret: "s3cret", lancer, recap });
+  assertEquals([r400.status, passages], [400, 0]);
 });
 
 Deno.test("méthode autre que POST ⇒ refus, aucun passage", async () => {
@@ -731,7 +716,7 @@ Deno.test("M2 : la vérification a lieu après Stripe et la liste, jamais pour u
   assertEquals(s.appels.creer.length, 1);
 });
 
-Deno.test("M2 : paiement soumis sur une échéance close entre-temps ⇒ journalisé et ajouté à l'alerte du bureau", async () => {
+Deno.test("M2 : paiement soumis sur une échéance close entre-temps ⇒ journalisé (aucun e-mail), les autres alertes posées", async () => {
   for (const rep of [
     { ok: true, effet: "echeance_plus_prevue", mensualisation_etat: "resiliee" },
     { ok: true, effet: "echeance_soumise", mensualisation_etat: "resiliee" },
@@ -743,24 +728,19 @@ Deno.test("M2 : paiement soumis sur une échéance close entre-temps ⇒ journal
     });
     const b = await executerPassage(s.deps);
     assertEquals(s.appels.journal.map((j) => j[0]), ["paiement_sur_echeance_close"], JSON.stringify(rep));
-    assertEquals(s.appels.alertes.length, 1);
-    const liste = s.appels.alertes[0][1];
-    assertEquals(liste.map((e) => [e.id, e.motif]), [[E2, "retard"], [E1, "paiement_inattendu"]]);
-    // Seule l'alerte de retard est notée ; le paiement inattendu n'a pas de note.
+    // Seule la colonne d'alerte de retard est posée ; le paiement inattendu n'a ni note ni e-mail, seulement le journal.
     assertEquals(s.appels.noter.slice(1), [[E2, { issue: "alerte_retard" }]]);
-    assertEquals(b.signalees, 2);
-    assertMatch(ligneAlerte(liste[1]), /^CTR-00457 — échéance 2\/12 du 10 février, 17,75 € — prélèvement envoyé alors que l’échéance ou la mensualisation venait d’être close : à vérifier, et à rembourser si besoin$/);
+    assertEquals(b.signalees, 1);
   }
 });
 
-Deno.test("M2 : soumise notée normalement ⇒ aucune alerte de paiement inattendu", async () => {
+Deno.test("M2 : soumise notée normalement ⇒ aucun paiement inattendu journalisé", async () => {
   const s = simu({ file: [echeance(E1)], noterRep: () => ({ ok: true, effet: "echeance_soumise", mensualisation_etat: "active" }) });
   await executerPassage(s.deps);
   assertEquals(s.appels.journal.length, 0);
-  assertEquals(s.appels.alertes.length, 0);
 });
 
-Deno.test("M3 : budget par défaut 80 s ; au-delà, ni prise ni alerte", async () => {
+Deno.test("M3 : budget par défaut 80 s ; au-delà, ni prise ni pose des alertes", async () => {
   let t = Date.parse(MERCREDI_7H);
   const s = simu({
     file: [echeance(E1), echeance(E2)],
@@ -774,28 +754,28 @@ Deno.test("M3 : budget par défaut 80 s ; au-delà, ni prise ni alerte", async (
   const b = await executerPassage(s.deps);
   assertEquals([b.prises, b.arret], [2, "budget"]);
   assertEquals(s.appels.aSignaler.length, 0);
-  assertEquals(s.appels.alertes.length, 0);
+  assertEquals(s.appels.noter.length, 2); // les deux prises seulement
 });
 
-Deno.test("M3 : les alertes s'arrêtent aussi au budget (organisation suivante non servie)", async () => {
+Deno.test("M3 : la pose des alertes s'arrête aussi au budget (échéance suivante non posée)", async () => {
   let t = Date.parse(MERCREDI_7H);
   const s = simu({
     maintenant: () => new Date(t),
     signaler: [aSignaler(E1, "retard"), aSignaler(E2, "retard", { org_id: ORG2 })],
-    envoyer: () => {
+    noterRep: () => {
       t += 90_000;
-      return true;
+      return { ok: true, effet: "x" };
     },
   });
   const b = await executerPassage(s.deps);
-  assertEquals(s.appels.alertes.map((a) => a[0]), [ORG]);
-  assertEquals(b.arret, "budget");
+  assertEquals(s.appels.noter.map((n) => n[0]), [E1]);
+  assertEquals([b.arret, b.signalees], ["budget", 1]);
 });
 
-Deno.test("M4 : signalees n'augmente que si la note de l'alerte a réussi", async () => {
+Deno.test("M4 : signalees n'augmente que si la note de l'alerte a réussi (les deux sont tentées)", async () => {
   const s = simu({ signaler: [aSignaler(E1, "retard"), aSignaler(E2, "blocage")], noterAlerteErreur: true });
   const b = await executerPassage(s.deps);
-  assertEquals(s.appels.alertes.length, 1);
+  assertEquals(s.appels.noter.length, 2);
   assertEquals([b.signalees, b.erreur], [0, true]);
 });
 
@@ -820,74 +800,8 @@ Deno.test("M6 : force un jour ouvré hors horaire : mode réel prélevé (seul l
   assertEquals((await executerPassage(ferme.deps)).arret, "ferme");
 });
 
-Deno.test("M1 : la ligne d'alerte porte la cause, en clair pour les causes connues", () => {
-  const ligne = (c: string | null) => ligneAlerte(aSignaler(E1, "retard", { derniere_cause: c }));
-  const debut = "CTR-00457 — Jeanne Martin — échéance 1/12 du 22 janvier, 17,75 € — 5 jours de retard, nouvelle tentative au prochain passage";
-  assertEquals(ligne(null), debut);
-  assertEquals(ligne("api_error"), `${debut} — cause : erreur chez le prestataire de paiement`);
-  assertEquals(ligne("http_503"), `${debut} — cause : erreur chez le prestataire de paiement`);
-  assertEquals(ligne("reseau"), `${debut} — cause : prestataire de paiement injoignable`);
-  assertEquals(ligne("rate_limit"), `${debut} — cause : trop de demandes envoyées au prestataire de paiement`);
-  assertEquals(ligne("stripe_non_configure"), `${debut} — cause : paiement en ligne désactivé ou non configuré`);
-  assertEquals(ligne("mode_different"), `${debut} — cause : mandat signé dans un autre mode (essai ou réel) que celui réglé`);
-  assertEquals(ligne("code_bizarre"), `${debut} — cause : code technique code_bizarre`);
-  assertEquals(
-    ligne("paiements_multiples"),
-    `${debut} — ATTENTION : deux prélèvements trouvés chez le prestataire de paiement pour cette même échéance, à vérifier et à rembourser`,
-  );
-  for (const c of ["exception", "reponse_invalide", "liste_incomplete", "liste_indisponible", "echeance_invalide", "hors_fenetre",
-    "plus_prelevable", "verification_impossible", "hors_jour_ouvre", "idempotency_key_in_use", "http_429"]) {
-    assert(!ligne(c).includes("code technique"), c);
-  }
-  // Rien ne nomme d'entreprise.
-  assert(!/stripe/i.test(ligne("stripe_non_configure")));
-});
-
-// ── Revue finale : I5 (alertes sans destinataire, soumise sans nouvelle), I6 (contrat clos), paiement inattendu ──
-
-Deno.test("I5 : organisation sans adresse d'alerte ⇒ journal alerte_sans_destinataire, compté dans le bilan, rien noté", async () => {
-  const s = simu({
-    signaler: [aSignaler(E1, "retard"), aSignaler(E2, "blocage"), aSignaler(E3, "retard", { org_id: ORG2 })],
-    envoyer: (org) => (org === ORG ? "sans_destinataire" : true),
-  });
-  const b = await executerPassage(s.deps);
-  assertEquals(s.appels.journal, [["alerte_sans_destinataire", { org_id: ORG, echeances: "2" }]]);
-  assertEquals(b.sans_destinataire, 2);
-  assertEquals(b.signalees, 1);
-  assertEquals(s.appels.noter, [[E3, { issue: "alerte_retard" }]]);
-  // Un simple échec d'envoi n'est pas compté « sans destinataire ».
-  const e = simu({ signaler: [aSignaler(E1, "retard")], alerteOk: false });
-  assertEquals((await executerPassage(e.deps)).sans_destinataire, 0);
-});
-
-Deno.test("I5/I6 : soumise sans nouvelle et contrat clos ⇒ dans l'e-mail du bureau, puis notées une fois chacune", async () => {
-  const s = simu({
-    signaler: [
-      aSignaler(E1, "contrat_clos", { retard_jours: 2 }),
-      aSignaler(E2, "soumise_sans_issue", { retard_jours: 16 }),
-      aSignaler(E3, "inconnu" as EcheanceASignaler["motif"]),
-    ],
-  });
-  const b = await executerPassage(s.deps);
-  assertEquals(s.appels.alertes[0][1].map((e) => [e.id, e.motif]), [[E1, "contrat_clos"], [E2, "soumise_sans_issue"]]);
-  assertEquals(s.appels.noter, [[E1, { issue: "alerte_contrat_clos" }], [E2, { issue: "alerte_soumise" }]]);
-  assertEquals(b.signalees, 2);
-});
-
-Deno.test("I5/I6 : lignes de l'alerte « contrat clos » et « prélèvement sans nouvelle », en clair", () => {
-  assertEquals(
-    ligneAlerte(aSignaler(E1, "contrat_clos", { retard_jours: 2 })),
-    "CTR-00457 — Jeanne Martin — échéance 1/12 du 22 janvier, 17,75 € — contrat clos : prélèvement suspendu, à régler avec le client",
-  );
-  assertEquals(
-    ligneAlerte(aSignaler(E1, "soumise_sans_issue", { retard_jours: 16 })),
-    "CTR-00457 — Jeanne Martin — échéance 1/12 du 22 janvier, 17,75 € — prélèvement envoyé, sans nouvelle du prestataire de paiement depuis 16 jours : à vérifier dans son tableau de bord",
-  );
-});
-
 Deno.test("paiement de la dernière échéance (mensualisation terminée) ⇒ pas de « paiement inattendu »", async () => {
   const s = simu({ file: [echeance(E1)], noterRep: () => ({ ok: true, effet: "echeance_soumise", mensualisation_etat: "terminee" }) });
   await executerPassage(s.deps);
   assertEquals(s.appels.journal.length, 0);
-  assertEquals(s.appels.alertes.length, 0);
 });

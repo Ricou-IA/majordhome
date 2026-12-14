@@ -42,8 +42,13 @@ import {
   resumeMontants,
   phraseMontant,
   libelleMois,
+  motifIncident,
+  semaineIso,
+  classerIncidents,
+  objetRecap,
+  heureRecapOuverte,
 } from '../src/lib/mensualisation.js';
-import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL } from '../src/lib/mensualisationEmailTemplates.js';
+import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL, DEFAULT_MENSUALISATION_INCIDENT_EMAIL } from '../src/lib/mensualisationEmailTemplates.js';
 import { EMAILS_AUTOMATIQUES } from '../src/lib/emailsAutomatiques.js';
 
 // Aucune société nommée dans ce que le client voit : ni l'entreprise, ni le logiciel, ni le prestataire de paiement
@@ -798,4 +803,70 @@ test('gabarit de confirmation : objet et corps du brief, placeholder déclaré, 
   assert.deepEqual([...ordre].sort((a, b) => a - b), ordre);
   const entree = EMAILS_AUTOMATIQUES.find((e) => e.gabarit === DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL);
   assert.equal(entree.exemple['{{NOMBRE_PRELEVEMENTS}}'], '12 prélèvements');
+});
+
+// ── Récapitulatif hebdomadaire des incidents ──
+
+test('motifIncident : liste fermée de quatre motifs, jamais un code Stripe', () => {
+  assert.equal(motifIncident({ etatEcheance: 'rejetee' }), 'Contesté par le client');
+  assert.equal(motifIncident({ etatEcheance: 'echouee' }), 'Prélèvement refusé');
+  assert.equal(motifIncident({ etatEcheance: 'annulee', etatMensualisation: 'resiliee' }), 'Mandat retiré');
+  assert.equal(motifIncident({ etatEcheance: 'prevue', enRetard: true }), 'En retard');
+  assert.equal(motifIncident({ etatEcheance: 'prevue', enRetard: false }), null);
+  assert.equal(motifIncident({ etatEcheance: 'confirmee' }), null);
+  assert.equal(motifIncident({ etatEcheance: 'annulee', etatMensualisation: 'active' }), null);
+  assert.equal(motifIncident({}), null);
+  // Mandat retiré seulement s'il reste quelque chose à payer.
+  assert.equal(motifIncident({ etatEcheance: null, etatMensualisation: 'resiliee', resteDuCentimes: 15000 }), 'Mandat retiré');
+  assert.equal(motifIncident({ etatEcheance: null, etatMensualisation: 'resiliee', resteDuCentimes: 0 }), null);
+  // Un refus ou une contestation passe avant le mandat.
+  assert.equal(motifIncident({ etatEcheance: 'echouee', etatMensualisation: 'resiliee', resteDuCentimes: 10 }), 'Prélèvement refusé');
+});
+
+test('semaineIso : semaine ISO 8601, bornes d’année comprises', () => {
+  assert.equal(semaineIso('2027-03-08'), '2027-W10');
+  assert.equal(semaineIso('2027-01-03'), '2026-W53'); // dimanche : encore la semaine 53 de 2026
+  assert.equal(semaineIso('2027-01-04'), '2027-W01');
+  assert.equal(semaineIso('2024-12-30'), '2025-W01'); // lundi rattaché à l'année suivante
+  assert.equal(semaineIso('2026-12-14'), '2026-W51');
+  assert.equal(semaineIso('2027-03-14'), '2027-W10');
+  assert.equal(semaineIso('2027-03-15'), '2027-W11');
+});
+
+test('classerIncidents : nouveau = depuis dans les 7 derniers jours (inclus), sinon toujours ouvert', () => {
+  const l = (depuis) => ({ depuis });
+  const { nouveaux, ouverts } = classerIncidents(
+    [l('2027-03-08'), l('2027-03-01'), l('2027-02-28'), l('2027-03-05T22:30:00Z'), l('2027-03-09')], '2027-03-08',
+  );
+  assert.deepEqual(nouveaux.map((x) => x.depuis), ['2027-03-08', '2027-03-01', '2027-03-05T22:30:00Z', '2027-03-09']);
+  assert.deepEqual(ouverts.map((x) => x.depuis), ['2027-02-28']);
+  assert.deepEqual(classerIncidents([], '2027-03-08'), { nouveaux: [], ouverts: [] });
+});
+
+test('objetRecap : accords au singulier et au pluriel', () => {
+  assert.equal(objetRecap({ nouveaux: [1, 2], ouverts: [1] }), 'Mensualisation : 2 incidents cette semaine, 1 toujours ouvert');
+  assert.equal(objetRecap({ nouveaux: [], ouverts: [1, 2] }), 'Mensualisation : aucun nouvel incident, 2 toujours ouverts');
+  assert.equal(objetRecap({ nouveaux: [1], ouverts: [] }), 'Mensualisation : 1 incident cette semaine');
+  assert.equal(objetRecap({ nouveaux: [1, 2, 3], ouverts: [] }), 'Mensualisation : 3 incidents cette semaine');
+});
+
+test('heureRecapOuverte : 7 h à Paris, en hiver comme en été (le cron tire à 5 h et 6 h UTC)', () => {
+  assert.equal(heureRecapOuverte(new Date('2027-01-11T06:00:00Z')), true); // hiver : 7 h
+  assert.equal(heureRecapOuverte(new Date('2027-01-11T05:00:00Z')), false); // hiver : 6 h
+  assert.equal(heureRecapOuverte(new Date('2027-07-12T05:00:00Z')), true); // été : 7 h
+  assert.equal(heureRecapOuverte(new Date('2027-07-12T06:00:00Z')), false); // été : 8 h
+  // Lundis qui suivent les changements d'heure de 2027 (31 octobre, 28 mars : été du 28 mars au 31 octobre)
+  assert.equal(heureRecapOuverte(new Date('2027-03-29T05:00:00Z')), true); // 1er lundi d'été
+  assert.equal(heureRecapOuverte(new Date('2027-03-29T06:00:00Z')), false);
+  assert.equal(heureRecapOuverte(new Date('2027-10-25T05:00:00Z')), true); // dernier lundi d'été
+  assert.equal(heureRecapOuverte(new Date('2027-11-01T06:00:00Z')), true); // 1er lundi d'hiver
+  assert.equal(heureRecapOuverte(new Date('2027-11-01T05:00:00Z')), false);
+});
+
+test('gabarit des incidents : {{OBJET}}, {{NOUVEAUX}}, {{OUVERTS}}, aucun point d’exclamation, plus d’ancien placeholder', () => {
+  const { subject, html_body: corps } = DEFAULT_MENSUALISATION_INCIDENT_EMAIL;
+  assert.equal(subject, '{{OBJET}}');
+  assert.equal(corps, '<p>Bonjour,</p>{{NOUVEAUX}}{{OUVERTS}}<p>Ouvrez la fiche du client dans Majord’home pour voir le détail.</p><p>{{BRAND_NAME}}</p>');
+  assert.ok(!`${subject}${corps}`.includes('!'));
+  assert.ok(!corps.includes('{{NOMBRE}}') && !corps.includes('{{LIGNES}}'));
 });

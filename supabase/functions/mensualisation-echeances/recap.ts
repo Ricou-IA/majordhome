@@ -1,0 +1,242 @@
+// supabase/functions/mensualisation-echeances/recap.ts
+// ============================================================================
+// Récapitulatif hebdomadaire des incidents de la mensualisation : un e-mail par organisation, le lundi à 7 h de Paris
+// (corps `{ "action": "recap" }` de l'edge mensualisation-echeances). Il REMPLACE l'ancienne alerte envoyée par le
+// passage quotidien : le bureau reçoit une fois par semaine ce qui demande une action (prélèvement refusé, contesté,
+// en retard, mandat retiré avec un reste dû), au lieu d'un message à chaque passage.
+//
+// Sans dépendance réelle : la base et l'e-mail sont injectés (tests : recap.test.ts ; branchement : index.ts).
+//   - Organisations : celles dont Stripe est activé (lecture injectée) ; incidents : RPC mensualisation_incidents (une
+//     ligne par incident, mode réglé de l'organisation seulement).
+//   - La tâche planifiée tire à 5 h et à 6 h UTC le lundi ; l'edge n'envoie que s'il est 7 h à Paris (heureRecapOuverte),
+//     donc une seule fois en hiver comme en été. `force` ignore l'heure (recette à la main).
+//   - Clé d'idempotence Resend `mens-recap-<org>-<semaine ISO>` : un second appel de la même semaine ne renvoie rien.
+//     Avec `force`, la clé reçoit le suffixe `-force-<minute ISO>` : un essai forcé peut repartir (autre minute), sans
+//     jamais doubler le récapitulatif normal de la semaine.
+//   - Aucun code du prestataire de paiement dans l'e-mail : quatre motifs en clair (motifIncident). Tout texte venu de
+//     la base est échappé. Au plus 50 lignes par section, puis « et N autres ».
+// ============================================================================
+
+import {
+  classerIncidents, heureRecapOuverte, jourDeParis, motifIncident, objetRecap, RETARD_ALERTE_JOURS, semaineIso,
+} from "../_shared/mensualisation.js";
+import { escapeHtml } from "../_shared/mail.ts";
+
+/** Réponse d'une lecture (forme de supabase-js). */
+export type Rep<T> = { data: T | null; error: unknown };
+
+/** Une ligne de public.mensualisation_incidents. Les dates sont des jours de Paris ('AAAA-MM-JJ'). */
+export interface IncidentLigne {
+  client: string | null;
+  contrat: string | null;
+  rang: number | null;
+  date_prevue: string | null;
+  montant_centimes: number | null;
+  etat_echeance: string | null;
+  etat_mensualisation: string | null;
+  depuis: string;
+  reste_du_centimes: number | null;
+}
+
+/** Ce que l'e-mail contient, avant habillage. `*Html` : déjà échappé, vide si la section l'est. */
+export interface MailRecap {
+  objet: string;
+  nouveauxHtml: string;
+  ouvertsHtml: string;
+  /** Toutes les lignes, sans titre de section (ancien repère {{LIGNES}}). */
+  lignesHtml: string;
+  /** Nombre total d'incidents. */
+  nombre: number;
+}
+
+export interface DepsRecap {
+  /** Identifiants des organisations dont Stripe est activé. */
+  organisations(): Promise<Rep<string[]>>;
+  incidents(orgId: string): Promise<Rep<IncidentLigne[]>>;
+  /** Vrai si l'e-mail est parti ; "sans_destinataire" si l'organisation n'a ni adresse de réponse ni contact. */
+  envoyer(orgId: string, mail: MailRecap, idempotencyKey: string): Promise<boolean | "sans_destinataire">;
+  /** Journal : des codes et des identifiants seulement. */
+  journal?: (code: string, details: Record<string, string>) => void;
+  maintenant?: () => Date;
+}
+
+export interface BilanRecap {
+  ok: boolean;
+  /** Faux : pas 7 h à Paris (et pas de `force`), rien n'a été lu. */
+  ouvert: boolean;
+  organisations: number;
+  envoyes: number;
+  sans_incident: number;
+  sans_destinataire: number;
+  /** Lectures ou envois en échec (ok: false). */
+  erreurs: number;
+}
+
+/** Lignes affichées par section ; au-delà, « et N autres ». */
+export const LIGNES_MAX = 50;
+
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const EURO = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+const JOUR_MS = 86_400_000;
+
+const euros = (centimes: number) => EURO.format(centimes / 100);
+
+function joursEntre(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / JOUR_MS);
+}
+
+function moisDe(date: string): string {
+  const m = Number(String(date).split("-")[1]);
+  return m >= 1 && m <= 12 ? MOIS[m - 1] : String(date);
+}
+
+function jourLisible(date: string): string {
+  const [, m, j] = String(date).slice(0, 10).split("-").map(Number);
+  if (!m || !j || m < 1 || m > 12) return String(date);
+  return `${j === 1 ? "1er" : j} ${MOIS[m - 1]}`;
+}
+
+interface Retenu {
+  ligne: IncidentLigne;
+  motif: string;
+}
+
+/** Le motif de la ligne, ou null si ce n'est pas (ou plus) un incident. `aujourdhui` : jour de Paris. */
+function retenir(ligne: IncidentLigne, aujourdhui: string): Retenu | null {
+  const enRetard = ligne.etat_echeance === "prevue" && typeof ligne.date_prevue === "string" &&
+    joursEntre(ligne.date_prevue, aujourdhui) >= RETARD_ALERTE_JOURS;
+  const motif = motifIncident({
+    etatEcheance: ligne.etat_echeance, etatMensualisation: ligne.etat_mensualisation, enRetard,
+    resteDuCentimes: ligne.reste_du_centimes,
+  });
+  return motif && typeof ligne.depuis === "string" ? { ligne, motif } : null;
+}
+
+/** « Jeanne Martin · CTR-00457, échéance de janvier (17,75 €), depuis le 5 janvier, Prélèvement refusé » (échappé). */
+export function ligneIncident({ ligne, motif }: Retenu): string {
+  const qui = [ligne.client, ligne.contrat].map((t) => (typeof t === "string" ? t.trim() : "")).filter(Boolean).join(" · ");
+  const quoi = motif === "Mandat retiré"
+    ? `Reste dû : ${euros(Number(ligne.reste_du_centimes) || 0)}`
+    : typeof ligne.date_prevue === "string" && typeof ligne.montant_centimes === "number"
+    ? `échéance de ${moisDe(ligne.date_prevue)} (${euros(ligne.montant_centimes)})`
+    : null;
+  return escapeHtml([qui || "Client inconnu", quoi, `depuis le ${jourLisible(ligne.depuis)}`, motif].filter(Boolean).join(", "));
+}
+
+function section(titre: string, retenus: Retenu[]): string {
+  if (retenus.length === 0) return "";
+  const items = retenus.slice(0, LIGNES_MAX).map((r) => `<li style="margin:0 0 4px 0">${ligneIncident(r)}</li>`).join("");
+  const reste = retenus.length - LIGNES_MAX;
+  const suite = reste > 0 ? `<p style="margin:0 0 16px 0">et ${reste} autre${reste > 1 ? "s" : ""}</p>` : "";
+  return `<p style="margin:0 0 8px 0"><strong>${escapeHtml(titre)} (${retenus.length})</strong></p>` +
+    `<ul style="margin:0 0 16px 0;padding-left:20px">${items}</ul>${suite}`;
+}
+
+/** Le plus ancien d'abord, puis par client : l'ordre ne dépend pas de celui de la base. */
+const parAnciennete = (a: Retenu, b: Retenu) =>
+  String(a.ligne.depuis).slice(0, 10).localeCompare(String(b.ligne.depuis).slice(0, 10)) ||
+  String(a.ligne.client ?? "").localeCompare(String(b.ligne.client ?? ""), "fr") ||
+  String(a.ligne.contrat ?? "").localeCompare(String(b.ligne.contrat ?? ""), "fr");
+
+/** Compose le récapitulatif d'une organisation ; null s'il n'y a aucun incident. `aujourdhui` : jour de Paris. */
+export function composerRecap(lignes: IncidentLigne[], aujourdhui: string): MailRecap | null {
+  const retenus = lignes.map((l) => retenir(l, aujourdhui)).filter((r): r is Retenu => r !== null);
+  if (retenus.length === 0) return null;
+  const { nouveaux, ouverts } = classerIncidents(retenus.map((r) => ({ ...r, depuis: r.ligne.depuis })), aujourdhui);
+  const tri = (l: Retenu[]) => [...l].sort(parAnciennete);
+  const n = tri(nouveaux), o = tri(ouverts);
+  return {
+    objet: objetRecap({ nouveaux: n, ouverts: o }),
+    nouveauxHtml: section("Nouveaux cette semaine", n),
+    ouvertsHtml: section("Toujours ouverts", o),
+    lignesHtml: [...n, ...o].slice(0, LIGNES_MAX * 2).map(ligneIncident).join("<br>"),
+    nombre: retenus.length,
+  };
+}
+
+/**
+ * Valeurs des repères du gabarit `mensualisation_incident`. {{NOMBRE}} et {{LIGNES}} sont les repères de l'ancienne alerte :
+ * un texte enregistré par l'entreprise avant le récapitulatif les contient encore, il ne doit jamais partir avec un repère brut.
+ */
+export function valeursRecap(m: MailRecap): Record<string, string> {
+  return {
+    "{{OBJET}}": m.objet,
+    "{{NOUVEAUX}}": m.nouveauxHtml,
+    "{{OUVERTS}}": m.ouvertsHtml,
+    "{{NOMBRE}}": String(m.nombre),
+    "{{LIGNES}}": m.lignesHtml,
+  };
+}
+
+/**
+ * Clé d'idempotence Resend : `mens-recap-<org>-<semaine ISO>`. `force` : suffixe `-force-<minute ISO>` pour qu'un essai
+ * à la main puisse repartir (autre minute), sans masquer ni doubler l'envoi normal de la semaine.
+ */
+export function cleRecap(orgId: string, jour: string, instant: Date, force: boolean): string {
+  const base = `mens-recap-${orgId}-${semaineIso(jour)}`;
+  return force ? `${base}-force-${instant.toISOString().slice(0, 16)}` : base;
+}
+
+export async function recapHebdo(deps: DepsRecap, opts: { force?: boolean } = {}): Promise<BilanRecap> {
+  const maintenant = deps.maintenant ?? (() => new Date());
+  const journal = (code: string, details: Record<string, string>) => {
+    try {
+      deps.journal?.(code, details);
+    } catch { /* le journal ne bloque jamais */ }
+  };
+  const bilan: BilanRecap = {
+    ok: true, ouvert: true, organisations: 0, envoyes: 0, sans_incident: 0, sans_destinataire: 0, erreurs: 0,
+  };
+  const instant = maintenant();
+  const force = opts.force === true;
+  if (!force && !heureRecapOuverte(instant)) return { ...bilan, ouvert: false };
+  const jour = jourDeParis(instant) as string;
+
+  let orgs: Rep<string[]>;
+  try {
+    orgs = await deps.organisations();
+  } catch {
+    orgs = { data: null, error: true };
+  }
+  if (orgs.error || !Array.isArray(orgs.data)) {
+    journal("recap_organisations_illisibles", {});
+    return { ...bilan, ok: false, erreurs: 1 };
+  }
+
+  for (const orgId of orgs.data) {
+    bilan.organisations += 1;
+    let rep: Rep<IncidentLigne[]>;
+    try {
+      rep = await deps.incidents(orgId);
+    } catch {
+      rep = { data: null, error: true };
+    }
+    if (rep.error || !Array.isArray(rep.data)) {
+      journal("recap_incidents_illisibles", { org_id: orgId });
+      bilan.erreurs += 1;
+      continue;
+    }
+    const mail = composerRecap(rep.data, jour);
+    if (!mail) {
+      bilan.sans_incident += 1;
+      continue;
+    }
+    let envoye: boolean | "sans_destinataire";
+    try {
+      envoye = await deps.envoyer(orgId, mail, cleRecap(orgId, jour, instant, force));
+    } catch {
+      envoye = false;
+    }
+    if (envoye === "sans_destinataire") {
+      journal("recap_sans_destinataire", { org_id: orgId });
+      bilan.sans_destinataire += 1;
+    } else if (envoye === true) {
+      bilan.envoyes += 1;
+    } else {
+      journal("recap_non_envoye", { org_id: orgId });
+      bilan.erreurs += 1;
+    }
+  }
+  bilan.ok = bilan.erreurs === 0;
+  return bilan;
+}

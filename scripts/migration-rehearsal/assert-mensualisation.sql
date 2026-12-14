@@ -185,7 +185,7 @@ BEGIN
     RAISE EXCEPTION 'mensualisation_echeances_prendre : plus d''une signature';
   END IF;
 
-  -- Les 9 RPC : service_role seul
+  -- Les 10 RPC : service_role seul
   FOREACH f IN ARRAY ARRAY[
     'public.mensualisation_contexte(uuid)',
     'public.mensualisation_accord_enregistrer(uuid, jsonb)',
@@ -195,7 +195,8 @@ BEGIN
     'public.mensualisation_echeances_prendre(date, integer, uuid[])',
     'public.mensualisation_echeance_noter(uuid, jsonb)',
     'public.mensualisation_echeances_a_signaler(date, integer, integer)',
-    'public.stripe_apply_event(uuid, jsonb, jsonb)'
+    'public.stripe_apply_event(uuid, jsonb, jsonb)',
+    'public.mensualisation_incidents(uuid)'
   ] LOOP
     IF to_regprocedure(f) IS NULL THEN RAISE EXCEPTION '% absente', f; END IF;
     IF has_function_privilege('anon', to_regprocedure(f), 'EXECUTE') THEN RAISE EXCEPTION '% exécutable par anon', f; END IF;
@@ -225,6 +226,12 @@ BEGIN
      -- I6 : contrat clos pas encore signalé ; I5 : soumise sans nouvelle pas encore signalée
      OR v_cmd NOT LIKE '%c.status%' OR v_cmd NOT LIKE '%alerte_contrat_clos_at IS NULL%' OR v_cmd NOT LIKE '%alerte_soumise_at IS NULL%' THEN
     RAISE EXCEPTION 'commande de la tâche cron inattendue : %', v_cmd;
+  END IF;
+  -- Récapitulatif hebdomadaire : lundi 5 h et 6 h UTC (l'edge n'envoie qu'à 7 h de Paris), action « recap »
+  SELECT command INTO v_cmd FROM cron.job WHERE jobname = 'mensualisation-recap-hebdo' AND schedule = '0 5,6 * * 1';
+  IF v_cmd IS NULL THEN RAISE EXCEPTION 'tâche cron mensualisation-recap-hebdo absente ou au mauvais rythme'; END IF;
+  IF v_cmd NOT LIKE '%/functions/v1/mensualisation-echeances%' OR v_cmd NOT LIKE '%mdh_cron_secret%' OR v_cmd NOT LIKE '%"action": "recap"%' THEN
+    RAISE EXCEPTION 'commande de la tâche cron mensualisation-recap-hebdo inattendue : %', v_cmd;
   END IF;
   RAISE NOTICE 'assert-mensualisation A (structure, droits, tâche planifiée) : OK';
 END $$;
@@ -1140,5 +1147,83 @@ BEGIN
   PERFORM set_config('request.jwt.claims', '', true);
 
   RAISE NOTICE 'assert-mensualisation H (lecture) : OK';
+
+  -- ── I. Incidents du récapitulatif hebdomadaire (public.mensualisation_incidents) ──────────────────────
+  -- Reprend m2 (résiliée par G) : les états sont posés à la main, chaque cas se lit par le numéro de son contrat.
+  SELECT contract_number INTO s FROM majordhome.contracts WHERE id = v_contrat;
+  UPDATE core.organizations SET settings = jsonb_set(jsonb_set(settings, '{stripe,enabled}', 'true'), '{stripe,mode}', '"test"') WHERE id = v_org;
+  UPDATE majordhome.contract_mensualisations SET etat = 'active', stripe_livemode = false, resiliee_at = NULL WHERE id = m2;
+  UPDATE majordhome.mensualisation_echeances SET etat = 'confirmee', dernier_evenement_at = NULL, derniere_cause = NULL WHERE mensualisation_id = m2;
+  IF (SELECT count(*) FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s) <> 0 THEN
+    RAISE EXCEPTION 'incidents : une mensualisation à jour a des incidents';
+  END IF;
+  -- Refusée (depuis le dernier événement), contestée (depuis 20 jours), prévue en retard de 4 jours ; prévue de la veille et annulée : rien.
+  UPDATE majordhome.mensualisation_echeances SET etat = 'echouee', dernier_evenement_at = now() - interval '2 days', derniere_cause = 'insufficient_funds'
+   WHERE id = pg_temp.ech(m2, 1);
+  UPDATE majordhome.mensualisation_echeances SET etat = 'rejetee', dernier_evenement_at = now() - interval '20 days' WHERE id = pg_temp.ech(m2, 2);
+  UPDATE majordhome.mensualisation_echeances SET etat = 'prevue', stripe_payment_intent_id = NULL,
+         date_prevue = (now() AT TIME ZONE 'Europe/Paris')::date - 4 WHERE id = pg_temp.ech(m2, 3);
+  UPDATE majordhome.mensualisation_echeances SET etat = 'prevue', stripe_payment_intent_id = NULL,
+         date_prevue = (now() AT TIME ZONE 'Europe/Paris')::date - 1 WHERE id = pg_temp.ech(m2, 4);
+  UPDATE majordhome.mensualisation_echeances SET etat = 'annulee' WHERE id = pg_temp.ech(m2, 5);
+  r := public.mensualisation_incidents(v_org);
+  IF jsonb_typeof(r) <> 'array' THEN RAISE EXCEPTION 'incidents : un tableau est attendu : %', r; END IF;
+  SELECT string_agg((x ->> 'rang') || ':' || (x ->> 'etat_echeance'), ',' ORDER BY (x ->> 'rang')::int) INTO avant
+    FROM jsonb_array_elements(r) x WHERE x ->> 'contrat' = s;
+  IF avant IS DISTINCT FROM '1:echouee,2:rejetee,3:prevue' THEN RAISE EXCEPTION 'incidents : rangs 1 à 3 attendus : %', avant; END IF;
+  SELECT x INTO r FROM jsonb_array_elements(r) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 1;
+  IF r ->> 'client' IS DISTINCT FROM 'Marie DURAND' OR (r ->> 'montant_centimes')::int <> 1775 OR r ->> 'etat_mensualisation' <> 'active'
+     OR (r ->> 'date_prevue')::date <> pg_temp.j('2027-01-22')
+     OR (r ->> 'depuis')::date <> ((now() - interval '2 days') AT TIME ZONE 'Europe/Paris')::date
+     OR (r ->> 'reste_du_centimes')::int IS NULL OR r ? 'derniere_cause' THEN
+    RAISE EXCEPTION 'incidents : rang 1 inattendu (aucun code du prestataire de paiement ne doit sortir) : %', r;
+  END IF;
+  r := public.mensualisation_incidents(v_org);
+  SELECT x INTO r FROM jsonb_array_elements(r) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 2;
+  IF (r ->> 'depuis')::date <> ((now() - interval '20 days') AT TIME ZONE 'Europe/Paris')::date THEN RAISE EXCEPTION 'incidents : rang 2, depuis : %', r; END IF;
+  r := public.mensualisation_incidents(v_org);
+  SELECT x INTO r FROM jsonb_array_elements(r) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 3;
+  IF (r ->> 'depuis')::date <> (now() AT TIME ZONE 'Europe/Paris')::date - 4 THEN RAISE EXCEPTION 'incidents : prévue en retard, depuis = date prévue attendue : %', r; END IF;
+  -- Mode : une mensualisation du mode réel dans une organisation réglée en essai n'est pas rendue
+  UPDATE majordhome.contract_mensualisations SET stripe_livemode = true WHERE id = m2;
+  IF (SELECT count(*) FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s) <> 0 THEN
+    RAISE EXCEPTION 'incidents : mensualisation d''un autre mode rendue';
+  END IF;
+  UPDATE majordhome.contract_mensualisations SET stripe_livemode = false WHERE id = m2;
+  -- Mandat retiré : une seule ligne par mensualisation résiliée, seulement s'il reste un dû ; les échéances refusées,
+  -- contestées ou en retard de cette mensualisation n'ont pas de ligne à elles (le reste dû les contient).
+  UPDATE majordhome.contract_mensualisations SET etat = 'resiliee', resiliee_at = now() - interval '3 days' WHERE id = m2;
+  SELECT x INTO r FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s;
+  IF (SELECT count(*) FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s) <> 1
+     OR r ->> 'etat_mensualisation' <> 'resiliee' OR r ->> 'etat_echeance' IS NOT NULL
+     OR (r ->> 'depuis')::date <> ((now() - interval '3 days') AT TIME ZONE 'Europe/Paris')::date
+     OR (r ->> 'reste_du_centimes')::int <> (SELECT m.montant_annuel_centimes - COALESCE(sum(e.montant_centimes), 0)
+                                               FROM majordhome.contract_mensualisations m
+                                               LEFT JOIN majordhome.mensualisation_echeances e ON e.mensualisation_id = m.id
+                                                    AND e.etat IN ('confirmee', 'versee', 'reglee_hors_prelevement')
+                                              WHERE m.id = m2 GROUP BY m.montant_annuel_centimes)
+     OR (r ->> 'reste_du_centimes')::int <= 0 THEN
+    RAISE EXCEPTION 'incidents : mandat retiré avec un reste dû : une ligne attendue : %', r;
+  END IF;
+  UPDATE majordhome.mensualisation_echeances SET etat = 'confirmee' WHERE mensualisation_id = m2;
+  UPDATE majordhome.contract_mensualisations SET montant_annuel_centimes = (SELECT sum(montant_centimes) FROM majordhome.mensualisation_echeances WHERE mensualisation_id = m2)
+   WHERE id = m2;
+  IF (SELECT count(*) FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s) <> 0 THEN
+    RAISE EXCEPTION 'incidents : mandat retiré sans reste dû rendu';
+  END IF;
+  -- Une autre organisation ne voit rien de v_org ; une organisation inconnue : tableau vide
+  IF (SELECT count(*) FROM jsonb_array_elements(public.mensualisation_incidents(v_autre_org)) x WHERE x ->> 'contrat' = s) <> 0 THEN
+    RAISE EXCEPTION 'incidents : lignes d''une autre organisation';
+  END IF;
+  IF public.mensualisation_incidents(gen_random_uuid()) <> '[]'::jsonb THEN RAISE EXCEPTION 'incidents : organisation inconnue ⇒ tableau vide attendu'; END IF;
+  -- Droits : ni un membre connecté ni un visiteur
+  SET LOCAL ROLE authenticated;
+  BEGIN
+    PERFORM public.mensualisation_incidents(v_org);
+    RAISE EXCEPTION 'un membre a pu appeler mensualisation_incidents';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  RESET ROLE;
+  RAISE NOTICE 'assert-mensualisation I (incidents du récapitulatif) : OK';
 END $$;
 ROLLBACK;

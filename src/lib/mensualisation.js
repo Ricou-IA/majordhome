@@ -452,6 +452,73 @@ export function soldeDuCentimes(totalCentimes, echeances) {
   return Math.max(0, totalCentimes - paye);
 }
 
+// ── Récapitulatif hebdomadaire des incidents (e-mail au bureau, lundi 7 h de Paris) ──
+
+/** Heure de Paris où part le récapitulatif du lundi. */
+export const HEURE_RECAP = 7;
+
+/**
+ * Le récapitulatif part-il à cet instant ? La tâche planifiée tire à 5 h et à 6 h UTC (le lundi) : 7 h de Paris tombe
+ * à 6 h UTC en hiver et à 5 h UTC en été, la bonne heure est donc décidée ici, pas par la planification.
+ */
+export function heureRecapOuverte(instant = new Date()) {
+  return heureDeParis(instant) === HEURE_RECAP;
+}
+
+/** Les quatre motifs d'un incident, dans les mots du bureau (jamais un code du prestataire de paiement). */
+export const MOTIFS_INCIDENT = Object.freeze(['Prélèvement refusé', 'Contesté par le client', 'Mandat retiré', 'En retard']);
+
+/**
+ * Motif d'un incident, ou `null` s'il n'y en a pas.
+ * - échéance `rejetee` ⇒ Contesté par le client ; `echouee` ⇒ Prélèvement refusé ;
+ * - mensualisation `resiliee` ⇒ Mandat retiré, seulement s'il reste quelque chose à payer (`resteDuCentimes` > 0 ;
+ *   absent, il n'est pas contrôlé) ;
+ * - échéance `prevue` en retard de plus de RETARD_ALERTE_JOURS (`enRetard`, décidé par l'appelant) ⇒ En retard.
+ */
+export function motifIncident({ etatEcheance, etatMensualisation, enRetard, resteDuCentimes } = {}) {
+  if (etatEcheance === 'rejetee') return 'Contesté par le client';
+  if (etatEcheance === 'echouee') return 'Prélèvement refusé';
+  if (etatMensualisation === 'resiliee') {
+    return resteDuCentimes === undefined || resteDuCentimes === null || resteDuCentimes > 0 ? 'Mandat retiré' : null;
+  }
+  if (etatEcheance === 'prevue' && enRetard === true) return 'En retard';
+  return null;
+}
+
+/** Semaine ISO 8601 d'un jour 'AAAA-MM-JJ' : `2027-W10`. Sert à la clé d'idempotence du récapitulatif. */
+export function semaineIso(date) {
+  const { a, m, j } = lireDate(date);
+  const d = new Date(Date.UTC(a, m - 1, j));
+  const jourSemaine = d.getUTCDay() || 7; // lundi = 1 … dimanche = 7
+  d.setUTCDate(d.getUTCDate() + 4 - jourSemaine); // le jeudi de la semaine donne l'année ISO
+  const debutAnnee = Date.UTC(d.getUTCFullYear(), 0, 1);
+  const semaine = Math.ceil(((d.getTime() - debutAnnee) / 86_400_000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${deux(semaine)}`;
+}
+
+/**
+ * Sépare les incidents : nouveau = `depuis` il y a 7 jours au plus (jour de Paris, 7 inclus pour qu'aucun incident ne
+ * passe entre deux lundis) ; au-delà, toujours ouvert. `depuis` : 'AAAA-MM-JJ' (ou un horodatage ISO : seul le jour compte).
+ */
+export function classerIncidents(incidents, aujourdhui) {
+  const nouveaux = [];
+  const ouverts = [];
+  const limite = ajouterJours(aujourdhui, -7);
+  for (const i of incidents || []) {
+    (String(i.depuis).slice(0, 10) >= limite ? nouveaux : ouverts).push(i);
+  }
+  return { nouveaux, ouverts };
+}
+
+/** Objet du récapitulatif : « Mensualisation : 2 incidents cette semaine, 1 toujours ouvert ». */
+export function objetRecap({ nouveaux, ouverts }) {
+  const n = nouveaux.length;
+  const o = ouverts.length;
+  const parts = [n === 0 ? 'aucun nouvel incident' : `${n} incident${n > 1 ? 's' : ''} cette semaine`];
+  if (o > 0) parts.push(`${o} toujours ouvert${o > 1 ? 's' : ''}`);
+  return `Mensualisation : ${parts.join(', ')}`;
+}
+
 // ── Messages (au client, en français, sans nom de société) ──
 
 export const MESSAGES_MENSUALISATION = {
