@@ -11,6 +11,13 @@ export const SEUIL_DECALAGE = 0.15;
 /** Longueur (après trim) en dessous de laquelle une page est comptée vide (et donc à lire par l'image). */
 export const LONGUEUR_PAGE_VIDE = 20;
 
+/** Longueur du texte PROPRE à une page (hors lignes courantes du document) en dessous de laquelle la page est pauvre :
+ *  son contenu n'est pas du texte (abaque, tableau ou figure en image, dont seuls l'en-tête ou la légende s'extraient). */
+export const LONGUEUR_PAGE_PAUVRE = 200;
+
+/** Une ligne est courante (en-tête, pied de page) quand elle revient sur au moins cette part des pages, et sur 3 pages. */
+export const PART_PAGES_LIGNE_COURANTE = 0.2;
+
 /** Mots français fréquents et du métier (chauffage, entretien), en minuscules. */
 const LEXIQUE = new Set((
   'le la les un une des du de et en au aux ce cet cette ces il elle on nous vous ils elles je tu ' +
@@ -139,9 +146,59 @@ export function pageEtrangere(page) {
   return texteNaturel(page) && partDans(page, OUTILS_ETRANGERS) > partDans(page, OUTILS_FRANCAIS);
 }
 
+/** Forme d'une ligne pour la comparer d'une page à l'autre : les nombres d'une ligne de texte ne comptent pas (numéro de
+ *  page, date) ; une ligne sans mot (valeurs d'un tableau) se compare telle quelle. */
+function formeDeLigne(ligne) {
+  const l = String(ligne ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return /\p{L}{3}/u.test(l) ? l.replace(/\d+/g, '#') : l;
+}
+
+/** Nombre de lignes, en haut et en bas d'une page, où se cherche une ligne courante (en-tête, pied de page). */
+export const LIGNES_DE_BORD = 3;
+
+/** Longueur au-delà de laquelle une ligne n'est jamais courante : un en-tête ou un pied de page tient en une ligne courte. */
+export const LONGUEUR_MAX_LIGNE_COURANTE = 150;
+
+/** Lignes non vides d'une page, avec leur forme et leur place (au bord ou non). @param {string} page */
+function lignesDePage(page) {
+  const lignes = String(page ?? '').split(/\r?\n|\r/).filter((l) => l.trim());
+  return lignes.map((texte, i) => ({ texte, forme: formeDeLigne(texte), bord: texte.trim().length <= LONGUEUR_MAX_LIGNE_COURANTE && (i < LIGNES_DE_BORD || i >= lignes.length - LIGNES_DE_BORD) }));
+}
+
+/**
+ * Lignes courantes d'un document (en-tête, pied de page) : celles qui reviennent, au numéro près, en haut ou en bas
+ * (`LIGNES_DE_BORD`) d'au moins `PART_PAGES_LIGNE_COURANTE` des pages, et de 3 pages au moins.
+ * @param {string[]} pages texte des pages
+ * @returns {Set<string>} formes des lignes courantes
+ */
+export function lignesCourantes(pages) {
+  const liste = Array.isArray(pages) ? pages : [];
+  /** @type {Map<string, number>} */
+  const vues = new Map();
+  for (const page of liste) {
+    const formes = new Set(lignesDePage(page).filter((l) => l.bord).map((l) => l.forme));
+    for (const f of formes) vues.set(f, (vues.get(f) ?? 0) + 1);
+  }
+  const seuil = Math.max(3, Math.ceil(liste.length * PART_PAGES_LIGNE_COURANTE));
+  return new Set([...vues].filter(([, n]) => n >= seuil).map(([f]) => f));
+}
+
+/**
+ * Texte propre à une page : ses lignes, sans les lignes courantes du document qu'elle porte en haut ou en bas.
+ * @param {string} page
+ * @param {Set<string>} courantes résultat de `lignesCourantes`
+ * @returns {string}
+ */
+export function texteHorsLignesCourantes(page, courantes) {
+  return lignesDePage(page).filter((l) => !(l.bord && courantes.has(l.forme))).map((l) => l.texte).join('\n').trim();
+}
+
 /**
  * Choisit, page par page, comment lire un document d'après le texte extrait de ses pages.
  * Pour chaque page : vide (moins de `LONGUEUR_PAGE_VIDE` caractères) → à lire par l'image ;
+ * **page pauvre** (page française, brute ou décalée, dont le texte propre — hors lignes courantes du document — fait
+ * moins de `LONGUEUR_PAGE_PAUVRE` caractères) → à lire par l'image : son contenu est une image (abaque, tableau,
+ * figure) dont seuls l'en-tête ou la légende s'extraient (AFMA-1 p. 28 à 45, 2026-12-14) ;
  * sinon texte brut si sa part de mots français dépasse `SEUIL_LISIBLE` ; sinon texte décalé
  * si sa part décalée atteint `SEUIL_DECALAGE` (décalage gardé pour cette page seulement) ;
  * sinon, si `pageEtrangere`, **page étrangère** (notice multilingue) : écartée ('', ni gardée ni lue par l'image,
@@ -155,11 +212,12 @@ export function pageEtrangere(page) {
  * Le texte RETENU est nettoyé ici (`nettoyerTextePdf`), après le décalage : l'entrée doit être le texte BRUT de
  * l'extracteur, caractères de contrôle compris (ce sont l'espace, les chiffres et la ponctuation d'une police décalée).
  * @param {string[]} pages texte extrait BRUT, une entrée par page
- * @returns {{ methode: 'texte' | 'decalage' | 'lecture_image', pages: string[], pagesALire: number[], qualite: { part: number, pagesVides: number, pagesDecalees: number, pagesEtrangeres: number, pagesAbimees: number, pagesALire: number } }}
+ * @returns {{ methode: 'texte' | 'decalage' | 'lecture_image', pages: string[], pagesALire: number[], qualite: { part: number, pagesVides: number, pagesDecalees: number, pagesEtrangeres: number, pagesPauvres: number, pagesAbimees: number, pagesALire: number } }}
  *   `pages` : texte retenu par page ('' si vide, écartée ou à lire par l'image), même longueur que l'entrée ;
  *   `pagesALire` : numéros de page (à partir de 1) à transcrire par l'image ;
  *   `qualite.part` : part moyenne de mots français des pages retenues (0 si aucune) ;
  *   `qualite.pagesEtrangeres` : pages étrangères ÉCARTÉES (0 quand elles sont gardées faute de page française).
+ *   `qualite.pagesPauvres` : pages françaises renvoyées à la lecture par l'image faute de texte propre.
  *   `qualite.pagesAbimees` : pages de texte renvoyées à la lecture par l'image parce que le document est abîmé
  *   (`texteAbime`, R802).
  */
@@ -171,6 +229,10 @@ export function choisirMethode(pages) {
   const etrangeres = [];
   let pagesVides = 0;
   let pagesDecalees = 0;
+  let pagesPauvres = 0;
+  const courantes = lignesCourantes(liste);
+  const pauvre = (brut) => texteHorsLignesCourantes(brut, courantes).length < LONGUEUR_PAGE_PAUVRE;
+  const lireLaPauvre = (i) => { pagesPauvres += 1; pagesALire.push(i + 1); retenues.push(''); };
   let sommePart = 0;
   let nbRetenues = 0;
   liste.forEach((brut, i) => {
@@ -178,10 +240,14 @@ export function choisirMethode(pages) {
       pagesVides += 1; pagesALire.push(i + 1); retenues.push(''); return;
     }
     const part = partMotsFrancais(brut);
-    if (part > SEUIL_LISIBLE) { retenues.push(nettoyerTextePdf(brut)); sommePart += part; nbRetenues += 1; return; }
+    if (part > SEUIL_LISIBLE) {
+      if (pauvre(brut)) { lireLaPauvre(i); return; }
+      retenues.push(nettoyerTextePdf(brut)); sommePart += part; nbRetenues += 1; return;
+    }
     const decalee = decaler(brut);
     const partDecalee = partMotsFrancais(decalee);
     if (partDecalee >= SEUIL_DECALAGE) {
+      if (pauvre(brut)) { lireLaPauvre(i); return; }
       retenues.push(nettoyerTextePdf(decalee)); pagesDecalees += 1; sommePart += partDecalee; nbRetenues += 1; return;
     }
     if (pageEtrangere(brut)) { etrangeres.push({ i, brut, part }); retenues.push(''); return; }
@@ -208,7 +274,7 @@ export function choisirMethode(pages) {
     pages: retenues,
     pagesALire,
     qualite: {
-      part: nbRetenues ? sommePart / nbRetenues : 0, pagesVides, pagesDecalees, pagesEtrangeres, pagesAbimees, pagesALire: pagesALire.length,
+      part: nbRetenues ? sommePart / nbRetenues : 0, pagesVides, pagesDecalees, pagesEtrangeres, pagesPauvres, pagesAbimees, pagesALire: pagesALire.length,
     },
   };
 }

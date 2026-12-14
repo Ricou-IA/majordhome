@@ -129,7 +129,8 @@ const ANGLAIS_2 = 'Item number, item name, model. Door seal, glass seal and hing
   + 'Contact your dealer to order a spare part for this appliance.';
 const ALLEMAND = 'Bitte lesen Sie die Bedienungsanleitung sorgfältig durch, bevor Sie den Ofen zum ersten Mal anzünden. '
   + 'Die Tür muss während des Betriebs geschlossen bleiben.';
-const FRANCAIS = 'Avant la première utilisation, lisez la notice. La porte du poêle doit rester fermée pendant le fonctionnement.';
+const FRANCAIS = 'Avant la première utilisation, lisez la notice. La porte du poêle doit rester fermée pendant le fonctionnement. '
+  + 'Le nettoyage de la vitre et du cendrier se fait appareil froid, avant chaque allumage, selon les instructions du fabricant.';
 
 test('texteNaturel : anglais et allemand oui ; capitales, chiffres et pages décalées non', () => {
   assert.equal(texteNaturel(ANGLAIS), true);
@@ -233,9 +234,10 @@ test('choisirMethode : une page décalée garde ses chiffres et ses espaces, san
 });
 
 test('choisirMethode : le texte retenu est nettoyé de ce que la base refuse, page lisible comprise', () => {
-  const r = choisirMethode(['Le poêle\u0000 est un appareil de chauffage au bois pour votre maison.\u0007']);
+  const suite = ' Il doit être installé par un professionnel, selon la notice du fabricant et les règles de sécurité, avant sa première utilisation, et son conduit de fumée ramoné deux fois par an.';
+  const r = choisirMethode([`Le poêle\u0000 est un appareil de chauffage au bois pour votre maison.${suite}\u0007`]);
   assert.equal(r.methode, 'texte');
-  assert.equal(r.pages[0], 'Le poêle est un appareil de chauffage au bois pour votre maison.');
+  assert.equal(r.pages[0], `Le poêle est un appareil de chauffage au bois pour votre maison.${suite}`);
 });
 
 test('lirePdfTexte rend le texte BRUT : le nettoyage vient après le choix de la méthode (sinon chiffres et espaces d\'une police décalée sont retirés)', () => {
@@ -276,4 +278,37 @@ test('texteAbime : les deux signes ensemble, sur tout le document', async () => 
   const s = choisirMethode(sain);
   assert.equal(s.methode, 'texte');
   assert.equal(s.qualite.pagesAbimees, 0);
+});
+
+// Page pauvre (2026-12-14, AFMA-1 p. 28 à 45) : 18 pages d'abaques en image, dont le seul texte extrait est l'en-tête
+// courant, étaient gardées « lisibles » et jamais lues par l'image.
+test('choisirMethode : une page qui ne porte que la ligne courante du document est lue par l\'image', async () => {
+  const { choisirMethode, lignesCourantes, texteHorsLignesCourantes, LONGUEUR_PAGE_PAUVRE } = await import('../../src/lib/ia/lisibilite.js');
+  const corps = 'Le conduit de fumée doit être dimensionné pour le poêle et la puissance de l\'appareil. '.repeat(5);
+  const enTete = (n) => `${n} « Règles de l'Art Grenelle Environnement 2012 »`;
+  const pages = [1, 2, 3, 4, 5, 6].map((n) => (n <= 3 ? `${enTete(n)}\n${corps}\n${['Généralités', 'Calcul du tirage', 'Choix du diamètre'][n - 1]}.` : enTete(n)));
+  assert.ok(lignesCourantes(pages).size === 1);
+  assert.equal(texteHorsLignesCourantes(pages[4], lignesCourantes(pages)), '');
+  const r = choisirMethode(pages);
+  assert.deepEqual(r.pagesALire, [4, 5, 6]);
+  assert.equal(r.methode, 'lecture_image');
+  assert.equal(r.qualite.pagesPauvres, 3);
+  assert.deepEqual(r.pages.slice(3), ['', '', '']);
+  assert.ok(r.pages[0].length > LONGUEUR_PAGE_PAUVRE);
+});
+
+test('choisirMethode : la seule légende d\'un tableau ou d\'une figure en image ne fait pas une page de texte', async () => {
+  const { choisirMethode } = await import('../../src/lib/ia/lisibilite.js');
+  const corps = 'Les spécifications des combustibles sont données pour les essais de l\'appareil de chauffage. '.repeat(4);
+  const r = choisirMethode([`${corps}\nPage 1`, 'Tableau B.1 Spécifications des combustibles d\'essai\nPage 2', `${corps}\nPage 3`, `${corps}\nPage 4`]);
+  assert.deepEqual(r.pagesALire, [2]);
+  assert.equal(r.qualite.pagesPauvres, 1);
+});
+
+test('choisirMethode : une page étrangère courte reste écartée, jamais lue par l\'image', async () => {
+  const { choisirMethode } = await import('../../src/lib/ia/lisibilite.js');
+  const corps = 'Le poêle doit être installé par un professionnel selon la notice et les instructions du fabricant. '.repeat(4);
+  const r = choisirMethode([corps, 'The appliance must be installed by a qualified person and it is not for children.', corps]);
+  assert.deepEqual(r.pagesALire, []);
+  assert.equal(r.qualite.pagesEtrangeres, 1);
 });
