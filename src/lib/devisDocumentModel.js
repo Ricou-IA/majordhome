@@ -9,6 +9,7 @@ import { formatFullAddress } from './orgBranding.js';
 import { fmtEur } from './invoiceDocumentModel.js';
 import { DEFAULTS_DEVIS, buildDevisConfig, famillesActives } from './devisConfig.js';
 import { computeLineTotals, remiseLigne } from './devisCalculs.js';
+import { kitDe } from './devisKit.js';
 
 /**
  * Zones du document et le réglage qui les gouverne (accordéon + champ). `reglage: null` = zone portée
@@ -68,13 +69,14 @@ function piedParDefaut(comp, adresse) {
 const ligneTotalHt = (l) => (l.total_ht != null && l.total_ht !== '' && Number.isFinite(Number(l.total_ht)) ? Number(l.total_ht) : computeLineTotals(l).total_ht);
 const lignesTexte = (s) => String(s || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 
-/** Groupe les lignes du devis en chapitres (une section sans titre en tête si des lignes précèdent le premier titre). */
+/** Groupe les lignes du devis en chapitres (une section sans titre en tête si des lignes précèdent le premier titre).
+ * `kit` = libellé du kit si le chapitre s'affiche au client en une seule ligne (devisKit.js), sinon null. */
 export function chapitres(lines) {
   const out = [];
   let courant = null;
   for (const l of lines || []) {
-    if (l.line_type === 'section_title') { courant = { titre: l.designation || '', prix_masques: l.hide_prices === true, lignes: [] }; out.push(courant); continue; }
-    if (!courant) { courant = { titre: '', prix_masques: false, lignes: [] }; out.push(courant); }
+    if (l.line_type === 'section_title') { courant = { titre: l.designation || '', prix_masques: l.hide_prices === true, kit: kitDe(l), lignes: [] }; out.push(courant); continue; }
+    if (!courant) { courant = { titre: '', prix_masques: false, kit: null, lignes: [] }; out.push(courant); }
     courant.lignes.push(l);
   }
   return out.map((c) => ({ ...c, sous_total_ht: round2(c.lignes.reduce((s, l) => s + ligneTotalHt(l), 0)) }));
@@ -101,10 +103,25 @@ export function buildDevisDocumentModel({ quote, lines, totals, company, config,
   const clientLignes = [q.client_display_name || '', q.client_address || '', [q.client_postal_code, q.client_city].filter(Boolean).join(' '), q.client_phone ? `Tél. ${q.client_phone}` : '', q.client_email || ''].filter(Boolean);
 
   // colonne remise : seulement si une ligne en porte une (un devis sans remise garde sa mise en page)
-  const colRemise = cfg.affichage.prix_unitaires && (lines || []).some((l) => l.line_type !== 'section_title' && remiseLigne(l) > 0);
+  // (les lignes d'un chapitre en kit ne sont pas imprimées : leurs remises n'ouvrent pas la colonne)
+  const groupes = chapitres(lines);
+  const colRemise = cfg.affichage.prix_unitaires && groupes.some((c) => !c.kit && c.lignes.some((l) => remiseLigne(l) > 0));
   const colonnes = { reference: cfg.affichage.references, prix_unitaire: cfg.affichage.prix_unitaires, remise: colRemise, tva: cfg.affichage.tva_par_ligne, detail: cfg.affichage.detail_lignes };
   // un chapitre sans ligne n’est pas imprimé (OPTIONS laissé vide, Eric 2026-10-25)
-  const chaps = chapitres(lines).filter((c) => c.lignes.length > 0).map((c) => ({
+  // Chapitre en kit : UNE ligne au libellé du kit, quantité 1, au total du chapitre ; la TVA n'est dite que si elle
+  // est la même sur toutes les lignes. Les prix masqués n'ont plus d'objet (il ne reste qu'un prix).
+  const ligneKit = (c) => {
+    const taux = [...new Set(c.lignes.map((l) => Number(l.tva_rate) || 0))];
+    return {
+      designation: c.kit, description: '', reference: '', quantite: '1', unite: '',
+      prix_unitaire: cfg.affichage.prix_unitaires ? fmtEur(c.sous_total_ht) : '', remise: '',
+      tva: cfg.affichage.tva_par_ligne && taux.length === 1 ? fmtTaux(taux[0]) : '', total: fmtEur(c.sous_total_ht), caracteristiques: [],
+    };
+  };
+  const chaps = groupes.filter((c) => c.lignes.length > 0).map((c) => (c.kit ? {
+    titre: c.titre, sous_total: fmtEur(c.sous_total_ht), prix_masques: false,
+    lignes: cfg.affichage.detail_lignes ? [ligneKit(c)] : [],
+  } : {
     titre: c.titre,
     sous_total: fmtEur(c.sous_total_ht),
     prix_masques: c.prix_masques,

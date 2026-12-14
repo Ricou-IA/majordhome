@@ -21,6 +21,7 @@ import {
   FileText, Download, Loader2, BookmarkPlus, Send, RefreshCw,
 } from 'lucide-react';
 import { rafraichirPrixLignes } from '@/lib/devisLigneArticle.js';
+import { kitDe } from '@/lib/devisKit.js';
 import { useClient } from '@hooks/useClients';
 import { usePennylaneEnabled, useOrgSettings } from '@hooks/useOrgSettings';
 import { buildDevisConfig, famillesActives } from '@/lib/devisConfig.js';
@@ -158,10 +159,14 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
   const envoyerDansPennylane = async (clientDevis) => {
     // Pennylane n'a pas de « prix masqués » par chapitre : un tel chapitre part en UNE ligne au montant du chapitre,
     // articles en description (regrouperChapitresPrixMasques) — le dire, sans bloquer
-    const regroupes = (lines || []).filter((l) => l.line_type === 'section_title' && l.hide_prices === true).map((l) => l.designation).filter(Boolean);
+    const titres = (lines || []).filter((l) => l.line_type === 'section_title');
+    const regroupes = titres.filter((l) => !kitDe(l) && l.hide_prices === true).map((l) => l.designation).filter(Boolean);
     if (regroupes.length > 0) {
       toast.info(`Envoyé en une ligne dans Pennylane (articles en description) : ${regroupes.join(', ')}`);
     }
+    // un chapitre en kit part lui aussi en une ligne, au libellé du kit et sans la liste des articles
+    const kits = titres.map(kitDe).filter(Boolean);
+    if (kits.length > 0) toast.info(`Envoyé en kit dans Pennylane : ${kits.join(', ')}`);
     try {
       const res = await pushToPennylane({ quote, lines, client: clientDevis });
       toast.success(res?.renvoi

@@ -11,6 +11,8 @@
 // prix = total HT du chapitre (remises de ligne comprises), articles listés en description « désignation ·
 // fournisseur · référence » (Eric, 2026-10-27 — Pennylane n'a pas de prix masqués par chapitre). Une ligne par taux
 // de TVA si le chapitre en mélange plusieurs.
+// Un chapitre en kit (kit_label sur son titre, Eric 2026-12-14) part de la même façon, au libellé du KIT et SANS la
+// liste des articles : le client ne doit lire que le kit.
 
 /** Taux de TVA Majord'home → code Pennylane. */
 export const TVA_MAPPING = Object.freeze({ 20: 'FR_200', 10: 'FR_100', 5.5: 'FR_55', 0: 'exempt' });
@@ -48,14 +50,14 @@ function ligneDetail(l) {
 }
 
 /**
- * Regroupe chaque chapitre à prix masqués en une ligne (par taux de TVA) ; les autres lignes sont rendues telles
+ * Regroupe chaque chapitre à prix masqués ou en kit en une ligne (par taux de TVA) ; les autres lignes sont rendues telles
  * quelles, dans l'ordre. Exportée pour les tests et pour l'écran (dire quels chapitres partent regroupés).
  * @param {Array<object>} lines lignes ordonnées, titres de chapitre compris
  * @returns {Array<object>}
  */
 export function regrouperChapitresPrixMasques(lines) {
   const out = [];
-  let groupe = null; // { titre, lignes[] } du chapitre à prix masqués en cours
+  let groupe = null; // { titre, kit, lignes[] } du chapitre regroupé en cours (prix masqués ou kit)
 
   const fermer = () => {
     if (!groupe) return;
@@ -70,7 +72,7 @@ export function regrouperChapitresPrixMasques(lines) {
       out.push({
         line_type: 'product',
         designation: parTaux.size > 1 ? `${groupe.titre} (TVA ${fmtQte(taux)} %)` : groupe.titre,
-        description: ls.map(ligneDetail).join('\n'),
+        description: groupe.kit ? '' : ls.map(ligneDetail).join('\n'),
         caracteristiques: [],
         quantity: 1,
         unit: 'pièce',
@@ -87,7 +89,9 @@ export function regrouperChapitresPrixMasques(lines) {
     if (line.line_type === 'section_title') {
       fermer();
       out.push(line);
-      if (line.hide_prices === true) groupe = { titre: String(line.designation || '').trim(), lignes: [] };
+      const kit = String(line.kit_label ?? '').trim();
+      if (kit) groupe = { titre: kit, kit: true, lignes: [] };
+      else if (line.hide_prices === true) groupe = { titre: String(line.designation || '').trim(), kit: false, lignes: [] };
       continue;
     }
     if (groupe) groupe.lignes.push(line);

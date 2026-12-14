@@ -3,7 +3,8 @@
 // composant sur la géométrie (tronçons composés) et résout les articles. Une ligne sans article
 // sort à prix null + alerte `article_manquant` (rien n'est avalé). Prix : vente = tarif_public,
 // achat = purchase_price_ht (prix net Mayer).
-import { resoudreArticle } from './articles.js';
+import { resoudreArticle, motifDependDuBoisseau } from './articles.js';
+import { boisseauSurMesure, texteSectionBoisseau } from './boisseau.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -65,8 +66,12 @@ export function construireNomenclature({ composants, mapping, articles, geometri
       const typeMap = mapping.find((m) => m.composant_code === comp.composant_code && m.gamme_catalogue === gamme(comp))?.type_piece;
       const pente = (comp.composant_code === 'solin' || typeMap === 'solin' || typeMap === 'souche') && releve.pente != null ? releve.pente : null;
       const { article, mapping: m } = resoudre(comp, { pente });
-      pousser(comp, article, qte(m, 1), pente != null ? `pour Ø${releve.diametre} et une pente de ${pente}°` : `Ø${releve.diametre}`,
-        { sous_libelle: pente != null && article ? `Choisi d'après la pente saisie (${pente}°)` : undefined });
+      // Boisseau sur mesure : la ligne dit la section à commander, qu'elle soit chiffrée ou à chiffrer.
+      const section = boisseauSurMesure(releve) && mapping.some((x) => x.composant_code === comp.composant_code && x.gamme_catalogue === gamme(comp) && motifDependDuBoisseau(x.motif_code))
+        ? texteSectionBoisseau(releve) : null;
+      const criteres = pente != null ? `pour Ø${releve.diametre} et une pente de ${pente}°` : `Ø${releve.diametre}`;
+      pousser(comp, article, qte(m, 1), section ? `${criteres} pour un boisseau sur mesure de ${section}` : criteres,
+        { sous_libelle: section ? `Sur mesure : boisseau de ${section}` : pente != null && article ? `Choisi d'après la pente saisie (${pente}°)` : undefined });
     } else if (regle === 'par_longueur') {
       if (!tr) { alertes.push({ niveau: 'warn', code: 'troncon_inconnu', source: 'gabarit', message: `${comp.libelle} : tronçon ${arg} absent de la géométrie.` }); continue; }
       const comp2 = tr.composition;

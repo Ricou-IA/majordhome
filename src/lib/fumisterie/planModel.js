@@ -6,6 +6,7 @@
 import { parametreVisible } from './index.js';
 import { pdfSafe } from '../rapportSavModel.js';
 import { complementsDuGabarit, lireComplement } from './complements.js';
+import { avecBoisseauSurMesure } from './boisseau.js';
 
 const num = (v, d = 2) => Number(v).toFixed(d).replace('.', ',');
 const quantite = (q) => (Number.isInteger(Number(q)) ? String(Number(q)) : String(Number(q)).replace('.', ','));
@@ -61,7 +62,8 @@ function valeurSaisie(p, v) {
  */
 export function releveSaisi(gabarit, releve, gabaritCode) {
   const r = releve || {};
-  const params = (gabarit?.troncons || []).flatMap((t) => t.parametres || []).filter((pp) => parametreVisible(pp, r));
+  // Le plan relit le gabarit de la base : le boisseau sur mesure et ses cotes s'y lisent comme à l'écran.
+  const params = (avecBoisseauSurMesure(gabarit)?.troncons || []).flatMap((t) => t.parametres || []).filter((pp) => parametreVisible(pp, r));
   return [
     ...params.map((pp) => ({ libelle: pp.libelle, valeur: valeurSaisie(pp, r[pp.cle]) })),
     ...complementsDuGabarit(gabaritCode).filter((c) => c.groupe !== 'existant' && c.groupe !== 'dimensionnement' && lireComplement(r, c.cle) != null)

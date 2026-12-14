@@ -10,6 +10,7 @@ import { controlesG1, controlesG3, controlesG4, controlesG5, controlesG6, contro
 import { construireNomenclature, totaliser } from './nomenclature.js';
 import { reglagesDuFabricant } from './config.js';
 import { bilanConduitExistant, justificationDimensionnement } from './bilanExistant.js';
+import { avecBoisseauSurMesure } from './boisseau.js';
 
 // dtu-2026.11 : hauteur de sortie selon l'arrêté de 1969 (8 m, acrotère, obstacle, toit plat < 15°), règles
 // du NF DTU 24.1 / Cahier CSTB 3708 en alertes non bloquantes, points « à vérifier sur place ».
@@ -26,7 +27,9 @@ import { bilanConduitExistant, justificationDimensionnement } from './bilanExist
 // (avant : la collerette PLA rouge tuile tenait lieu de solin).
 // fab-2026.12c : gabarit ajusté à la configuration (adaptation.js) — raccordement concentrique dessiné jusqu'à la
 // buse quand ses pièces sont PLA, diamètres bornés (PLA : 80/100/130 ; poêle à granulés : 80/100).
-export const ENGINE_VERSION = 'fab-2026.12c';
+// fab-2026.12d : boisseau sur mesure (boisseau.js) — choix « Autre » et ses deux cotes, adaptateurs PLA n°6 / n°7
+// en référence sur mesure, plaque ventilée et kit de couronnement à chiffrer, passage du tube contrôlé sur les cotes.
+export const ENGINE_VERSION = 'fab-2026.12d';
 
 const GABARITS = {
   G1: { geometrie: geometrieG1, controles: controlesG1, sortieMinimale: hauteurSortieMinimale },
@@ -89,7 +92,8 @@ export function validerReleve(gabarit, releve) {
 export function champsAcorriger(gabarit, releve) {
   const r = releve || {};
   const liste = [];
-  for (const t of gabarit?.troncons || []) {
+  // Le boisseau sur mesure et ses deux cotes valent pour tout appelant, même avec le gabarit brut de la base.
+  for (const t of avecBoisseauSurMesure(gabarit)?.troncons || []) {
     for (const p of t.parametres || []) {
       if (!parametreVisible(p, r)) continue;
       const v = r[p.cle];

@@ -5,6 +5,7 @@
 // Sources : NF DTU 24.1 P1-1-1 (2020), Cahier CSTB 3708_V4 (2026), arrêté du 22/10/1969 art. 18 —
 // synthèses dans docs/devis-fumisterie/regles/. Jamais de rouge/vert seuls côté UI.
 import { lireComplement } from './complements.js';
+import { BOISSEAU_COTES_CM, boisseauSurMesure, cotesBoisseau, texteSectionBoisseau } from './boisseau.js';
 
 const fmt = (v, d = 2) => Number(v).toFixed(d).replace('.', ',');
 
@@ -31,11 +32,7 @@ const S = {
   at: 'Avis Technique du conduit et notice de l\'appareil',
 };
 
-/**
- * Section intérieure du boisseau (cm) par indice du relevé : même numérotation que les gabarits de tubage et
- * les kits de couronnement MODINOX (1 = 20 × 20 … 6 = 30 × 50).
- */
-export const BOISSEAU_COTES_CM = Object.freeze({ 1: [20, 20], 2: [25, 25], 3: [30, 30], 4: [20, 40], 5: [40, 40], 6: [30, 50] });
+export { BOISSEAU_COTES_CM };
 
 /**
  * Ø extérieur d'un tubage = Ø nominal + surépaisseur (mm), lue au tarif : flexible et rigide simple paroi
@@ -52,7 +49,7 @@ const SUREPAISSEUR_TUBAGE_MM = Object.freeze({ simple_paroi: 6, isole: 56 });
  * @returns {{niveau:string, code:string, message:string, source:string}|null}
  */
 export function alertePassageBoisseau(r, isole = false) {
-  const cotes = BOISSEAU_COTES_CM[Number(r?.boisseau)];
+  const cotes = cotesBoisseau(r);
   const d = Number(r?.diametre);
   if (!cotes || !(d > 0)) return null;
   const ext = d + (isole ? SUREPAISSEUR_TUBAGE_MM.isole : SUREPAISSEUR_TUBAGE_MM.simple_paroi);
@@ -153,6 +150,7 @@ export function controlesG4(g, r, cfg) {
   if (g.Lsp_v <= 0.05) a.push({ niveau: 'warn', code: 'buse', source: 'géométrie', message: g.mur ? 'La buse est au niveau du piquage ou au-dessus : vérifiez la hauteur de buse et celle du piquage.' : 'La buse est au niveau du plafond ou au-dessus : vérifiez la hauteur de buse.' });
   const passage = alertePassageBoisseau(r, g.isole);
   if (passage) a.push(passage);
+  if (boisseauSurMesure(r) && texteSectionBoisseau(r)) a.push({ niveau: 'info', code: 'boisseau_sur_mesure', source: 'catalogue', message: `Boisseau de ${texteSectionBoisseau(r)}, hors des sections standard : les pièces de fermeture sont sur mesure, cotes et prix à confirmer au fabricant à la commande.` });
   if (Number(r.hConduit) < 1) a.push({ niveau: 'warn', code: 'conduit_court', source: 'géométrie', message: `Conduit existant de ${fmt(r.hConduit)} m seulement : vérifiez la hauteur relevée.` });
   if (g.mur && Number(r.diametre) > 150) a.push({ niveau: 'warn', code: 'piquage_diametre', source: 'catalogue (R-POLYPERF-02)', message: `Entrée par le mur en Ø${r.diametre} : l'adaptateur de piquage boisseau bas existe jusqu'au Ø150. Prévoir un té ou une entrée par le plafond.` });
   if (!g.rigide && g.Lflex > COURONNE_FLEXIBLE_M) a.push({ niveau: 'info', code: 'flexible_long', source: 'tarif', message: `${fmt(g.Lflex, 1)} m de flexible : au-delà d'un rouleau de ${COURONNE_FLEXIBLE_M} m, vérifier le conditionnement au tarif.` });
