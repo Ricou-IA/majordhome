@@ -2,7 +2,8 @@
 // recapHebdo() avec des dépendances simulées : jamais de réseau, jamais de base réelle, jamais d'e-mail réel.
 import { assert, assertEquals, assertMatch, assertStringIncludes } from "jsr:@std/assert@1";
 import {
-  cleRecap, composerRecap, corpsAvecAVerifier, type DepsRecap, type IncidentLigne, type MailRecap, recapHebdo, valeursRecap,
+  cleRecap, composerRecap, corpsAvecAVerifier, type DepsRecap, identifiantsOrganisations, type IncidentLigne, type MailRecap, recapHebdo,
+  valeursRecap,
 } from "./recap.ts";
 
 const ORG = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
@@ -305,4 +306,23 @@ Deno.test("hors lundi : un appel non forcé à 7 h de Paris ne fait rien ; forc�
   assertEquals([r.ouvert, r.organisations, mardi.envois.length], [false, 0, 0]);
   const force = simu({ incidents: inc, maintenant: "2027-01-12T06:00:00Z" });
   assertEquals((await recapHebdo(force.deps, { force: true })).envoyes, 1);
+});
+
+Deno.test("identifiantsOrganisations : tableau de chaînes dédoublonné ; autre chose qu'un tableau ⇒ null (jamais « aucune organisation »)", () => {
+  assertEquals(identifiantsOrganisations([ORG, ORG2, ORG, "", 3, null]), [ORG, ORG2]);
+  assertEquals(identifiantsOrganisations([]), []);
+  for (const x of [null, undefined, "x", { a: 1 }, 7]) assertEquals(identifiantsOrganisations(x), null);
+});
+
+Deno.test("organisation dont Stripe est coupé mais qui a un incident en cours : récapitulatif envoyé ; sans incident : rien", async () => {
+  // La liste vient de mensualisation_organisations (toute organisation ayant des mensualisations), pas de l'interrupteur Stripe :
+  // ORG a coupé Stripe, ORG2 aussi mais n'a rien à signaler.
+  const s = simu({
+    orgs: identifiantsOrganisations([ORG, ORG2])!,
+    incidents: { [ORG]: [ligne({ etat_echeance: "rejetee", depuis: "2027-01-09" })] },
+  });
+  const b = await recapHebdo(s.deps);
+  assertEquals([b.ok, b.organisations, b.envoyes, b.sans_incident], [true, 2, 1, 1]);
+  assertEquals(s.envois.map((x) => x.orgId), [ORG]);
+  assertEquals(s.envois[0].cle, `mens-recap-${ORG}-${SEMAINE}`);
 });

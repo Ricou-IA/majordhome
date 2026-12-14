@@ -747,7 +747,9 @@ export function vueDeLaPage(reponse) {
   if (['active', 'en_defaut', 'terminee'].includes(etat) && Array.isArray(reponse.mensualisation?.echeances)) {
     const echeances = reponse.mensualisation.echeances;
     const total = reponse.mensualisation.montant_annuel_centimes;
-    const annee = echeances[0] ? lireDate(echeances[0].date).a : null;
+    // L'année enregistrée à l'adhésion ; à défaut (ancienne réponse de l'edge), celle de la première échéance.
+    const anneeEcheance = echeances[0] ? lireDate(echeances[0].date).a : null;
+    const annee = Number.isInteger(reponse.mensualisation.annee) ? reponse.mensualisation.annee : anneeEcheance;
     return {
       ecran: 'suivi',
       boutonOuvert: false,

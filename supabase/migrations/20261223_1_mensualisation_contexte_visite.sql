@@ -1,12 +1,16 @@
 -- supabase/migrations/20261223_1_mensualisation_contexte_visite.sql
 -- ============================================================================
--- Mois de la visite d'entretien dans le contexte de mensualisation : `mensualisation_contexte` rend en plus
--- `contrat.maintenance_month` (entier ou null), pour que l'edge affiche le mois de la visite.
--- Reprise de la fonction de 20261219_1 à l'identique, à une ligne près (le champ ajouté dans `contrat`).
+-- Contexte de mensualisation : `mensualisation_contexte` rend en plus
+--   - `contrat.maintenance_month` (entier ou null), pour que l'edge affiche le mois de la visite ;
+--   - `mensualisation.accord_texte` : le texte d'engagement que le client a accepté (déjà résolu : {{ANNEE}} remplacé), pour que
+--     le contrat PDF reprenne ce texte et non celui des réglages d'aujourd'hui. Il ne sort jamais vers le navigateur :
+--     `reponsePublique` (edge mensualisation) construit sa réponse champ par champ.
+-- Reprise de la fonction de 20261219_1 à l'identique, à deux champs près (ceux ci-dessus).
 -- Signature, SECURITY DEFINER, search_path et droits inchangés : REVOKE / GRANT rejoués à l'identique.
 -- S'applique APRÈS 20261219_1 (qui définit la fonction reprise ici).
 -- Requête de vérification :
---   SELECT public.mensualisation_contexte('<id>') #> '{contrat,maintenance_month}';
+--   SELECT public.mensualisation_contexte('<id>') #> '{contrat,maintenance_month}',
+--          public.mensualisation_contexte('<id>') #> '{mensualisation,accord_texte}';
 
 CREATE OR REPLACE FUNCTION public.mensualisation_contexte(p_contract_id uuid)
 RETURNS jsonb
@@ -72,7 +76,7 @@ BEGIN
     'mensualisation', CASE WHEN v_mens.id IS NULL THEN NULL ELSE jsonb_build_object(
       'id', v_mens.id, 'etat', v_mens.etat, 'annee', v_mens.annee, 'montant_annuel_centimes', v_mens.montant_annuel_centimes,
       'nb_echeances', v_mens.nb_echeances, 'jour_prelevement', v_mens.jour_prelevement, 'accord_nom', v_mens.accord_nom,
-      'accord_at', v_mens.accord_at, 'accord_email', v_mens.accord_email, 'accord_empreinte', v_mens.accord_empreinte,
+      'accord_at', v_mens.accord_at, 'accord_email', v_mens.accord_email, 'accord_empreinte', v_mens.accord_empreinte, 'accord_texte', v_mens.accord_texte,
       'stripe_customer_id', v_mens.stripe_customer_id, 'stripe_session_id', v_mens.stripe_session_id,
       'stripe_session_url', v_mens.stripe_session_url, 'stripe_session_expires_at', v_mens.stripe_session_expires_at,
       'stripe_setup_intent_id', v_mens.stripe_setup_intent_id, 'stripe_payment_method_id', v_mens.stripe_payment_method_id,

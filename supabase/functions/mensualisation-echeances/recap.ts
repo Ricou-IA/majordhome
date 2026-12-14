@@ -62,7 +62,7 @@ export interface MailRecap {
 }
 
 export interface DepsRecap {
-  /** Identifiants des organisations dont Stripe est activé. */
+  /** Identifiants des organisations qui ont au moins une mensualisation, interrupteur Stripe coupé ou non. */
   organisations(): Promise<Rep<string[]>>;
   incidents(orgId: string): Promise<Rep<IncidentLigne[]>>;
   /** Vrai si l'e-mail est parti ; "sans_destinataire" si l'organisation n'a ni adresse de réponse ni contact. */
@@ -222,6 +222,16 @@ export function valeursRecap(m: MailRecap): Record<string, string> {
  * Clé d'idempotence Resend : `mens-recap-<org>-<semaine ISO>`. `force` : suffixe `-force-<minute ISO>` pour qu'un essai
  * à la main puisse repartir (autre minute), sans masquer ni doubler l'envoi normal de la semaine.
  */
+/**
+ * Identifiants d'organisations lus dans la réponse de `mensualisation_organisations` (un tableau de chaînes) : sans doublon,
+ * sans valeur vide ; null si la réponse n'est pas un tableau (lecture à traiter comme une erreur, jamais comme « aucune »).
+ * Les organisations dont Stripe est coupé en font partie : des prélèvements déjà partis y restent à suivre.
+ */
+export function identifiantsOrganisations(donnees: unknown): string[] | null {
+  if (!Array.isArray(donnees)) return null;
+  return [...new Set(donnees.filter((x): x is string => typeof x === "string" && x.trim() !== ""))];
+}
+
 export function cleRecap(orgId: string, jour: string, instant: Date, force: boolean): string {
   const base = `mens-recap-${orgId}-${semaineIso(jour)}`;
   return force ? `${base}-force-${instant.toISOString().slice(0, 16)}` : base;

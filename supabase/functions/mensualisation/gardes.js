@@ -118,6 +118,7 @@ export function reponsePublique(contexte, calcul) {
   }
   if (ETATS_SUIVI.includes(etat)) {
     sortie.mensualisation = {
+      annee: Number.isInteger(m.annee) ? m.annee : null,
       echeances: (Array.isArray(m.echeances) ? m.echeances : []).map((e) => ({
         rang: entier(e.rang), date: String(e.date_prevue), montant_centimes: entier(e.montant_centimes), etat: String(e.etat),
       })),

@@ -298,8 +298,10 @@ contact), par le gabarit `mensualisation_incident`. Aucun e-mail les semaines sa
   `20261223_2`. 7 h de Paris tombe à 6 h UTC en hiver et à 5 h UTC en été : la tâche tire aux deux heures, l'edge
   (`heureRecapOuverte`) n'envoie que s'il est lundi 7 h à Paris. Même adresse et même secret du coffre que la tâche
   `mensualisation-echeances`. Corps de l'appel : `{ "action": "recap" }`.
-- **Lecture** : pour chaque organisation dont Stripe est activé, la fonction `public.mensualisation_incidents(p_org_id)`
-  rend une ligne par incident, dans le mode réglé de l'organisation (sauf « sans nouvelle »), âgé de moins de
+- **Lecture** : pour chaque organisation qui a au moins une mensualisation (`public.mensualisation_organisations()`),
+  **interrupteur Stripe coupé ou non** : des prélèvements déjà partis peuvent encore être refusés, contestés ou rester
+  sans nouvelle. Une organisation sans incident ne reçoit rien (`mensualisation_incidents` rend `[]`). La fonction
+  `public.mensualisation_incidents(p_org_id)` rend une ligne par incident, dans le mode réglé de l'organisation (sauf « sans nouvelle »), âgé de moins de
   180 jours. Elle ne rend aucun code du prestataire de paiement.
 - **Trois sections**, dans cet ordre, l'e-mail partant dès qu'une est non vide : « À vérifier » (prélèvement en
   double, sans nouvelle de la banque, paiement à vérifier : une vérification chez le prestataire), « Nouveaux cette
@@ -325,11 +327,15 @@ Le client reçoit le contrat qu'il a accepté, de deux façons : **en pièce joi
 (`finaliser`, `contratEnPieceJointe`), et **en téléchargement sur la page de suivi** (action `contrat_pdf`). Contenu :
 l'entreprise (nom, téléphone, adresse), « Contrat de mensualisation <année> », client, numéro de contrat,
 équipements, mois de la visite annuelle (`contrat.maintenance_month`, migration `20261223_1`), montant annuel,
-« Ce qui est compris » (la liste des réglages ou celle par défaut), échéancier, texte d'engagement, la phrase sur les
+« Ce qui est compris » (la liste des réglages ou celle par défaut), échéancier, texte d'engagement (**celui que le
+client a accepté**, `accord_texte` de la ligne, rendu par `mensualisation_contexte` ; à défaut, celui des réglages), la phrase sur les
 pièces, et « Accord donné par <nom> le <date> à <heure> » avec la référence du mandat. Police standard, aucun IBAN,
 aucune donnée bancaire, aucun nom de prestataire de paiement. Le document est déterministe : le même contrat donne le
 même fichier, ce qui garde l'envoi idempotent. Si la génération échoue, l'e-mail part sans pièce jointe (le
-téléchargement reste possible).
+téléchargement reste possible). La phrase « Votre contrat de mensualisation est joint à cet e-mail. » de l'e-mail
+de confirmation est portée par le repère `{{PHRASE_CONTRAT}}` : remplie quand le PDF est en pièce jointe, vide (et son
+paragraphe retiré) sinon. Un texte enregistré avant ce repère perd lui aussi son paragraphe « contrat joint » quand le
+PDF n'a pas pu être joint.
 
 Le retard se compte en jours calendaires depuis `date_prevue`.
 
@@ -446,11 +452,15 @@ Nouveauté livrée sur la branche `feat/mensualisation-stripe`, **rien n'est app
 dit oui à chaque geste. Ordre :
 
 1. **Migration `20261223_1_mensualisation_contexte_visite.sql`** : reprend `public.mensualisation_contexte` à
-   l'identique, avec en plus `contrat.maintenance_month`. Vérification :
-   `SELECT public.mensualisation_contexte('<id du contrat>') #> '{contrat,maintenance_month}';`.
+   l'identique, avec en plus `contrat.maintenance_month` et `mensualisation.accord_texte` (le texte d'engagement accepté,
+   repris par le contrat PDF ; jamais renvoyé au navigateur). Vérification :
+   `SELECT public.mensualisation_contexte('<id du contrat>') #> '{contrat,maintenance_month}';` et `… #> '{mensualisation,accord_texte}'`.
 2. **Migration `20261223_2_mensualisation_recap_hebdo.sql`** (après la première) : deux colonnes
-   `paiement_a_verifier_at` et `paiement_a_verifier_ref`, les fonctions `public.mensualisation_incidents` et
-   `public.mensualisation_echeance_paiement_a_verifier`, la tâche `mensualisation-recap-hebdo`. Vérifications :
+   `paiement_a_verifier_at` et `paiement_a_verifier_ref`, les fonctions `public.mensualisation_incidents`,
+   `public.mensualisation_organisations` et `public.mensualisation_echeance_paiement_a_verifier`, la tâche
+   `mensualisation-recap-hebdo`. **Horaire** : la migration ajoute des colonnes à `mensualisation_echeances`, un verrou
+   exclusif sur une petite table ; l'appliquer **hors de 05 h à 07 h 50 UTC les jours ouvrés** (passage des
+   prélèvements) et **pas un lundi avant 07 h UTC** (récapitulatif). Vérifications :
    `SELECT jobname, schedule, active FROM cron.job WHERE jobname = 'mensualisation-recap-hebdo';` (`0 5,6 * * 1`,
    actif) ; droits des deux fonctions réservés au rôle de service (`has_function_privilege`) ; retour arrière dans
    l'en-tête du fichier.
@@ -458,7 +468,9 @@ dit oui à chaque geste. Ordre :
    des migrations** (leur SQL n'a jamais été exécuté), puis se vérifie en base.
 3. **Edges** `mensualisation`, `mensualisation-echeances`, `stripe-mensualisation-webhook`. Le webhook embarque
    `_shared/mensualisationFinaliser.ts` (qui joint le contrat à l'e-mail de confirmation) : il doit être redéployé
-   lui aussi. **Relire le drapeau `verify_jwt` de chacune avant et après** et le laisser tel quel (`false` pour les
+   lui aussi : **déployer `mensualisation` et `stripe-mensualisation-webhook` ensemble**. **Contrainte stricte : déployer
+   l'edge `mensualisation-echeances` dans la même séance que la migration `20261223_2`** : le nouvel edge sans la
+   migration n'a ni récapitulatif ni alerte, et cela sans aucune erreur visible. **Relire le drapeau `verify_jwt` de chacune avant et après** et le laisser tel quel (`false` pour les
    trois). Les migrations passent avant les edges : les edges appellent les nouvelles fonctions.
 4. **Le site** (poussée) : page de l'offre, réglage « Ce qui est compris ».
 5. **Recette C16 à C21** de `docs/recette-2026-12-mensualisation.md`, en bac à sable, offre rouverte le temps des

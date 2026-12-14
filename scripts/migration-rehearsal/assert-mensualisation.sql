@@ -1,10 +1,14 @@
 -- assert-mensualisation.sql — vérifie l'état final de la mensualisation du contrat d'entretien (20261217_1 puis
--- 20261219_1 : passage de GoCardless à Stripe) sur le cluster de répétition. Autonome : crée ses contrats,
+-- 20261219_1 : passage de GoCardless à Stripe ; puis 20261223_1 et 20261223_2 : contexte et récapitulatif hebdomadaire) sur le
+-- cluster de répétition. Autonome : crée ses contrats,
 -- équipement et organisation voisine sur des clients de la photo. Un écart lève une exception ; la partie
--- fonctionnelle est annulée à la fin. Les tables de 20261217_1 ne sont pas dans la photo : la chaîne rejoue les deux.
+-- fonctionnelle est annulée à la fin. Les tables de 20261217_1 ne sont pas dans la photo : la chaîne rejoue les quatre,
+-- dans cet ordre (les sections A à I s'appuient sur les colonnes, fonctions et droits de chacune).
 --   node scripts/migration-rehearsal/run.mjs \
 --     --migration supabase/migrations/20261217_1_mensualisation.sql \
 --     --migration supabase/migrations/20261219_1_mensualisation_stripe.sql \
+--     --migration supabase/migrations/20261223_1_mensualisation_contexte_visite.sql \
+--     --migration supabase/migrations/20261223_2_mensualisation_recap_hebdo.sql \
 --     --assert scripts/migration-rehearsal/assert-mensualisation.sql
 
 -- ── A. Structure et droits ──────────────────────────────────────────────────
@@ -185,7 +189,7 @@ BEGIN
     RAISE EXCEPTION 'mensualisation_echeances_prendre : plus d''une signature';
   END IF;
 
-  -- Les 11 RPC : service_role seul
+  -- Les 12 RPC : service_role seul
   FOREACH f IN ARRAY ARRAY[
     'public.mensualisation_contexte(uuid)',
     'public.mensualisation_accord_enregistrer(uuid, jsonb)',
@@ -197,7 +201,8 @@ BEGIN
     'public.mensualisation_echeances_a_signaler(date, integer, integer)',
     'public.stripe_apply_event(uuid, jsonb, jsonb)',
     'public.mensualisation_incidents(uuid)',
-    'public.mensualisation_echeance_paiement_a_verifier(uuid, text)'
+    'public.mensualisation_echeance_paiement_a_verifier(uuid, text)',
+    'public.mensualisation_organisations()'
   ] LOOP
     IF to_regprocedure(f) IS NULL THEN RAISE EXCEPTION '% absente', f; END IF;
     IF has_function_privilege('anon', to_regprocedure(f), 'EXECUTE') THEN RAISE EXCEPTION '% exécutable par anon', f; END IF;
@@ -1101,6 +1106,12 @@ BEGIN
   IF NOT ((r #> '{contrat}') ? 'maintenance_month') THEN RAISE EXCEPTION 'contexte : contrat.maintenance_month absent : %', r; END IF;
   IF NOT (r -> 'equipements') @> to_jsonb(ARRAY[v_label]) THEN RAISE EXCEPTION 'contexte : libellé d''équipement absent'; END IF;
   IF r::text LIKE '%1.2.3.4%' OR r::text LIKE '%Essai/1.0%' THEN RAISE EXCEPTION 'contexte : IP ou navigateur de l''accord rendus'; END IF;
+  -- Le texte d'engagement accepté (20261223_1) : celui de la ligne, non vide, pour que le contrat PDF reprenne ce que le client a signé
+  IF NULLIF(btrim(r #>> '{mensualisation,accord_texte}'), '') IS NULL
+     OR r #>> '{mensualisation,accord_texte}' IS DISTINCT FROM (SELECT accord_texte FROM majordhome.contract_mensualisations
+                                                                WHERE id = (r #>> '{mensualisation,id}')::uuid) THEN
+    RAISE EXCEPTION 'contexte : mensualisation.accord_texte absent ou différent de la ligne : %', r -> 'mensualisation';
+  END IF;
   IF r #>> '{settings,stripe,payment_method_configuration}' IS DISTINCT FROM 'pmc_test' OR r #>> '{settings,mensualisation,enabled}' IS DISTINCT FROM 'true'
      OR r #>> '{settings,brand_name}' IS DISTINCT FROM 'Essai Énergie' OR r #>> '{settings,logo_url}' IS NULL THEN
     RAISE EXCEPTION 'contexte : réglages incomplets : %', r -> 'settings';
@@ -1276,11 +1287,30 @@ BEGIN
     RAISE EXCEPTION 'incidents : lignes d''une autre organisation';
   END IF;
   IF public.mensualisation_incidents(gen_random_uuid()) <> '[]'::jsonb THEN RAISE EXCEPTION 'incidents : organisation inconnue ⇒ tableau vide attendu'; END IF;
+  -- Organisations à parcourir : celles qui ont une mensualisation, interrupteur Stripe coupé ou non ; jamais une sans mensualisation
+  UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,enabled}', 'false') WHERE id = v_org;
+  r := public.mensualisation_organisations();
+  IF jsonb_typeof(r) <> 'array' OR NOT (r @> to_jsonb(ARRAY[v_org::text])) THEN
+    RAISE EXCEPTION 'organisations : v_org (Stripe coupé, mensualisations) attendue : %', r;
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(r) x
+              WHERE NOT EXISTS (SELECT 1 FROM majordhome.contract_mensualisations m WHERE m.org_id = x::uuid)) THEN
+    RAISE EXCEPTION 'organisations : une organisation sans mensualisation est rendue : %', r;
+  END IF;
+  IF (SELECT count(*) FROM jsonb_array_elements_text(r)) <> (SELECT count(DISTINCT org_id) FROM majordhome.contract_mensualisations) THEN
+    RAISE EXCEPTION 'organisations : doublon ou oubli : %', r;
+  END IF;
+  UPDATE core.organizations SET settings = jsonb_set(settings, '{stripe,enabled}', 'true') WHERE id = v_org;
   -- Droits : ni un membre connecté ni un visiteur
   SET LOCAL ROLE authenticated;
   BEGIN
     PERFORM public.mensualisation_incidents(v_org);
     RAISE EXCEPTION 'un membre a pu appeler mensualisation_incidents';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.mensualisation_organisations();
+    RAISE EXCEPTION 'un membre a pu appeler mensualisation_organisations';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   RESET ROLE;

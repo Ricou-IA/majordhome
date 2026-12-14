@@ -2,7 +2,9 @@
 // (--allow-env : _shared/auth.ts lit SUPABASE_URL à l'import)
 // finaliser() avec un client Stripe et un client Supabase simulés : jamais de réseau, jamais de base réelle.
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { cleConfirmation, echeancierHtml, type EnvoiConfirmation, finaliser } from "./mensualisationFinaliser.ts";
+import { cleConfirmation, echeancierHtml, type EnvoiConfirmation, finaliser, htmlConfirmation } from "./mensualisationFinaliser.ts";
+import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL } from "./mensualisationEmailTemplates.js";
+import { orgBranding } from "./mail.ts";
 import type { StripeClient } from "./stripe.ts";
 
 const ID = "11111111-2222-4333-8444-555555555555";
@@ -470,6 +472,22 @@ Deno.test("échéancier de l'e-mail : une ligne par échéance, échappée, join
     "22 janvier : 17,75 €<br>1er février : 1 234,56 €",
   );
   assertEquals(echeancierHtml([]), "");
+});
+
+Deno.test("e-mail de confirmation : la phrase « contrat joint » n'y est que si le PDF est en pièce jointe", () => {
+  const b = orgBranding({ brand_name: "Chauffage Dupont" });
+  const echeances = [{ rang: 1, date: "2027-01-22", montantCentimes: 1775 }];
+  const corps = DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL.html_body;
+  const avec = htmlConfirmation(b, corps, { echeances, pieceJointe: { filename: "c.pdf", content: "QQ==" } }, {});
+  const sans = htmlConfirmation(b, corps, { echeances }, {});
+  assert(avec.includes("Votre contrat de mensualisation est joint à cet e-mail."));
+  assert(!sans.includes("est joint"));
+  assert(!sans.includes("{{PHRASE_CONTRAT}}") && !avec.includes("{{PHRASE_CONTRAT}}"));
+  assert(!/<p>\s*<\/p>/.test(sans));
+  // Un texte enregistré avant le repère : sa phrase suit la pièce jointe.
+  const ancien = "<p>Bonjour</p><p>Votre contrat de mensualisation est joint à cet e-mail.</p>{{ECHEANCIER}}";
+  assert(htmlConfirmation(b, ancien, { echeances, pieceJointe: { filename: "c.pdf", content: "QQ==" } }, {}).includes("est joint"));
+  assert(!htmlConfirmation(b, ancien, { echeances }, {}).includes("est joint"));
 });
 
 Deno.test("session d'un autre mode (setup exigé) ou d'un autre environnement (livemode ≠ mode) ⇒ erreur_interne, aucune écriture", async () => {

@@ -26,7 +26,9 @@ import { DEFAULT_DEVIS_ENVOI_EMAIL } from './devisAccord.js';
 import { DEFAULT_DPE_RAPPORT_EMAIL } from './dpeRapportEmailTemplate.js';
 import { DEFAULT_LEAD_WELCOME_EMAIL } from './leadWelcomeEmail.js';
 import { DEFAULT_PROPOSITION_CONTRAT_EMAIL, DEFAULT_CONTRAT_SIGNE_EMAIL } from './contratEmailTemplates.js';
-import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL, DEFAULT_MENSUALISATION_INCIDENT_EMAIL } from './mensualisationEmailTemplates.js';
+import {
+  DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL, DEFAULT_MENSUALISATION_INCIDENT_EMAIL, PHRASE_CONTRAT_JOINT,
+} from './mensualisationEmailTemplates.js';
 import { sequenceEmail } from './sequencesEmails.js';
 
 /**
@@ -85,7 +87,7 @@ export const EMAILS_AUTOMATIQUES = Object.freeze([
   entree(DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL,
     'Confirmer la mensualisation du contrat',
     'Envoyé quand le client a signé son mandat de prélèvement.',
-    { '{{PRENOM}}': 'Jean', '{{CONTRAT}}': 'CTR-00457', '{{MONTANT_ANNUEL}}': '213,00 €', '{{ECHEANCIER}}': '22 janvier : 17,75 €', '{{ANNEE}}': '2027', '{{NOMBRE_PRELEVEMENTS}}': '12 prélèvements' },
+    { '{{PRENOM}}': 'Jean', '{{CONTRAT}}': 'CTR-00457', '{{MONTANT_ANNUEL}}': '213,00 €', '{{ECHEANCIER}}': '22 janvier : 17,75 €', '{{ANNEE}}': '2027', '{{NOMBRE_PRELEVEMENTS}}': '12 prélèvements', '{{PHRASE_CONTRAT}}': PHRASE_CONTRAT_JOINT },
     { module: 'entretiens' }),
   entree(DEFAULT_MENSUALISATION_INCIDENT_EMAIL,
     'Récapitulatif hebdomadaire des incidents de mensualisation',

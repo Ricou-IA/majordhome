@@ -41,8 +41,11 @@
 --    reste_du_centimes = montant annuel − échéances payées (confirmee, versee, reglee_hors_prelevement), c'est
 --    soldeDuCentimes du module pur (src/lib/mensualisation.js). Les dates sont des jours de Paris ('AAAA-MM-JJ').
 --    Aucune cause du prestataire de paiement (derniere_cause) n'est rendue : seulement les trois booleens ci-dessus.
---    La liste des organisations à traiter (Stripe activé) est lue par l'edge (core.organizations) : pas de seconde fonction.
 --    SECURITY DEFINER, search_path = majordhome, public, service_role seul (REVOKE … FROM PUBLIC, anon, authenticated).
+--    Et public.mensualisation_organisations() → jsonb : le tableau des identifiants des organisations qui ont au moins une
+--    mensualisation (peu importe l'interrupteur Stripe), que l'edge parcourt : couper Stripe n'éteint pas le récapitulatif,
+--    des prélèvements déjà partis pouvant encore être refusés, contestés ou rester sans nouvelle. Une organisation sans
+--    incident n'a aucun e-mail (mensualisation_incidents rend []). Même sécurité.
 --
 -- 3. Tâche planifiée `mensualisation-recap-hebdo` : lundi à 5 h et à 6 h UTC. 7 h de Paris tombe à 6 h UTC en hiver et à
 --    5 h UTC en été : l'edge n'envoie que s'il est lundi 7 h à Paris (heureRecapOuverte), la clé d'idempotence hebdomadaire
@@ -50,11 +53,13 @@
 --
 -- Retour arrière :
 --   SELECT cron.unschedule('mensualisation-recap-hebdo');
+--   DROP FUNCTION public.mensualisation_organisations();
 --   DROP FUNCTION public.mensualisation_incidents(uuid);
 --   DROP FUNCTION public.mensualisation_echeance_paiement_a_verifier(uuid, text);
 --   ALTER TABLE majordhome.mensualisation_echeances DROP COLUMN paiement_a_verifier_at, DROP COLUMN paiement_a_verifier_ref;
 -- Vérifier : SELECT jobname, schedule FROM cron.job WHERE jobname = 'mensualisation-recap-hebdo';
 --            SELECT public.mensualisation_incidents('<org_id>');   -- en service_role
+--            SELECT public.mensualisation_organisations();         -- en service_role
 -- S'applique APRÈS 20261219_1 (tables et colonnes Stripe).
 -- ============================================================================
 
@@ -196,6 +201,22 @@ $$;
 
 REVOKE ALL ON FUNCTION public.mensualisation_incidents(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mensualisation_incidents(uuid) TO service_role;
+
+-- Organisations à parcourir par le récapitulatif : celles qui ont au moins une mensualisation, quel que soit leur interrupteur Stripe.
+-- Rendue en jsonb (un tableau d'identifiants) : PostgREST plafonne un SELECT à 1000 lignes, pas la valeur d'une fonction.
+CREATE OR REPLACE FUNCTION public.mensualisation_organisations()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = majordhome, public
+AS $$
+  SELECT COALESCE(jsonb_agg(o.org_id ORDER BY o.org_id), '[]'::jsonb)
+    FROM (SELECT DISTINCT m.org_id FROM majordhome.contract_mensualisations m) o;
+$$;
+
+REVOKE ALL ON FUNCTION public.mensualisation_organisations() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mensualisation_organisations() TO service_role;
 
 -- ── Tâche planifiée : récapitulatif du lundi ────────────────────────────────
 -- Sur le modèle de `mensualisation-echeances` (20261219_1) : même URL, même secret du coffre. Appelée sans condition le

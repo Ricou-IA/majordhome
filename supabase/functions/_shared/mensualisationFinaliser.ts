@@ -30,7 +30,7 @@ import {
   calculerEcheancier, formatEcheancierTexte, jourDeParis, libelleNombrePrelevements, premiereDateEstimee, reglagesMensualisation,
 } from "./mensualisation.js";
 import { donneesContratDepuisContexte, type DonneesContratPdf, genererContratPdf, nomFichierContrat } from "./mensualisationContratPdf.ts";
-import { MENSUALISATION_CONFIRMATION_TEMPLATE_KEY } from "./mensualisationEmailTemplates.js";
+import { corpsConfirmation, MENSUALISATION_CONFIRMATION_TEMPLATE_KEY } from "./mensualisationEmailTemplates.js";
 import {
   applyPlaceholders, brandingReplacements, escapeHtml, insertMailingLog, orgBranding, sendResendEmail, wrapWithSkeleton,
 } from "./mail.ts";
@@ -183,6 +183,22 @@ async function contratEnPieceJointe(
   }
 }
 
+/**
+ * Corps HTML de l'e-mail de confirmation. La phrase « contrat joint » n'y figure que si le PDF est bel et bien en pièce
+ * jointe (corpsConfirmation) : jamais d'annonce d'un contrat absent.
+ */
+export function htmlConfirmation(
+  b: ReturnType<typeof orgBranding>,
+  htmlBody: string,
+  e: Pick<EnvoiConfirmation, "echeances" | "pieceJointe">,
+  valeursHtml: Record<string, string>,
+): string {
+  return applyPlaceholders(
+    wrapWithSkeleton(b, corpsConfirmation(htmlBody, Boolean(e.pieceJointe)), { usage: "individuel" }),
+    { ...brandingReplacements(b), ...valeursHtml, "{{ECHEANCIER}}": echeancierHtml(e.echeances) },
+  );
+}
+
 /** E-mail de confirmation, texte du registre (`mensualisation_confirmation`). Ne lève pas. */
 async function envoyerConfirmationReelle(e: EnvoiConfirmation): Promise<boolean> {
   const cle = Deno.env.get("RESEND_API_KEY") || "";
@@ -202,10 +218,7 @@ async function envoyerConfirmationReelle(e: EnvoiConfirmation): Promise<boolean>
   };
   const valeursHtml = Object.fromEntries(Object.entries(valeurs).map(([k, v]) => [k, escapeHtml(v)]));
   const subject = applyPlaceholders(String(tpl.subject || ""), { ...brandingReplacements(b), ...valeurs });
-  const html = applyPlaceholders(
-    wrapWithSkeleton(b, String(tpl.html_body || ""), { usage: "individuel" }),
-    { ...brandingReplacements(b), ...valeursHtml, "{{ECHEANCIER}}": echeancierHtml(e.echeances) },
-  );
+  const html = htmlConfirmation(b, String(tpl.html_body || ""), e, valeursHtml);
   const res = await sendResendEmail(cle, {
     from: b.fromName ? `${b.fromName} <${b.fromEmail}>` : b.fromEmail,
     to: [e.email], replyTo: b.replyTo || undefined, subject, html, idempotencyKey: e.idempotencyKey,

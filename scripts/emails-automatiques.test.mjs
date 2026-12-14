@@ -65,12 +65,12 @@ test('la proposition de contrat par défaut porte le montant, l’équipement et
   }
 });
 
-test('la confirmation de mensualisation est transactionnelle et porte ses cinq variables', () => {
+test('la confirmation de mensualisation est transactionnelle et porte ses six variables', () => {
   const e = emailAutomatique(MENSUALISATION_CONFIRMATION_TEMPLATE_KEY);
   assert.equal(e.gabarit, DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL);
   assert.equal(e.gabarit.key, 'mensualisation_confirmation');
   assert.equal(e.gabarit.is_transactional, true);
-  for (const v of ['{{PRENOM}}', '{{CONTRAT}}', '{{MONTANT_ANNUEL}}', '{{ECHEANCIER}}', '{{ANNEE}}']) {
+  for (const v of ['{{PRENOM}}', '{{CONTRAT}}', '{{MONTANT_ANNUEL}}', '{{ECHEANCIER}}', '{{ANNEE}}', '{{PHRASE_CONTRAT}}']) {
     assert.ok(e.gabarit.html_body.includes(v), v);
   }
 });

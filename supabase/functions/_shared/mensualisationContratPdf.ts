@@ -87,7 +87,9 @@ export function donneesContratDepuisContexte(ctx: Json): DonneesContratPdf | nul
     annee,
     montantAnnuelCentimes: Number(m.montant_annuel_centimes) || 0,
     echeances,
-    texteEngagement: reglages.texteEngagement,
+    // Le texte que le client a accepté (déjà résolu : {{ANNEE}} remplacé à l'accord), pas celui des réglages d'aujourd'hui ;
+    // à défaut (ligne d'avant l'enregistrement du texte), les réglages. Le dessin remplace {{ANNEE}} : sans effet sur un texte résolu.
+    texteEngagement: texte(m.accord_texte) || reglages.texteEngagement,
     accord: { nom: String(m.accord_nom ?? ""), at: String(m.accord_at ?? "") },
     mandatReference: texte(m.stripe_mandate_id) || null,
     prestations: reglages.prestations,

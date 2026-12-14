@@ -42,7 +42,7 @@ function mensualisation(extra = {}) {
   return {
     id: 'm1', etat: 'active', annee: 2027, montant_annuel_centimes: 21300, nb_echeances: 12, jour_prelevement: 10,
     accord_nom: 'Jeanne Martin', accord_at: '2027-01-10T09:00:00Z', accord_email: 'jeanne@exemple.fr', accord_ip: '1.2.3.4',
-    accord_empreinte: EMPREINTE, stripe_customer_id: 'cus_1', stripe_session_id: 'cs_test_1',
+    accord_empreinte: EMPREINTE, accord_texte: 'Engagement secret-xyz accepté', stripe_customer_id: 'cus_1', stripe_session_id: 'cs_test_1',
     stripe_session_url: 'https://checkout.stripe.com/c/pay/cs_test_1', stripe_session_expires_at: '2027-01-16T09:00:00Z',
     stripe_setup_intent_id: 'seti_1', stripe_payment_method_id: 'pm_1', stripe_mandate_id: 'mandate_1', stripe_livemode: false,
     confirmation_sent_at: null,
@@ -95,13 +95,14 @@ test('reponsePublique (suivi) : échéances à liste fermée, aucune donnée du 
   for (const etat of ['active', 'en_defaut', 'terminee', 'resiliee']) {
     const r = reponsePublique(ctx, { etat });
     assert.deepEqual(cles(r), ['contrat', 'etat', 'marque', 'mensualisation', 'prenom', 'prestations']);
-    assert.deepEqual(cles(r.mensualisation), ['echeances', 'jour_prelevement', 'montant_annuel_centimes']);
+    assert.deepEqual(cles(r.mensualisation), ['annee', 'echeances', 'jour_prelevement', 'montant_annuel_centimes']);
+    assert.equal(r.mensualisation.annee, 2027);
     assert.equal(r.mensualisation.jour_prelevement, 10);
     for (const e of r.mensualisation.echeances) assert.deepEqual(cles(e), ['date', 'etat', 'montant_centimes', 'rang']);
     assert.deepEqual(r.mensualisation.echeances[0], { rang: 1, date: '2027-01-22', montant_centimes: 1775, etat: 'confirmee' });
     const texte = JSON.stringify(r);
     for (const interdit of ['jeanne@exemple.fr', '0600000000', 'Martin', '1.2.3.4', 'stripe_', 'cus_', 'pm_', 'mandate_', 'pi_1', 'seti_',
-      'cs_test', 'accord', 'resend', 'from_email', 'pmc_']) {
+      'cs_test', 'accord', 'secret-xyz', 'resend', 'from_email', 'pmc_']) {
       assert.ok(!texte.includes(interdit), `la réponse contient « ${interdit} »`);
     }
   }

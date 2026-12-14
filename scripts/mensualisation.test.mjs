@@ -53,7 +53,9 @@ import {
   MOTIFS_A_VERIFIER,
   JOURS_PAIEMENT_A_VERIFIER,
 } from '../src/lib/mensualisation.js';
-import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL, DEFAULT_MENSUALISATION_INCIDENT_EMAIL } from '../src/lib/mensualisationEmailTemplates.js';
+import {
+  DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL, DEFAULT_MENSUALISATION_INCIDENT_EMAIL, PHRASE_CONTRAT_JOINT, corpsConfirmation,
+} from '../src/lib/mensualisationEmailTemplates.js';
 import { EMAILS_AUTOMATIQUES } from '../src/lib/emailsAutomatiques.js';
 
 // Aucune société nommée dans ce que le client voit : ni l'entreprise, ni le logiciel, ni le prestataire de paiement
@@ -573,6 +575,16 @@ test('vueDeLaPage : active, en défaut, terminée → suivi, état de chaque éc
   assert.equal(plat(v.lignesEcheancier[0].libelleMontant), '17,75 €');
 });
 
+test('vueDeLaPage : suivi, l’année est celle de la mensualisation, pas celle de la première échéance (adhésion fin décembre)', () => {
+  const m = { ...suivi(['prevue']), annee: 2026 };
+  m.echeances[0].date = '2027-01-10';
+  assert.equal(vueDeLaPage({ etat: 'active', mensualisation: m }).annee, 2026);
+  // Ancienne réponse de l'edge, sans l'année : repli sur la première échéance, sans erreur.
+  const ancienne = suivi(['prevue']);
+  assert.equal(vueDeLaPage({ etat: 'active', mensualisation: ancienne }).annee, 2027);
+  assert.equal(vueDeLaPage({ etat: 'active', mensualisation: { ...ancienne, annee: 'x' } }).annee, 2027);
+});
+
 test('vueDeLaPage : résiliée et fermé → message, sans ligne ni bouton', () => {
   for (const etat of ['resiliee', 'ferme']) {
     assert.deepEqual(vueDeLaPage({ etat, code_fermeture: 'offre_fermee' }), { ecran: 'message', lignesEcheancier: [], boutonOuvert: false });
@@ -866,14 +878,41 @@ test('contrat_indisponible : message du brief, refus 409 côté edge', () => {
 test('gabarit de confirmation : objet et corps du brief, placeholder déclaré, aucun point d’exclamation', () => {
   const { subject, html_body: corps } = DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL;
   assert.equal(subject, 'Votre entretien {{ANNEE}} en {{NOMBRE_PRELEVEMENTS}} : confirmation');
-  for (const t of ['Votre mandat de prélèvement est signé.', 'Votre contrat de mensualisation est joint à cet e-mail.', '{{ECHEANCIER}}', '{{NOMBRE_PRELEVEMENTS}}']) {
+  for (const t of ['Votre mandat de prélèvement est signé.', '{{PHRASE_CONTRAT}}', '{{ECHEANCIER}}', '{{NOMBRE_PRELEVEMENTS}}']) {
     assert.ok(corps.includes(t), t);
   }
   assert.ok(!`${subject}${corps}`.includes('!'));
-  const ordre = ['signé', '{{CONTRAT}}', '{{ECHEANCIER}}', 'est joint', '{{BRAND_NAME}}'].map((t) => corps.indexOf(t));
+  const ordre = ['signé', '{{CONTRAT}}', '{{ECHEANCIER}}', '{{PHRASE_CONTRAT}}', '{{BRAND_NAME}}'].map((t) => corps.indexOf(t));
   assert.deepEqual([...ordre].sort((a, b) => a - b), ordre);
   const entree = EMAILS_AUTOMATIQUES.find((e) => e.gabarit === DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL);
   assert.equal(entree.exemple['{{NOMBRE_PRELEVEMENTS}}'], '12 prélèvements');
+  assert.equal(entree.exemple['{{PHRASE_CONTRAT}}'], PHRASE_CONTRAT_JOINT);
+});
+
+test('corpsConfirmation : avec contrat joint, la phrase prend la place du repère', () => {
+  const html = corpsConfirmation(DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL.html_body, true);
+  assert.ok(html.includes(`<p>${PHRASE_CONTRAT_JOINT}</p>`));
+  assert.ok(!html.includes('{{PHRASE_CONTRAT}}'));
+});
+
+test('corpsConfirmation : sans contrat joint, ni phrase ni paragraphe vide', () => {
+  const html = corpsConfirmation(DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL.html_body, false);
+  assert.ok(!html.includes('joint'));
+  assert.ok(!html.includes('{{PHRASE_CONTRAT}}'));
+  assert.ok(!/<p>\s*<\/p>/.test(html));
+  assert.ok(html.includes('{{ECHEANCIER}}') && html.includes('Vous vous engagez pour l’année {{ANNEE}}'));
+});
+
+test('corpsConfirmation : repère au milieu d’un paragraphe, sans contrat ⇒ remplacé par du vide', () => {
+  assert.equal(corpsConfirmation('<p>A {{PHRASE_CONTRAT}} B</p>', false), '<p>A  B</p>');
+  assert.equal(corpsConfirmation('<p>A {{PHRASE_CONTRAT}} B</p>', true), `<p>A ${PHRASE_CONTRAT_JOINT} B</p>`);
+});
+
+test('corpsConfirmation : un texte enregistré avant le repère garde sa phrase avec le contrat, la perd sans', () => {
+  const ancien = '<p>Bonjour</p><p>Votre contrat de mensualisation est joint à cet e-mail.</p><p>À bientôt</p>';
+  assert.equal(corpsConfirmation(ancien, true), ancien);
+  assert.equal(corpsConfirmation(ancien, false), '<p>Bonjour</p><p>À bientôt</p>');
+  assert.equal(corpsConfirmation('<p>Texte libre</p>', false), '<p>Texte libre</p>');
 });
 
 // ── Récapitulatif hebdomadaire des incidents ──

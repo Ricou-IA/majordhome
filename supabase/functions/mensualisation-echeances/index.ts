@@ -28,7 +28,9 @@ import {
 import { chargerTexteEmail } from "../_shared/texteEmail.ts";
 import { MENSUALISATION_INCIDENT_TEMPLATE_KEY } from "../_shared/mensualisationEmailTemplates.js";
 import { type DepsPassage, executerPassage, traiterRequete } from "./passage.ts";
-import { corpsAvecAVerifier, type DepsRecap, type MailRecap, recapHebdo, type Rep, valeursRecap } from "./recap.ts";
+import {
+  corpsAvecAVerifier, type DepsRecap, identifiantsOrganisations, type MailRecap, recapHebdo, type Rep, valeursRecap,
+} from "./recap.ts";
 
 // deno-lint-ignore no-explicit-any
 type Json = any;
@@ -111,20 +113,21 @@ async function envoyerRecapReel(
   return res.ok;
 }
 
-/** Organisations dont Stripe est activé (même condition que `stripe()` du passage). */
-async function organisationsStripe(admin: SupabaseClient): Promise<Rep<string[]>> {
-  const { data, error } = await admin.schema("core").from("organizations").select("id, settings");
-  if (error || !Array.isArray(data)) return { data: null, error: error ?? true };
-  return {
-    data: (data as Json[]).filter((o) => o?.settings?.stripe?.enabled === true).map((o) => String(o.id)),
-    error: null,
-  };
+/**
+ * Organisations à parcourir pour le récapitulatif : celles qui ont au moins une mensualisation, interrupteur Stripe coupé
+ * ou non (des prélèvements déjà partis peuvent encore être refusés, contestés ou rester sans nouvelle). Sans incident,
+ * `mensualisation_incidents` rend [] : aucun e-mail.
+ */
+async function organisationsAvecMensualisations(admin: SupabaseClient): Promise<Rep<string[]>> {
+  const { data, error } = await admin.rpc("mensualisation_organisations");
+  const ids = identifiantsOrganisations(data);
+  return ids && !error ? { data: ids, error: null } : { data: null, error: error ?? true };
 }
 
 function depsRecapReelles(admin: SupabaseClient): DepsRecap {
   const reglages = lecteurReglages(admin);
   return {
-    organisations: () => organisationsStripe(admin),
+    organisations: () => organisationsAvecMensualisations(admin),
     incidents: async (orgId) => {
       const { data, error } = await admin.rpc("mensualisation_incidents", { p_org_id: orgId });
       return { data: Array.isArray(data) ? data : null, error: error ?? (Array.isArray(data) ? null : true) };

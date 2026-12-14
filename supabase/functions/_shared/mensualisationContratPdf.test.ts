@@ -80,6 +80,30 @@ Deno.test("donneesContratDepuisContexte : contexte actif", () => {
   assert(d.prestations.length > 0);
 });
 
+const CTX_ENGAGEMENT = (accordTexte?: unknown) => ({
+  annee: 2026,
+  contrat: { contract_number: "CTR-00408", maintenance_month: 10 },
+  client: { first_name: "Jeanne", last_name: "Martin" },
+  equipements: [],
+  settings: { brand_name: "Mayer Énergie", mensualisation: { texte_engagement: "Texte d'aujourd'hui pour {{ANNEE}}." } },
+  mensualisation: {
+    etat: "active", annee: 2026, montant_annuel_centimes: 15000, accord_nom: "Jeanne Martin", accord_at: "2026-12-14T09:30:00Z",
+    ...(accordTexte === undefined ? {} : { accord_texte: accordTexte }), echeances: [],
+  },
+});
+
+Deno.test("donneesContratDepuisContexte : le texte d'engagement est celui que le client a accepté, pas celui des réglages d'aujourd'hui", () => {
+  const d = donneesContratDepuisContexte(CTX_ENGAGEMENT("Vous vous engagez pour l'année 2026, texte d'hier."));
+  assertEquals(d?.texteEngagement, "Vous vous engagez pour l'année 2026, texte d'hier.");
+});
+
+Deno.test("donneesContratDepuisContexte : sans texte accepté (absent, vide, non textuel) ⇒ texte des réglages", () => {
+  for (const accord of [undefined, null, "", "   ", 42]) {
+    const d = donneesContratDepuisContexte(CTX_ENGAGEMENT(accord));
+    assertEquals(d?.texteEngagement, "Texte d'aujourd'hui pour {{ANNEE}}.", `accord_texte=${String(accord)}`);
+  }
+});
+
 Deno.test("texteSur", () => {
   assertEquals(texteSur("Lœuf d’été 🙂"), "Loeuf d'été ?");
   assertEquals(texteSur("1 250,00 €"), "1 250,00 €");

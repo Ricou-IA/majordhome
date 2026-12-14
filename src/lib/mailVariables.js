@@ -78,8 +78,9 @@ const LIBELLES = Object.freeze({
   ECHEANCIER: 'Dates et montants des prélèvements',
   ANNEE: 'Année du contrat',
   NOMBRE_PRELEVEMENTS: 'Nombre de prélèvements (« 12 prélèvements »)',
-  NOMBRE: 'Nombre d’échéances en retard',
-  LIGNES: 'Liste des échéances en retard',
+  PHRASE_CONTRAT: 'Phrase annonçant le contrat joint (vide si le contrat ne peut pas être joint)',
+  NOMBRE: 'Nombre total de lignes du récapitulatif hebdomadaire (conservé pour les anciens textes enregistrés)',
+  LIGNES: 'Toutes les lignes du récapitulatif hebdomadaire (conservé pour les anciens textes enregistrés)',
   // Devis envoyé au client
   QUOTE_NUMBER: 'Numéro du devis',
   QUOTE_SUBJECT: 'Objet du devis',
