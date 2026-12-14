@@ -50,6 +50,8 @@ test('CFG-30 kit rénovation PLA Ø80, boisseau 70 × 70 : adaptateurs n°6 / n�
   const adapt = r.lignes.filter((l) => /^2PLAADA/.test(l.reference || ''));
   assert.deepEqual(adapt.map((l) => l.reference), ['2PLAADA680XXXX', '2PLAADA780XXXX']);
   for (const l of adapt) { assert.equal(l.sous_libelle, 'Sur mesure : boisseau de 70 × 70 cm'); assert.equal(l.prix_vente_ht, 109); assert.equal(l.prix_achat_ht, 57.77); }
+  // Désignation remise au client : la section saisie, plus aucun « XX » du tarif.
+  assert.deepEqual(adapt.map((l) => l.libelle), ['PLA - ADAPT. N° 6 CHAPEAU BOISSEAU 70 x 70 - D 80', 'PLA - ADAPT. N° 7 BOISSEAU 70 x 70 - D 80']);
   assert.equal(r.totaux.lignes_a_chiffrer, 0);
   assert.ok(r.alertes.some((a) => a.code === 'boisseau_sur_mesure' && /70 × 70 cm/.test(a.message)));
   // Les autres pièces ne changent pas avec la section.

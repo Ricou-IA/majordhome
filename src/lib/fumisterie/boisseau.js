@@ -42,6 +42,23 @@ export function texteSectionBoisseau(releve) {
 }
 
 /**
+ * Désignation d'une pièce sur mesure, lisible par le client : le tarif écrit « BOISSEAU XX x XX » et d'autres cotes
+ * en « XXX » (cote extérieure, diamètre du flexible) que le fabricant fixe à la commande. La section saisie remplace
+ * « XX x XX » ; une mention encore en « XXX » est retirée, jamais devinée. Sans cotes : le nom du tarif, tel quel.
+ * @param {string} nom désignation de l'article au tarif
+ * @param {object} releve
+ */
+export function designationSurMesure(nom, releve) {
+  const c = boisseauSurMesure(releve) ? cotesBoisseau(releve) : null;
+  if (!c || typeof nom !== 'string') return nom;
+  const cote = (v) => String(v).replace('.', ',');
+  return nom
+    .replace(/BOISSEAU\s+X+\s*x\s*X+/i, `BOISSEAU ${cote(c[0])} x ${cote(c[1])}`)
+    .replace(/\s*COTE EXT X{2,}(?![A-Za-z0-9])/i, '')
+    .split(' - ').filter((segment) => !/(^|[^A-Za-z0-9])X{2,}(?![A-Za-z0-9])/.test(segment)).join(' - ');
+}
+
+/**
  * Gabarit dont le paramètre `boisseau` propose aussi « Autre (sur mesure) », suivi de ses deux cotes (affichées et
  * exigées seulement dans ce cas). Sans paramètre `boisseau`, ou déjà complété : le gabarit reçu, tel quel.
  * @param {{ troncons?: Array<{ parametres?: object[] }> }|null|undefined} gabarit
