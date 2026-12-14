@@ -143,13 +143,13 @@ export function useCatalogBrands(orgId, categories = []) {
   return { brands: data || [], isLoading };
 }
 
-/** Gammes distinctes des articles de l'org, pour des catégories (vide = toutes). */
-export function useCatalogGammes(orgId, categories = []) {
+/** Gammes distinctes des articles de l'org, pour des catégories (vide = toutes) et, si elle est choisie, une marque. */
+export function useCatalogGammes(orgId, categories = [], brand = null) {
   const key = (categories || []).join(',');
   const { data, isLoading } = useQuery({
-    queryKey: catalogItemKeys.gammes(orgId, key),
+    queryKey: [...catalogItemKeys.gammes(orgId, key), brand || ''],
     queryFn: async () => {
-      const { data, error } = await catalogItemsService.getDistinctGammes(orgId, key ? key.split(',') : []);
+      const { data, error } = await catalogItemsService.getDistinctGammes(orgId, key ? key.split(',') : [], brand);
       if (error) throw error;
       return data;
     },
@@ -157,6 +157,22 @@ export function useCatalogGammes(orgId, categories = []) {
     staleTime: 5 * 60_000,
   });
   return { gammes: data || [], isLoading };
+}
+
+/** Diamètres distincts des articles de l'org, pour des catégories, une marque et une gamme (chacune facultative). */
+export function useCatalogDiametres(orgId, categories = [], brand = null, gamme = null) {
+  const key = (categories || []).join(',');
+  const { data, isLoading } = useQuery({
+    queryKey: catalogItemKeys.diametres(orgId, key, brand, gamme),
+    queryFn: async () => {
+      const { data, error } = await catalogItemsService.getDistinctDiametres(orgId, key ? key.split(',') : [], brand, gamme);
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!orgId,
+    staleTime: 5 * 60_000,
+  });
+  return { diametres: data || [], isLoading };
 }
 
 /** Propositions de fusion par statut (propose | fusionne | refuse | null). */
