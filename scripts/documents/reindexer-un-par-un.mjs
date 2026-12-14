@@ -9,6 +9,7 @@
 // Chaque document fini est noté dans le journal (une ligne JSON) ; relancer la commande reprend après le dernier fini.
 //
 // node scripts/documents/reindexer-un-par-un.mjs --liste <json> --journal <jsonl> [--max-minutes 60] [--env .env.local]
+//   --plafond-usd 30 : arrêt avant le document qui pourrait faire dépasser ce montant (dépense de CE passage).
 //   liste : [{ "id": "<uuid>", "titre": "…", "pages": [12, 59] }] dans l'ordre voulu ("pages" facultatif).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +23,12 @@ const fichierListe = arg('--liste');
 const fichierJournal = arg('--journal');
 const maxMinutes = Number(arg('--max-minutes') ?? 60);
 const fichierEnv = arg('--env') ?? '.env.local';
+// Plafond de dépense du passage : un document n'est pas commencé si, au pire (COUT_PAGE_DENSE_USD la page relue), il
+// le ferait dépasser. Mesuré le 2026-12-14 sur AFMA-1 : 0,075 $ la page d'abaques, 0,094 $ l'appel coupé.
+const plafondUsd = arg('--plafond-usd') === undefined ? null : Number(arg('--plafond-usd'));
+const COUT_PAGE_DENSE_USD = 0.09;
+if (plafondUsd !== null && !(plafondUsd > 0)) { console.error('--plafond-usd : montant positif'); process.exit(2); }
+let depenseUsd = 0;
 if (!fichierListe || !fichierJournal || !(maxMinutes > 0)) {
   console.error('Usage : --liste <json> --journal <jsonl> [--max-minutes 60] [--env .env.local]'); process.exit(2);
 }
@@ -69,6 +76,9 @@ const etatDe = async (id) => (await sql(`select d.statut, d.generation_active, d
 const reste = liste.filter((d) => !faits.has(d.id));
 console.log(`${liste.length} documents, ${liste.length - reste.length} déjà faits, ${reste.length} à faire (découpage v${DECOUPAGE.version}).`);
 for (const [rang, doc] of reste.entries()) {
+  if (plafondUsd !== null && depenseUsd + (doc.pages?.length ?? 0) * COUT_PAGE_DENSE_USD > plafondUsd) {
+    arreter(`plafond de ${plafondUsd} $ : ${depenseUsd.toFixed(2)} $ dépensés, ${reste.length - rang} document(s) restant(s)`);
+  }
   const avant = await etatDe(doc.id);
   if (!avant) arreter(`${doc.titre ?? doc.id} : document inconnu`);
   const debut = new Date();
@@ -103,6 +113,7 @@ for (const [rang, doc] of reste.entries()) {
   const ligne = { id: doc.id, titre: doc.titre, fait: true, minutes: Math.round((Date.now() - debut.getTime()) / 6000) / 10,
     pages: doc.pages?.length ?? 0, passages: etat.nb_passages, non_transcrites: Number(etat.non_transcrites ?? 0), usd: Number(cout?.usd ?? 0) };
   fs.appendFileSync(fichierJournal, `${JSON.stringify(ligne)}\n`);
+  depenseUsd += ligne.usd;
   console.log(`  prêt : ${ligne.passages} passages, ${ligne.minutes} min, ${ligne.usd} $${ligne.non_transcrites ? `, ${ligne.non_transcrites} page(s) non transcrite(s)` : ''}.`);
 }
 console.log('TERMINÉ');
