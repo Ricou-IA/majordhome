@@ -75,7 +75,7 @@ test('la confirmation de mensualisation est transactionnelle et porte ses cinq v
   }
 });
 
-test('le récapitulatif des incidents est transactionnel, porte {{OBJET}}, {{NOUVEAUX}} et {{OUVERTS}}, module entretiens', () => {
+test('le récapitulatif des incidents est transactionnel, porte {{OBJET}}, {{A_VERIFIER}}, {{NOUVEAUX}} et {{OUVERTS}}, module entretiens', () => {
   const e = emailAutomatique(MENSUALISATION_INCIDENT_TEMPLATE_KEY);
   assert.ok(e, 'mensualisation_incident absent du registre');
   assert.equal(e.gabarit, DEFAULT_MENSUALISATION_INCIDENT_EMAIL);
@@ -84,8 +84,8 @@ test('le récapitulatif des incidents est transactionnel, porte {{OBJET}}, {{NOU
   assert.equal(e.module, 'entretiens');
   assert.equal(e.gabarit.subject, '{{OBJET}}');
   assert.ok(Object.isFrozen(DEFAULT_MENSUALISATION_INCIDENT_EMAIL));
-  for (const v of ['{{NOUVEAUX}}', '{{OUVERTS}}']) assert.ok(e.gabarit.html_body.includes(v), v);
-  for (const v of ['{{OBJET}}', '{{NOUVEAUX}}', '{{OUVERTS}}']) assert.ok(v in e.exemple, `exemple sans ${v}`);
+  for (const v of ['{{A_VERIFIER}}', '{{NOUVEAUX}}', '{{OUVERTS}}']) assert.ok(e.gabarit.html_body.includes(v), v);
+  for (const v of ['{{OBJET}}', '{{A_VERIFIER}}', '{{NOUVEAUX}}', '{{OUVERTS}}']) assert.ok(v in e.exemple, `exemple sans ${v}`);
 });
 
 test('texte effectif : celui de l’entreprise s’il est complet, sinon le défaut', () => {

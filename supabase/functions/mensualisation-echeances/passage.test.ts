@@ -42,6 +42,7 @@ interface Simu {
     listerOpts: Json[];
     verifier: string[];
     journal: Array<[string, Json]>;
+    releves: Array<[string, string]>;
   };
 }
 
@@ -67,6 +68,8 @@ function simu(o: {
   noterAlerteErreur?: boolean;
   prendreErreur?: boolean;
   noterErreur?: boolean;
+  /** Le relevé « paiement à vérifier » : réponse, ou "leve" (exception) ; défaut { ok: true }. */
+  releve?: Json | "leve";
   signaler?: EcheanceASignaler[];
   signalerErreur?: boolean;
   budgetMs?: number;
@@ -74,7 +77,7 @@ function simu(o: {
 } = {}): Simu {
   const file = [...(o.file ?? [])];
   const appels: Simu["appels"] = {
-    prendre: [], noter: [], aSignaler: [], stripe: [], creer: [], lister: [], listerOpts: [], verifier: [], journal: [],
+    prendre: [], noter: [], aSignaler: [], stripe: [], creer: [], lister: [], listerOpts: [], verifier: [], journal: [], releves: [],
   };
   let n = 0;
   const client = {
@@ -117,6 +120,11 @@ function simu(o: {
     },
     journal(code, details) {
       appels.journal.push([code, details]);
+    },
+    paiementAVerifier(id, ref) {
+      appels.releves.push([id, ref]);
+      if (o.releve === "leve") return Promise.reject(new Error("base"));
+      return Promise.resolve({ data: o.releve ?? { ok: true, effet: "pose" }, error: null });
     },
     aSignaler(aujourdhui, a, b) {
       appels.aSignaler.push([aujourdhui, a, b]);
@@ -444,6 +452,7 @@ function monde() {
       return Promise.resolve({ data: { ok: true }, error: null });
     },
     aSignaler: () => Promise.resolve({ data: { ok: true, echeances: [] }, error: null }),
+    paiementAVerifier: () => Promise.resolve({ data: { ok: true }, error: null }),
     verifier: (id) => Promise.resolve({ prelevable: lignes.get(id)!.etat === "prevue" && lignes.get(id)!.pi === null }),
     stripe: () => Promise.resolve({ client: stripeClient, mode: "test" }),
     maintenant: () => new Date(horloge),
@@ -728,16 +737,43 @@ Deno.test("M2 : paiement soumis sur une échéance close entre-temps ⇒ journal
     });
     const b = await executerPassage(s.deps);
     assertEquals(s.appels.journal.map((j) => j[0]), ["paiement_sur_echeance_close"], JSON.stringify(rep));
-    // Seule la colonne d'alerte de retard est posée ; le paiement inattendu n'a ni note ni e-mail, seulement le journal.
+    // Seule la colonne d'alerte de retard est posée ; le paiement inattendu n'a ni note ni e-mail, seulement le journal et le relevé en base.
     assertEquals(s.appels.noter.slice(1), [[E2, { issue: "alerte_retard" }]]);
     assertEquals(b.signalees, 1);
   }
 });
 
-Deno.test("M2 : soumise notée normalement ⇒ aucun paiement inattendu journalisé", async () => {
+Deno.test("M2 : paiement sur échéance close ⇒ relevé en base une fois (échéance, paiement), journal conservé", async () => {
+  const s = simu({
+    file: [echeance(E1)],
+    noterRep: (_id, p) => (p.issue === "soumise" ? { ok: true, effet: "echeance_plus_prevue", mensualisation_etat: "resiliee" } : { ok: true }),
+  });
+  const b = await executerPassage(s.deps);
+  assertEquals(s.appels.releves, [[E1, "pi_1"]]);
+  assertEquals(s.appels.journal.map((j) => j[0]), ["paiement_sur_echeance_close"]);
+  assertEquals(b.erreur, false);
+});
+
+Deno.test("M2 : le relevé en échec (erreur ou exception) ⇒ journalisé, jamais bloquant, les échéances suivantes sont traitées", async () => {
+  for (const releve of [{ ok: false, code: "x" }, "leve" as const]) {
+    const s = simu({
+      file: [echeance(E1), echeance(E2)],
+      releve,
+      noterRep: (id, p) => (p.issue === "soumise" && id === E1 ? { ok: true, effet: "echeance_plus_prevue" } : { ok: true, effet: "x" }),
+    });
+    const b = await executerPassage(s.deps);
+    assertEquals(b.prises, 2);
+    assertEquals(b.erreur, false);
+    assertEquals(s.appels.creer.length, 2);
+    assertEquals(s.appels.journal.map((j) => j[0]), ["paiement_sur_echeance_close", "paiement_a_verifier_non_releve"]);
+  }
+});
+
+Deno.test("M2 : soumise notée normalement ⇒ aucun relevé de paiement à vérifier", async () => {
   const s = simu({ file: [echeance(E1)], noterRep: () => ({ ok: true, effet: "echeance_soumise", mensualisation_etat: "active" }) });
   await executerPassage(s.deps);
   assertEquals(s.appels.journal.length, 0);
+  assertEquals(s.appels.releves.length, 0);
 });
 
 Deno.test("M3 : budget par défaut 80 s ; au-delà, ni prise ni pose des alertes", async () => {

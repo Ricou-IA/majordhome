@@ -185,7 +185,7 @@ BEGIN
     RAISE EXCEPTION 'mensualisation_echeances_prendre : plus d''une signature';
   END IF;
 
-  -- Les 10 RPC : service_role seul
+  -- Les 11 RPC : service_role seul
   FOREACH f IN ARRAY ARRAY[
     'public.mensualisation_contexte(uuid)',
     'public.mensualisation_accord_enregistrer(uuid, jsonb)',
@@ -196,7 +196,8 @@ BEGIN
     'public.mensualisation_echeance_noter(uuid, jsonb)',
     'public.mensualisation_echeances_a_signaler(date, integer, integer)',
     'public.stripe_apply_event(uuid, jsonb, jsonb)',
-    'public.mensualisation_incidents(uuid)'
+    'public.mensualisation_incidents(uuid)',
+    'public.mensualisation_echeance_paiement_a_verifier(uuid, text)'
   ] LOOP
     IF to_regprocedure(f) IS NULL THEN RAISE EXCEPTION '% absente', f; END IF;
     IF has_function_privilege('anon', to_regprocedure(f), 'EXECUTE') THEN RAISE EXCEPTION '% exécutable par anon', f; END IF;
@@ -1183,7 +1184,66 @@ BEGIN
   IF (r ->> 'depuis')::date <> ((now() - interval '20 days') AT TIME ZONE 'Europe/Paris')::date THEN RAISE EXCEPTION 'incidents : rang 2, depuis : %', r; END IF;
   r := public.mensualisation_incidents(v_org);
   SELECT x INTO r FROM jsonb_array_elements(r) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 3;
-  IF (r ->> 'depuis')::date <> (now() AT TIME ZONE 'Europe/Paris')::date - 4 THEN RAISE EXCEPTION 'incidents : prévue en retard, depuis = date prévue attendue : %', r; END IF;
+  IF (r ->> 'depuis')::date <> (now() AT TIME ZONE 'Europe/Paris')::date - 1 THEN RAISE EXCEPTION 'incidents : prévue en retard, depuis = date prévue + 3 jours attendu : %', r; END IF;
+  IF (r ->> 'contrat_clos')::boolean OR (r ->> 'double_prelevement')::boolean OR (r ->> 'paiement_a_verifier')::boolean THEN RAISE EXCEPTION 'incidents : rang 3, signaux : %', r; END IF;
+  -- Prélèvement en double : le rang 4 (prévue la veille) porte la cause ; une seule ligne, double_prelevement
+  UPDATE majordhome.mensualisation_echeances SET derniere_cause = 'paiements_multiples',
+         date_prevue = (now() AT TIME ZONE 'Europe/Paris')::date - 5 WHERE id = pg_temp.ech(m2, 4);
+  SELECT count(*) INTO n FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 4;
+  SELECT x INTO r FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 4;
+  IF n <> 1 OR (r ->> 'double_prelevement')::boolean IS NOT TRUE OR r ? 'derniere_cause' THEN RAISE EXCEPTION 'incidents : prélèvement en double, une ligne attendue : %', r; END IF;
+  UPDATE majordhome.mensualisation_echeances SET etat = 'confirmee', derniere_cause = NULL WHERE id = pg_temp.ech(m2, 4);
+  -- Contrat clos : le rang 3 (prévue depuis 4 jours) devient « contrat clos », depuis = date prévue ; une échéance due aujourd'hui
+  -- l'est dès le premier jour
+  UPDATE majordhome.contracts SET status = 'cancelled' WHERE id = v_contrat;
+  UPDATE majordhome.mensualisation_echeances SET etat = 'prevue', stripe_payment_intent_id = NULL,
+         date_prevue = (now() AT TIME ZONE 'Europe/Paris')::date WHERE id = pg_temp.ech(m2, 4);
+  SELECT string_agg((x ->> 'rang') || ':' || (x ->> 'contrat_clos') || ':' || (x ->> 'depuis'), ',' ORDER BY (x ->> 'rang')::int) INTO avant
+    FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int IN (3, 4);
+  IF avant IS DISTINCT FROM '3:true:' || ((now() AT TIME ZONE 'Europe/Paris')::date - 4)::text || ',4:true:' || (now() AT TIME ZONE 'Europe/Paris')::date::text THEN
+    RAISE EXCEPTION 'incidents : contrat clos dès le premier jour attendu : %', avant;
+  END IF;
+  UPDATE majordhome.contracts SET status = 'active' WHERE id = v_contrat;
+  UPDATE majordhome.mensualisation_echeances SET etat = 'confirmee' WHERE id = pg_temp.ech(m2, 4);
+  -- Sans nouvelle de la banque : soumise depuis 20 jours ⇒ une ligne (depuis = dernier signe + 15) ; depuis 10 jours ⇒ aucune
+  UPDATE majordhome.mensualisation_echeances SET etat = 'soumise', stripe_payment_intent_id = 'pi_assert_I6',
+         dernier_evenement_at = now() - interval '10 days' WHERE id = pg_temp.ech(m2, 6);
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 6) THEN
+    RAISE EXCEPTION 'incidents : soumise depuis 10 jours rendue';
+  END IF;
+  UPDATE majordhome.mensualisation_echeances SET dernier_evenement_at = now() - interval '20 days' WHERE id = pg_temp.ech(m2, 6);
+  SELECT x INTO r FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 6;
+  IF r ->> 'etat_echeance' IS DISTINCT FROM 'soumise' OR (r ->> 'depuis')::date <> ((now() - interval '20 days') AT TIME ZONE 'Europe/Paris')::date + 15 THEN
+    RAISE EXCEPTION 'incidents : soumise sans nouvelle depuis 20 jours : %', r;
+  END IF;
+  -- Paiement à vérifier : relevé une fois par la RPC (idempotente), listé 35 jours sans la référence, puis retiré
+  UPDATE majordhome.mensualisation_echeances SET etat = 'confirmee', dernier_evenement_at = NULL WHERE id = pg_temp.ech(m2, 6);
+  UPDATE majordhome.mensualisation_echeances SET etat = 'annulee' WHERE id = pg_temp.ech(m2, 7);
+  r := public.mensualisation_echeance_paiement_a_verifier(pg_temp.ech(m2, 7), 'pi_assert_I7');
+  IF r ->> 'effet' IS DISTINCT FROM 'pose' THEN RAISE EXCEPTION 'paiement_a_verifier : pose attendue : %', r; END IF;
+  UPDATE majordhome.mensualisation_echeances SET paiement_a_verifier_at = now() - interval '3 days' WHERE id = pg_temp.ech(m2, 7);
+  r := public.mensualisation_echeance_paiement_a_verifier(pg_temp.ech(m2, 7), 'pi_autre');
+  IF r ->> 'effet' IS DISTINCT FROM 'sans_changement'
+     OR (SELECT paiement_a_verifier_ref FROM majordhome.mensualisation_echeances WHERE id = pg_temp.ech(m2, 7)) <> 'pi_assert_I7'
+     OR (SELECT paiement_a_verifier_at FROM majordhome.mensualisation_echeances WHERE id = pg_temp.ech(m2, 7)) >= now() - interval '2 days' THEN
+    RAISE EXCEPTION 'paiement_a_verifier : rejeu, la première pose doit rester : %', r;
+  END IF;
+  IF public.mensualisation_echeance_paiement_a_verifier(gen_random_uuid(), 'pi_x') ->> 'code' IS DISTINCT FROM 'echeance_inconnue' THEN
+    RAISE EXCEPTION 'paiement_a_verifier : échéance inconnue acceptée';
+  END IF;
+  SELECT x INTO r FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 7;
+  IF (r ->> 'paiement_a_verifier')::boolean IS NOT TRUE OR r::text LIKE '%pi_assert_I7%' THEN RAISE EXCEPTION 'incidents : paiement à vérifier, sans référence : %', r; END IF;
+  UPDATE majordhome.mensualisation_echeances SET paiement_a_verifier_at = now() - interval '36 days' WHERE id = pg_temp.ech(m2, 7);
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 7) THEN
+    RAISE EXCEPTION 'incidents : paiement à vérifier de plus de 35 jours rendu';
+  END IF;
+  UPDATE majordhome.mensualisation_echeances SET etat = 'confirmee', paiement_a_verifier_at = NULL, paiement_a_verifier_ref = NULL WHERE id = pg_temp.ech(m2, 7);
+  -- Borne d'âge : une échéance prévue depuis 200 jours n'est plus rappelée
+  UPDATE majordhome.mensualisation_echeances SET date_prevue = (now() AT TIME ZONE 'Europe/Paris')::date - 200 WHERE id = pg_temp.ech(m2, 3);
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s AND (x ->> 'rang')::int = 3) THEN
+    RAISE EXCEPTION 'incidents : incident de plus de 180 jours rendu';
+  END IF;
+  UPDATE majordhome.mensualisation_echeances SET date_prevue = (now() AT TIME ZONE 'Europe/Paris')::date - 4 WHERE id = pg_temp.ech(m2, 3);
   -- Mode : une mensualisation du mode réel dans une organisation réglée en essai n'est pas rendue
   UPDATE majordhome.contract_mensualisations SET stripe_livemode = true WHERE id = m2;
   IF (SELECT count(*) FROM jsonb_array_elements(public.mensualisation_incidents(v_org)) x WHERE x ->> 'contrat' = s) <> 0 THEN

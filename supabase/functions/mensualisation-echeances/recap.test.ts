@@ -2,7 +2,7 @@
 // recapHebdo() avec des dépendances simulées : jamais de réseau, jamais de base réelle, jamais d'e-mail réel.
 import { assert, assertEquals, assertMatch, assertStringIncludes } from "jsr:@std/assert@1";
 import {
-  cleRecap, composerRecap, type DepsRecap, type IncidentLigne, type MailRecap, recapHebdo, valeursRecap,
+  cleRecap, composerRecap, corpsAvecAVerifier, type DepsRecap, type IncidentLigne, type MailRecap, recapHebdo, valeursRecap,
 } from "./recap.ts";
 
 const ORG = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
@@ -193,10 +193,116 @@ Deno.test("sections : une section vide n'écrit rien ; l'objet suit les comptes"
 Deno.test("anciens repères d'un texte enregistré : {{NOMBRE}} et {{LIGNES}} sont aussi remplis, rien de brut ne part", () => {
   const r = composerRecap([ligne(), ligne({ client: "Paul", depuis: "2026-12-01" })], "2027-01-11")!;
   const v = valeursRecap(r);
-  assertEquals(Object.keys(v).sort(), ["{{LIGNES}}", "{{NOMBRE}}", "{{NOUVEAUX}}", "{{OBJET}}", "{{OUVERTS}}"]);
+  assertEquals(Object.keys(v).sort(), ["{{A_VERIFIER}}", "{{LIGNES}}", "{{NOMBRE}}", "{{NOUVEAUX}}", "{{OBJET}}", "{{OUVERTS}}"]);
   assertEquals(v["{{NOMBRE}}"], "2");
   assertStringIncludes(v["{{LIGNES}}"], "Jeanne Martin");
   assertStringIncludes(v["{{LIGNES}}"], "Paul");
   assertEquals(v["{{OBJET}}"], r.objet);
   assert(!/\{\{/.test(Object.values(v).join("")));
+});
+
+// ── Les signaux de l'ancienne alerte : section « À vérifier », motifs ajoutés ──
+
+const AUJOURDHUI = "2027-01-11";
+
+Deno.test("Prélèvement en double : section À vérifier, jamais aussi « En retard »", () => {
+  const r = composerRecap([
+    ligne({ etat_echeance: "prevue", date_prevue: "2026-12-20", depuis: "2027-01-08", double_prelevement: true }),
+  ], AUJOURDHUI)!;
+  assertEquals(r.nombre, 1);
+  assertStringIncludes(r.aVerifierHtml, "À vérifier (1)");
+  assertStringIncludes(r.aVerifierHtml, "Prélèvement en double");
+  assertStringIncludes(r.aVerifierHtml, "à vérifier, et à rembourser l’un des deux si cela se confirme");
+  assert(!(r.nouveauxHtml + r.ouvertsHtml + r.aVerifierHtml).includes("En retard"));
+  assertEquals([r.nouveauxHtml, r.ouvertsHtml], ["", ""]);
+});
+
+Deno.test("Sans nouvelle de la banque : échéance soumise, section À vérifier", () => {
+  const r = composerRecap([ligne({ etat_echeance: "soumise", depuis: "2027-01-02" })], AUJOURDHUI)!;
+  assertStringIncludes(r.aVerifierHtml, "Sans nouvelle de la banque");
+  assertStringIncludes(r.aVerifierHtml, "plus de 14 jours");
+  assertEquals(r.objet, "Mensualisation : 1 point à vérifier");
+});
+
+Deno.test("Contrat clos : dès le premier jour, à la place de « En retard », dans Nouveaux", () => {
+  const r = composerRecap([
+    ligne({ etat_echeance: "prevue", date_prevue: "2027-01-11", depuis: "2027-01-11", contrat_clos: true }),
+  ], AUJOURDHUI)!;
+  assertStringIncludes(r.nouveauxHtml, "Contrat clos : prélèvement suspendu, à régler avec le client");
+  assert(!r.nouveauxHtml.includes("En retard"));
+  assertEquals(r.aVerifierHtml, "");
+});
+
+Deno.test("En retard : au-delà de 10 jours, la ligne dit qu'elle n'est plus prélevée automatiquement", () => {
+  const dix = composerRecap([ligne({ etat_echeance: "prevue", date_prevue: "2027-01-01", depuis: "2027-01-04" })], AUJOURDHUI)!;
+  assertStringIncludes(dix.ouvertsHtml + dix.nouveauxHtml, "En retard");
+  assert(!(dix.ouvertsHtml + dix.nouveauxHtml).includes("plus prélevée"));
+  const douze = composerRecap([ligne({ etat_echeance: "prevue", date_prevue: "2026-12-30", depuis: "2027-01-02" })], AUJOURDHUI)!;
+  assertStringIncludes(douze.ouvertsHtml + douze.nouveauxHtml, "En retard, n’est plus prélevée automatiquement");
+});
+
+Deno.test("En retard : classé « nouveau » selon date prévue + 3 jours (le jour où c'est devenu un incident)", () => {
+  // Prévue le 4 janvier : incident dès le 7 ⇒ nouveau le lundi 11, même si `depuis` (date prévue) est ancien.
+  const a = composerRecap([ligne({ etat_echeance: "prevue", date_prevue: "2027-01-04", depuis: "2027-01-04" })], AUJOURDHUI)!;
+  assertStringIncludes(a.nouveauxHtml, "Nouveaux cette semaine (1)");
+  // Prévue le 28 décembre : incident dès le 31, plus de 7 jours ⇒ toujours ouvert.
+  const b = composerRecap([ligne({ etat_echeance: "prevue", date_prevue: "2026-12-28", depuis: "2026-12-28" })], AUJOURDHUI)!;
+  assertStringIncludes(b.ouvertsHtml, "Toujours ouverts (1)");
+  // Prévue le 6 janvier et la veille du 7 : retard de 5 jours mais incident depuis le 9 ⇒ nouveau (une échéance prévue le
+  // 1er janvier, elle, est incident depuis le 4 : encore nouvelle ; celle du 30 décembre l'est depuis le 2 : ouverte).
+  const c = composerRecap([ligne({ etat_echeance: "prevue", date_prevue: "2026-12-30", depuis: "2026-12-30" })], AUJOURDHUI)!;
+  assertStringIncludes(c.nouveauxHtml + c.ouvertsHtml, "(1)");
+});
+
+Deno.test("Paiement à vérifier : ligne sans référence, listée 35 jours puis retirée", () => {
+  const pav = (depuis: string) => ligne({
+    etat_echeance: "annulee", etat_mensualisation: "resiliee", depuis, paiement_a_verifier: true, reste_du_centimes: 0,
+  });
+  const r = composerRecap([pav("2027-01-08")], AUJOURDHUI)!;
+  assertStringIncludes(r.aVerifierHtml, "Jeanne Martin · CTR-00457");
+  assertMatch(r.aVerifierHtml, /échéance de janvier \(17,75\s€\)/);
+  assertStringIncludes(r.aVerifierHtml, "Paiement à vérifier : un prélèvement est parti sur une échéance close : à vérifier et à rembourser si besoin");
+  assert(!/pi_|payment_intent/.test(JSON.stringify(r)));
+  // Jour 35 inclus ; jour 36 : retiré.
+  assertEquals(composerRecap([pav("2026-12-07")], AUJOURDHUI)?.nombre, 1); // 35 jours
+  assertEquals(composerRecap([pav("2026-12-06")], AUJOURDHUI), null); // 36 jours
+});
+
+Deno.test("trois sections dans l'ordre À vérifier, Nouveaux, Toujours ouverts ; objet à trois comptes ; envoi dès qu'une est non vide", async () => {
+  const lignes = [
+    ligne({ etat_echeance: "soumise", depuis: "2027-01-02" }),
+    ligne({ client: "Paul", depuis: "2027-01-09" }),
+    ligne({ client: "Anne", depuis: "2026-12-01" }),
+    ligne({ client: "Luc", depuis: "2026-12-02" }),
+  ];
+  const r = composerRecap(lignes, AUJOURDHUI)!;
+  assertEquals(r.objet, "Mensualisation : 1 point à vérifier, 1 incident cette semaine, 2 toujours ouverts");
+  const v = valeursRecap(r);
+  const corps = v["{{A_VERIFIER}}"] + v["{{NOUVEAUX}}"] + v["{{OUVERTS}}"];
+  const ordre = ["À vérifier (1)", "Nouveaux cette semaine (1)", "Toujours ouverts (2)"].map((t) => corps.indexOf(t));
+  assertEquals([...ordre].sort((a, b) => a - b), ordre);
+  assert(ordre.every((i) => i >= 0));
+  assertEquals(Object.keys(v).sort(), ["{{A_VERIFIER}}", "{{LIGNES}}", "{{NOMBRE}}", "{{NOUVEAUX}}", "{{OBJET}}", "{{OUVERTS}}"]);
+  assertEquals(v["{{NOMBRE}}"], "4");
+  assertStringIncludes(v["{{LIGNES}}"], "Sans nouvelle de la banque");
+  // Seule la section À vérifier non vide : un envoi part quand même.
+  const s = simu({ incidents: { [ORG]: [ligne({ etat_echeance: "soumise", depuis: "2027-01-02" })] } });
+  const b = await recapHebdo(s.deps);
+  assertEquals([b.envoyes, b.sans_incident], [1, 0]);
+});
+
+Deno.test("texte enregistré sans {{A_VERIFIER}} : la section est ajoutée avant {{NOUVEAUX}} ; avec {{LIGNES}} ou déjà présente : inchangé", () => {
+  assertEquals(corpsAvecAVerifier("<p>x</p>{{NOUVEAUX}}{{OUVERTS}}"), "<p>x</p>{{A_VERIFIER}}{{NOUVEAUX}}{{OUVERTS}}");
+  assertEquals(corpsAvecAVerifier("<p>x</p>"), "{{A_VERIFIER}}<p>x</p>");
+  assertEquals(corpsAvecAVerifier("{{A_VERIFIER}}{{NOUVEAUX}}"), "{{A_VERIFIER}}{{NOUVEAUX}}");
+  assertEquals(corpsAvecAVerifier("<div>{{LIGNES}}</div>"), "<div>{{LIGNES}}</div>");
+});
+
+Deno.test("hors lundi : un appel non forcé à 7 h de Paris ne fait rien ; forcé, il envoie", async () => {
+  const inc = { [ORG]: [ligne()] };
+  const mardi = simu({ incidents: inc, maintenant: "2027-01-12T06:00:00Z" });
+  const r = await recapHebdo(mardi.deps);
+  assertEquals([r.ouvert, r.organisations, mardi.envois.length], [false, 0, 0]);
+  const force = simu({ incidents: inc, maintenant: "2027-01-12T06:00:00Z" });
+  assertEquals((await recapHebdo(force.deps, { force: true })).envoyes, 1);
 });

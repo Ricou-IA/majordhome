@@ -89,9 +89,10 @@ export const EMAILS_AUTOMATIQUES = Object.freeze([
     { module: 'entretiens' }),
   entree(DEFAULT_MENSUALISATION_INCIDENT_EMAIL,
     'Récapitulatif hebdomadaire des incidents de mensualisation',
-    'Envoyé chaque lundi matin à l’adresse de réponse de l’entreprise, s’il y a au moins un prélèvement refusé, contesté, en retard ou un mandat retiré.',
+    'Envoyé chaque lundi matin à l’adresse de réponse de l’entreprise, s’il y a au moins un point à vérifier, un prélèvement refusé, contesté ou en retard, un contrat clos ou un mandat retiré.',
     {
-      '{{OBJET}}': 'Mensualisation : 2 incidents cette semaine, 1 toujours ouvert',
+      '{{OBJET}}': 'Mensualisation : 1 point à vérifier, 2 incidents cette semaine, 1 toujours ouvert',
+      '{{A_VERIFIER}}': '<p><strong>À vérifier (1)</strong></p><p>Marie Roux · CTR-00215, échéance de janvier (17,75 €), Sans nouvelle de la banque</p>',
       '{{NOUVEAUX}}': '<p><strong>Nouveaux cette semaine (2)</strong></p><p>Jeanne Martin · CTR-00457, échéance de janvier (17,75 €), Prélèvement refusé</p>',
       '{{OUVERTS}}': '<p><strong>Toujours ouverts (1)</strong></p><p>Paul Durand · CTR-00312, Reste dû : 150,00 €, Mandat retiré</p>',
     },

@@ -24,7 +24,7 @@
 //      - issue notée (mensualisation_echeance_noter). Réponse incertaine (réseau, délai, 5xx, 429, 409, réponse
 //        invalide, erreur hors 402) ⇒ panne, jamais un refus : seul un 402 portant un paiement est un refus. Si la note
 //        révèle que l'échéance ou la mensualisation était close entre-temps, le paiement est journalisé
-//        (paiement_sur_echeance_close) ;
+//        (paiement_sur_echeance_close) et relevé en base (paiementAVerifier) pour le récapitulatif ;
 //      - coupe-circuit PAR ORGANISATION : 3 pannes INCERTAINES de Stripe d'affilée ⇒ organisation écartée pour le passage
 //        (les autres continuent).
 //   3. Dans le budget : échéances à signaler (3 jours de retard ; plus de 10 jours ⇒ blocage ; contrat clos ; prélèvement
@@ -91,6 +91,11 @@ export interface DepsPassage {
    * active ou en défaut ? null (ou exception) si la lecture échoue.
    */
   verifier(echeanceId: string): Promise<{ prelevable: boolean } | null>;
+  /**
+   * Relève un paiement parti sur une échéance close (mensualisation_echeance_paiement_a_verifier : idempotent, pose la
+   * date et la référence du paiement une seule fois). Le récapitulatif hebdomadaire le liste ensuite 35 jours.
+   */
+  paiementAVerifier(echeanceId: string, ref: string): Promise<Rep<Json>>;
   /** Client Stripe de l'organisation ; null si Stripe est désactivé ou mal configuré. Lu une fois par organisation. */
   stripe(orgId: string): Promise<{ client: StripeClient; mode: StripeMode } | null>;
   /** Journal : des codes et des identifiants seulement. */
@@ -336,13 +341,16 @@ export async function executerPassage(deps: DepsPassage, opts: { force?: boolean
     const note = await sur(() => deps.noter(e.id, payload));
     if (!repOk(note)) bilan.erreur = true;
 
-    // Paiement parti alors que l'échéance ou la mensualisation venait d'être close : journal (aucun e-mail).
+    // Paiement parti alors que l'échéance ou la mensualisation venait d'être close : journal, puis relevé en base pour le
+    // récapitulatif (« Paiement à vérifier »). Un échec du relevé est journalisé, jamais bloquant.
     if (issue.issue === "soumise" && repOk(note)) {
       const d = note!.data;
       const close = d.effet === "echeance_plus_prevue" ||
         (texte(d.mensualisation_etat) && !["active", "en_defaut", "terminee"].includes(d.mensualisation_etat));
       if (close) {
         journal("paiement_sur_echeance_close", { echeance_id: e.id, org_id: org, payment_intent_id: issue.payment_intent_id });
+        const releve = await sur(() => deps.paiementAVerifier(e.id, issue.payment_intent_id));
+        if (!repOk(releve)) journal("paiement_a_verifier_non_releve", { echeance_id: e.id, org_id: org });
       }
     }
   }

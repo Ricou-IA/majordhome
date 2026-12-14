@@ -32,9 +32,9 @@ export const DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL = Object.freeze({
 // ── Récapitulatif hebdomadaire des incidents ──
 // Envoyé par l'edge mensualisation-echeances (action « recap ») chaque lundi à 7 h de Paris, à l'adresse de réponse de
 // l'entreprise (à défaut son adresse de contact) : un seul e-mail par entreprise. {{OBJET}} : « Mensualisation : 2 incidents
-// cette semaine, 1 toujours ouvert ». {{NOUVEAUX}} et {{OUVERTS}} sont du HTML (titre de section et une ligne par incident,
+// cette semaine, 1 toujours ouvert ». {{A_VERIFIER}} (en premier), {{NOUVEAUX}} et {{OUVERTS}} sont du HTML (titre de section et une ligne par incident,
 // déjà échappés), vides quand la section l'est. Les anciens {{NOMBRE}} et {{LIGNES}} d'un texte enregistré avant le récapitulatif
-// restent remplis par l'edge (nombre total, toutes les lignes) : un texte personnalisé ne part jamais avec un repère brut.
+// restent remplis par l'edge (nombre total, toutes les lignes, « à vérifier » comprises) : un texte personnalisé ne part jamais avec un repère brut.
 
 export const MENSUALISATION_INCIDENT_TEMPLATE_KEY = 'mensualisation_incident';
 
@@ -44,6 +44,7 @@ export const DEFAULT_MENSUALISATION_INCIDENT_EMAIL = Object.freeze({
   subject: '{{OBJET}}',
   html_body: [
     '<p>Bonjour,</p>',
+    '{{A_VERIFIER}}',
     '{{NOUVEAUX}}',
     '{{OUVERTS}}',
     '<p>Ouvrez la fiche du client dans Majord’home pour voir le détail.</p>',

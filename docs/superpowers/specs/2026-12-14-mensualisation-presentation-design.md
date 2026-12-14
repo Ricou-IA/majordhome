@@ -65,7 +65,10 @@ passage entrent dans le récapitulatif.
 - **Récapitulatif** : lundi 7 h (Paris), par organisation. « Nouveaux » : incidents des 7 derniers jours ;
   « Toujours ouverts » : incidents antérieurs non réglés. Incident = échéance `echouee` ou `rejetee`, échéance en
   retard au-delà de `RETARD_ALERTE_JOURS`, mensualisation `resiliee` avec un reste dû. Motif en clair parmi :
-  « Prélèvement refusé », « Contesté par le client », « Mandat retiré », « En retard ». Aucun e-mail s'il n'y a rien.
+  « Prélèvement refusé », « Contesté par le client », « Mandat retiré », « En retard », « Contrat clos »,
+  « Prélèvement en double », « Sans nouvelle de la banque », « Paiement à vérifier » (les trois derniers dans une section
+  « À vérifier », placée en premier). Liste étendue le 2026-12-14 pour qu'aucun signal de l'ancienne alerte ne soit perdu.
+  Aucun e-mail s'il n'y a rien.
   Destinataire : adresse de réponse de l'entreprise, à défaut son adresse de contact (règle actuelle). Envoi
   idempotent par organisation et par semaine.
 - **Gabarits d'e-mail** : `mensualisation_confirmation` (objet et corps revus, pièce jointe) ; `mensualisation_incident`

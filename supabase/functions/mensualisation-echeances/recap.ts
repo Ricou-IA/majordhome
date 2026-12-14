@@ -13,19 +13,27 @@
 //   - Clé d'idempotence Resend `mens-recap-<org>-<semaine ISO>` : un second appel de la même semaine ne renvoie rien.
 //     Avec `force`, la clé reçoit le suffixe `-force-<minute ISO>` : un essai forcé peut repartir (autre minute), sans
 //     jamais doubler le récapitulatif normal de la semaine.
-//   - Aucun code du prestataire de paiement dans l'e-mail : quatre motifs en clair (motifIncident). Tout texte venu de
+//   - Trois sections, dans cet ordre : « À vérifier » (prélèvement en double, sans nouvelle de la banque, paiement à
+//     vérifier : une vérification chez le prestataire de paiement), « Nouveaux cette semaine », « Toujours ouverts ».
+//     Elles reprennent tous les signaux de l'ancienne alerte du passage (retard, blocage, contrat clos, soumise sans
+//     nouvelle, paiement inattendu). L'e-mail part dès qu'une des trois est non vide.
+//   - Aucun code du prestataire de paiement dans l'e-mail : huit motifs en clair (motifIncident). Tout texte venu de
 //     la base est échappé. Au plus 50 lignes par section, puis « et N autres ».
 // ============================================================================
 
 import {
-  classerIncidents, heureRecapOuverte, jourDeParis, motifIncident, objetRecap, RETARD_ALERTE_JOURS, semaineIso,
+  classerIncidents, heureRecapOuverte, JOURS_PAIEMENT_A_VERIFIER, jourDeParis, MOTIFS_A_VERIFIER, motifIncident, objetRecap,
+  RETARD_ALERTE_JOURS, RETARD_BLOCAGE_JOURS, semaineIso,
 } from "../_shared/mensualisation.js";
 import { escapeHtml } from "../_shared/mail.ts";
 
 /** Réponse d'une lecture (forme de supabase-js). */
 export type Rep<T> = { data: T | null; error: unknown };
 
-/** Une ligne de public.mensualisation_incidents. Les dates sont des jours de Paris ('AAAA-MM-JJ'). */
+/**
+ * Une ligne de public.mensualisation_incidents. Les dates sont des jours de Paris ('AAAA-MM-JJ'). `depuis` : le jour où
+ * la ligne est devenue un incident. Les trois booleens disent le signal de la ligne (jamais un code du prestataire).
+ */
 export interface IncidentLigne {
   client: string | null;
   contrat: string | null;
@@ -36,14 +44,18 @@ export interface IncidentLigne {
   etat_mensualisation: string | null;
   depuis: string;
   reste_du_centimes: number | null;
+  contrat_clos?: boolean;
+  double_prelevement?: boolean;
+  paiement_a_verifier?: boolean;
 }
 
 /** Ce que l'e-mail contient, avant habillage. `*Html` : déjà échappé, vide si la section l'est. */
 export interface MailRecap {
   objet: string;
+  aVerifierHtml: string;
   nouveauxHtml: string;
   ouvertsHtml: string;
-  /** Toutes les lignes, sans titre de section (ancien repère {{LIGNES}}). */
+  /** Toutes les lignes (à vérifier, nouveaux, ouverts), sans titre de section (ancien repère {{LIGNES}}). */
   lignesHtml: string;
   /** Nombre total d'incidents. */
   nombre: number;
@@ -90,37 +102,62 @@ function moisDe(date: string): string {
   return m >= 1 && m <= 12 ? MOIS[m - 1] : String(date);
 }
 
-function jourLisible(date: string): string {
-  const [, m, j] = String(date).slice(0, 10).split("-").map(Number);
-  if (!m || !j || m < 1 || m > 12) return String(date);
-  return `${j === 1 ? "1er" : j} ${MOIS[m - 1]}`;
+/** Texte qui suit le motif de certaines lignes (échappé avec le reste de la ligne). */
+const DETAIL: Record<string, string> = {
+  "Prélèvement en double": "deux prélèvements ont été trouvés pour cette échéance : à vérifier, et à rembourser l’un des deux si cela se confirme",
+  "Sans nouvelle de la banque": "prélèvement envoyé il y a plus de 14 jours, à vérifier dans le tableau de bord du prestataire de paiement",
+  "Contrat clos": "prélèvement suspendu, à régler avec le client",
+  "Paiement à vérifier": "un prélèvement est parti sur une échéance close : à vérifier et à rembourser si besoin",
+};
+
+function ajouterJours(date: string, n: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + n * JOUR_MS).toISOString().slice(0, 10);
 }
 
 interface Retenu {
   ligne: IncidentLigne;
   motif: string;
+  /** Jours de retard d'une échéance prévue (0 sinon). */
+  retard: number;
+  /** Jour où la ligne est devenue un incident : sert à la ranger en « nouveau » ou « toujours ouvert ». */
+  depuis: string;
 }
 
 /** Le motif de la ligne, ou null si ce n'est pas (ou plus) un incident. `aujourdhui` : jour de Paris. */
 function retenir(ligne: IncidentLigne, aujourdhui: string): Retenu | null {
-  const enRetard = ligne.etat_echeance === "prevue" && typeof ligne.date_prevue === "string" &&
-    joursEntre(ligne.date_prevue, aujourdhui) >= RETARD_ALERTE_JOURS;
+  if (typeof ligne.depuis !== "string") return null;
+  const retard = ligne.etat_echeance === "prevue" && typeof ligne.date_prevue === "string"
+    ? joursEntre(ligne.date_prevue, aujourdhui)
+    : 0;
+  // Un paiement à vérifier n'est listé que 35 jours après le jour où il a été relevé.
+  const pav = ligne.paiement_a_verifier === true && joursEntre(ligne.depuis.slice(0, 10), aujourdhui) <= JOURS_PAIEMENT_A_VERIFIER;
   const motif = motifIncident({
-    etatEcheance: ligne.etat_echeance, etatMensualisation: ligne.etat_mensualisation, enRetard,
-    resteDuCentimes: ligne.reste_du_centimes,
+    etatEcheance: ligne.etat_echeance, etatMensualisation: ligne.etat_mensualisation, enRetard: retard >= RETARD_ALERTE_JOURS,
+    resteDuCentimes: ligne.reste_du_centimes, contratClos: ligne.contrat_clos === true,
+    cause: ligne.double_prelevement === true ? "paiements_multiples" : null,
+    sansNouvelle: ligne.etat_echeance === "soumise", paiementAVerifier: pav,
   });
-  return motif && typeof ligne.depuis === "string" ? { ligne, motif } : null;
+  if (!motif) return null;
+  // Une échéance en retard devient un incident le jour de ses RETARD_ALERTE_JOURS jours : « nouveau » le premier lundi où elle figure.
+  const depuis = motif === "En retard" && typeof ligne.date_prevue === "string"
+    ? ajouterJours(ligne.date_prevue, RETARD_ALERTE_JOURS)
+    : ligne.depuis.slice(0, 10);
+  return { ligne, motif, retard, depuis };
 }
 
-/** « Jeanne Martin · CTR-00457, échéance de janvier (17,75 €), depuis le 5 janvier, Prélèvement refusé » (échappé). */
-export function ligneIncident({ ligne, motif }: Retenu): string {
+/** « Jeanne Martin · CTR-00457, échéance de janvier (17,75 €), Prélèvement refusé » (échappé). */
+export function ligneIncident({ ligne, motif, retard }: Retenu): string {
   const qui = [ligne.client, ligne.contrat].map((t) => (typeof t === "string" ? t.trim() : "")).filter(Boolean).join(" · ");
   const quoi = motif === "Mandat retiré"
     ? `Reste dû : ${euros(Number(ligne.reste_du_centimes) || 0)}`
     : typeof ligne.date_prevue === "string" && typeof ligne.montant_centimes === "number"
     ? `échéance de ${moisDe(ligne.date_prevue)} (${euros(ligne.montant_centimes)})`
     : null;
-  return escapeHtml([qui || "Client inconnu", quoi, `depuis le ${jourLisible(ligne.depuis)}`, motif].filter(Boolean).join(", "));
+  // En retard : au-delà de RETARD_BLOCAGE_JOURS, l'échéance n'est plus prélevée toute seule.
+  const fin = motif === "En retard" && retard > RETARD_BLOCAGE_JOURS
+    ? `${motif}, n’est plus prélevée automatiquement`
+    : DETAIL[motif] ? `${motif} : ${DETAIL[motif]}` : motif;
+  return escapeHtml([qui || "Client inconnu", quoi, fin].filter(Boolean).join(", "));
 }
 
 function section(titre: string, retenus: Retenu[]): string {
@@ -134,24 +171,36 @@ function section(titre: string, retenus: Retenu[]): string {
 
 /** Le plus ancien d'abord, puis par client : l'ordre ne dépend pas de celui de la base. */
 const parAnciennete = (a: Retenu, b: Retenu) =>
-  String(a.ligne.depuis).slice(0, 10).localeCompare(String(b.ligne.depuis).slice(0, 10)) ||
+  a.depuis.localeCompare(b.depuis) ||
   String(a.ligne.client ?? "").localeCompare(String(b.ligne.client ?? ""), "fr") ||
   String(a.ligne.contrat ?? "").localeCompare(String(b.ligne.contrat ?? ""), "fr");
 
-/** Compose le récapitulatif d'une organisation ; null s'il n'y a aucun incident. `aujourdhui` : jour de Paris. */
+/** Compose le récapitulatif d'une organisation ; null s'il n'y a rien à dire. `aujourdhui` : jour de Paris. */
 export function composerRecap(lignes: IncidentLigne[], aujourdhui: string): MailRecap | null {
   const retenus = lignes.map((l) => retenir(l, aujourdhui)).filter((r): r is Retenu => r !== null);
   if (retenus.length === 0) return null;
-  const { nouveaux, ouverts } = classerIncidents(retenus.map((r) => ({ ...r, depuis: r.ligne.depuis })), aujourdhui);
+  const aVerifier = retenus.filter((r) => (MOTIFS_A_VERIFIER as readonly string[]).includes(r.motif));
+  const autres = retenus.filter((r) => !aVerifier.includes(r));
+  const { nouveaux, ouverts } = classerIncidents(autres, aujourdhui) as { nouveaux: Retenu[]; ouverts: Retenu[] };
   const tri = (l: Retenu[]) => [...l].sort(parAnciennete);
-  const n = tri(nouveaux), o = tri(ouverts);
+  const v = tri(aVerifier), n = tri(nouveaux), o = tri(ouverts);
   return {
-    objet: objetRecap({ nouveaux: n, ouverts: o }),
+    objet: objetRecap({ aVerifier: v, nouveaux: n, ouverts: o }),
+    aVerifierHtml: section("À vérifier", v),
     nouveauxHtml: section("Nouveaux cette semaine", n),
     ouvertsHtml: section("Toujours ouverts", o),
-    lignesHtml: [...n, ...o].slice(0, LIGNES_MAX * 2).map(ligneIncident).join("<br>"),
+    lignesHtml: [...v, ...n, ...o].slice(0, LIGNES_MAX * 3).map(ligneIncident).join("<br>"),
     nombre: retenus.length,
   };
+}
+
+/**
+ * Un texte enregistré avant la section « À vérifier » n'a pas de {{A_VERIFIER}} : la section est alors placée avant
+ * {{NOUVEAUX}} (ou en tête), sauf si le texte utilise l'ancien {{LIGNES}} qui contient déjà toutes les lignes.
+ */
+export function corpsAvecAVerifier(corps: string): string {
+  if (corps.includes("{{A_VERIFIER}}") || corps.includes("{{LIGNES}}")) return corps;
+  return corps.includes("{{NOUVEAUX}}") ? corps.replace("{{NOUVEAUX}}", "{{A_VERIFIER}}{{NOUVEAUX}}") : `{{A_VERIFIER}}${corps}`;
 }
 
 /**
@@ -161,6 +210,7 @@ export function composerRecap(lignes: IncidentLigne[], aujourdhui: string): Mail
 export function valeursRecap(m: MailRecap): Record<string, string> {
   return {
     "{{OBJET}}": m.objet,
+    "{{A_VERIFIER}}": m.aVerifierHtml,
     "{{NOUVEAUX}}": m.nouveauxHtml,
     "{{OUVERTS}}": m.ouvertsHtml,
     "{{NOMBRE}}": String(m.nombre),

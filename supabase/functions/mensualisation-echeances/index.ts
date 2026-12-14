@@ -28,7 +28,7 @@ import {
 import { chargerTexteEmail } from "../_shared/texteEmail.ts";
 import { MENSUALISATION_INCIDENT_TEMPLATE_KEY } from "../_shared/mensualisationEmailTemplates.js";
 import { type DepsPassage, executerPassage, traiterRequete } from "./passage.ts";
-import { type DepsRecap, type MailRecap, recapHebdo, type Rep, valeursRecap } from "./recap.ts";
+import { corpsAvecAVerifier, type DepsRecap, type MailRecap, recapHebdo, type Rep, valeursRecap } from "./recap.ts";
 
 // deno-lint-ignore no-explicit-any
 type Json = any;
@@ -86,13 +86,22 @@ async function envoyerRecapReel(
   const valeurs = { ...brandingReplacements(b), ...valeursRecap(mail) };
   // L'objet est du texte brut : les valeurs HTML (sections, lignes) n'y ont pas leur place.
   const subject = applyPlaceholders(String(tpl.subject || ""), {
-    ...brandingReplacements(b), "{{OBJET}}": mail.objet, "{{NOMBRE}}": String(mail.nombre), "{{NOUVEAUX}}": "", "{{OUVERTS}}": "", "{{LIGNES}}": "",
+    ...brandingReplacements(b), "{{OBJET}}": mail.objet, "{{NOMBRE}}": String(mail.nombre), "{{A_VERIFIER}}": "", "{{NOUVEAUX}}": "",
+    "{{OUVERTS}}": "", "{{LIGNES}}": "",
   });
-  const html = applyPlaceholders(wrapWithSkeleton(b, String(tpl.html_body || ""), { usage: "individuel" }), valeurs);
+  // Un texte enregistré avant la section « À vérifier » la reçoit quand même (corpsAvecAVerifier).
+  const html = applyPlaceholders(
+    wrapWithSkeleton(b, corpsAvecAVerifier(String(tpl.html_body || "")), { usage: "individuel" }), valeurs,
+  );
   const res = await sendResendEmail(cle, {
     from: b.fromName ? `${b.fromName} <${b.fromEmail}>` : b.fromEmail,
     to: [destinataire], subject, html, idempotencyKey,
   });
+  // Un envoi rejoué (même clé d'idempotence) rend le même identifiant Resend : s'il est déjà au journal, pas de seconde ligne « sent ».
+  if (res.ok && res.id) {
+    const { data: deja } = await admin.from("majordhome_mailing_logs").select("id").eq("provider_id", res.id).limit(1);
+    if (Array.isArray(deja) && deja.length > 0) return true;
+  }
   const logErr = await insertMailingLog(admin, {
     client_id: null, org_id: orgId, campaign_name: MENSUALISATION_INCIDENT_TEMPLATE_KEY, subject, email_to: destinataire,
     status: res.ok ? "sent" : "failed", provider_id: res.id ?? null, error_message: res.ok ? null : `resend_${res.status}`,
@@ -177,6 +186,10 @@ function depsReelles(admin: SupabaseClient): DepsPassage {
       const { data, error } = await admin.rpc("mensualisation_echeances_a_signaler", {
         p_aujourdhui: aujourdhui, p_retard_alerte_jours: retardAlerte, p_retard_blocage_jours: retardBlocage,
       });
+      return { data, error };
+    },
+    paiementAVerifier: async (echeanceId, ref) => {
+      const { data, error } = await admin.rpc("mensualisation_echeance_paiement_a_verifier", { p_echeance_id: echeanceId, p_ref: ref });
       return { data, error };
     },
     // clientStripeOrg ne regarde pas settings.stripe.enabled : vérifié ici, avant tout appel à Stripe.

@@ -458,29 +458,50 @@ export function soldeDuCentimes(totalCentimes, echeances) {
 export const HEURE_RECAP = 7;
 
 /**
- * Le récapitulatif part-il à cet instant ? La tâche planifiée tire à 5 h et à 6 h UTC (le lundi) : 7 h de Paris tombe
- * à 6 h UTC en hiver et à 5 h UTC en été, la bonne heure est donc décidée ici, pas par la planification.
+ * Le récapitulatif part-il à cet instant ? Un lundi, à 7 h de Paris. La tâche planifiée tire à 5 h et à 6 h UTC (le lundi) :
+ * 7 h de Paris tombe à 6 h UTC en hiver et à 5 h UTC en été, la bonne heure est donc décidée ici, pas par la planification.
+ * Le lundi est vérifié aussi : un appel hors de la tâche (ni le lundi ni à 7 h) ne fait rien, sauf `force` (décidé par l'appelant).
  */
 export function heureRecapOuverte(instant = new Date()) {
-  return heureDeParis(instant) === HEURE_RECAP;
+  const { a, m, j } = lireDate(jourDeParis(instant));
+  return new Date(Date.UTC(a, m - 1, j)).getUTCDay() === 1 && heureDeParis(instant) === HEURE_RECAP;
 }
 
-/** Les quatre motifs d'un incident, dans les mots du bureau (jamais un code du prestataire de paiement). */
-export const MOTIFS_INCIDENT = Object.freeze(['Prélèvement refusé', 'Contesté par le client', 'Mandat retiré', 'En retard']);
+/** Les motifs d'un incident, dans les mots du bureau (jamais un code du prestataire de paiement). */
+export const MOTIFS_INCIDENT = Object.freeze([
+  'Prélèvement refusé', 'Contesté par le client', 'Mandat retiré', 'En retard', 'Contrat clos',
+  'Prélèvement en double', 'Sans nouvelle de la banque', 'Paiement à vérifier',
+]);
+
+/** Motifs de la section « À vérifier » du récapitulatif (une vérification chez le prestataire de paiement, pas un impayé). */
+export const MOTIFS_A_VERIFIER = Object.freeze(['Prélèvement en double', 'Sans nouvelle de la banque', 'Paiement à vérifier']);
+
+/** Durée pendant laquelle un « Paiement à vérifier » reste dans le récapitulatif, à compter du jour où il a été relevé. */
+export const JOURS_PAIEMENT_A_VERIFIER = 35;
 
 /**
- * Motif d'un incident, ou `null` s'il n'y en a pas.
+ * Motif d'un incident, ou `null` s'il n'y en a pas. Un seul motif par ligne, dans cet ordre :
+ * - `paiementAVerifier` ⇒ Paiement à vérifier (prélèvement parti sur une échéance close) ;
  * - échéance `rejetee` ⇒ Contesté par le client ; `echouee` ⇒ Prélèvement refusé ;
- * - mensualisation `resiliee` ⇒ Mandat retiré, seulement s'il reste quelque chose à payer (`resteDuCentimes` > 0 ;
- *   absent, il n'est pas contrôlé) ;
- * - échéance `prevue` en retard de plus de RETARD_ALERTE_JOURS (`enRetard`, décidé par l'appelant) ⇒ En retard.
+ * - échéance `soumise` sans nouvelle depuis plus de 14 jours (`sansNouvelle`) ⇒ Sans nouvelle de la banque ;
+ * - échéance `prevue` portant la cause « paiements_multiples » (`cause`) ⇒ Prélèvement en double (jamais aussi « En retard ») ;
+ * - mensualisation `resiliee` ⇒ Mandat retiré, seulement s'il reste quelque chose à payer (`resteDuCentimes` > 0 ; absent,
+ *   il n'est pas contrôlé) ;
+ * - échéance `prevue` d'un contrat clos (`contratClos`, dès le premier jour) ⇒ Contrat clos ;
+ * - échéance `prevue` en retard de RETARD_ALERTE_JOURS jours ou plus (`enRetard`, décidé par l'appelant) ⇒ En retard.
  */
-export function motifIncident({ etatEcheance, etatMensualisation, enRetard, resteDuCentimes } = {}) {
+export function motifIncident({
+  etatEcheance, etatMensualisation, enRetard, resteDuCentimes, contratClos, cause, sansNouvelle, paiementAVerifier,
+} = {}) {
+  if (paiementAVerifier === true) return 'Paiement à vérifier';
   if (etatEcheance === 'rejetee') return 'Contesté par le client';
   if (etatEcheance === 'echouee') return 'Prélèvement refusé';
+  if (etatEcheance === 'soumise' && sansNouvelle === true) return 'Sans nouvelle de la banque';
+  if (etatEcheance === 'prevue' && cause === 'paiements_multiples') return 'Prélèvement en double';
   if (etatMensualisation === 'resiliee') {
     return resteDuCentimes === undefined || resteDuCentimes === null || resteDuCentimes > 0 ? 'Mandat retiré' : null;
   }
+  if (etatEcheance === 'prevue' && contratClos === true) return 'Contrat clos';
   if (etatEcheance === 'prevue' && enRetard === true) return 'En retard';
   return null;
 }
@@ -510,11 +531,19 @@ export function classerIncidents(incidents, aujourdhui) {
   return { nouveaux, ouverts };
 }
 
-/** Objet du récapitulatif : « Mensualisation : 2 incidents cette semaine, 1 toujours ouvert ». */
-export function objetRecap({ nouveaux, ouverts }) {
+/**
+ * Objet du récapitulatif : « Mensualisation : 1 point à vérifier, 2 incidents cette semaine, 1 toujours ouvert ».
+ * `aVerifier` (facultatif) : la première partie est omise quand il est vide. « aucun nouvel incident » n'est dit que s'il
+ * reste autre chose à dire.
+ */
+export function objetRecap({ aVerifier, nouveaux, ouverts }) {
+  const v = (aVerifier || []).length;
   const n = nouveaux.length;
   const o = ouverts.length;
-  const parts = [n === 0 ? 'aucun nouvel incident' : `${n} incident${n > 1 ? 's' : ''} cette semaine`];
+  const parts = [];
+  if (v > 0) parts.push(`${v} point${v > 1 ? 's' : ''} à vérifier`);
+  if (n > 0) parts.push(`${n} incident${n > 1 ? 's' : ''} cette semaine`);
+  else if (v === 0 || o > 0) parts.push('aucun nouvel incident');
   if (o > 0) parts.push(`${o} toujours ouvert${o > 1 ? 's' : ''}`);
   return `Mensualisation : ${parts.join(', ')}`;
 }

@@ -47,6 +47,9 @@ import {
   classerIncidents,
   objetRecap,
   heureRecapOuverte,
+  MOTIFS_INCIDENT,
+  MOTIFS_A_VERIFIER,
+  JOURS_PAIEMENT_A_VERIFIER,
 } from '../src/lib/mensualisation.js';
 import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL, DEFAULT_MENSUALISATION_INCIDENT_EMAIL } from '../src/lib/mensualisationEmailTemplates.js';
 import { EMAILS_AUTOMATIQUES } from '../src/lib/emailsAutomatiques.js';
@@ -807,7 +810,7 @@ test('gabarit de confirmation : objet et corps du brief, placeholder déclaré, 
 
 // ── Récapitulatif hebdomadaire des incidents ──
 
-test('motifIncident : liste fermée de quatre motifs, jamais un code Stripe', () => {
+test('motifIncident : liste fermée de huit motifs, jamais un code Stripe', () => {
   assert.equal(motifIncident({ etatEcheance: 'rejetee' }), 'Contesté par le client');
   assert.equal(motifIncident({ etatEcheance: 'echouee' }), 'Prélèvement refusé');
   assert.equal(motifIncident({ etatEcheance: 'annulee', etatMensualisation: 'resiliee' }), 'Mandat retiré');
@@ -821,6 +824,30 @@ test('motifIncident : liste fermée de quatre motifs, jamais un code Stripe', ()
   assert.equal(motifIncident({ etatEcheance: null, etatMensualisation: 'resiliee', resteDuCentimes: 0 }), null);
   // Un refus ou une contestation passe avant le mandat.
   assert.equal(motifIncident({ etatEcheance: 'echouee', etatMensualisation: 'resiliee', resteDuCentimes: 10 }), 'Prélèvement refusé');
+});
+
+test('motifIncident : les signaux de l’ancienne alerte (double, sans nouvelle, contrat clos, paiement à vérifier)', () => {
+  assert.deepEqual([...MOTIFS_INCIDENT], [
+    'Prélèvement refusé', 'Contesté par le client', 'Mandat retiré', 'En retard', 'Contrat clos',
+    'Prélèvement en double', 'Sans nouvelle de la banque', 'Paiement à vérifier',
+  ]);
+  assert.deepEqual([...MOTIFS_A_VERIFIER], ['Prélèvement en double', 'Sans nouvelle de la banque', 'Paiement à vérifier']);
+  assert.equal(JOURS_PAIEMENT_A_VERIFIER, 35);
+  // Double : jamais aussi « En retard » ni « Contrat clos ».
+  assert.equal(motifIncident({ etatEcheance: 'prevue', cause: 'paiements_multiples', enRetard: true }), 'Prélèvement en double');
+  assert.equal(motifIncident({ etatEcheance: 'prevue', cause: 'paiements_multiples', contratClos: true, enRetard: true }), 'Prélèvement en double');
+  assert.equal(motifIncident({ etatEcheance: 'prevue', cause: 'api_error', enRetard: true }), 'En retard');
+  // Sans nouvelle : seulement une échéance soumise.
+  assert.equal(motifIncident({ etatEcheance: 'soumise', sansNouvelle: true }), 'Sans nouvelle de la banque');
+  assert.equal(motifIncident({ etatEcheance: 'soumise', sansNouvelle: false }), null);
+  assert.equal(motifIncident({ etatEcheance: 'soumise' }), null);
+  // Contrat clos : dès le premier jour, à la place de « En retard ».
+  assert.equal(motifIncident({ etatEcheance: 'prevue', contratClos: true, enRetard: false }), 'Contrat clos');
+  assert.equal(motifIncident({ etatEcheance: 'prevue', contratClos: true, enRetard: true }), 'Contrat clos');
+  // Paiement à vérifier passe avant tout, quel que soit l’état de l’échéance.
+  assert.equal(motifIncident({ etatEcheance: 'annulee', etatMensualisation: 'resiliee', paiementAVerifier: true, resteDuCentimes: 0 }), 'Paiement à vérifier');
+  assert.equal(motifIncident({ etatEcheance: 'soumise', paiementAVerifier: true, sansNouvelle: true }), 'Paiement à vérifier');
+  assert.equal(motifIncident({ etatEcheance: 'prevue', paiementAVerifier: false }), null);
 });
 
 test('semaineIso : semaine ISO 8601, bornes d’année comprises', () => {
@@ -848,9 +875,15 @@ test('objetRecap : accords au singulier et au pluriel', () => {
   assert.equal(objetRecap({ nouveaux: [], ouverts: [1, 2] }), 'Mensualisation : aucun nouvel incident, 2 toujours ouverts');
   assert.equal(objetRecap({ nouveaux: [1], ouverts: [] }), 'Mensualisation : 1 incident cette semaine');
   assert.equal(objetRecap({ nouveaux: [1, 2, 3], ouverts: [] }), 'Mensualisation : 3 incidents cette semaine');
+  // Troisième compte : points à vérifier, en premier, omis à zéro.
+  assert.equal(objetRecap({ aVerifier: [1], nouveaux: [1, 2], ouverts: [1] }), 'Mensualisation : 1 point à vérifier, 2 incidents cette semaine, 1 toujours ouvert');
+  assert.equal(objetRecap({ aVerifier: [1, 2], nouveaux: [1], ouverts: [] }), 'Mensualisation : 2 points à vérifier, 1 incident cette semaine');
+  assert.equal(objetRecap({ aVerifier: [], nouveaux: [1], ouverts: [1] }), 'Mensualisation : 1 incident cette semaine, 1 toujours ouvert');
+  assert.equal(objetRecap({ aVerifier: [1], nouveaux: [], ouverts: [1] }), 'Mensualisation : 1 point à vérifier, aucun nouvel incident, 1 toujours ouvert');
+  assert.equal(objetRecap({ aVerifier: [1], nouveaux: [], ouverts: [] }), 'Mensualisation : 1 point à vérifier');
 });
 
-test('heureRecapOuverte : 7 h à Paris, en hiver comme en été (le cron tire à 5 h et 6 h UTC)', () => {
+test('heureRecapOuverte : lundi 7 h à Paris, en hiver comme en été (le cron tire à 5 h et 6 h UTC)', () => {
   assert.equal(heureRecapOuverte(new Date('2027-01-11T06:00:00Z')), true); // hiver : 7 h
   assert.equal(heureRecapOuverte(new Date('2027-01-11T05:00:00Z')), false); // hiver : 6 h
   assert.equal(heureRecapOuverte(new Date('2027-07-12T05:00:00Z')), true); // été : 7 h
@@ -861,12 +894,17 @@ test('heureRecapOuverte : 7 h à Paris, en hiver comme en été (le cron tire à
   assert.equal(heureRecapOuverte(new Date('2027-10-25T05:00:00Z')), true); // dernier lundi d'été
   assert.equal(heureRecapOuverte(new Date('2027-11-01T06:00:00Z')), true); // 1er lundi d'hiver
   assert.equal(heureRecapOuverte(new Date('2027-11-01T05:00:00Z')), false);
+  // Un autre jour à 7 h de Paris : rien (mardi, dimanche).
+  assert.equal(heureRecapOuverte(new Date('2027-01-12T06:00:00Z')), false);
+  assert.equal(heureRecapOuverte(new Date('2027-01-10T06:00:00Z')), false);
+  // Lundi 7 h de Paris mais encore dimanche en UTC : impossible ici ; dimanche 23 h UTC = lundi 0 h Paris (hiver), pas 7 h.
+  assert.equal(heureRecapOuverte(new Date('2027-01-10T23:00:00Z')), false);
 });
 
-test('gabarit des incidents : {{OBJET}}, {{NOUVEAUX}}, {{OUVERTS}}, aucun point d’exclamation, plus d’ancien placeholder', () => {
+test('gabarit des incidents : {{OBJET}}, {{A_VERIFIER}} en premier, {{NOUVEAUX}}, {{OUVERTS}}, aucun point d’exclamation, plus d’ancien placeholder', () => {
   const { subject, html_body: corps } = DEFAULT_MENSUALISATION_INCIDENT_EMAIL;
   assert.equal(subject, '{{OBJET}}');
-  assert.equal(corps, '<p>Bonjour,</p>{{NOUVEAUX}}{{OUVERTS}}<p>Ouvrez la fiche du client dans Majord’home pour voir le détail.</p><p>{{BRAND_NAME}}</p>');
+  assert.equal(corps, '<p>Bonjour,</p>{{A_VERIFIER}}{{NOUVEAUX}}{{OUVERTS}}<p>Ouvrez la fiche du client dans Majord’home pour voir le détail.</p><p>{{BRAND_NAME}}</p>');
   assert.ok(!`${subject}${corps}`.includes('!'));
   assert.ok(!corps.includes('{{NOMBRE}}') && !corps.includes('{{LIGNES}}'));
 });
