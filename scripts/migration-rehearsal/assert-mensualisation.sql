@@ -1098,6 +1098,10 @@ BEGIN
 
   -- ── H. Lecture ─────────────────────────────────────────────────────────
   IF public.mensualisation_contexte(gen_random_uuid()) IS NOT NULL THEN RAISE EXCEPTION 'contexte rendu pour un contrat inconnu'; END IF;
+  -- Tout l'essai tient dans une transaction : les lignes du contrat ont le même created_at, et le contexte départage par
+  -- created_at. On date la ligne résiliée après les abandonnées, comme en production où chaque accord a son heure.
+  UPDATE majordhome.contract_mensualisations SET created_at = created_at + interval '1 minute'
+   WHERE contract_id = v_contrat AND etat = 'resiliee';
   r := public.mensualisation_contexte(v_contrat);
   IF r #>> '{contrat,id}' IS DISTINCT FROM v_contrat::text OR r #>> '{contrat,org_id}' IS DISTINCT FROM v_org::text
      OR r #>> '{client,email}' IS DISTINCT FROM 'essai.mensualisation@example.test' OR (r ->> 'annee')::int <> 2027 THEN
