@@ -486,6 +486,11 @@ dit oui à chaque geste. Ordre :
    `stripe-mensualisation-webhook` version 3, `mensualisation-echeances` version 3, `verify_jwt = false` relu sur les trois.
    Réponses relues : `contrat_pdf` avec un jeton invalide → 400 `invalid_token` (l'action existe), action inconnue → 400,
    webhook sans signature → 400 `signature_invalide`.
+   **Redéployés le 2026-12-14 (22 h 50 UTC) au commit `286f1f01`** (A6, « Ce qui est compris » sans liste cachée) :
+   `mensualisation` version 6, `stripe-mensualisation-webhook` version 4, `mensualisation-echeances` version 4, tous
+   ACTIVE, déployés avec `--no-verify-jwt`. Réponses relues sans jeton : `contrat_pdf` jeton invalide → 400
+   `invalid_token`, webhook sans organisation → 400 `org_invalide`, échéances sans secret → 401 `Unauthorized` rendu par
+   la fonction (la passerelle laisse donc passer les trois).
 4. **Le site** (poussée) : page de l'offre, réglage « Ce qui est compris ».
 5. **Recette C16 à C21** de `docs/recette-2026-12-mensualisation.md`, en bac à sable, offre rouverte le temps des
    essais.
