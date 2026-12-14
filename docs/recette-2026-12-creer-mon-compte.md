@@ -233,7 +233,8 @@ Resend, geste d'Eric et choix de l'adresse), R3 (retrait du compte demo.fr), A1 
   47 s et une déconnexion à C15), `org_admin` actif. **R4 réglée.** Connecté à Mayer dans un navigateur, y ouvrir le lien de confirmation d'une NOUVELLE
   inscription. Attendu : la page se recharge et arrive sur l'espace de la nouvelle entreprise, sans déconnexion
   manuelle. Vérification : entreprise créée dans la minute qui suit `last_sign_in_at`.
-- [ ] **C16 (A3, A4).** _Partiel, 2026-12-14, capture de « test3 »_ : menu sans Contrats, Entretiens, SAV ni Études ;
+- [x] **C16 (A3, A4).** 2026-12-14. Capture de la fenêtre « Identité de l'entreprise » : nom commercial « test3 »
+  déjà rempli, le reste vide. _Capture de l'accueil de « test3 »_ : menu sans Contrats, Entretiens, SAV ni Études ;
   encadré « 0 sur 8 » sans « Tarifs d'entretien » ; `modules` et `brand_name` conformes en base. Reste : Paramètres →
   Entreprise, nom commercial déjà rempli. _Partiel, 2026-12-14_ : en base, `modules` ferme entretiens, solaire et thermique,
   `brand_name` = « Confer ». Reste à voir à l'écran. Sur ce compte neuf. Attendu : menu sans Contrats, Entretiens, SAV ni Études ; encadré
