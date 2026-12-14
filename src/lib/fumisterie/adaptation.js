@@ -5,6 +5,8 @@
 // coaxial », « dans le cadre de poêle granulé les diamètres doivent aussi s'adapter », « proposer du 200 n'est
 // pas possible »). Le formulaire, la validation, le calcul et la coupe lisent tous le gabarit ajusté.
 
+import { avecBoisseauSurMesure } from './boisseau.js';
+
 /** Diamètres de la gamme concentrique PLA (Ø intérieur / extérieur : 80/125, 100/150, 130/200). */
 export const DIAMETRES_PLA = [80, 100, 130];
 /** Diamètres d'un poêle à granulés (buse Ø80 ou Ø100). */
@@ -58,8 +60,10 @@ export function diametresProposes(choix, { concentrique, poeleGranules }) {
  * @param {{ troncons: Array<{ type: string, libelle: string, parametres: object[] }> }|null|undefined} gabarit
  * @param {{ configuration?: object|null, composants?: object[]|null, criteres?: object|null }} contexte
  */
-export function gabaritPourConfiguration(gabarit, { configuration = null, composants = null, criteres = null } = {}) {
-  if (!gabarit?.troncons) return gabarit;
+export function gabaritPourConfiguration(gabaritRecu, { configuration = null, composants = null, criteres = null } = {}) {
+  if (!gabaritRecu?.troncons) return gabaritRecu;
+  // Tubage : la section du boisseau peut être hors des six standard (boisseau.js).
+  const gabarit = avecBoisseauSurMesure(gabaritRecu);
   const concentrique = raccordementConcentrique(composants);
   const nature = { concentrique, poeleGranules: estPoeleAGranules(configuration, criteres) };
   const troncons = gabarit.troncons.map((t) => {

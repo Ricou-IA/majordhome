@@ -22,6 +22,7 @@
 // cotée au Ø extérieur du conduit : PTR150 → 210), {D:130|150} la pièce ne vaut que pour ces Ø du relevé
 // (fourreau isolant n°2 « PTR130/150 », sans Ø au tarif).
 // Valeur inconnue → `\d+`.
+import { BOISSEAU_SUR_MESURE } from './boisseau.js';
 
 /**
  * Compile un motif de code en RegExp pour les critères donnés.
@@ -31,6 +32,7 @@
  */
 function compilerMotif(motif, c) {
   const val = (v) => (v == null || v === '' ? '\\d+' : String(v));
+  const surMesure = c.boisseau === BOISSEAU_SUR_MESURE;
   const src = String(motif)
     .replace(/\{D([+-])(\d+)\}/g, (_, s, n) => (c.diametre == null ? '\\d+' : String(c.diametre + (s === '+' ? 1 : -1) * Number(n))))
     .replace(/\{D\}/g, val(c.diametre))
@@ -39,14 +41,21 @@ function compilerMotif(motif, c) {
     .replace(/\{D:([\d|]+)\}/g, (_, liste) => (liste.split('|').map(Number).includes(Number(c.diametre)) ? '' : '(?!)'))
     .replace(/\{LG\}/g, val(c.longueur))
     .replace(/\{A\}/g, val(c.angle))
-    .replace(/\{BOI\}/g, val(c.boisseau))
-    .replace(/\{BOI4\}/g, val(BOISSEAU_4CHIFFRES[c.boisseau]))
+    // Boisseau sur mesure : aucune pièce à indice de section ne convient ({BOI} ne trouve rien, la ligne sort
+    // « à chiffrer ») ; les adaptateurs PLA ont leur référence sur mesure, « XXXX » à la place des 4 chiffres.
+    .replace(/\{BOI\}/g, surMesure ? '(?!)' : val(c.boisseau))
+    .replace(/\{BOI4\}/g, surMesure ? 'XXXX' : val(BOISSEAU_4CHIFFRES[c.boisseau]))
     .replace(/\{ML\}/g, val(c.ml));
   return new RegExp(src);
 }
 
 /** Sections de boisseau (indice 1..6 du relevé) → 4 chiffres des références PLA (adaptateurs n°6 / n°7). */
 const BOISSEAU_4CHIFFRES = Object.freeze({ 1: '2020', 2: '2525', 3: '3030', 4: '2040', 5: '4040', 6: '3050' });
+
+/** Le motif choisit la pièce d'après la section du boisseau ({BOI} ou {BOI4}). */
+export function motifDependDuBoisseau(motif) {
+  return /\{BOI4?\}/.test(String(motif || ''));
+}
 
 /**
  * Un motif sans `{D}` désigne un article dont le diamètre NOMINAL n'est pas celui du relevé : kit
@@ -107,7 +116,10 @@ export function resoudreArticle(articles, mappings, c) {
     // Critères de la pièce (hors gamme/type) : s'appliquent aussi au repli par motif — un repli
     // qui ignorerait la pente ramènerait un solin hors plage.
     const decal = decalageDiametre(m.motif_code);
-    const criteresOk = (a) => a.is_active !== false && !a.sur_mesure && !a.hors_perimetre
+    // Un article sur mesure n'est jamais retenu, sauf la pièce « boisseau XX x XX » quand le relevé dit que le
+    // boisseau est sur mesure : c'est alors l'article voulu, pas un article approchant.
+    const surMesureAdmis = c.boisseau === BOISSEAU_SUR_MESURE && /\{BOI4\}/.test(String(m.motif_code || ''));
+    const criteresOk = (a) => a.is_active !== false && (!a.sur_mesure || surMesureAdmis) && !a.hors_perimetre
       && (decal == null || c.diametre == null || a.diametre_int === c.diametre + decal)
       && (c.longueur == null || a.longueur_mm === c.longueur)
       && (c.angle == null || a.angle === c.angle)
