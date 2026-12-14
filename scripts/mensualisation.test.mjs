@@ -28,6 +28,7 @@ import {
   soldeDuCentimes,
   formatEcheancierTexte,
   validerReglagesMensualisation,
+  libelleNombrePrelevements,
   vueDeLaPage,
   MESSAGE_MISE_EN_PLACE,
   urlParcoursSure,
@@ -43,6 +44,7 @@ import {
   libelleMois,
 } from '../src/lib/mensualisation.js';
 import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL } from '../src/lib/mensualisationEmailTemplates.js';
+import { EMAILS_AUTOMATIQUES } from '../src/lib/emailsAutomatiques.js';
 
 // Aucune société nommée dans ce que le client voit : ni l'entreprise, ni le logiciel, ni le prestataire de paiement
 // (l'ancien est écrit sans son nom, que le balayage de mensualisation-edge.test.mjs cherche partout).
@@ -773,4 +775,27 @@ test('changerModeStripe (I4) : changer de mode coupe les prélèvements et effac
   const f = { stripe_mode: 'test', stripe_enabled: true, stripe_pmc: 'pmc_essai', enabled: true };
   assert.deepEqual(changerModeStripe(f, 'live'), { stripe_mode: 'live', stripe_enabled: false, stripe_pmc: '', enabled: true });
   assert.equal(changerModeStripe(f, 'test'), f);
+});
+
+test('libelleNombrePrelevements : « 12 prélèvements » / « 1 prélèvement »', () => {
+  assert.equal(libelleNombrePrelevements(12), '12 prélèvements');
+  assert.equal(libelleNombrePrelevements(2), '2 prélèvements');
+  assert.equal(libelleNombrePrelevements(1), '1 prélèvement');
+});
+
+test('contrat_indisponible : message du brief, refus 409 côté edge', () => {
+  assert.equal(MESSAGES_MENSUALISATION.contrat_indisponible, 'Le contrat de mensualisation n’est pas encore disponible.');
+});
+
+test('gabarit de confirmation : objet et corps du brief, placeholder déclaré, aucun point d’exclamation', () => {
+  const { subject, html_body: corps } = DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL;
+  assert.equal(subject, 'Votre entretien {{ANNEE}} en {{NOMBRE_PRELEVEMENTS}} : confirmation');
+  for (const t of ['Votre mandat de prélèvement est signé.', 'Votre contrat de mensualisation est joint à cet e-mail.', '{{ECHEANCIER}}', '{{NOMBRE_PRELEVEMENTS}}']) {
+    assert.ok(corps.includes(t), t);
+  }
+  assert.ok(!`${subject}${corps}`.includes('!'));
+  const ordre = ['signé', '{{CONTRAT}}', '{{ECHEANCIER}}', 'est joint', '{{BRAND_NAME}}'].map((t) => corps.indexOf(t));
+  assert.deepEqual([...ordre].sort((a, b) => a - b), ordre);
+  const entree = EMAILS_AUTOMATIQUES.find((e) => e.gabarit === DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL);
+  assert.equal(entree.exemple['{{NOMBRE_PRELEVEMENTS}}'], '12 prélèvements');
 });

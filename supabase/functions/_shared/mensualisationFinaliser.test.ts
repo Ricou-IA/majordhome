@@ -45,6 +45,7 @@ function fauxAdmin(ligne: Json): { admin: Json; etat: Etat } {
           contrat: { id: CONTRAT, org_id: ORG, contract_number: "CTR-00457", status: "active", amount: 213, client_id: "k1" },
           client: { first_name: "Jeanne", last_name: "Martin", email: etat.emailClient },
           equipements: ["Poêle à granulés"],
+          mensualisation: { ...l, accord_nom: "Jeanne Martin", echeances: etat.echeances.map((e) => ({ ...e })) },
           settings: etat.settings,
         });
       }
@@ -526,4 +527,41 @@ Deno.test("ligne illisible : erreur_interne sans durable (rejouable)", async () 
   const { admin } = fauxAdmin(ligneEnAttente());
   const casse = { ...admin, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: { code: "XX000" } }) }) }) }) };
   assertEquals(await finaliser(casse as Json, ID, { maintenant: MAINTENANT }), { ok: false, etat: "inconnue", code: "erreur_interne" });
+});
+
+// ── Contrat joint à la confirmation ──
+
+const PDF_FAUX = new Uint8Array([0x25, 0x50, 0x44, 0x46]); // « %PDF », en base64 : JVBERg==
+
+Deno.test("contrat joint : l'e-mail reçoit le PDF en pièce jointe (nom du fichier, contenu en base64), l'activation n'attend pas", async () => {
+  const { admin } = fauxAdmin(ligneEnAttente());
+  const { stripe } = fauxStripe();
+  const { envoyer, envois } = fauxEnvoi();
+  const donnees: Json[] = [];
+  const genererContrat = (d: Json) => {
+    donnees.push(d);
+    return Promise.resolve(PDF_FAUX);
+  };
+  const r = await finaliser(admin, ID, { stripe, envoyerConfirmation: envoyer, genererContrat, maintenant: MAINTENANT });
+  assertEquals(r, { ok: true, etat: "active", confirmation_envoyee: true });
+  assertEquals(envois[0].pieceJointe, { filename: "Contrat-mensualisation-CTR-00457.pdf", content: "JVBERg==" });
+  // Le contrat est celui de la ligne ACTIVÉE (relue après activation), avec ses 12 échéances.
+  assertEquals(donnees.length, 1);
+  assertEquals(donnees[0].echeances.length, 12);
+});
+
+Deno.test("contrat joint : génération en échec ⇒ e-mail sans pièce jointe, résultat ok, erreur journalisée (confirmation_sans_contrat)", async () => {
+  const { admin, etat } = fauxAdmin(ligneEnAttente());
+  const { stripe } = fauxStripe();
+  const { envoyer, envois } = fauxEnvoi();
+  const genererContrat = () => Promise.reject(new Error("pdf cassé"));
+  let r: Json;
+  const journal = await journalDe(async () => {
+    r = await finaliser(admin, ID, { stripe, envoyerConfirmation: envoyer, genererContrat, maintenant: MAINTENANT });
+  });
+  assertEquals(r, { ok: true, etat: "active", confirmation_envoyee: true });
+  assertEquals(envois.length, 1);
+  assertEquals("pieceJointe" in envois[0] && envois[0].pieceJointe !== undefined, false);
+  assertEquals(etat.ligne.etat, "active");
+  assert(journal.some((l) => l.includes("confirmation_sans_contrat")), journal.join("\n"));
 });

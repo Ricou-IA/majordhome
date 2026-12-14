@@ -9,7 +9,7 @@ Deno.env.set("MDH_MENSUALISATION_SECRET", "s".repeat(40));
 Deno.env.set("SUPABASE_URL", Deno.env.get("SUPABASE_URL") ?? "http://localhost:54321");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "cle-de-test");
 const { actionAccepter } = await import("./accepter.ts");
-const { actionLire, actionRetour } = await import("./lire.ts");
+const { actionLire, actionRetour, actionContratPdf } = await import("./lire.ts");
 const { APP_URL, evaluer, jeton } = await import("./commun.ts");
 const { finaliser } = await import("../_shared/mensualisationFinaliser.ts");
 
@@ -498,4 +498,59 @@ Deno.test("accept : client repris introuvable (param customer) ⇒ client neuf, 
   const { stripe, appels } = fauxStripe({ creerSession: [refus("resource_missing", 400, "customer")] });
   await silencieux(() => accepter(admin, stripe));
   assertEquals(appels.map((a) => a.methode), ["creerSessionMandat", "creerClient", "creerSessionMandat"]);
+});
+
+// ── Téléchargement du contrat (contrat_pdf) ──────────────────────────────────
+
+const PDF_FAUX = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]); // « %PDF- »
+
+function ligneActive(extra: Json = {}): Json {
+  return ligneEnAttente({ etat: "active", stripe_setup_intent_id: "seti_1", stripe_mandate_id: "mandate_1", ...extra });
+}
+
+async function telecharger(admin: Json, token = TOKEN, genererContrat = () => Promise.resolve(PDF_FAUX)) {
+  return await actionContratPdf(requete(), { action: "contrat_pdf", token }, { admin, genererContrat });
+}
+
+Deno.test("contrat_pdf : jeton valide et mensualisation active ⇒ 200, application/pdf, pièce jointe nommée d'après le contrat", async () => {
+  const { admin, base } = fauxAdmin([ligneActive()]);
+  base.echeances[ANCIENNE] = Array.from({ length: 12 }, (_, i) => ({ rang: i + 1, date_prevue: `2027-${String(i + 1).padStart(2, "0")}-10`, montant_centimes: 1775, etat: "prevue" }));
+  const rep = await telecharger(admin);
+  assertEquals(rep.status, 200);
+  assertEquals(rep.headers.get("Content-Type"), "application/pdf");
+  assertEquals(rep.headers.get("Content-Disposition"), 'attachment; filename="Contrat-mensualisation-CTR-00457.pdf"');
+  assertEquals(rep.headers.get("Access-Control-Allow-Origin") !== null, true);
+  assertEquals(new Uint8Array(await rep.arrayBuffer()), PDF_FAUX);
+});
+
+Deno.test("contrat_pdf : en attente de mandat, ou aucune mensualisation ⇒ 409 contrat_indisponible, jamais un PDF vide", async () => {
+  for (const lignes of [[ligneEnAttente()], []]) {
+    const { admin } = fauxAdmin(lignes);
+    const rep = await telecharger(admin);
+    assertEquals(rep.status, 409);
+    assertEquals(rep.headers.get("Content-Type")?.includes("application/json"), true);
+    assertEquals(await rep.json(), { data: null, error: "contrat_indisponible" });
+  }
+});
+
+Deno.test("contrat_pdf : jeton invalide ou absent ⇒ refus du jeton, la base n'est pas lue", async () => {
+  const { admin, base } = fauxAdmin([ligneActive()]);
+  const rep = await telecharger(admin, "mens.n.importe.quoi");
+  assert(rep.status >= 400 && rep.status < 500 && rep.status !== 409);
+  assertEquals((await rep.json()).data, null);
+  assertEquals((await telecharger(admin, "")).status >= 400, true);
+  assertEquals(base.rpcs, []);
+});
+
+Deno.test("contrat_pdf : génération en échec ⇒ erreur_interne (500), pas de PDF", async () => {
+  const { admin } = fauxAdmin([ligneActive()]);
+  const rep = await silencieux(() => telecharger(admin, TOKEN, () => Promise.reject(new Error("boum"))));
+  assertEquals([rep.status, (await rep.json()).error], [500, "erreur_interne"]);
+});
+
+Deno.test("contrat_pdf : limite de débit par contrat (pdf:<id>) ⇒ 429 too_many_requests", async () => {
+  const { admin } = fauxAdmin([ligneActive()]);
+  let derniere = 200;
+  for (let i = 0; i < 60 && derniere !== 429; i++) derniere = (await telecharger(admin)).status;
+  assertEquals(derniere, 429);
 });

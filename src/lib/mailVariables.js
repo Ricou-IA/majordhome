@@ -77,6 +77,7 @@ const LIBELLES = Object.freeze({
   MONTANT_ANNUEL: 'Montant annuel du contrat',
   ECHEANCIER: 'Dates et montants des prélèvements',
   ANNEE: 'Année du contrat',
+  NOMBRE_PRELEVEMENTS: 'Nombre de prélèvements (« 12 prélèvements »)',
   NOMBRE: 'Nombre d’échéances en retard',
   LIGNES: 'Liste des échéances en retard',
   // Devis envoyé au client

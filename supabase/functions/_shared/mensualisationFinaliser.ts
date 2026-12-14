@@ -27,8 +27,9 @@
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { clientStripeOrg, type StripeClient } from "./stripe.ts";
 import {
-  calculerEcheancier, formatEcheancierTexte, jourDeParis, premiereDateEstimee, reglagesMensualisation,
+  calculerEcheancier, formatEcheancierTexte, jourDeParis, libelleNombrePrelevements, premiereDateEstimee, reglagesMensualisation,
 } from "./mensualisation.js";
+import { donneesContratDepuisContexte, type DonneesContratPdf, genererContratPdf, nomFichierContrat } from "./mensualisationContratPdf.ts";
 import { MENSUALISATION_CONFIRMATION_TEMPLATE_KEY } from "./mensualisationEmailTemplates.js";
 import {
   applyPlaceholders, brandingReplacements, escapeHtml, insertMailingLog, orgBranding, sendResendEmail, wrapWithSkeleton,
@@ -83,6 +84,8 @@ export interface EnvoiConfirmation {
   settings: Record<string, unknown>;
   /** Clé d'idempotence Resend (`mens-confirmation-<id>`) : deux finaliser simultanés n'envoient qu'un e-mail. */
   idempotencyKey: string;
+  /** Contrat de mensualisation en PDF (base64) ; absent si sa génération a échoué : l'e-mail part sans. */
+  pieceJointe?: { filename: string; content: string };
 }
 
 export interface DepsFinaliser {
@@ -90,6 +93,8 @@ export interface DepsFinaliser {
   stripe?: StripeClient | null;
   /** Envoi de la confirmation (tests) ; rend vrai si l'e-mail est parti. */
   envoyerConfirmation?: (e: EnvoiConfirmation) => Promise<boolean>;
+  /** Génération du PDF du contrat (tests) ; absent : genererContratPdf. */
+  genererContrat?: (d: DonneesContratPdf) => Promise<Uint8Array>;
   maintenant?: () => Date;
 }
 
@@ -147,6 +152,37 @@ export function cleConfirmation(mensualisationId: string): string {
   return `mens-confirmation-${mensualisationId}`;
 }
 
+function enBase64(octets: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < octets.length; i += 0x8000) s += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/**
+ * Le contrat en pièce jointe, d'après un contexte relu APRÈS l'activation (celui d'avant dit encore « en attente »).
+ * Ne lève pas : null (journalisé `confirmation_sans_contrat`) et l'e-mail part sans pièce jointe ; l'activation n'attend
+ * jamais le PDF.
+ */
+async function contratEnPieceJointe(
+  admin: SupabaseClient,
+  contractId: string,
+  generer: (d: DonneesContratPdf) => Promise<Uint8Array>,
+  journal: (etape: string, motif?: unknown) => void,
+): Promise<EnvoiConfirmation["pieceJointe"] | null> {
+  try {
+    const r = await rpcContexte(admin, contractId);
+    const donnees = r.ctx ? donneesContratDepuisContexte(r.ctx) : null;
+    if (!donnees) {
+      journal("confirmation_sans_contrat", r.ctx ? "contrat_indisponible" : r.code);
+      return null;
+    }
+    return { filename: nomFichierContrat(donnees.contrat.numero), content: enBase64(await generer(donnees)) };
+  } catch (err) {
+    journal("confirmation_sans_contrat", err instanceof Error ? err.name : "erreur");
+    return null;
+  }
+}
+
 /** E-mail de confirmation, texte du registre (`mensualisation_confirmation`). Ne lève pas. */
 async function envoyerConfirmationReelle(e: EnvoiConfirmation): Promise<boolean> {
   const cle = Deno.env.get("RESEND_API_KEY") || "";
@@ -162,6 +198,7 @@ async function envoyerConfirmationReelle(e: EnvoiConfirmation): Promise<boolean>
     "{{MONTANT_ANNUEL}}": formatEuros.format(e.totalCentimes / 100),
     "{{CONTRAT}}": e.contractNumber,
     "{{ANNEE}}": String(e.annee),
+    "{{NOMBRE_PRELEVEMENTS}}": libelleNombrePrelevements(e.echeances.length),
   };
   const valeursHtml = Object.fromEntries(Object.entries(valeurs).map(([k, v]) => [k, escapeHtml(v)]));
   const subject = applyPlaceholders(String(tpl.subject || ""), { ...brandingReplacements(b), ...valeurs });
@@ -172,6 +209,7 @@ async function envoyerConfirmationReelle(e: EnvoiConfirmation): Promise<boolean>
   const res = await sendResendEmail(cle, {
     from: b.fromName ? `${b.fromName} <${b.fromEmail}>` : b.fromEmail,
     to: [e.email], replyTo: b.replyTo || undefined, subject, html, idempotencyKey: e.idempotencyKey,
+    attachments: e.pieceJointe ? [e.pieceJointe] : undefined,
   });
   const logErr = await insertMailingLog(e.admin, {
     client_id: e.clientId, org_id: e.orgId, campaign_name: MENSUALISATION_CONFIRMATION_TEMPLATE_KEY, subject, email_to: e.email,
@@ -374,6 +412,7 @@ export async function finaliser(
     else if (c) {
       sansAdresse = !(l.accord_email || c.client?.email);
       let envoye = false;
+      const pieceJointe = await contratEnPieceJointe(admin, l.contract_id, deps.genererContrat ?? genererContratPdf, journal);
       try {
         envoye = await (deps.envoyerConfirmation ?? envoyerConfirmationReelle)({
           admin, orgId: l.org_id, clientId: c.contrat?.client_id ?? null,
@@ -381,6 +420,7 @@ export async function finaliser(
           contractNumber: String(c.contrat?.contract_number ?? "").trim(), annee: l.annee,
           totalCentimes: l.montant_annuel_centimes, echeances: e, settings: (c.settings ?? {}) as Record<string, unknown>,
           idempotencyKey: cleConfirmation(l.id),
+          ...(pieceJointe ? { pieceJointe } : {}),
         });
       } catch (err) {
         journal("confirmation", err instanceof Error ? err.name : "erreur");

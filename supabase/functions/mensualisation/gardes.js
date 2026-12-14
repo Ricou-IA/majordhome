@@ -141,7 +141,7 @@ export function codePublicRpc(code) {
 
 /** Code de refus → statut HTTP. */
 export function statutDuRefus(code) {
-  if (['offre_modifiee', 'deja_mensualise', 'mandat_incomplet'].includes(code)) return 409;
+  if (['offre_modifiee', 'deja_mensualise', 'mandat_incomplet', 'contrat_indisponible'].includes(code)) return 409;
   if (code === 'too_many_requests') return 429;
   if (code === 'stripe_indisponible') return 502;
   if (code === 'erreur_interne' || code === 'secret_non_configure') return 500;

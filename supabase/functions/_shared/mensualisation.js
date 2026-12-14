@@ -120,6 +120,12 @@ function formaterMontant(centimes) {
   return `${euros},${deux(centimes % 100)} €`;
 }
 
+/** « 12 prélèvements », « 1 prélèvement » : {{NOMBRE_PRELEVEMENTS}} de l'e-mail de confirmation. */
+export function libelleNombrePrelevements(nombre) {
+  const n = Number(nombre) || 0;
+  return `${n} prélèvement${n > 1 ? 's' : ''}`;
+}
+
 // ── Réglages ──
 
 /** Ce que comprend la visite annuelle, tant que l'entreprise n'a pas écrit la sienne. */
@@ -478,6 +484,7 @@ export const MESSAGES_MENSUALISATION = {
   mandat_incomplet: "Votre autorisation de prélèvement n'a pas été terminée. Vous pouvez recommencer depuis cette page.",
   mandat_en_cours: "Votre autorisation de prélèvement est en cours de validation. Vous recevrez un e-mail de confirmation dès qu'elle est faite.",
   erreur_interne: "Une erreur est survenue de notre côté. Réessayez dans quelques instants ou contactez-nous.",
+  contrat_indisponible: 'Le contrat de mensualisation n’est pas encore disponible.',
 };
 
 // ── Page publique : ce que le client voit ──

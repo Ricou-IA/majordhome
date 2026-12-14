@@ -3,8 +3,9 @@
 // foi ; ces actions ne font que rejouer finaliser (idempotente), une fois par requête, puis relire la base.
 // Dépendances injectables (tests) : client admin, finaliser, horloge ; à défaut, les vrais.
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
-import { getAdminClient, sanitizeError } from "../_shared/auth.ts";
+import { buildCorsHeaders, getAdminClient, sanitizeError } from "../_shared/auth.ts";
 import { finaliser, type ResultatFinaliser } from "../_shared/mensualisationFinaliser.ts";
+import { donneesContratDepuisContexte, type DonneesContratPdf, genererContratPdf, nomFichierContrat } from "../_shared/mensualisationContratPdf.ts";
 import { chargerContexte, evaluer, jeton, journal, type Json, refuser, reussir, tropDeRequetes } from "./commun.ts";
 import { finaliserARejouer, reponsePublique } from "./gardes.js";
 
@@ -12,6 +13,8 @@ export interface DepsLecture {
   admin?: SupabaseClient;
   finaliser?: (admin: SupabaseClient, mensualisationId: string) => Promise<ResultatFinaliser>;
   maintenant?: () => Date;
+  /** Génération du PDF du contrat (tests) ; absent : genererContratPdf. */
+  genererContrat?: (d: DonneesContratPdf) => Promise<Uint8Array>;
 }
 
 /** Ce que la page affiche pour un contrat déjà relu. */
@@ -74,4 +77,38 @@ export async function actionRetour(req: Request, body: Record<string, unknown>, 
   const relu = await chargerContexte(v.id, admin);
   if (relu.erreur || !relu.ctx) return refuser(req, "erreur_interne");
   return await etatDeLaPage(req, relu.ctx, maintenant());
+}
+
+/**
+ * `POST { action: "contrat_pdf", token }` : le contrat de mensualisation en PDF. Seul le jeton du lien autorise ; le
+ * contrat est celui du contexte relu en base (jamais un corps de la page). Pas de mensualisation active ⇒ refus 409
+ * `contrat_indisponible`, jamais un PDF vide.
+ */
+export async function actionContratPdf(req: Request, body: Record<string, unknown>, deps: DepsLecture = {}): Promise<Response> {
+  const admin = deps.admin ?? getAdminClient();
+  const generer = deps.genererContrat ?? genererContratPdf;
+  const v = await jeton.verifier(String(body.token || ""));
+  if (!v.ok) return refuser(req, v.error, v.status);
+  if (tropDeRequetes(`pdf:${v.id}`)) return refuser(req, "too_many_requests");
+  const { ctx, erreur } = await chargerContexte(v.id, admin);
+  if (erreur) return refuser(req, "erreur_interne");
+  if (!ctx) return refuser(req, "contrat_inactif");
+  const donnees = donneesContratDepuisContexte(ctx);
+  if (!donnees) return refuser(req, "contrat_indisponible");
+  let pdf: Uint8Array;
+  try {
+    pdf = await generer(donnees);
+  } catch (err) {
+    journal(`contrat_pdf : génération ${v.id}`, sanitizeError(err, "erreur"));
+    return refuser(req, "erreur_interne");
+  }
+  return new Response(pdf as BodyInit, {
+    status: 200,
+    headers: {
+      ...buildCorsHeaders(req),
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${nomFichierContrat(donnees.contrat.numero)}"`,
+      "Cache-Control": "no-store",
+    },
+  });
 }

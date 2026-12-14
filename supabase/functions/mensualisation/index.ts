@@ -17,6 +17,8 @@
 //                                 finaliser() est retenté une fois, puis relu (lire.ts).
 //   POST { action: "accept", token, nom, accord, empreinte } → { mandat_url }   (accepter.ts, session Checkout) ;
 //        session déjà liée et signée chez Stripe : l'état (forme du GET), jamais une seconde session.
+//   POST { action: "contrat_pdf", token } → le contrat de mensualisation en PDF (application/pdf, pièce jointe) ;
+//                                 409 contrat_indisponible tant que le mandat n'est pas actif (lire.ts).
 //   POST { action: "retour", token } → finaliser(), puis la même forme que GET. Le webhook Stripe fait foi : le
 //                                      retour ne fait que rejouer finaliser (idempotente).
 //
@@ -32,7 +34,7 @@ import { UUID_RE } from "../_shared/jetonLien.ts";
 import { jourDeParis, offreOuverte, reglagesMensualisation } from "../_shared/mensualisation.js";
 import { finDuJourParis } from "./gardes.js";
 import { actionAccepter } from "./accepter.ts";
-import { actionLire, actionRetour } from "./lire.ts";
+import { actionContratPdf, actionLire, actionRetour } from "./lire.ts";
 import { APP_URL, chargerContexte, jeton, journal, type Json, refuser, reussir } from "./commun.ts";
 
 /**
@@ -88,6 +90,7 @@ Deno.serve(async (req: Request) => {
       case "sign": return await actionSign(req, body);
       case "accept": return await actionAccepter(req, body);
       case "retour": return await actionRetour(req, body);
+      case "contrat_pdf": return await actionContratPdf(req, body);
       default: return refuser(req, "action_inconnue", 400);
     }
   } catch (err) {

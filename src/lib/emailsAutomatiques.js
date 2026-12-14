@@ -84,7 +84,7 @@ export const EMAILS_AUTOMATIQUES = Object.freeze([
   entree(DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL,
     'Confirmer la mensualisation du contrat',
     'Envoyé quand le client a signé son mandat de prélèvement.',
-    { '{{PRENOM}}': 'Jean', '{{CONTRAT}}': 'CTR-00457', '{{MONTANT_ANNUEL}}': '213,00 €', '{{ECHEANCIER}}': '22 janvier : 17,75 €', '{{ANNEE}}': '2027' },
+    { '{{PRENOM}}': 'Jean', '{{CONTRAT}}': 'CTR-00457', '{{MONTANT_ANNUEL}}': '213,00 €', '{{ECHEANCIER}}': '22 janvier : 17,75 €', '{{ANNEE}}': '2027', '{{NOMBRE_PRELEVEMENTS}}': '12 prélèvements' },
     { module: 'entretiens' }),
   entree(DEFAULT_MENSUALISATION_INCIDENT_EMAIL,
     'Prévenir le bureau d’un prélèvement en retard, suspendu ou sans nouvelle',

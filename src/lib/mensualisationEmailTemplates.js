@@ -5,7 +5,7 @@
 // Même patron que autoRdvEmailTemplates.js : gabarit transactionnel, modifiable
 // dans Mailing → Éditeur (registre emailsAutomatiques.js). Placeholders
 // {{UPPER_SNAKE}} : ceux-ci + le branding (mail.ts::brandingReplacements).
-// {{ECHEANCIER}} est du HTML : une ligne par échéance.
+// {{ECHEANCIER}} est du HTML : une ligne par échéance. {{NOMBRE_PRELEVEMENTS}} : « 12 prélèvements » / « 1 prélèvement ».
 // Module PUR, copié pour Deno (PARTAGES) : ne jamais éditer la copie.
 // ============================================================================
 
@@ -14,12 +14,13 @@ export const MENSUALISATION_CONFIRMATION_TEMPLATE_KEY = 'mensualisation_confirma
 export const DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL = Object.freeze({
   key: MENSUALISATION_CONFIRMATION_TEMPLATE_KEY,
   label: 'Mensualisation — confirmation du prélèvement',
-  subject: 'Votre entretien {{ANNEE}} sera réglé par prélèvements',
+  subject: 'Votre entretien {{ANNEE}} en {{NOMBRE_PRELEVEMENTS}} : confirmation',
   html_body: [
     '<p>Bonjour {{PRENOM}},</p>',
-    '<p>Nous avons bien reçu votre mandat de prélèvement : l’entretien de votre contrat {{CONTRAT}}, soit {{MONTANT_ANNUEL}} pour l’année, sera réglé en plusieurs prélèvements.</p>',
-    '<p>Voici les dates et les montants prévus :</p>',
+    '<p>Votre mandat de prélèvement est signé.</p>',
+    '<p>L’entretien de votre contrat {{CONTRAT}}, soit {{MONTANT_ANNUEL}} pour l’année, sera réglé en {{NOMBRE_PRELEVEMENTS}}. Voici les dates et les montants prévus :</p>',
     '<div style="margin:0 0 16px 0">{{ECHEANCIER}}</div>',
+    '<p>Votre contrat de mensualisation est joint à cet e-mail.</p>',
     '<p>Vous vous engagez pour l’année {{ANNEE}}. Si un prélèvement est annulé, le reste de l’année reste dû.</p>',
     '<p>Les pièces éventuelles restent réglées lors de l’entretien.</p>',
     '<p>Pour toute question, répondez simplement à cet e-mail.</p>',
