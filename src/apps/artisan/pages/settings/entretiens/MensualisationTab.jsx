@@ -41,7 +41,15 @@ function depuisSettings(settings) {
     montant_annuel_minimum: r.montantAnnuelMinimumCentimes / 100,
     date_limite_adhesion: r.dateLimiteAdhesion,
     texte_engagement: r.texteEngagement,
+    // Texte saisi : une ligne par prestation, vide tant que l'entreprise n'a pas écrit la sienne (liste proposée).
+    prestations: lignesDePrestations(settings?.mensualisation?.prestations).join('\n'),
   };
+}
+
+/** Lignes d'une liste de prestations (texte rogné, vides écartées) ; tableau ou texte, le reste donne []. */
+function lignesDePrestations(valeur) {
+  const brut = Array.isArray(valeur) ? valeur : typeof valeur === 'string' ? valeur.split(/\r?\n/) : [];
+  return brut.filter((l) => typeof l === 'string').map((l) => l.trim()).filter(Boolean);
 }
 
 export default function MensualisationTab() {
@@ -72,7 +80,10 @@ export default function MensualisationTab() {
 
   const secretsMode = settings?.stripe?.secrets_mode;
   const webhookSecretMode = settings?.stripe?.webhook_secret_mode;
-  const offre = useMemo(() => validerReglagesMensualisation(form), [form]);
+  const offre = useMemo(
+    () => validerReglagesMensualisation({ ...form, prestations: lignesDePrestations(form.prestations) }),
+    [form],
+  );
   const connexion = useMemo(() => validerConnexionStripe({
     mode: form.stripe_mode, payment_method_configuration: form.stripe_pmc, enabled: form.stripe_enabled,
     secretsPresents, secrets_mode: secretsMode, webhook_secret_mode: webhookSecretMode, adhesionsEssai: adhesionsEssai.nombre,
@@ -97,6 +108,8 @@ export default function MensualisationTab() {
         montant_annuel_minimum: enCentimes(form.montant_annuel_minimum) / 100,
         date_limite_adhesion: form.date_limite_adhesion,
         texte_engagement: form.texte_engagement,
+        // Vide : liste vide, la liste proposée s'applique (reglagesMensualisation).
+        prestations: lignesDePrestations(form.prestations),
       };
       const stripe = {
         ...(settings?.stripe || {}),

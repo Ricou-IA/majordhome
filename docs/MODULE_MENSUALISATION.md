@@ -30,7 +30,8 @@ paiement ») : test dans `scripts/mensualisation.test.mjs`.
   échéancier (`calculerEcheancier`), empreinte de l'offre, `offreOuverte`, `effetEvenement` et `evenementReduit`
   (événements Stripe), jours ouvrés (`estJourOuvre`, `passageOuvert`), `issuePrelevement`, `descriptionEcheance`,
   transitions, messages, `vueDeLaPage`, `urlParcoursSure`, règles de l'écran Stripe (`cleRestreinteAdmise`,
-  `secretWebhookAdmis`, `validerConnexionStripe`, `modeDeLaCle`). Copié pour Deno par `npm run sync:tournee-engine`
+  `secretWebhookAdmis`, `validerConnexionStripe`, `modeDeLaCle`), liste des prestations (`PRESTATIONS_DEFAUT`),
+  règles du récapitulatif (`motifIncident`, `classerIncidents`, `objetRecap`, `heureRecapOuverte`). Copié pour Deno par `npm run sync:tournee-engine`
   avec `mensualisationEmailTemplates.js` et `datesFr.js` (jours fériés) : ne jamais éditer les copies de
   `supabase/functions/_shared/`.
 - **Bureau** : `src/lib/mensualisationLien.js` (état du bouton, copie du lien, testé
@@ -38,7 +39,15 @@ paiement ») : test dans `scripts/mensualisation.test.mjs`.
   `mensualisation.service.js`, `useMensualisation.js` ; réglages `settings/entretiens/MensualisationTab.jsx` et
   `settings/entretiens/mensualisation/` (`ConnexionStripe.jsx`, `ChampSecret.jsx`, `OffreMensualisation.jsx`,
   `TexteEngagement.jsx`), secrets par `stripeSecrets.service.js` / `useStripeSecrets.js`.
-- **Page publique** `src/pages/Mensualisation.jsx`.
+- **Page publique** `src/pages/Mensualisation.jsx` (offre, remerciement, suivi), bâtie sur les blocs de
+  `src/pages/public/pageUi.jsx` (`PageMontant`, `PageListeCochee`, `PageEtapesNumerotees`, `PageDepliable`,
+  `PageSection`, `PageReleve`). Le chemin `/mensualisation/` est dispensé de la réduction d'échelle de l'écran
+  (`src/lib/echelleEcran.js`, comme `/pv/`, `/accord/` et `/rdv/`), pour garder des cibles de 44 px sur ordinateur.
+  Le contenu de la page vient de `vueDeLaPage` (module pur), qui reprend `prestations` des réglages.
+- **Contrat en PDF** `supabase/functions/_shared/mensualisationContratPdf.ts` (voir « Contrat en PDF »).
+- **Récapitulatif hebdomadaire** `supabase/functions/mensualisation-echeances/recap.ts` (voir « Récapitulatif
+  hebdomadaire des incidents »), règles pures `motifIncident`, `classerIncidents`, `objetRecap`,
+  `heureRecapOuverte` du module pur.
 - **Edges** (règles pures testées sous Node par `scripts/mensualisation-edge.test.mjs`, le reste sous Deno) :
   - `supabase/functions/mensualisation/` : `index.ts` (aiguillage, `sign`), `accepter.ts` (`accept`), `lire.ts`
     (GET et `retour`), `commun.ts`, `gardes.js` ; tests Deno `actions.test.ts` ;
@@ -184,12 +193,18 @@ identifiants et codes seulement).
   session ouverte ⇒ la même adresse (si elle est sûre et du mode actuel).
 - `POST { action: "retour", token }` : `finaliser` (relance aussi une confirmation non partie), puis même réponse
   que le GET.
-- Statuts : 409 (`offre_modifiee`, `deja_mensualise`, `mandat_incomplet`), 429, 502 (`stripe_indisponible`), 500
+- `POST { action: "contrat_pdf", token }` : rend le contrat de mensualisation en PDF (`application/pdf`, en pièce
+  jointe, nom `Contrat-mensualisation-<numéro>.pdf`), seulement quand le mandat est actif (ligne `active`,
+  `en_defaut` ou `terminee`) ; sinon 409 `contrat_indisponible`. Le bouton « Télécharger mon contrat de
+  mensualisation » de la page de suivi l'appelle.
+- Statuts : 409 (`offre_modifiee`, `deja_mensualise`, `mandat_incomplet`, `contrat_indisponible`), 429, 502 (`stripe_indisponible`), 500
   (`erreur_interne`, `secret_non_configure`), 400 sinon.
 
 **`mensualisation-echeances`** (`verify_jwt = false`, `Authorization: Bearer <MDH_CRON_SECRET>`, POST seul) :
-corps `{}` ou `{ "force": true }`. Rend 200 `{ ok, ouvert, prises, soumises, echouees, pannes, signalees,
-sans_destinataire, ecartees, arret }`, 500 si une RPC a échoué, 401 sans le secret. Détail au paragraphe suivant.
+corps `{}` ou `{ "force": true }` (passage), ou `{ "action": "recap" }` / `{ "action": "recap", "force": true }`
+(récapitulatif hebdomadaire) ; toute autre action ⇒ 400. Le passage rend 200 `{ ok, ouvert, prises, soumises,
+echouees, pannes, signalees, ecartees, arret }`, 500 si une RPC a échoué, 401 sans le secret. Le récapitulatif rend
+`{ ok, ouvert, organisations, envoyes, sans_incident, sans_destinataire, erreurs }`. Détail aux paragraphes suivants.
 Capacité : le passage n'agit qu'à 7 h et 8 h de Paris, soit 12 passages par matin ouvré ; chacun prend 100
 échéances au plus dans un budget de 80 s, appels Stripe en série : compter **de l'ordre de 600 échéances par
 matin**. Au-delà, le reste part le jour ouvré suivant (jusqu'à 10 jours de retard).
@@ -255,24 +270,65 @@ suivant, avec la même clé d'idempotence.
 7. **Issue** (`mensualisation_echeance_noter`) : `processing` / `succeeded` ⇒ `soumise` ; seul un 402 portant un
    paiement est un refus ⇒ `echouee` avec la cause ; tout le reste (réseau, délai, 5xx, 429, 409, réponse invalide)
    ⇒ panne, l'échéance reste `prevue`, le bail court, elle revient au passage suivant. Une note qui révèle une
-   échéance ou une mensualisation close entre-temps (`echeance_plus_prevue`) ⇒ paiement journalisé et signalé au
-   bureau dans l'alerte du passage (une seule fois : si l'e-mail échoue, seul le journal en garde la trace).
+   échéance ou une mensualisation close entre-temps (`echeance_plus_prevue`) ⇒ paiement journalisé et relevé
+   « paiement à vérifier » sur l'échéance (`paiement_a_verifier_at`), repris par le récapitulatif hebdomadaire.
 8. **Coupe-circuit par organisation** : une cause de configuration (Stripe non configuré, mode différent) écarte
    l'organisation tout de suite ; **3 pannes incertaines d'affilée** l'écartent pour le passage (les autres
    organisations continuent). Un refus net ou un succès remet le compteur à zéro.
-9. **Alertes au bureau** (dans le budget) : retard de 3 jours, puis blocage au-delà de 10 jours (l'échéance n'est
+9. **Signalements** (dans le budget) : retard de 3 jours, puis blocage au-delà de 10 jours (l'échéance n'est
    alors plus jamais prélevée toute seule) ; **contrat clos** (« contrat clos : prélèvement suspendu ») ;
-   **prélèvement envoyé sans nouvelle depuis plus de 14 jours** (« à vérifier dans son tableau de bord ») ; un
-   e-mail par organisation et par passage, à l'adresse de réponse (à défaut de contact), gabarit
-   `mensualisation_incident` (« prélèvements à vérifier »), **cause en clair** (« cause : … », jamais une entreprise
-   nommée), clé d'idempotence tirée des identifiants ; chaque alerte notée seulement si l'envoi a réussi (sinon
-   elle repart au passage suivant). **Organisation sans adresse de réponse ni de contact** ⇒ code
-   `alerte_sans_destinataire` au journal et compte `sans_destinataire` du bilan (rien n'est noté : l'alerte repart
-   dès qu'une adresse est réglée) ; clé Resend, expéditeur ou gabarit absent ⇒ `alerte_non_configuree` au journal.
+   **prélèvement envoyé sans nouvelle depuis plus de 14 jours**. Le passage **n'envoie plus aucun e-mail** : il
+   pose seulement la colonne `alerte_*_at` de l'échéance (`alerte_retard`, `alerte_blocage`, `alerte_contrat_clos`,
+   `alerte_soumise`), une fois, pour que la tâche planifiée n'appelle plus l'edge pour elle ; le compte est au
+   bilan (`signalees`). Ces signaux, comme le paiement parti sur une échéance close, sont repris par le
+   récapitulatif hebdomadaire (paragraphe suivant), qui est la seule source d'e-mail au bureau.
 10. **Juste avant la création**, la relecture vérifie aussi que le contrat est toujours `active`.
 
 Le paiement de la dernière échéance (mensualisation passée `terminee` à la note) n'est pas un « paiement
 inattendu ».
+
+## Récapitulatif hebdomadaire des incidents (`mensualisation-echeances/recap.ts`)
+
+Décision d'Eric (2026-12-14) : **un seul e-mail par semaine** au bureau, qui remplace tout e-mail par incident ou par
+passage. Il part le **lundi à 7 h de Paris**, à l'adresse de réponse de l'organisation (à défaut, son adresse de
+contact), par le gabarit `mensualisation_incident`. Aucun e-mail les semaines sans incident.
+
+- **Planification** : tâche pg_cron `mensualisation-recap-hebdo`, `0 5,6 * * 1` (UTC), créée par la migration
+  `20261223_2`. 7 h de Paris tombe à 6 h UTC en hiver et à 5 h UTC en été : la tâche tire aux deux heures, l'edge
+  (`heureRecapOuverte`) n'envoie que s'il est lundi 7 h à Paris. Même adresse et même secret du coffre que la tâche
+  `mensualisation-echeances`. Corps de l'appel : `{ "action": "recap" }`.
+- **Lecture** : pour chaque organisation dont Stripe est activé, la fonction `public.mensualisation_incidents(p_org_id)`
+  rend une ligne par incident, dans le mode réglé de l'organisation (sauf « sans nouvelle »), âgé de moins de
+  180 jours. Elle ne rend aucun code du prestataire de paiement.
+- **Trois sections**, dans cet ordre, l'e-mail partant dès qu'une est non vide : « À vérifier » (prélèvement en
+  double, sans nouvelle de la banque, paiement à vérifier : une vérification chez le prestataire), « Nouveaux cette
+  semaine » (incident né depuis 7 jours au plus), « Toujours ouverts ». 50 lignes au plus par section, puis « et N
+  autres ». Objet du type « Mensualisation : 1 point à vérifier, 2 incidents cette semaine, 1 toujours ouvert ».
+- **Motifs en clair**, jamais un code technique : Paiement à vérifier, Contesté par le client, Prélèvement refusé,
+  Sans nouvelle de la banque, Prélèvement en double, Mandat retiré (seulement s'il reste un montant dû), Contrat
+  clos, En retard.
+- **Idempotence** : clé Resend `mens-recap-<org>-<semaine ISO>`, un second appel de la même semaine ne renvoie rien.
+  `force` (essai à la main) ignore l'heure et ajoute à la clé `-force-<minute>` : un essai peut repartir sans jamais
+  doubler l'e-mail normal de la semaine.
+- **Journal** : une ligne `majordhome_mailing_logs` par envoi (`campaign_name` = `mensualisation_incident`,
+  `status` `sent` ou `failed`). Sans adresse à prévenir : `recap_sans_destinataire` au journal de l'edge et compte
+  `sans_destinataire` au bilan ; clé Resend, expéditeur ou gabarit absent : `recap_non_configure`.
+- **Paiement à vérifier** : quand le passage relève un prélèvement parti sur une échéance close, il note la date et la
+  référence du paiement (`paiement_a_verifier_at`, `paiement_a_verifier_ref`, par
+  `mensualisation_echeance_paiement_a_verifier`, qui ne pose qu'une fois). La référence n'est jamais écrite dans un
+  e-mail. La ligne reste dans le récapitulatif 35 jours.
+
+## Contrat en PDF (`_shared/mensualisationContratPdf.ts`)
+
+Le client reçoit le contrat qu'il a accepté, de deux façons : **en pièce jointe de l'e-mail de confirmation**
+(`finaliser`, `contratEnPieceJointe`), et **en téléchargement sur la page de suivi** (action `contrat_pdf`). Contenu :
+l'entreprise (nom, téléphone, adresse), « Contrat de mensualisation <année> », client, numéro de contrat,
+équipements, mois de la visite annuelle (`contrat.maintenance_month`, migration `20261223_1`), montant annuel,
+« Ce qui est compris » (la liste des réglages ou celle par défaut), échéancier, texte d'engagement, la phrase sur les
+pièces, et « Accord donné par <nom> le <date> à <heure> » avec la référence du mandat. Police standard, aucun IBAN,
+aucune donnée bancaire, aucun nom de prestataire de paiement. Le document est déterministe : le même contrat donne le
+même fichier, ce qui garde l'envoi idempotent. Si la génération échoue, l'e-mail part sans pièce jointe (le
+téléchargement reste possible).
 
 Le retard se compte en jours calendaires depuis `date_prevue`.
 
@@ -282,7 +338,9 @@ Le retard se compte en jours calendaires depuis `date_prevue`.
   (2000-2100), `jour_prelevement` (1-28), `delai_premier_prelevement_jours` (0-14 ; une valeur plus grande écrite à
   la main est ramenée à 14), `montant_annuel_minimum` (€),
   `date_limite_adhesion` (dans l'année, au plus tard le 10 décembre), `texte_engagement` (`{{ANNEE}}` seule
-  variable). Toujours enregistrer l'objet entier (`org_update_settings` fusionne au niveau 1).
+  variable), `prestations` (liste de textes, une par ligne de l'écran, 10 au plus, 120 caractères chacun ; liste
+  vide ou absente : la liste par défaut `PRESTATIONS_DEFAUT` s'applique ; montrée sur la page de l'offre et dans le
+  contrat PDF). Toujours enregistrer l'objet entier (`org_update_settings` fusionne au niveau 1).
 - `settings.stripe` (bloc « Connexion Stripe ») : `enabled`, `mode` (`test` | `live`),
   `payment_method_configuration` (`pmc_…`), **`secrets_mode`** (mode de la dernière clé restreinte enregistrée, lu
   sur son préfixe) et **`webhook_secret_mode`** (mode enregistré au moment où le secret du webhook l'a été), tous
@@ -305,9 +363,8 @@ Le retard se compte en jours calendaires depuis `date_prevue`.
   edge. Jamais dans `settings`, jamais au journal, jamais réaffichés, même en partie.
 - Secrets d'edge : `MDH_MENSUALISATION_SECRET` (32 caractères au moins), `MDH_CRON_SECRET`, `MDH_APP_URL`,
   `RESEND_API_KEY` ; coffre de la base : `mdh_cron_secret` (appel de pg_cron).
-- Gabarits d'e-mail (registre `src/lib/emailsAutomatiques.js`) : `mensualisation_confirmation` (client),
-  `mensualisation_incident` (bureau : prélèvements en retard, bloqués, suspendus par un contrat clos, ou sans
-  nouvelle).
+- Gabarits d'e-mail (registre `src/lib/emailsAutomatiques.js`) : `mensualisation_confirmation` (client, avec le
+  contrat en pièce jointe), `mensualisation_incident` (bureau : le récapitulatif hebdomadaire).
 
 ## Codes d'erreur
 
@@ -326,8 +383,8 @@ Les codes internes des RPC (`parametres_invalides`, `deja_liee`, `setup_intent_d
 ## Ce que la tranche 1 ne fait pas
 
 - Pas de bloc de suivi sur la fiche contrat ni de liste de suivi : une ligne d'état sur le bouton seulement.
-- **Aucun avis d'échec** : ni le client ni le bureau n'est prévenu d'une échéance rejetée ou en échec, hors
-  l'alerte de retard (question ouverte 8 du plan, à trancher avant la première adhésion réelle). Pas de pastille sur
+- **Aucun avis d'échec au client**, et le bureau n'est prévenu qu'**une fois par semaine** (récapitulatif du lundi),
+  pas à chaque incident (décision d'Eric, question ouverte 8 du plan). Pas de pastille sur
   la carte d'entretien ni chez le technicien.
 - **Aucun geste du bureau sur une échéance bloquée** (plus de 10 jours) : elle reste `prevue` ; d'ici la tranche 2,
   SQL à la main, sur accord.
@@ -382,6 +439,30 @@ plan du 2026-12-13, qui fait foi.
     avec son mode), identifiant `pmc_…` réel, et enfin activation (confirmation demandée) ; puis une adhésion réelle,
     celle d'Eric.
 
+### Mise en ligne de la présentation (page de l'offre, contrat PDF, récapitulatif hebdomadaire)
+
+Nouveauté livrée sur la branche `feat/mensualisation-stripe`, **rien n'est appliqué ni déployé** tant qu'Eric n'a pas
+dit oui à chaque geste. Ordre :
+
+1. **Migration `20261223_1_mensualisation_contexte_visite.sql`** : reprend `public.mensualisation_contexte` à
+   l'identique, avec en plus `contrat.maintenance_month`. Vérification :
+   `SELECT public.mensualisation_contexte('<id du contrat>') #> '{contrat,maintenance_month}';`.
+2. **Migration `20261223_2_mensualisation_recap_hebdo.sql`** (après la première) : deux colonnes
+   `paiement_a_verifier_at` et `paiement_a_verifier_ref`, les fonctions `public.mensualisation_incidents` et
+   `public.mensualisation_echeance_paiement_a_verifier`, la tâche `mensualisation-recap-hebdo`. Vérifications :
+   `SELECT jobname, schedule, active FROM cron.job WHERE jobname = 'mensualisation-recap-hebdo';` (`0 5,6 * * 1`,
+   actif) ; droits des deux fonctions réservés au rôle de service (`has_function_privilege`) ; retour arrière dans
+   l'en-tête du fichier.
+   Chaque migration s'applique **sur l'accord explicite d'Eric**, **après une répétition sur le banc de répétition
+   des migrations** (leur SQL n'a jamais été exécuté), puis se vérifie en base.
+3. **Edges** `mensualisation`, `mensualisation-echeances`, `stripe-mensualisation-webhook`. Le webhook embarque
+   `_shared/mensualisationFinaliser.ts` (qui joint le contrat à l'e-mail de confirmation) : il doit être redéployé
+   lui aussi. **Relire le drapeau `verify_jwt` de chacune avant et après** et le laisser tel quel (`false` pour les
+   trois). Les migrations passent avant les edges : les edges appellent les nouvelles fonctions.
+4. **Le site** (poussée) : page de l'offre, réglage « Ce qui est compris ».
+5. **Recette C16 à C21** de `docs/recette-2026-12-mensualisation.md`, en bac à sable, offre rouverte le temps des
+   essais.
+
 ### Points d'attention de la mise en service
 
 - **Ne cocher chez Stripe que les huit types d'événements utiles**, ceux que liste l'écran de réglages
@@ -424,8 +505,8 @@ Points écrits d'après la documentation, jamais constatés sur l'API :
 
 ## Limites connues de la tranche 1
 
-- **Personne n'est prévenu automatiquement d'une échéance rejetée** ou en échec, hors les alertes du passage (retard
-  et blocage des échéances jamais prélevées, contrat clos, prélèvement soumis resté sans nouvelle plus de 14 jours).
+- **Le bureau n'est prévenu d'une échéance rejetée, en échec ou en retard que par le récapitulatif du lundi**
+  (jusqu'à sept jours après l'incident) ; le client n'est jamais prévenu.
 - **Mandat signé mais non abouti** (session complète, SetupIntent qui échoue ou mandat inactif, moyen de paiement
   autre que SEPA) : la ligne reste en attente ou le refus est journalisé « à examiner » ; **intervention du bureau**
   nécessaire (rien ne l'y invite à l'écran).
@@ -436,7 +517,8 @@ Points écrits d'après la documentation, jamais constatés sur l'API :
   calendaires), sans autre effet.
 - Points relevés par la revue finale et laissés hors de cette tranche (à reprendre avant la tranche 2) :
   - **I3** (revue finale, `.superpowers/sdd/2026-12-13-mensualisation-passage-stripe/final-review.md`) : rejet,
-    échec, litige, mandat révoqué, deux paiements pour une échéance ne préviennent personne (voir la première limite) ;
+    échec, litige, mandat révoqué, deux paiements pour une échéance : le bureau n'est prévenu que par le
+    récapitulatif hebdomadaire (voir la première limite) ;
   - **I7** : aucun geste pour arrêter un client, pas de sortie pour une ligne bloquée ni pour un mandat signé non
     abouti ; la procédure (détacher le moyen de paiement chez Stripe, requêtes SQL de déblocage) reste à écrire et à
     essayer ;

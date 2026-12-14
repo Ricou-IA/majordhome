@@ -89,6 +89,7 @@ Remarques d'Eric sur la page (2026-12-14), à traiter avant d'écrire aux client
   Lu en base : échéance prise à 10:20:48 UTC, `tentatives` 1, paiement posé, `soumise` ; `payment_intent.processing` consigné à 10:20:50 (effet `sans_changement`) ; `payment_intent.succeeded` à 10:21:08 (effet `echeance_confirmee`) ; échéance `confirmee`, mensualisation `terminee`.
   Relevé : `payment_method_configuration` est accepté sur un paiement hors session ; en bac à sable, le succès arrive environ 20 secondes après la création.
   Reste à regarder : le paiement dans Stripe (libellé), l'e-mail de pré-notification de Stripe s'il y en a un, et le bouton de la fiche (C8).
+  Depuis, le passage n'envoie plus d'e-mail au bureau : le compte `sans_destinataire` a quitté son bilan, et les signalements passent par le récapitulatif de la semaine (C19).
 
 Décision d'Eric (2026-12-14) : pas de contrats B, C, D ; **le contrat CTR-00930 est réutilisé**, la mensualisation d'essai étant effacée en base entre deux cas (« Oui, réutilise le CTR-00930 »).
 
@@ -104,7 +105,7 @@ Décision d'Eric (2026-12-14) : pas de contrats B, C, D ; **le contrat CTR-00930
 
 - 2026-12-14, après C10 : mensualisation `7a757057-1665-4a95-bc65-da6573e6c2dd` et son échéance effacées (1 et 1 ligne).
 
-- **A5.** (constat de C10) Un refus ne prévient personne et la cause notée est un code technique (`payment_intent_payment_attempt_failed`) : e-mail au bureau à chaque refus et motif lisible, à faire avant le mode réel (rejoint I3). **Décidé par Eric le 2026-12-14** : « l'alerte doit aussi me parvenir par mail » ; un e-mail au bureau à chaque incident (refus, litige, mandat révoqué), en plus de la mention sur la fiche. Eric demande ensuite si un seul e-mail récapitulatif par semaine est possible (oui). **Tranché par Eric** : « il le remplace, un mail pour chaque incident c'est ingérable ». Donc un seul e-mail récapitulatif par semaine (lundi matin) au bureau : nouveaux incidents de la semaine et incidents toujours ouverts, motif en clair, aucun e-mail les semaines sans incident ; pas d'e-mail immédiat.
+- **A5.** (constat de C10) Un refus ne prévient personne et la cause notée est un code technique (`payment_intent_payment_attempt_failed`) : e-mail au bureau à chaque refus et motif lisible, à faire avant le mode réel (rejoint I3). **Décidé par Eric le 2026-12-14** : « l'alerte doit aussi me parvenir par mail » ; un e-mail au bureau à chaque incident (refus, litige, mandat révoqué), en plus de la mention sur la fiche. Eric demande ensuite si un seul e-mail récapitulatif par semaine est possible (oui). **Tranché par Eric** : « il le remplace, un mail pour chaque incident c'est ingérable ». Donc un seul e-mail récapitulatif par semaine (lundi matin) au bureau : nouveaux incidents de la semaine et incidents toujours ouverts, motif en clair, aucun e-mail les semaines sans incident ; pas d'e-mail immédiat. **Fait (2026-12-14, code et migration `20261223_2`), à tester en C19** ; l'ancienne alerte envoyée à chaque passage n'existe plus.
 
 - [x] 2026-12-14 **C11. Litige (CTR-00930, troisième adhésion).** Eric : « C'est signé », avec l'IBAN `AT591904300235473203`.
   Lu en base avant : mensualisation `5167c313-d7ca-4beb-8188-236057587eef` `active`, mandat noté, échéance `e5b48b80-e0b1-4eb0-bf68-66886c0c840c` `prevue`.
@@ -145,8 +146,60 @@ Décision d'Eric (2026-12-14) : pas de contrats B, C, D ; **le contrat CTR-00930
   Geste (sur accord) : retrait des lignes d'essai (`stripe_livemode` faux) et de leurs échéances ; année 2027, date limite et délai remis par l'écran ; « Offre ouverte » et « Prélèvements activés » décochés jusqu'au passage en réel.
   Vérification : 0 mensualisation, 0 échéance ; `settings` relus.
 
+## Présentation de l'offre et récapitulatif (essais de la nouvelle version)
+
+Préalable commun à C16 à C20 : tout est en ligne dans l'ordre du document `docs/MODULE_MENSUALISATION.md` (migrations `20261223_1` puis `20261223_2`, les trois edges, le site). Les essais se font en bac à sable Stripe, sur le contrat CTR-00930 du client d'essai CLI-20590 (réutilisé, comme décidé plus haut), l'offre étant rouverte le temps des essais (même écriture SQL que C1 à C3, sur l'accord d'Eric). Un seul essai à la fois. IBAN d'essai qui réussit : `AT611904300234573201` ; IBAN d'essai refusé : `AT861904300235473202`.
+Attention : tant que la date limite est au 31 décembre 2026, l'écran des réglages refuse d'enregistrer le bloc « Offre » (il n'admet pas de date après le 10 décembre). Ne pas enregistrer cet écran avant C20, qui explique comment faire.
+
+- [ ] **C16. Page de l'offre.**
+  Où : le lien d'adhésion copié depuis la fiche du client CLI-20590 → onglet Contrat, ouvert dans une fenêtre de navigation privée, d'abord sur téléphone (ou fenêtre étroite), puis sur ordinateur.
+  Saisir : rien (lecture seule).
+  Attendu : « Bonjour Eric (essai Mensualisation) », le titre « Votre entretien 2026, réglé par prélèvement » (une seule échéance en décembre), le montant en grand avec « par mois », puis les blocs « Votre contrat » (numéro CTR-00930, mois de la visite s'il est renseigné), « Ce qui est compris » avec les cinq lignes proposées par défaut et la phrase sur les pièces, « Votre échéancier », « Votre accord » (texte, champ du nom, case décochée) et le bouton « Signer mon mandat » grisé tant que le nom manque. Sur ordinateur, le montant reste visible dans la colonne de droite ; sur téléphone, il suit le titre. Les boutons sont assez grands pour le doigt. Aucune société de paiement n'est nommée. Le résumé de l'échéancier avec « Voir les N dates » ne se voit qu'à partir de quatre échéances : il n'est donc pas visible en décembre (à constater en janvier, avec C14).
+  Vérification : rien (affichage seul). Lecture seule en base : `SELECT annee, etat FROM majordhome.contract_mensualisations WHERE contract_id = '3de586d5-bb9f-4519-ac9f-e0fb94f98c64';` doit ne rien rendre (aucune adhésion en cours avant l'essai).
+
+- [ ] **C17. Remerciement et téléchargement du contrat.**
+  Où : sur la même page, signer avec l'IBAN `AT611904300234573201` ; à la fin de la page bancaire, retour sur la page.
+  Saisir : le nom, la case d'accord, puis l'IBAN d'essai sur la page bancaire.
+  Attendu : la page de remerciement « Merci Eric (essai Mensualisation), c'est en place », le montant, le bloc « Et maintenant » (étapes numérotées), le contrat, l'échéancier avec l'état de chaque échéance (« à venir ») et le bouton « Télécharger mon contrat de mensualisation ». Un clic télécharge un fichier PDF nommé `Contrat-mensualisation-CTR-00930.pdf` qui montre : l'entreprise, « Contrat de mensualisation 2026 », client, contrat, équipements, montant annuel, « Ce qui est compris » (les cinq lignes par défaut), l'échéancier, « Votre engagement », la phrase sur les pièces et « Accord donné par … le … à … ». Aucun IBAN ni nom de société de paiement dans le fichier. Recharger la page sans `?retour=1` donne « Votre mensualisation 2026 » sans le bloc « Et maintenant », avec le même bouton.
+  Vérification :
+  `SELECT id, etat, annee, montant_annuel_centimes, nb_echeances, accord_at, confirmation_sent_at FROM majordhome.contract_mensualisations WHERE contract_id = '3de586d5-bb9f-4519-ac9f-e0fb94f98c64' ORDER BY created_at DESC LIMIT 1;` → `etat` = `active`, `accord_at` et `confirmation_sent_at` renseignés.
+  `SELECT rang, date_prevue, montant_centimes, etat FROM majordhome.mensualisation_echeances WHERE mensualisation_id = '<id lu ci-dessus>' ORDER BY rang;` → une échéance `prevue`.
+
+- [ ] **C18. E-mail de confirmation avec le contrat en pièce jointe.**
+  Où : la boîte de l'adresse du client d'essai, juste après C17.
+  Saisir : rien.
+  Attendu : un e-mail de confirmation avec l'échéancier, aucune société de paiement nommée, et le PDF du contrat joint (même nom et même contenu que le téléchargement de C17). Un seul e-mail, même si on recharge la page de remerciement plusieurs fois.
+  Vérification : `SELECT campaign_name, subject, email_to, status, sent_at FROM majordhome_mailing_logs WHERE email_to = '<adresse du client d''essai>' ORDER BY sent_at DESC LIMIT 5;` → une seule ligne `sent` de confirmation pour cet essai ; `confirmation_sent_at` renseigné (voir C17). La pièce jointe elle-même ne se lit pas en base : la constater dans l'e-mail reçu. Cela clôt C7 si l'e-mail est conforme.
+  Après C17 et C18 : lancer le prélèvement (même geste que C9 : `net.http_post` vers l'edge `mensualisation-echeances`, corps `{ "force": true }`, secret lu au coffre dans la requête, jamais affiché) pour que l'essai soit allé jusqu'au bout, puis effacer la ligne d'essai sur accord d'Eric, comme après C9.
+
+- [ ] **C19. Récapitulatif hebdomadaire déclenché à la main.**
+  Où : pas d'écran : le contrôleur déclenche l'edge, puis Eric ouvre la boîte du bureau (l'adresse de réponse de l'organisation).
+  Saisir : créer d'abord un incident : nouvelle adhésion sur CTR-00930 avec l'IBAN refusé `AT861904300235473202` (comme C10), puis passage forcé (même geste que C9). Attendre environ 20 secondes : l'échéance passe `echouee` et la mensualisation `en_defaut`. Ensuite, déclencher le récapitulatif par le même appel `net.http_post` que pour le passage, vers la même edge `mensualisation-echeances`, avec le corps `{"action":"recap","force":true}` et le secret lu au coffre dans la requête (jamais écrit ni affiché). `force` ignore le lundi et l'heure ; sans lui, un essai hors du lundi 7 h ne fait rien.
+  Attendu : réponse 200 `{ ok: true, ouvert: true, organisations: …, envoyes: 1, sans_incident: …, sans_destinataire: 0, erreurs: 0 }` ; **un seul e-mail** à l'adresse de réponse du bureau, dont l'objet se lit « Mensualisation : 1 incident cette semaine » ; une section « Nouveaux cette semaine » avec le client d'essai, le contrat CTR-00930, la date et le montant de l'échéance (12,00 €) et le motif en clair « Prélèvement refusé » ; pas de section « À vérifier » (rien à vérifier) ni de section « Toujours ouverts » (l'incident est de l'instant). Aucun code technique (pas de `payment_intent_payment_attempt_failed`), aucun IBAN, aucune société de paiement nommée. Les chiffres de l'objet et des sections concordent.
+  Vérification :
+  `SELECT e.rang, e.date_prevue, e.montant_centimes, e.etat, m.etat AS etat_mensualisation FROM majordhome.mensualisation_echeances e JOIN majordhome.contract_mensualisations m ON m.id = e.mensualisation_id WHERE m.contract_id = '3de586d5-bb9f-4519-ac9f-e0fb94f98c64';` → `echouee` et `en_defaut`.
+  `SELECT campaign_name, subject, email_to, status, sent_at FROM majordhome_mailing_logs WHERE campaign_name = 'mensualisation_incident' ORDER BY sent_at DESC LIMIT 3;` → une ligne `sent`, objet conforme, adresse du bureau.
+  Contre-épreuve : refaire l'appel sans `force` (corps `{"action":"recap"}`), hors du lundi 7 h → réponse `ouvert: false`, aucun nouvel e-mail. Rappeler avec `force` dans la même minute ne renvoie rien non plus (même clé d'envoi) ; une minute plus tard, il repart.
+  Après l'essai : effacer la mensualisation d'essai et son échéance sur accord d'Eric (comme après C10).
+
+- [ ] **C20. Réglage « Ce qui est compris ».**
+  Où : Réglages → Entretiens → Mensualisation, bloc « Offre », champ « Ce qui est compris (une ligne par prestation) ».
+  Saisir : trois lignes par exemple (« Contrôle de la chaudière », « Nettoyage du brûleur », « Attestation d'entretien »). Pour que l'écran accepte d'enregistrer, régler d'abord « Date limite d'adhésion » au 10 décembre 2026 (la date du 31 décembre posée pour les essais est refusée par l'écran), puis cliquer sur Enregistrer. Le contrôleur remet ensuite la date limite au 31 décembre 2026 par la même écriture SQL que C1 à C3 (sur l'accord d'Eric) pour rouvrir l'offre.
+  Attendu : le champ est vide au départ si rien n'a jamais été réglé, avec en indication sous le champ la liste proposée (cinq prestations) ; après l'enregistrement et le rechargement de l'écran, les trois lignes réapparaissent dans le champ ; la page de l'offre (offre rouverte) et un nouveau PDF montrent ces trois lignes à la place des cinq ; le reste des réglages (jour, délai, texte de l'engagement, Stripe) est inchangé. Vider le champ et enregistrer rend la liste proposée sur la page. Un essai de plus de dix lignes, ou d'une ligne de plus de 120 caractères, est refusé avec le message sous le champ et le bouton Enregistrer grisé.
+  Vérification : `SELECT settings->'mensualisation'->'prestations' AS prestations, settings->'mensualisation' - 'prestations' AS autres_reglages FROM core.organizations WHERE settings ? 'mensualisation';` → `prestations` est la liste des trois textes (liste vide après le vidage du champ) ; `autres_reglages` garde toutes les clés d'avant (`enabled`, `annee`, `jour_prelevement`, `delai_premier_prelevement_jours`, `montant_annuel_minimum`, `date_limite_adhesion`, `texte_engagement`), sans clé perdue.
+  Après l'essai : remettre le champ vide et la date limite voulue, sur accord d'Eric.
+
+- [ ] **C21. Section « À vérifier » : essai partiel.** _Partiel_ : trois signaux la remplissent, aucun ne se provoque proprement en bac à sable.
+  Où : le même e-mail que C19 ; plus une lecture en base.
+  Ce qui ne peut pas être provoqué ici :
+  - « Prélèvement en double » : il faut que Stripe ait deux paiements pour une même échéance ; le passage ne les crée pas, et en fabriquer un à la main chez Stripe ne prouverait que ce geste ;
+  - « Sans nouvelle de la banque » : un prélèvement parti dont l'issue manque depuis plus de 14 jours, donc une attente de deux semaines (même raison que les alertes de retard plus haut) ;
+  - « Paiement à vérifier » : un prélèvement parti sur une échéance déjà close, qui n'arrive que si l'échéance est close pendant la création du paiement ; non provocable sans toucher à la base.
+  Ce qui se vérifie : (1) en C19, la section « À vérifier » est bien absente quand il n'y a rien à vérifier ; (2) la fonction de lecture ne rend pas de faux signal : `SELECT public.mensualisation_incidents('<id de l''organisation>');` (en rôle de service, lecture seule) après C19 rend une ligne dont `double_prelevement` et `paiement_a_verifier` sont faux ; (3) le fonctionnement de ces trois signaux repose sur les tests automatiques (`mensualisation-echeances/recap.test.ts`, `scripts/mensualisation.test.mjs`) et sur le premier cas réel, à surveiller dans les récapitulatifs des premières semaines.
+  Attendu : (1) et (2) conformes ; le reste reste « non testé en bac à sable », coche partielle seulement.
+
 ## Non testable ici
 
 - [-] Versement (`versee`) : la tranche 1 ne lit pas les versements.
-- [-] Alertes de retard (3 jours), de blocage (10 jours) et de prélèvement sans nouvelle (14 jours) : demandent d'attendre ; à constater si une ligne d'essai reste en place assez longtemps.
+- [-] Alertes de retard (3 jours), de blocage (10 jours) et de prélèvement sans nouvelle (14 jours) : demandent d'attendre ; à constater si une ligne d'essai reste en place assez longtemps. Elles ne donnent plus d'e-mail à chaque passage : elles figurent dans le récapitulatif du lundi (voir C19 et C21).
 - [-] Frais par prélèvement et par litige, ce que Pennylane fait remonter : à lire sur le compte réel, avec le comptable.
