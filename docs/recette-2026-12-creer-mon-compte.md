@@ -224,6 +224,9 @@ Resend, geste d'Eric et choix de l'adresse), R3 (retrait du compte demo.fr), A1 
   qu'après déconnexion et reconnexion (23:22:50). Les données restent protégées (le jeton est celui du nouveau
   compte), c'est l'affichage qui est faux. **Corrigé le 2026-12-14** : quand un autre utilisateur prend la session,
   la page est rechargée à l'accueil (`identiteChange`, `AuthContext.jsx`). Retest : C19.
+- [ ] **C20 (bouton de l'e-mail).** Modèle refait en tableaux le 2026-12-14 (bouton = cellule colorée), reposé dans
+  Supabase et relu. À voir sur le prochain e-mail de confirmation (celui de C19) : « Ouvrir mon espace » est un
+  vrai bouton cuivre, y compris dans la messagerie d'Eric en thème sombre.
 - [ ] **C19 (R4).** Connecté à Mayer dans un navigateur, y ouvrir le lien de confirmation d'une NOUVELLE
   inscription. Attendu : la page se recharge et arrive sur l'espace de la nouvelle entreprise, sans déconnexion
   manuelle. Vérification : entreprise créée dans la minute qui suit `last_sign_in_at`.
