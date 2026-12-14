@@ -299,18 +299,16 @@ async function syncCardStateOnDelete(appt) {
   }
 }
 
-const CHAMPS_QUI_BOUGENT = ['scheduled_date', 'scheduled_start', 'scheduled_end', 'duration_minutes', 'status'];
-
 /**
- * Garde « rien de facturé ne bouge » (règle pure `refusRdvFacture`). `updates = null` =
- * suppression. Lecture du RDV en échec ⇒ refus aussi : on ne devine pas.
+ * Garde « un RDV facturé ne s'annule ni ne se supprime » (règle pure `refusRdvFacture` ; il se
+ * déplace). `updates = null` = suppression. Lecture du RDV en échec ⇒ refus aussi : on ne devine pas.
  * @returns {Promise<Error|null>} l'erreur à rendre (code `rdv_facture`, message à afficher), ou null
  */
 async function verifierRdvFacture(appointmentId, updates) {
-  if (updates !== null && !CHAMPS_QUI_BOUGENT.some((k) => k in updates)) return null;
+  if (updates !== null && !('status' in updates)) return null;
   const { data: rdv, error } = await supabase
     .from('majordhome_appointments')
-    .select('target_invoiced, scheduled_date, scheduled_start, scheduled_end, duration_minutes, status')
+    .select('target_invoiced, status')
     .eq('id', appointmentId)
     .maybeSingle();
   if (error) return error;

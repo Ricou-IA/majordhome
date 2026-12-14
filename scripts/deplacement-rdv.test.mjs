@@ -8,9 +8,9 @@ const apt = {
 };
 const vers = (over) => ({ fromMemberId: 'ludo', toMemberId: 'ludo', date: '2026-11-12', startTime: '10:00', endTime: '11:00', duration: 60, ...over });
 
-test('peutDeplacer : facturé et figé restent en place', () => {
+test('peutDeplacer : un RDV figé reste en place, un facturé se glisse', () => {
   assert.equal(peutDeplacer(apt).ok, true);
-  assert.equal(peutDeplacer({ ...apt, target_invoiced: true }).ok, false);
+  assert.equal(peutDeplacer({ ...apt, target_invoiced: true }).ok, true);
   assert.match(peutDeplacer({ ...apt, hour_confirmed_at: '2026-11-01T10:00:00Z' }).raison, /figé/);
   assert.equal(peutDeplacer(null).ok, false);
 });
@@ -42,11 +42,10 @@ test('patchRetour : remet horaire et personnes d\'origine', () => {
 // ── refusRdvFacture (Eric 2026-12-13 : rien de facturé ne bouge) ──────────
 const facture = { target_invoiced: true, scheduled_date: '2026-11-17', scheduled_start: '08:00:00', scheduled_end: '12:30:00', duration_minutes: 270, status: 'scheduled' };
 
-test('refusRdvFacture : un RDV facturé ne se déplace, ne s’annule ni ne se supprime', () => {
-  assert.match(refusRdvFacture(facture, { scheduled_date: '2026-11-18' }), /déplace/);
-  assert.match(refusRdvFacture(facture, { scheduled_start: '09:00' }), /déplace/);
-  assert.match(refusRdvFacture(facture, { scheduled_end: '13:00' }), /déplace/);
-  assert.match(refusRdvFacture(facture, { duration_minutes: 300 }), /déplace/);
+test('refusRdvFacture : un RDV facturé se déplace, mais ne s’annule ni ne se supprime', () => {
+  assert.equal(refusRdvFacture(facture, { scheduled_date: '2026-11-18' }), null);
+  assert.equal(refusRdvFacture(facture, { scheduled_start: '09:00', scheduled_end: '13:00', duration_minutes: 300 }), null);
+  assert.match(refusRdvFacture(facture, { scheduled_date: '2026-11-18', status: 'cancelled' }), /annule/);
   assert.match(refusRdvFacture(facture, { status: 'cancelled' }), /annule/);
   assert.match(refusRdvFacture(facture, { status: 'no_show' }), /annule/);
   assert.match(refusRdvFacture(facture, null), /supprime/);
@@ -66,7 +65,7 @@ test('refusRdvFacture : un RDV non facturé n’est jamais retenu', () => {
 });
 
 test('messageErreurRdv : le motif du refus, sinon le message par défaut', () => {
-  const err = Object.assign(new Error('Ce RDV est facturé : il ne se déplace plus.'), { code: CODE_RDV_FACTURE });
+  const err = Object.assign(new Error('Ce RDV est facturé : il ne s’annule plus.'), { code: CODE_RDV_FACTURE });
   assert.equal(messageErreurRdv(err, 'Erreur'), err.message);
   assert.equal(messageErreurRdv(new Error('réseau'), 'Erreur'), 'Erreur');
 });

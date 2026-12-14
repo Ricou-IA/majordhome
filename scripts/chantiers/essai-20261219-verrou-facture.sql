@@ -1,7 +1,7 @@
 -- essai-20261219-verrou-facture.sql
 -- ============================================================================
--- Essai de la migration 20261219_1_verrou_facture.sql. À jouer APRÈS le texte de
--- la migration, dans la même transaction, puis tout est annulé : le bloc finit
+-- Essai des migrations 20261219_1_verrou_facture.sql et 20261222_2_rdv_facture_deplacable.sql.
+-- À jouer APRÈS leur texte, dans la même transaction, puis tout est annulé : le bloc finit
 -- par une exception « ESSAI_OK » (ou par le nom de l'assertion qui échoue).
 -- Rien n'est donc écrit. Lignes d'essai : les deux chantiers de MOROY (Mayer),
 -- l'un facturé (deux jours de pose), l'autre non.
@@ -53,27 +53,13 @@ BEGIN
   GET DIAGNOSTICS v_n = ROW_COUNT;
   IF v_n <> 1 THEN RAISE EXCEPTION 'ECHEC (3) : recul d''un chantier non facturé refusé'; END IF;
 
-  -- (4) RDV facturé : date, heure, durée, annulation, suppression refusées.
-  v_ok := false;
-  BEGIN
-    UPDATE public.majordhome_appointments SET scheduled_date = scheduled_date + 1 WHERE id = c_rdv_facture;
-  EXCEPTION WHEN raise_exception THEN v_ok := (SQLERRM = 'rdv_facture');
-  END;
-  IF NOT v_ok THEN RAISE EXCEPTION 'ECHEC (4a) : date d''un RDV facturé changée'; END IF;
-
-  v_ok := false;
-  BEGIN
-    UPDATE public.majordhome_appointments SET scheduled_start = '09:00' WHERE id = c_rdv_facture;
-  EXCEPTION WHEN raise_exception THEN v_ok := (SQLERRM = 'rdv_facture');
-  END;
-  IF NOT v_ok THEN RAISE EXCEPTION 'ECHEC (4b) : heure d''un RDV facturé changée'; END IF;
-
-  v_ok := false;
-  BEGIN
-    UPDATE public.majordhome_appointments SET duration_minutes = duration_minutes + 30 WHERE id = c_rdv_facture;
-  EXCEPTION WHEN raise_exception THEN v_ok := (SQLERRM = 'rdv_facture');
-  END;
-  IF NOT v_ok THEN RAISE EXCEPTION 'ECHEC (4c) : durée d''un RDV facturé changée'; END IF;
+  -- (4) RDV facturé : il se déplace (date, heure, durée — migration 20261222_2) ;
+  --     annulation et suppression refusées.
+  UPDATE public.majordhome_appointments
+     SET scheduled_date = scheduled_date + 1, scheduled_start = '09:00', duration_minutes = duration_minutes + 30
+   WHERE id = c_rdv_facture;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  IF v_n <> 1 THEN RAISE EXCEPTION 'ECHEC (4a) : déplacement d''un RDV facturé refusé'; END IF;
 
   v_ok := false;
   BEGIN
@@ -89,7 +75,7 @@ BEGIN
   END;
   IF NOT v_ok THEN RAISE EXCEPTION 'ECHEC (4e) : RDV facturé supprimé'; END IF;
 
-  -- (5) RDV facturé : ce qui ne le déplace pas passe (note, mêmes valeurs renvoyées).
+  -- (5) RDV facturé : une note passe aussi.
   UPDATE public.majordhome_appointments
      SET internal_notes = 'essai', scheduled_date = scheduled_date, scheduled_start = scheduled_start,
          scheduled_end = scheduled_end, duration_minutes = duration_minutes, status = status

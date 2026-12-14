@@ -6,29 +6,27 @@
 // ============================================================================
 
 /**
- * Un RDV se glisse-t-il ? Non s'il est facturé (violet, la journée est close) ou si son heure
- * a été communiquée au client (`hour_confirmed_at` : figé, cf. Module Tournées) — ceux-là se
- * changent depuis le planning, en connaissance de cause.
+ * Un RDV se glisse-t-il ? Non si son heure a été communiquée au client (`hour_confirmed_at` :
+ * figé, cf. Module Tournées) — celui-là se change depuis le planning, en connaissance de cause.
+ * Un RDV facturé se glisse comme un autre (Eric 2026-12-14).
  * @param {object} apt  ligne de `getTeamDayAvailability`
  * @returns {{ ok: boolean, raison: string|null }}
  */
 export function peutDeplacer(apt) {
   if (!apt) return { ok: false, raison: null };
-  if (apt.target_invoiced === true) return { ok: false, raison: 'RDV facturé' };
   if (apt.hour_confirmed_at) return { ok: false, raison: 'Heure communiquée au client (RDV figé)' };
   return { ok: true, raison: null };
 }
 
 export const CODE_RDV_FACTURE = 'rdv_facture';
 const STATUTS_INACTIFS = ['cancelled', 'no_show'];
-const heure = (v) => String(v ?? '').slice(0, 5);
 
 /**
- * Un RDV facturé ne bouge plus (Eric 2026-12-13) : ni date, ni heure, ni durée, ni annulation,
- * ni suppression — quelle que soit la surface (calendrier, fenêtre du RDV, fiche chantier).
- * Notes, personnes et confirmation restent modifiables ; un champ renvoyé à l'identique
- * (enregistrement de la fenêtre sans changement) n'est pas un déplacement.
- * @param {object|null} rdv  état actuel : { target_invoiced, scheduled_date, scheduled_start, scheduled_end, duration_minutes, status }
+ * Un RDV facturé ne s'annule ni ne se supprime (Eric 2026-12-13), quelle que soit la surface
+ * (calendrier, fenêtre du RDV, fiche chantier). Il se déplace : date, heure et durée restent
+ * modifiables (Eric 2026-12-14, une pose facturée d'avance se décale), comme les notes, les
+ * personnes et la confirmation.
+ * @param {object|null} rdv  état actuel : { target_invoiced, status }
  * @param {object|null} updates  champs à écrire ; `null` = suppression
  * @returns {string|null} motif du refus (à afficher tel quel), ou null
  */
@@ -37,11 +35,7 @@ export function refusRdvFacture(rdv, updates) {
   if (updates === null) return 'Ce RDV est facturé : il ne se supprime plus.';
   const u = updates || {};
   if (STATUTS_INACTIFS.includes(u.status) && u.status !== rdv.status) return 'Ce RDV est facturé : il ne s’annule plus.';
-  const bouge = (u.scheduled_date != null && u.scheduled_date !== rdv.scheduled_date)
-    || (u.scheduled_start != null && heure(u.scheduled_start) !== heure(rdv.scheduled_start))
-    || (u.scheduled_end != null && heure(u.scheduled_end) !== heure(rdv.scheduled_end))
-    || (u.duration_minutes != null && Number(u.duration_minutes) !== Number(rdv.duration_minutes));
-  return bouge ? 'Ce RDV est facturé : il ne se déplace plus.' : null;
+  return null;
 }
 
 /** Message à afficher pour une erreur de RDV : le motif d'un refus « facturé », sinon `defaut`. */
