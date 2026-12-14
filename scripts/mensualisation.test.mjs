@@ -37,6 +37,10 @@ import {
   modeDeLaCle,
   changerModeStripe,
   MESSAGE_ADHESIONS_ESSAI,
+  PRESTATIONS_DEFAUT,
+  resumeMontants,
+  phraseMontant,
+  libelleMois,
 } from '../src/lib/mensualisation.js';
 import { DEFAULT_MENSUALISATION_CONFIRMATION_EMAIL } from '../src/lib/mensualisationEmailTemplates.js';
 
@@ -65,6 +69,7 @@ test('reglagesMensualisation : défauts, année de Paris, bornes', () => {
     montantAnnuelMinimumCentimes: 0,
     texteEngagement: TEXTE_ENGAGEMENT_DEFAUT,
     dateLimiteAdhesion: '2027-11-30',
+    prestations: PRESTATIONS_DEFAUT,
   });
   assert.equal(reglagesMensualisation(undefined, new Date('2027-06-01T10:00:00Z')).annee, 2027);
   const m = (o) => reglagesMensualisation({ mensualisation: o }, new Date('2027-01-05T10:00:00Z'));
@@ -82,7 +87,7 @@ test('reglagesMensualisation : défauts, année de Paris, bornes', () => {
   });
   assert.deepEqual(plein, {
     enabled: true, annee: 2028, jourPrelevement: 15, delaiPremierPrelevementJours: 5,
-    montantAnnuelMinimumCentimes: 10000, texteEngagement: 'Texte', dateLimiteAdhesion: '2028-10-31',
+    montantAnnuelMinimumCentimes: 10000, texteEngagement: 'Texte', dateLimiteAdhesion: '2028-10-31', prestations: PRESTATIONS_DEFAUT,
   });
   assert.equal(m({ annee: 2028 }).dateLimiteAdhesion, '2028-11-30');
   assert.equal(m({ enabled: 'oui' }).enabled, false);
@@ -568,6 +573,74 @@ test('vueDeLaPage : réponse absente ou état inconnu → message, rien d’ouve
   assert.equal(vueDeLaPage({ etat: 'autre' }).boutonOuvert, false);
   assert.equal(vueDeLaPage({ etat: 'offre' }).ecran, 'message');
   assert.equal(vueDeLaPage({ etat: 'active' }).ecran, 'message');
+});
+
+// ── Présentation de l'offre et du suivi ──
+
+test('phraseMontant : douze échéances', () => {
+  const e = [{ montant_centimes: 1587 }, ...Array(11).fill({ montant_centimes: 1583 })];
+  const p = phraseMontant({ totalCentimes: 19000, echeances: e });
+  assert.deepEqual({ titre: plat(p.titre), sousTitre: plat(p.sousTitre) },
+    { titre: '15,83 € par mois', sousTitre: '190,00 € par an · 12 prélèvements · sans frais' });
+});
+test('phraseMontant : une seule échéance, pas de « par mois » ni de pluriel', () => {
+  const p = phraseMontant({ totalCentimes: 1200, echeances: [{ montant_centimes: 1200 }] });
+  assert.deepEqual({ titre: plat(p.titre), sousTitre: plat(p.sousTitre) },
+    { titre: '12,00 €', sousTitre: 'en 1 prélèvement · sans frais' });
+});
+test('resumeMontants : la première diffère', () => {
+  const r = resumeMontants([{ montant_centimes: 1587 }, { montant_centimes: 1583 }]);
+  assert.equal(r.premiereDiffere, true); assert.equal(r.courantCentimes, 1583);
+  assert.equal(r.nombre, 2); assert.equal(r.premiereCentimes, 1587);
+  const seule = resumeMontants([{ montant_centimes: 1200 }]);
+  assert.equal(seule.courantCentimes, 1200); assert.equal(seule.premiereDiffere, false);
+});
+test('libelleMois : 1 à 12, sinon null', () => {
+  assert.equal(libelleMois(1), 'janvier'); assert.equal(libelleMois(8), 'août'); assert.equal(libelleMois(12), 'décembre');
+  assert.equal(libelleMois(0), null); assert.equal(libelleMois(13), null); assert.equal(libelleMois(null), null);
+});
+test('reglagesMensualisation : prestations par défaut, puis celles de l’entreprise rognées', () => {
+  assert.deepEqual(reglagesMensualisation({}).prestations, PRESTATIONS_DEFAUT);
+  assert.deepEqual(reglagesMensualisation({ mensualisation: { prestations: [' A ', '', 3] } }).prestations, ['A']);
+  assert.deepEqual(reglagesMensualisation({ mensualisation: { prestations: ['', '  '] } }).prestations, PRESTATIONS_DEFAUT);
+  const longues = reglagesMensualisation({ mensualisation: { prestations: Array(12).fill('x'.repeat(130)) } }).prestations;
+  assert.equal(longues.length, 10); assert.equal(longues[0].length, 120);
+});
+test('validerReglagesMensualisation : prestations bornées', () => {
+  const bon = { jour_prelevement: 10, annee: 2027, delai_premier_prelevement_jours: 5, montant_annuel_minimum: 0, date_limite_adhesion: '2027-11-30', texte_engagement: 'x' };
+  assert.equal(validerReglagesMensualisation({ ...bon, prestations: ['A', 'B'] }).ok, true);
+  assert.equal(validerReglagesMensualisation({ ...bon, prestations: Array(11).fill('A') }).ok, false);
+  assert.equal(validerReglagesMensualisation({ ...bon, prestations: ['x'.repeat(121)] }).ok, false);
+  assert.ok(validerReglagesMensualisation({ ...bon, prestations: 'A' }).erreurs.prestations);
+});
+test('vueDeLaPage : contrat sans équipement ni mois', () => {
+  const v = vueDeLaPage({ etat: 'offre', contrat: { numero: 'CTR-00930', equipements: [], mois_visite: null, montant_annuel_centimes: 1200 },
+    prestations: PRESTATIONS_DEFAUT, offre: { annee: 2026, montant_annuel_centimes: 1200, estimee: true, echeances: [{ rang: 1, date: '2026-12-14', montant_centimes: 1200 }] } });
+  assert.deepEqual(v.lignesContrat.map((l) => l.libelle), ['Contrat', 'Montant annuel']);
+  assert.deepEqual(v.prestations, PRESTATIONS_DEFAUT);
+  assert.equal(plat(v.montant.titre), '12,00 €');
+  assert.equal(v.contratTelechargeable, false);
+});
+test('vueDeLaPage : suivi, étapes et téléchargement', () => {
+  const v = vueDeLaPage({ etat: 'active', contrat: { numero: 'CTR-1', equipements: ['Poêle à granulés'], mois_visite: 10, montant_annuel_centimes: 19000 },
+    mensualisation: { montant_annuel_centimes: 19000, jour_prelevement: 10, echeances: [
+      { rang: 1, date: '2027-01-12', montant_centimes: 1587, etat: 'prevue' }, { rang: 2, date: '2027-02-10', montant_centimes: 1583, etat: 'prevue' }] } });
+  assert.equal(v.contratTelechargeable, true);
+  assert.deepEqual(v.lignesContrat.map((l) => l.libelle), ['Contrat', 'Équipements', 'Visite annuelle', 'Montant annuel']);
+  assert.equal(v.etapes[0], 'Vous recevez un e-mail avec votre contrat de mensualisation.');
+  assert.equal(v.etapes[1], 'Premier prélèvement le 12 janvier, puis le 10 de chaque mois.');
+  assert.equal(v.etapes[2], 'Nous vous contactons pour fixer la date de votre visite d’octobre.');
+  assert.equal(plat(v.montant.titre), '15,83 € par mois');
+});
+test('vueDeLaPage : suivi à une échéance, élisions, mois absent, états de téléchargement', () => {
+  const base = (mois, etat = 'active') => vueDeLaPage({ etat, contrat: { numero: 'C', equipements: [], mois_visite: mois },
+    mensualisation: { montant_annuel_centimes: 1200, jour_prelevement: 10, echeances: [{ rang: 1, date: '2027-01-12', montant_centimes: 1200, etat: 'prevue' }] } });
+  assert.equal(base(null).etapes[1], 'Prélèvement le 12 janvier.');
+  assert.equal(base(null).etapes[2], 'Nous vous contactons pour fixer la date de votre visite.');
+  assert.equal(base(8).etapes[2], 'Nous vous contactons pour fixer la date de votre visite d’août.');
+  assert.equal(base(4).etapes[2], 'Nous vous contactons pour fixer la date de votre visite d’avril.');
+  assert.equal(base(3).etapes[2], 'Nous vous contactons pour fixer la date de votre visite de mars.');
+  assert.deepEqual(['active', 'en_defaut', 'terminee'].map((e) => base(3, e).contratTelechargeable), [true, true, true]);
 });
 
 test('urlParcoursSure : https et stripe.com (ou sous-domaine) seulement', () => {

@@ -1,7 +1,7 @@
 // supabase/functions/mensualisation/gardes.js
 // Règles pures de l'edge `mensualisation` (testées par node : scripts/mensualisation-edge.test.mjs).
 // Les règles métier partagées avec l'écran sont dans _shared/mensualisation.js (copie de src/lib).
-import { MESSAGES_MENSUALISATION, urlParcoursSure } from '../_shared/mensualisation.js';
+import { MESSAGES_MENSUALISATION, urlParcoursSure, reglagesMensualisation, enCentimes } from '../_shared/mensualisation.js';
 
 export const NOM_MAX = 120;
 const EMPREINTE_RE = /^[0-9a-f]{64}$/;
@@ -22,6 +22,8 @@ const CODES_RPC_PUBLICS = ['nom_requis', 'deja_mensualise', 'contrat_inactif', '
 
 const texte = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 const entier = (v) => (Number.isInteger(Number(v)) ? Number(v) : 0);
+/** Mois de la visite annuelle (colonne ajoutée plus tard : absente ⇒ null) : entier 1..12, sinon null. */
+const moisVisite = (v) => (Number.isInteger(v) && v >= 1 && v <= 12 ? v : null);
 
 /**
  * Saisie du client pour `accept`. Le montant, l'année et l'échéancier ne viennent jamais d'ici.
@@ -82,6 +84,7 @@ export function finaliserARejouer(contexte) {
  */
 export function reponsePublique(contexte, calcul) {
   const s = contexte?.settings && typeof contexte.settings === 'object' ? contexte.settings : {};
+  const reglages = reglagesMensualisation(s);
   let etat = ETATS_PAGE.includes(calcul?.etat) ? calcul.etat : 'ferme';
   const offre = calcul?.offre;
   const m = contexte?.mensualisation;
@@ -93,7 +96,10 @@ export function reponsePublique(contexte, calcul) {
     contrat: {
       numero: texte(contexte?.contrat?.contract_number),
       equipements: Array.isArray(contexte?.equipements) ? contexte.equipements.map(texte).filter(Boolean) : [],
+      mois_visite: moisVisite(contexte?.contrat?.maintenance_month),
+      montant_annuel_centimes: enCentimes(contexte?.contrat?.amount),
     },
+    prestations: reglages.prestations,
     etat,
   };
   if (etat === 'ferme') {
@@ -116,6 +122,8 @@ export function reponsePublique(contexte, calcul) {
         rang: entier(e.rang), date: String(e.date_prevue), montant_centimes: entier(e.montant_centimes), etat: String(e.etat),
       })),
       montant_annuel_centimes: entier(m.montant_annuel_centimes),
+      jour_prelevement: Number.isInteger(m.jour_prelevement) && m.jour_prelevement >= 1 && m.jour_prelevement <= 28
+        ? m.jour_prelevement : reglages.jourPrelevement,
     };
   }
   if (etat === 'en_attente_mandat' && urlParcoursSure(calcul?.reprise_url)) sortie.reprise_url = calcul.reprise_url;

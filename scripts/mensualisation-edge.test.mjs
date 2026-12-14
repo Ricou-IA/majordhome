@@ -63,9 +63,9 @@ const OFFRE = {
 
 test('reponsePublique (offre) : seules les clés listées, à chaque niveau', () => {
   const r = reponsePublique(contexte(), { etat: 'offre', offre: OFFRE });
-  assert.deepEqual(cles(r), ['contrat', 'etat', 'marque', 'offre', 'prenom']);
+  assert.deepEqual(cles(r), ['contrat', 'etat', 'marque', 'offre', 'prenom', 'prestations']);
   assert.deepEqual(cles(r.marque), ['couleur', 'logo', 'nom', 'telephone']);
-  assert.deepEqual(cles(r.contrat), ['equipements', 'numero']);
+  assert.deepEqual(cles(r.contrat), ['equipements', 'mois_visite', 'montant_annuel_centimes', 'numero']);
   assert.deepEqual(cles(r.offre), ['annee', 'echeances', 'empreinte', 'estimee', 'montant_annuel_centimes', 'texte_engagement']);
   for (const e of r.offre.echeances) assert.deepEqual(cles(e), ['date', 'montant_centimes', 'rang']);
   assert.equal(r.offre.estimee, true);
@@ -73,15 +73,30 @@ test('reponsePublique (offre) : seules les clés listées, à chaque niveau', ()
   assert.deepEqual(r.offre.echeances[0], { rang: 1, date: '2027-01-22', montant_centimes: 1775 });
   assert.deepEqual(r.marque, { nom: 'Chauffage Dupont', logo: 'https://x/logo.png', couleur: '#123456', telephone: '05 00 00 00 00' });
   assert.equal(r.prenom, 'Jeanne');
-  assert.deepEqual(r.contrat, { numero: 'CTR-00457', equipements: ['Poêle à granulés', 'Ramonage'] });
+  assert.deepEqual(r.contrat, { numero: 'CTR-00457', equipements: ['Poêle à granulés', 'Ramonage'], mois_visite: null, montant_annuel_centimes: 21300 });
+  assert.equal(r.prestations.length, 5);
+});
+
+test('reponsePublique : mois de visite borné, prestations de l’entreprise', () => {
+  const ctx = (mois, prestations) => {
+    const c = contexte();
+    c.contrat.maintenance_month = mois;
+    if (prestations) c.settings.mensualisation = { enabled: true, prestations };
+    return c;
+  };
+  assert.equal(reponsePublique(ctx(10), { etat: 'offre', offre: OFFRE }).contrat.mois_visite, 10);
+  assert.equal(reponsePublique(ctx(13), { etat: 'offre', offre: OFFRE }).contrat.mois_visite, null);
+  assert.equal(reponsePublique(ctx('x'), { etat: 'offre', offre: OFFRE }).contrat.mois_visite, null);
+  assert.deepEqual(reponsePublique(ctx(null, ['Ramonage']), { etat: 'offre', offre: OFFRE }).prestations, ['Ramonage']);
 });
 
 test('reponsePublique (suivi) : échéances à liste fermée, aucune donnée du client ni identifiant Stripe', () => {
   const ctx = contexte({ mensualisation: mensualisation() });
   for (const etat of ['active', 'en_defaut', 'terminee', 'resiliee']) {
     const r = reponsePublique(ctx, { etat });
-    assert.deepEqual(cles(r), ['contrat', 'etat', 'marque', 'mensualisation', 'prenom']);
-    assert.deepEqual(cles(r.mensualisation), ['echeances', 'montant_annuel_centimes']);
+    assert.deepEqual(cles(r), ['contrat', 'etat', 'marque', 'mensualisation', 'prenom', 'prestations']);
+    assert.deepEqual(cles(r.mensualisation), ['echeances', 'jour_prelevement', 'montant_annuel_centimes']);
+    assert.equal(r.mensualisation.jour_prelevement, 10);
     for (const e of r.mensualisation.echeances) assert.deepEqual(cles(e), ['date', 'etat', 'montant_centimes', 'rang']);
     assert.deepEqual(r.mensualisation.echeances[0], { rang: 1, date: '2027-01-22', montant_centimes: 1775, etat: 'confirmee' });
     const texte = JSON.stringify(r);
@@ -96,11 +111,11 @@ test('reponsePublique (reprise, fermé) : reprise_url seulement en attente de ma
   const ctx = contexte({ mensualisation: mensualisation({ etat: 'en_attente_mandat' }) });
   const url = 'https://checkout.stripe.com/c/pay/cs_test_1';
   const reprise = reponsePublique(ctx, { etat: 'en_attente_mandat', reprise_url: url, offre: OFFRE });
-  assert.deepEqual(cles(reprise), ['contrat', 'etat', 'marque', 'prenom', 'reprise_url']);
+  assert.deepEqual(cles(reprise), ['contrat', 'etat', 'marque', 'prenom', 'prestations', 'reprise_url']);
   assert.equal(reprise.reprise_url, url);
 
   const ferme = reponsePublique(contexte(), { etat: 'ferme', code_fermeture: 'deja_facture', reprise_url: url, offre: OFFRE });
-  assert.deepEqual(cles(ferme), ['code_fermeture', 'contrat', 'etat', 'marque', 'prenom']);
+  assert.deepEqual(cles(ferme), ['code_fermeture', 'contrat', 'etat', 'marque', 'prenom', 'prestations']);
   assert.equal(ferme.code_fermeture, 'deja_facture');
 
   // Un état inconnu n'est jamais relayé tel quel.
@@ -128,7 +143,7 @@ test('reponsePublique : réglages et contexte vides ne cassent rien', () => {
   const r = reponsePublique({ settings: null, contrat: null, client: null, equipements: 'x' }, { etat: 'ferme', code_fermeture: 'non_ouvert' });
   assert.deepEqual(r.marque, { nom: null, logo: null, couleur: null, telephone: null });
   assert.equal(r.prenom, null);
-  assert.deepEqual(r.contrat, { numero: null, equipements: [] });
+  assert.deepEqual(r.contrat, { numero: null, equipements: [], mois_visite: null, montant_annuel_centimes: 0 });
 });
 
 // ── validerAccept ──────────────────────────────────────────────────────────
@@ -198,7 +213,7 @@ test('reponsePublique (mise_en_place) : ni échéancier ni montant présentés c
   const ctx = contexte({ mensualisation: mensualisation({ etat: 'en_attente_mandat', stripe_mandate_id: null }) });
   const r = reponsePublique(ctx, { etat: 'mise_en_place' });
   assert.equal(r.etat, 'mise_en_place');
-  assert.deepEqual(cles(r), ['contrat', 'etat', 'marque', 'prenom']);
+  assert.deepEqual(cles(r), ['contrat', 'etat', 'marque', 'prenom', 'prestations']);
   // Sans mensualisation lue : fermé, comme les autres états de suivi.
   assert.equal(reponsePublique(contexte(), { etat: 'mise_en_place' }).etat, 'ferme');
 });

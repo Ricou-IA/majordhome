@@ -121,6 +121,27 @@ function formaterMontant(centimes) {
 
 // ── Réglages ──
 
+/** Ce que comprend la visite annuelle, tant que l'entreprise n'a pas écrit la sienne. */
+export const PRESTATIONS_DEFAUT = [
+  'Contrôle général de l’installation et réglages',
+  'Nettoyage des composants principaux',
+  'Ramonage des conduits, si l’appareil en a',
+  'Vérification des éléments de sécurité',
+  'Attestation d’entretien et rapport de visite',
+];
+const PRESTATIONS_MAX = 10;
+const PRESTATION_LONGUEUR_MAX = 120;
+
+/** Lignes non vides (texte rogné), 10 au plus, 120 caractères chacune ; liste vide ou absente → défaut. */
+function prestationsReglees(valeur) {
+  if (!Array.isArray(valeur)) return PRESTATIONS_DEFAUT;
+  const lignes = valeur
+    .filter((l) => typeof l === 'string' && l.trim())
+    .map((l) => l.trim().slice(0, PRESTATION_LONGUEUR_MAX).trim())
+    .slice(0, PRESTATIONS_MAX);
+  return lignes.length ? lignes : PRESTATIONS_DEFAUT;
+}
+
 /**
  * Réglages de l'organisation, lus dans settings.mensualisation (clés snake_case du cahier § 7).
  * `maintenant` sert uniquement à l'année par défaut (testabilité).
@@ -146,6 +167,7 @@ export function reglagesMensualisation(settings, maintenant = new Date()) {
     montantAnnuelMinimumCentimes: enCentimes(m.montant_annuel_minimum),
     texteEngagement: texte,
     dateLimiteAdhesion: limite,
+    prestations: prestationsReglees(m.prestations),
   };
 }
 
@@ -195,6 +217,17 @@ export function validerReglagesMensualisation(form) {
   else {
     const inconnues = [...new Set((texte.match(/\{\{[^}]*\}\}/g) || []).filter((v) => v !== '{{ANNEE}}'))];
     if (inconnues.length) erreurs.texte_engagement = `Variable non admise : ${inconnues.join(', ')}. Seule {{ANNEE}} est remplacée.`;
+  }
+
+  if (f.prestations !== undefined && f.prestations !== null) {
+    if (!Array.isArray(f.prestations)) erreurs.prestations = 'Une liste de prestations, une par ligne.';
+    else {
+      const lignes = f.prestations.filter((l) => typeof l === 'string' && l.trim());
+      if (lignes.length > PRESTATIONS_MAX) erreurs.prestations = `${PRESTATIONS_MAX} prestations au plus.`;
+      else if (lignes.some((l) => l.trim().length > PRESTATION_LONGUEUR_MAX)) {
+        erreurs.prestations = `${PRESTATION_LONGUEUR_MAX} caractères au plus par prestation.`;
+      }
+    }
   }
 
   return { ok: Object.keys(erreurs).length === 0, erreurs };
@@ -476,20 +509,82 @@ function libelleDatePage(date) {
   return formatDatePage.format(new Date(Date.UTC(a, m - 1, j)));
 }
 
+
+/** 1..12 → nom du mois en minuscules ; tout autre valeur → null. */
+export function libelleMois(n) {
+  return Number.isInteger(n) && n >= 1 && n <= 12 ? MOIS[n - 1] : null;
+}
+
+/** Nombre d'échéances, montant courant (rang 2 s'il existe, sinon rang 1), première échéance et si elle diffère. */
+export function resumeMontants(echeances) {
+  const liste = Array.isArray(echeances) ? echeances : [];
+  const premiereCentimes = liste[0]?.montant_centimes ?? 0;
+  const courantCentimes = liste[1]?.montant_centimes ?? premiereCentimes;
+  return { nombre: liste.length, courantCentimes, premiereCentimes, premiereDiffere: liste.length > 1 && premiereCentimes !== courantCentimes };
+}
+
+/** Phrase de prix de la page : « 15,83 € par mois » et son détail, ou le montant seul pour un prélèvement unique. */
+export function phraseMontant({ totalCentimes, echeances }) {
+  const { nombre, courantCentimes } = resumeMontants(echeances);
+  const montant = (c) => formatMontantPage.format(c / 100);
+  if (nombre > 1) {
+    return { titre: `${montant(courantCentimes)} par mois`, sousTitre: `${montant(totalCentimes)} par an · ${nombre} prélèvements · sans frais` };
+  }
+  return { titre: montant(courantCentimes), sousTitre: 'en 1 prélèvement · sans frais' };
+}
+
+function lignesDuContrat(contrat) {
+  const mois = libelleMois(contrat?.mois_visite);
+  const equipements = Array.isArray(contrat?.equipements) ? contrat.equipements : [];
+  const montant = Number.isInteger(contrat?.montant_annuel_centimes) && contrat.montant_annuel_centimes > 0
+    ? formatMontantPage.format(contrat.montant_annuel_centimes / 100) : '';
+  return [
+    { libelle: 'Contrat', valeur: contrat?.numero || '' },
+    { libelle: 'Équipements', valeur: equipements.join(', ') },
+    { libelle: 'Visite annuelle', valeur: mois || '' },
+    { libelle: 'Montant annuel', valeur: montant },
+  ].filter((l) => l.valeur);
+}
+
+function etapesDuSuivi({ contrat, mensualisation, echeances }) {
+  const premiere = echeances[0] ? libelleDatePage(echeances[0].date) : '';
+  const jour = Number.isInteger(mensualisation?.jour_prelevement) ? mensualisation.jour_prelevement
+    : (echeances[1] ? lireDate(echeances[1].date).j : null);
+  const mois = libelleMois(contrat?.mois_visite);
+  const deMois = mois ? ` ${/^[aeiouyhâéèêîôû]/i.test(mois) ? 'd’' : 'de '}${mois}` : '';
+  let prelevements = '';
+  if (echeances.length > 1) {
+    prelevements = `Premier prélèvement le ${premiere}${jour ? `, puis le ${jour === 1 ? '1er' : jour} de chaque mois` : ''}.`;
+  } else if (echeances.length === 1) {
+    prelevements = `Prélèvement le ${premiere}.`;
+  }
+  return [
+    'Vous recevez un e-mail avec votre contrat de mensualisation.',
+    prelevements,
+    `Nous vous contactons pour fixer la date de votre visite${deMois}.`,
+  ].filter(Boolean);
+}
+
 /**
  * Ce que la page /mensualisation/:token montre pour une réponse de l'edge.
  * `ecran` : 'offre' | 'en_attente_mandat' | 'mise_en_place' | 'suivi' | 'message'. `boutonOuvert` : vrai sur l'offre seulement ;
- * la page y ajoute ce que le client a saisi (nom, case cochée).
+ * la page y ajoute ce que le client a saisi (nom, case cochée). Les écrans `offre` et `suivi` rendent aussi
+ * `montant`, `lignesContrat`, `prestations` ; `suivi` rend en plus `etapes` et `contratTelechargeable`.
  */
 export function vueDeLaPage(reponse) {
   const vide = (ecran) => ({ ecran, lignesEcheancier: [], boutonOuvert: false });
   const etat = reponse?.etat;
+  const prestations = Array.isArray(reponse?.prestations) ? reponse.prestations : [];
 
   if (etat === 'offre' && Array.isArray(reponse.offre?.echeances)) {
     const { echeances, estimee } = reponse.offre;
     return {
       ecran: 'offre',
       boutonOuvert: true,
+      montant: phraseMontant({ totalCentimes: reponse.offre.montant_annuel_centimes, echeances }),
+      lignesContrat: lignesDuContrat(reponse.contrat),
+      prestations,
+      contratTelechargeable: false,
       lignesEcheancier: echeances.map((e, i) => ({
         libelleDate: `${estimee && i === 0 ? 'vers le ' : ''}${libelleDatePage(e.date)}`,
         libelleMontant: formatMontantPage.format(e.montant_centimes / 100),
@@ -501,9 +596,15 @@ export function vueDeLaPage(reponse) {
   // Mandat signé, prélèvements pas encore programmés : aucun échéancier présenté comme acquis.
   if (etat === 'mise_en_place') return vide('mise_en_place');
   if (['active', 'en_defaut', 'terminee'].includes(etat) && Array.isArray(reponse.mensualisation?.echeances)) {
+    const echeances = reponse.mensualisation.echeances;
     return {
       ecran: 'suivi',
       boutonOuvert: false,
+      montant: phraseMontant({ totalCentimes: reponse.mensualisation.montant_annuel_centimes, echeances }),
+      lignesContrat: lignesDuContrat(reponse.contrat),
+      prestations,
+      etapes: etapesDuSuivi({ contrat: reponse.contrat, mensualisation: reponse.mensualisation, echeances }),
+      contratTelechargeable: true,
       lignesEcheancier: reponse.mensualisation.echeances.map((e) => ({
         libelleDate: libelleDatePage(e.date),
         libelleMontant: formatMontantPage.format(e.montant_centimes / 100),
