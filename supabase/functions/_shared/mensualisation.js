@@ -637,6 +637,16 @@ export function phraseMontant({ totalCentimes, echeances }) {
   return { titre: montant(courantCentimes), sousTitre: 'en 1 prélèvement · sans frais' };
 }
 
+/**
+ * Phrase de la case d'accord : « J’accepte de régler mon entretien 2027 par prélèvements, selon l’échéancier ci-dessus. »,
+ * au singulier pour une échéance unique (« par prélèvement, selon l’échéance ci-dessus »).
+ */
+export function phraseAccord(annee, nombre) {
+  return Number(nombre) > 1
+    ? `J’accepte de régler mon entretien ${annee} par prélèvements, selon l’échéancier ci-dessus.`
+    : `J’accepte de régler mon entretien ${annee} par prélèvement, selon l’échéance ci-dessus.`;
+}
+
 /** « de mars », « d’avril » : préposition élidée devant un mois. */
 function deMois(mois) {
   return `${/^[aeiouyhâéèêîôû]/i.test(mois) ? 'd’' : 'de '}${mois}`;

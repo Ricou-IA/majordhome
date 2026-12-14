@@ -43,6 +43,7 @@ import {
   phraseMontant,
   libelleMois,
   resumeEcheancier,
+  phraseAccord,
   motifIncident,
   semaineIso,
   classerIncidents,
@@ -713,6 +714,11 @@ test('vueDeLaPage : titre, année, résumé de l’échéancier et dépliage', (
   const apres = vueDeLaPage({ etat: 'active', mensualisation: suivi(['versee', ...Array(11).fill('prevue')]) });
   assert.equal(apres.echeancierDeplie, true);
   assert.equal(vueDeLaPage({ etat: 'active', mensualisation: suivi(['soumise', 'prevue', 'prevue', 'prevue']) }).echeancierDeplie, false);
+});
+
+test('phraseAccord : pluriel pour plusieurs échéances, singulier pour une seule', () => {
+  assert.equal(phraseAccord(2027, 12), 'J’accepte de régler mon entretien 2027 par prélèvements, selon l’échéancier ci-dessus.');
+  assert.equal(phraseAccord(2026, 1), 'J’accepte de régler mon entretien 2026 par prélèvement, selon l’échéance ci-dessus.');
 });
 
 test('urlParcoursSure : https et stripe.com (ou sous-domaine) seulement', () => {

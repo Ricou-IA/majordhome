@@ -18,7 +18,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Download, FileWarning, Hourglass, Lock, PenLine } from 'lucide-react';
-import { MESSAGE_MISE_EN_PLACE, MESSAGES_MENSUALISATION, urlParcoursSure, vueDeLaPage } from '@/lib/mensualisation';
+import {
+  MESSAGE_MISE_EN_PLACE, MESSAGES_MENSUALISATION, phraseAccord, urlParcoursSure, vueDeLaPage,
+} from '@/lib/mensualisation';
 import { prenomLisible } from '@/lib/pagePublique';
 import { appelerEdge } from './public/appelEdge';
 import {
@@ -230,20 +232,28 @@ export default function Mensualisation() {
     const { ok, status, json, blob, disposition } = await appelerEdge(EDGE, {
       method: 'POST', body: { action: 'contrat_pdf', token }, binaire: true,
     });
-    pdfEnVol.current = false;
     if (!ok || !blob) {
+      pdfEnVol.current = false;
       setPdf({ attente: false, erreur: messageDeCode(json?.error, status) });
       return;
     }
-    const url = URL.createObjectURL(blob);
-    const lien = document.createElement('a');
-    lien.href = url;
-    lien.download = nomDuFichier(disposition);
-    document.body.appendChild(lien);
-    lien.click();
-    lien.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    setPdf({ attente: false, erreur: null });
+    let erreurPdf = null;
+    try {
+      const url = URL.createObjectURL(blob);
+      const lien = document.createElement('a');
+      lien.href = url;
+      lien.download = nomDuFichier(disposition);
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      // Le navigateur a refusé d'enregistrer le fichier : le bouton se rouvre, avec le message générique.
+      erreurPdf = MESSAGES_MENSUALISATION.erreur_interne;
+    } finally {
+      pdfEnVol.current = false;
+      setPdf({ attente: false, erreur: erreurPdf });
+    }
   };
 
   const prenom = prenomLisible(donnees?.prenom);
@@ -308,7 +318,7 @@ export default function Mensualisation() {
                     onChange={(e) => { setRefus(null); setAccord(e.target.checked); }}
                     className="mt-1 h-5 w-5 shrink-0 rounded border-secondary-400"
                   />
-                  <span>{`J’accepte de régler mon entretien ${donnees.offre.annee} par prélèvements, selon l’échéancier ci-dessus.`}</span>
+                  <span>{phraseAccord(donnees.offre.annee, vue.lignesEcheancier.length)}</span>
                 </label>
               </div>
             </PageSection>
