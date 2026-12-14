@@ -85,8 +85,9 @@ null), la clé purgée de tout message.
   session : une ligne d'essai n'est jamais prélevée en réel). Unique partiel `(contract_id, annee)` sur les états
   vivants (`en_attente_mandat`, `active`, `en_defaut`).
 - `mensualisation_echeances` : rang, date prévue, montant, `stripe_payment_intent_id` (unique), état,
-  `dernier_evenement_at`, `derniere_cause`, bail `prise_at` / `tentatives`, alertes `alerte_retard_at`,
-  `alerte_blocage_at`, `alerte_contrat_clos_at`, `alerte_soumise_at` (chacune envoyée une fois).
+  `dernier_evenement_at`, `derniere_cause`, bail `prise_at` / `tentatives`, repères `alerte_retard_at`,
+  `alerte_blocage_at`, `alerte_contrat_clos_at`, `alerte_soumise_at` (de simples marques posées une fois, aucun e-mail ne part ;
+  le bureau est prévenu par le récapitulatif du lundi).
 - `stripe_events` (ex-table de l'ancien prestataire, renommée) : journal dédoublonné `UNIQUE (org_id, event_id)`,
   **forme réduite seulement** (`evenementReduit` : liste fermée, aucune donnée du client). Écrit et lu par
   `service_role` seulement (aucun GRANT à `authenticated`).
@@ -106,10 +107,10 @@ null), la clé purgée de tout message.
     Stripe est activé et dans le mode de la session ; plus de 10 jours de retard ⇒ jamais prise ; **une date passée
     au-delà du jour de Paris + 1 est refusée** (`parametres_invalides`, rien n'est pris) ; le troisième paramètre
     liste les **organisations à exclure** (coupe-circuit de l'edge) ;
-  - `mensualisation_echeance_noter` (issue d'un prélèvement ou d'une alerte : `soumise`, `echouee`, `panne`,
+  - `mensualisation_echeance_noter` (issue d'un prélèvement ou d'un repère : `soumise`, `echouee`, `panne`,
     `alerte_retard`, `alerte_blocage`, `alerte_contrat_clos`, `alerte_soumise` ; autre paiement déjà posé ⇒ `paiement_different` ; **peut rendre l'effet
     `echeance_plus_prevue`** quand l'échéance a été close entre la prise et la note : le paiement est posé, l'état
-    ne bouge pas, l'edge alerte le bureau) ;
+    ne bouge pas, l'edge le relève « paiement à vérifier », repris par le récapitulatif du lundi) ;
   - `mensualisation_echeances_a_signaler` (pas encore signalées, motifs : `retard` ⩾ 3 jours, `blocage` > 10 jours,
     `contrat_clos` pour une échéance due d'un contrat qui n'est plus actif, `soumise_sans_issue` pour un prélèvement
     `soumise` sans événement depuis plus de 14 jours de Paris, seuil écrit dans la fonction ; ce dernier motif ne
@@ -496,7 +497,7 @@ Points écrits d'après la documentation, jamais constatés sur l'API :
 - **`payment_method_configuration` accepté sur un paiement hors session** confirmé (`off_session`, `confirm`,
   `automatic_payment_methods[allow_redirects]=never`) : question ouverte 2 du plan.
 - **Codes de refus** d'un mandat inactif ou d'un compte clos : sont-ils rendus en 402 avec un paiement (classés
-  `echouee`) ou sans paiement (classés panne, retentés, alerte à 3 jours) ? Question ouverte 7.
+  `echouee`) ou sans paiement (classés panne, retentés, repris au récapitulatif au bout de 3 jours) ? Question ouverte 7.
 - **La liste des paiements du client est-elle à jour immédiatement** après une création (relecture avant toute
   nouvelle tentative, `GET /v1/payment_intents?customer=…`) ? Un paiement absent de la liste juste après sa
   création ferait recréer un paiement après l'oubli de la clé d'idempotence.
@@ -513,7 +514,7 @@ Points écrits d'après la documentation, jamais constatés sur l'API :
 - **E-mail de confirmation refusé définitivement** (adresse invalide chez le prestataire d'envoi) : `finaliser` rend
   `confirmation_envoyee: false`, le webhook répond 500 et **Stripe rejoue l'événement pendant trois jours** ; la page
   relance aussi l'envoi à chaque lecture.
-- Un pont de trois jours suivi d'une panne peut faire partir l'alerte de retard un jour trop tôt (retard en jours
+- Un pont de trois jours suivi d'une panne peut faire entrer l'échéance au récapitulatif un jour trop tôt (retard en jours
   calendaires), sans autre effet.
 - Points relevés par la revue finale et laissés hors de cette tranche (à reprendre avant la tranche 2) :
   - **I3** (revue finale, `.superpowers/sdd/2026-12-13-mensualisation-passage-stripe/final-review.md`) : rejet,
