@@ -26,6 +26,7 @@ function lignesDuDevisType(lines) {
     description: l.description || '',
     show_specs: l.show_specs === true,
     hide_prices: l.hide_prices === true,
+    kit_label: l.kit_label || null,
     reference: l.reference || '',
     quantity: l.quantity,
     unit: l.unit || 'pièce',

@@ -360,6 +360,7 @@ export default function DevisStepLines({ orgId, lines, setLines, leadId, family,
                               onAddLabor={addLaborToSection}
                               onAddFreeform={addFreeformToSection}
                               onMetre={metreOuvert ? (i) => { setMetreDepart(null); setMetreForSection(i); } : undefined}
+                              diametreMetre={metreActuel?.releve?.diametre ?? null}
                               actionsMetre={metreOuvert && (metreActuel || metrePrecedent?.length) ? {
                                 onReprendre: metreActuel ? (i) => { setMetreDepart(metreActuel); setMetreForSection(i); } : null,
                                 onRetirer: metrePrecedent?.length ? demanderRetraitMetre : null,

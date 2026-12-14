@@ -4,6 +4,7 @@
  */
 import { User, MapPin, Phone, Mail } from 'lucide-react';
 import { formatEuro, formatDateFR } from '@/lib/utils';
+import { kitDe } from '@/lib/devisKit.js';
 import DevisTvaSummary from './DevisTvaSummary';
 
 /**
@@ -50,13 +51,17 @@ export function DevisLecture({ quote, lines, totals }) {
             // chapitre sans ligne : masqué, comme dans le PDF et l'envoi Pennylane
             if (!lines[i + 1] || lines[i + 1].line_type === 'section_title') return null;
             // « prix masqués » : comme sur le document, les lignes s'affichent sans prix et le chapitre garde son sous-total
-            const sousTotalHt = line.hide_prices === true
+            const sousTotalHt = line.hide_prices === true && !kitDe(line)
               ? lines.slice(i + 1).reduce((acc, l) => (l.line_type === 'section_title' ? acc : acc + (Number(l.total_ht) || 0)), 0)
               : null;
             return (
               <div key={line.id} className="flex items-center justify-between py-1.5 px-2 bg-secondary-100 rounded text-xs font-semibold text-secondary-600 uppercase tracking-wider">
                 <span>{line.designation}</span>
-                {sousTotalHt !== null && (
+                {kitDe(line) ? (
+                  <span className="normal-case tracking-normal text-secondary-500" title="Le client ne voit que cette ligne, au total du chapitre ; les articles ci-dessous restent dans Arpet">
+                    Affiché au client : {kitDe(line)}
+                  </span>
+                ) : sousTotalHt !== null && (
                   <span className="normal-case tracking-normal text-secondary-500" title="Les prix de ce chapitre ne sont pas détaillés sur le document">
                     Prix masqués · sous-total {formatEuro(sousTotalHt)} HT
                   </span>
@@ -66,7 +71,7 @@ export function DevisLecture({ quote, lines, totals }) {
           }
           // la ligne appartient au dernier chapitre rencontré avant elle
           const chapitre = [...lines.slice(0, i)].reverse().find((l) => l.line_type === 'section_title');
-          const prixMasques = chapitre?.hide_prices === true;
+          const prixMasques = chapitre?.hide_prices === true && !kitDe(chapitre);
           const aChiffrer = line.line_type === 'product' && !(Number(line.unit_price_ht) > 0);
           return (
             <div key={line.id} className="flex items-center justify-between py-1.5 px-2 text-sm border-b border-secondary-100">

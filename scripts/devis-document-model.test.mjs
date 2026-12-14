@@ -248,3 +248,49 @@ test('exempleDevis : la ligne d\'équipement porte deux caractéristiques', () =
   const { lines } = exempleDevis(null);
   assert.equal(lines.find((x) => x.designation.startsWith('Équipement')).caracteristiques.length, 2);
 });
+
+// ---------------------------------------------------------------------------
+// Chapitre affiché sous forme de kit (kit_label sur le titre, Eric 2026-12-14)
+// ---------------------------------------------------------------------------
+const lignesChapitreKit = () => [
+  { line_type: 'section_title', designation: 'FUMISTERIE', kit_label: ' Kit Conduit PTR / Ø 150 ', hide_prices: true },
+  { line_type: 'product', designation: 'Conduit', reference: 'R1', quantity: 2, unit: 'pièce', unit_price_ht: 100, tva_rate: 5.5, total_ht: 200, discount_percent: 0 },
+  { line_type: 'product', designation: 'Coude', reference: 'R2', quantity: 1, unit: 'pièce', unit_price_ht: 50, tva_rate: 5.5, total_ht: 45, discount_percent: 10 },
+  { line_type: 'section_title', designation: 'POÊLE' },
+  { line_type: 'product', designation: 'Poêle', quantity: 1, unit: 'pièce', unit_price_ht: 2500, tva_rate: 5.5, total_ht: 2500 },
+];
+
+test('chapitre en kit : une seule ligne au libellé du kit, quantité 1, au total du chapitre', () => {
+  const ls = lignesChapitreKit();
+  const tot = computeQuoteTotals(ls, 0);
+  const m = buildDevisDocumentModel({ quote: {}, lines: ls, totals: tot, company: {} });
+  const c = m.tableau.chapitres[0];
+  assert.equal(c.titre, 'FUMISTERIE');
+  assert.equal(c.lignes.length, 1);
+  assert.deepEqual(c.lignes[0], {
+    designation: 'Kit Conduit PTR / Ø 150', description: '', reference: '', quantite: '1', unite: '',
+    prix_unitaire: '245,00 €', remise: '', tva: '5,5 %', total: '245,00 €', caracteristiques: [],
+  });
+  // il ne reste qu'un prix : la coche « prix masqués » n'a plus d'objet, et les articles ne sortent nulle part
+  assert.equal(c.prix_masques, false);
+  assert.ok(!JSON.stringify(m.tableau).includes('Coude'));
+  // la remise d'une ligne du kit n'ouvre pas la colonne Remise ; les totaux du devis ne bougent pas
+  assert.equal(m.tableau.colonnes.remise, false);
+  assert.equal(m.tableau.chapitres[1].lignes[0].designation, 'Poêle');
+  assert.equal(m.totaux.lignes.at(-1).valeur, fmtEur(tot.total_ttc));
+});
+
+test('chapitre en kit à deux taux de TVA : la ligne du kit ne cite aucun taux', () => {
+  const ls = lignesChapitreKit();
+  ls[2].tva_rate = 20;
+  const m = buildDevisDocumentModel({ quote: {}, lines: ls, totals: computeQuoteTotals(ls, 0), company: {} });
+  assert.equal(m.tableau.chapitres[0].lignes[0].tva, '');
+});
+
+test('kit_label vide ou absent : le chapitre reste détaillé', () => {
+  const ls = lignesChapitreKit();
+  ls[0].kit_label = '   ';
+  const m = buildDevisDocumentModel({ quote: {}, lines: ls, totals: computeQuoteTotals(ls, 0), company: {} });
+  assert.equal(m.tableau.chapitres[0].lignes.length, 2);
+  assert.equal(m.tableau.chapitres[0].prix_masques, true);
+});

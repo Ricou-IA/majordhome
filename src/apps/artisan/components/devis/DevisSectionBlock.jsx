@@ -11,6 +11,7 @@ import { Droppable, Draggable } from '@hello-pangea/dnd';
 import DevisLineRow from './DevisLineRow';
 import { formatEuro } from '@/lib/utils';
 import { styleGlisse } from '@/lib/echelleEcran';
+import { libelleKitConduit } from '@/lib/devisKit.js';
 import { Ruler, PenLine, BookOpen, GripVertical, RotateCcw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MenuActions } from '@/components/ui/menu-actions';
@@ -24,9 +25,13 @@ const TYPE_LABELS = {
 // =============================================================================
 
 // `actionsMetre` : { onReprendre, onRetirer } quand le devis porte un métré (« Reprendre le relevé », « Retirer le métré »).
-export function SectionBlock({ blocIndex, sectionIndex, section, type, childLines, poigneeChapitre, onUpdate, onRemove, onAddProducts, onAddLabor, onAddFreeform, onMetre, actionsMetre = null, marquesParItem, nbParItem, onMarque, onCreerArticle, creationIndex, onEditerArticle }) {
+// Chapitre Fumisterie : coche « Afficher sous forme de kit » — `section.kit_label` (chaîne, même vide) = cochée ; le libellé
+// est proposé depuis les lignes et le Ø du métré (`diametreMetre`), puis reste modifiable.
+export function SectionBlock({ blocIndex, sectionIndex, section, type, childLines, poigneeChapitre, onUpdate, onRemove, onAddProducts, onAddLabor, onAddFreeform, onMetre, actionsMetre = null, diametreMetre = null, marquesParItem, nbParItem, onMarque, onCreerArticle, creationIndex, onEditerArticle }) {
   const productCount = childLines.length;
   const sectionTotalTtc = childLines.reduce((sum, { line }) => sum + (computeLineTotals(line).total_ttc || 0), 0);
+  // un chapitre renommé garde son kit : la coche reste visible tant qu'il en porte un, pour pouvoir le retirer
+  const enKit = section.kit_label != null;
   const btn = 'flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors';
 
   return (
@@ -49,15 +54,28 @@ export function SectionBlock({ blocIndex, sectionIndex, section, type, childLine
             placeholder="Titre du chapitre"
           />
           <span className="text-xs px-1.5 py-0.5 rounded bg-white border border-secondary-200 text-secondary-500 whitespace-nowrap" title="Ce que propose le catalogue de ce chapitre">{TYPE_LABELS[type] || type}</span>
-          <label className="flex items-center gap-1.5 text-xs text-secondary-600 whitespace-nowrap cursor-pointer" title="Décochée : le document liste les lignes sans prix unitaire ni total, le sous-total du chapitre reste">
+          <label className={`flex items-center gap-1.5 text-xs whitespace-nowrap ${enKit ? 'text-secondary-400' : 'text-secondary-600 cursor-pointer'}`}
+            title={enKit ? 'Sans objet : le kit s’affiche en une ligne, à un seul prix' : 'Décochée : le document liste les lignes sans prix unitaire ni total, le sous-total du chapitre reste'}>
             <input
               type="checkbox"
               checked={section.hide_prices !== true}
+              disabled={enKit}
               onChange={(e) => onUpdate(sectionIndex, { ...section, hide_prices: !e.target.checked })}
               className="rounded border-secondary-300"
             />
             Afficher le détail des prix
           </label>
+          {(type === 'fumisterie' || enKit) && (
+            <label className="flex items-center gap-1.5 text-xs text-secondary-600 whitespace-nowrap cursor-pointer" title="Cochée : le client voit une seule ligne, au total du chapitre. Les articles restent ici.">
+              <input
+                type="checkbox"
+                checked={enKit}
+                onChange={(e) => onUpdate(sectionIndex, { ...section, kit_label: e.target.checked ? libelleKitConduit(childLines.map((c) => c.line), diametreMetre) : null })}
+                className="rounded border-secondary-300"
+              />
+              Afficher sous forme de kit
+            </label>
+          )}
         </div>
         <div className="flex items-center gap-3">
           {productCount > 0 && (
@@ -77,6 +95,21 @@ export function SectionBlock({ blocIndex, sectionIndex, section, type, childLine
           )}
         </div>
       </div>
+
+      {enKit && (
+        <div className="flex items-center gap-2 px-4 py-2 bg-secondary-50/60 border-b border-secondary-200 text-xs text-secondary-600">
+          <label htmlFor={`kit-${sectionIndex}`} className="whitespace-nowrap font-medium">Ligne vue par le client</label>
+          <input
+            id={`kit-${sectionIndex}`}
+            type="text"
+            value={section.kit_label}
+            onChange={(e) => onUpdate(sectionIndex, { ...section, kit_label: e.target.value })}
+            placeholder="Kit Conduit Isolé PTR / Ø 150"
+            className="min-w-0 flex-1 px-2 py-1 border border-secondary-300 rounded-md text-sm text-secondary-800 bg-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          />
+          <span className="whitespace-nowrap tabular-nums">1 × {formatEuro(sectionTotalTtc)} TTC</span>
+        </div>
+      )}
 
       {/* Lignes : zone de dépôt toujours présente (on peut glisser une ligne dans un chapitre vide) */}
       <div className="p-2 space-y-1">

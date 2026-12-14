@@ -186,3 +186,23 @@ test('renvoi (PUT) : le chapitre à prix masqués part aussi en une ligne, rang�
   assert.deepEqual(payload.invoice_lines.create.map((l) => [l.label, l.section_rank]), [['Poêle Rika', 1], ['FUMISTERIE', 2], ['Pose', 3]]);
   assert.equal(payload.invoice_lines.create[1].raw_currency_unit_price, '2130.21');
 });
+
+// ---------------------------------------------------------------------------
+// Chapitre en kit → une ligne au libellé du kit, sans la liste des articles (Eric, 2026-12-14)
+// ---------------------------------------------------------------------------
+test('chapitre en kit : une ligne au libellé du kit, total du chapitre, aucune description', () => {
+  const enKit = fumisterie.map((l) => (l.designation === 'FUMISTERIE' ? { ...l, hide_prices: false, kit_label: 'Kit Conduit PTR30+ LAQ / Ø 80' } : l));
+  const p = buildPennylaneQuotePayload(quote, enKit, 42, NOW);
+  assert.deepEqual(p.invoice_line_sections.map((s) => s.title), ['POÊLE', 'FUMISTERIE', 'POSE ET MISE EN SERVICE']);
+  assert.equal(p.invoice_lines.length, 3);
+  const kit = p.invoice_lines[1];
+  assert.equal(kit.label, 'Kit Conduit PTR30+ LAQ / Ø 80');
+  assert.equal(kit.quantity, 1);
+  assert.equal(kit.raw_currency_unit_price, '2130.21');
+  assert.equal(kit.section_rank, 2);
+  assert.equal(kit.description, undefined);
+  assert.ok(!JSON.stringify(p).includes('2PTRELD80'));
+  const { payload } = buildPennylaneQuoteUpdatePayload(quote, enKit, 42, { lineIds: [], sections: [] }, NOW);
+  assert.equal(payload.invoice_lines.create[1].label, 'Kit Conduit PTR30+ LAQ / Ø 80');
+  assert.equal(payload.invoice_lines.create[1].description, undefined);
+});
