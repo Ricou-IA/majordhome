@@ -481,6 +481,10 @@ dit oui à chaque geste. Ordre :
    l'edge `mensualisation-echeances` dans la même séance que la migration `20261223_2`** : le nouvel edge sans la
    migration n'a ni récapitulatif ni alerte, et cela sans aucune erreur visible. **Relire le drapeau `verify_jwt` de chacune avant et après** et le laisser tel quel (`false` pour les
    trois). Les migrations passent avant les edges : les edges appellent les nouvelles fonctions.
+   **Déployés le 2026-12-14** depuis la branche `feat/mensualisation-stripe` : `mensualisation` version 5,
+   `stripe-mensualisation-webhook` version 3, `mensualisation-echeances` version 3, `verify_jwt = false` relu sur les trois.
+   Réponses relues : `contrat_pdf` avec un jeton invalide → 400 `invalid_token` (l'action existe), action inconnue → 400,
+   webhook sans signature → 400 `signature_invalide`.
 4. **Le site** (poussée) : page de l'offre, réglage « Ce qui est compris ».
 5. **Recette C16 à C21** de `docs/recette-2026-12-mensualisation.md`, en bac à sable, offre rouverte le temps des
    essais.
