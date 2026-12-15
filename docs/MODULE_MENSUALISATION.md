@@ -331,7 +331,25 @@ l'entreprise (nom, téléphone, adresse), « Contrat de mensualisation <année> 
 client a accepté**, `accord_texte` de la ligne, rendu par `mensualisation_contexte` ; à défaut, celui des réglages), la phrase sur les
 pièces, et « Accord donné par <nom> le <date> à <heure> » avec la référence du mandat. Police standard, aucun IBAN,
 aucune donnée bancaire, aucun nom de prestataire de paiement. Le document est déterministe : le même contrat donne le
-même fichier, ce qui garde l'envoi idempotent. Si la génération échoue, l'e-mail part sans pièce jointe (le
+même fichier, ce qui garde l'envoi idempotent.
+
+**Présentation : celle du devis** (`DevisPDF.jsx`, recette A7, Eric 2026-12-15), redessinée à la main dans le
+générateur (react-pdf ne tourne pas dans une edge ; une mesure qui change sur le devis se reporte ici) : titre
+« Contrat de mensualisation » à la couleur de l'entreprise (`accent_color`, gris neutre à défaut), année et numéro
+dessous ; à droite le logo (`logo_url`), le nom, l'adresse, le téléphone et l'e-mail ; cadres gris « Prestataire »
+(avec SIRET et TVA) et « Client » ; cadre « Objet » ; tableau à en-tête coloré (contrat et équipements, visite
+annuelle, montant annuel) ; blocs gris « Ce qui est compris » et « Votre engagement » à gauche, échéancier à droite
+(tout à la suite, en pleine largeur et sur plusieurs pages, si cela ne tient pas côte à côte) ; cadre « Accord donné
+par … » à droite ; pied de page légal sur chaque page (nom, adresse, SIRET, TVA, forme, capital, RCS).
+- **Mentions** : `siret`, `tva_intra`, `legal_form`, `capital`, `rcs` viennent des réglages de l'organisation, rendus
+  par `mensualisation_contexte` depuis la migration `20261224_1_mensualisation_contexte_mentions.sql`. Absents, le
+  contrat sort sans eux.
+- **Logo** : lu à chaque génération par `chargerLogo` (https seulement, 4 s et 1,5 Mo au plus, PNG ou JPEG). Injoignable
+  ou illisible : le contrat sort sans logo. Le fichier reste le même tant que le logo ne change pas ; un logo qui
+  change ou ne répond plus entre deux générations change les octets (le premier envoi, lui, est déjà parti). Un logo
+  lourd alourdit d'autant la pièce jointe (celui de Mayer Énergie, 2000 × 1000 : environ 450 Ko).
+
+Si la génération échoue, l'e-mail part sans pièce jointe (le
 téléchargement reste possible). La phrase « Votre contrat de mensualisation est joint à cet e-mail. » de l'e-mail
 de confirmation est portée par le repère `{{PHRASE_CONTRAT}}` : remplie quand le PDF est en pièce jointe, vide (et son
 paragraphe retiré) sinon. Un texte enregistré avant ce repère perd lui aussi son paragraphe « contrat joint » quand le
@@ -452,6 +470,11 @@ plan du 2026-12-13, qui fait foi.
 Nouveauté livrée sur la branche `feat/mensualisation-stripe`, **rien n'est appliqué ni déployé** tant qu'Eric n'a pas
 dit oui à chaque geste. Ordre :
 
+0. **Migration `20261224_1_mensualisation_contexte_mentions.sql`** (recette A7) : reprend `public.mensualisation_contexte` à
+   l'identique, avec en plus dans `settings` les clés `siret`, `tva_intra`, `legal_form`, `capital`, `rcs`, écrites par le
+   contrat PDF. Vérification : `SELECT public.mensualisation_contexte('<id du contrat>') #> '{settings,siret}';`.
+   **À appliquer en production (pas encore fait au 2026-12-15)**, après `20261223_1` ; puis redéployer les edges qui
+   génèrent le contrat.
 1. **Migration `20261223_1_mensualisation_contexte_visite.sql`** : reprend `public.mensualisation_contexte` à
    l'identique, avec en plus `contrat.maintenance_month` et `mensualisation.accord_texte` (le texte d'engagement accepté,
    repris par le contrat PDF ; jamais renvoyé au navigateur). Vérification :

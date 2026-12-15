@@ -5,6 +5,7 @@ import { PDFDocument } from "npm:@cantoo/pdf-lib@2.11.1";
 import {
   type DonneesContratPdf,
   donneesContratDepuisContexte,
+  chargerLogo,
   genererContratPdf,
   nomFichierContrat,
   texteSur,
@@ -122,6 +123,65 @@ Deno.test("déterminisme : deux générations (à plus d'une seconde d'écart) d
   const b = await genererContratPdf(exemple());
   assertEquals(a.length, b.length);
   assert(a.every((o, i) => o === b[i]), "les deux PDF diffèrent");
+});
+
+// PNG 1 × 1 (transparent) : un logo que la bibliothèque sait lire.
+const PNG_1X1 = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+const avecCharte = (): DonneesContratPdf => ({
+  ...exemple(),
+  marque: {
+    ...exemple().marque, email: "contact@exemple.fr", siret: "100 288 224 00015", tvaIntra: "FR 06 449776916",
+    mentionsLegales: "SAS — capital 6 000 € — 100 288 224 R.C.S. Albi", couleur: "#f97316", logoUrl: "https://exemple.fr/logo.png",
+  },
+});
+
+Deno.test("présentation de l'entreprise (logo, couleur, mentions) : une page, mêmes octets d'une génération à l'autre", async () => {
+  const appels: string[] = [];
+  const chargerLogo = (url: string) => { appels.push(url); return Promise.resolve({ octets: PNG_1X1, type: "png" as const }); };
+  const a = await genererContratPdf(avecCharte(), { chargerLogo });
+  const b = await genererContratPdf(avecCharte(), { chargerLogo });
+  assertEquals(appels, ["https://exemple.fr/logo.png", "https://exemple.fr/logo.png"]);
+  assertEquals((await PDFDocument.load(a)).getPageCount(), 1);
+  assert(a.length === b.length && a.every((o, i) => o === b[i]), "les deux PDF diffèrent");
+  const sansLogo = await genererContratPdf(avecCharte(), { chargerLogo: () => Promise.resolve(null) });
+  assert(a.length > sansLogo.length, "le logo n'est pas dans le PDF");
+});
+
+Deno.test("logo injoignable ou illisible, couleur illisible : le contrat sort quand même", async () => {
+  await genererContratPdf(avecCharte(), { chargerLogo: () => Promise.resolve(null) });
+  await genererContratPdf(avecCharte(), { chargerLogo: () => Promise.resolve({ octets: new Uint8Array([1, 2, 3]), type: "png" as const }) });
+  await genererContratPdf({ ...avecCharte(), marque: { ...avecCharte().marque, couleur: "orange", logoUrl: null } });
+});
+
+Deno.test("sans adresse de logo : aucun appel réseau", async () => {
+  let appels = 0;
+  await genererContratPdf(exemple(), { chargerLogo: () => { appels++; return Promise.resolve(null); } });
+  assertEquals(appels, 0);
+});
+
+Deno.test("chargerLogo : refuse ce qui n'est pas https, sans appel", async () => {
+  assertEquals(await chargerLogo("http://exemple.fr/logo.png"), null);
+  assertEquals(await chargerLogo("pas une adresse"), null);
+});
+
+Deno.test("textes très longs : plusieurs pages, sans erreur", async () => {
+  const pdf = await genererContratPdf({ ...avecCharte(), marque: { ...avecCharte().marque, logoUrl: null }, texteEngagement: "Engagement très long. ".repeat(900) });
+  assert((await PDFDocument.load(pdf)).getPageCount() >= 2);
+});
+
+Deno.test("donneesContratDepuisContexte : mentions de l'entreprise pour l'en-tête et le pied de page", () => {
+  const d = donneesContratDepuisContexte({
+    ...CTX_ENGAGEMENT("x"),
+    settings: {
+      brand_name: "Mayer Énergie", from_email: "contact@exemple.fr", accent_color: "#f97316", logo_url: "https://exemple.fr/logo.png",
+      siret: "100 288 224 00015", tva_intra: "FR 06 449776916", legal_form: "SAS", capital: "6 000", rcs: "100 288 224 R.C.S. Albi",
+    },
+  });
+  assertEquals(d?.marque, {
+    nom: "Mayer Énergie", telephone: null, adresse: null, email: "contact@exemple.fr", siret: "100 288 224 00015",
+    tvaIntra: "FR 06 449776916", mentionsLegales: "SAS — capital 6 000 € — 100 288 224 R.C.S. Albi", couleur: "#f97316",
+    logoUrl: "https://exemple.fr/logo.png",
+  });
 });
 
 Deno.test("nomFichierContrat : numéro vide ⇒ pas de tiret final", () => {
