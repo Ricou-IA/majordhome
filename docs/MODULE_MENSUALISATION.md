@@ -473,8 +473,10 @@ dit oui à chaque geste. Ordre :
 0. **Migration `20261224_1_mensualisation_contexte_mentions.sql`** (recette A7) : reprend `public.mensualisation_contexte` à
    l'identique, avec en plus dans `settings` les clés `siret`, `tva_intra`, `legal_form`, `capital`, `rcs`, écrites par le
    contrat PDF. Vérification : `SELECT public.mensualisation_contexte('<id du contrat>') #> '{settings,siret}';`.
-   **À appliquer en production (pas encore fait au 2026-12-15)**, après `20261223_1` ; puis redéployer les edges qui
-   génèrent le contrat.
+   **Appliquée en production et vérifiée le 2026-12-15** (accord d'Eric) : avant, corps de la fonction identique à
+   `20261223_1` (même empreinte) ; après, empreinte du corps identique au fichier, `SECURITY DEFINER`, `search_path`,
+   exécution réservée à `service_role`, les cinq clés rendues sur CTR-00930. Reste à redéployer les edges qui génèrent
+   le contrat (`mensualisation`, `stripe-mensualisation-webhook`).
 1. **Migration `20261223_1_mensualisation_contexte_visite.sql`** : reprend `public.mensualisation_contexte` à
    l'identique, avec en plus `contrat.maintenance_month` et `mensualisation.accord_texte` (le texte d'engagement accepté,
    repris par le contrat PDF ; jamais renvoyé au navigateur). Vérification :
