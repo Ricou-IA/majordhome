@@ -162,6 +162,7 @@ const FUNCTIONS = [
   'majordhome.catalog_item_new_for_product(uuid)',
   'majordhome.catalog_item_deactivate_if_empty(uuid)',
   'public.get_distinct_brands(uuid)',
+  'public.catalog_items_chercher(uuid, text[], text[], text[], text, text, text, boolean, boolean, integer, integer)', // 20261224_2 : recherche d'articles classée par pertinence
   'public.catalog_items_valeurs(uuid, text, text[], text, text)', // 20261224_1 : marques, gammes, diamètres distincts de la bibliothèque du devis
   'public.org_secret_set(uuid, text, text)',
   'public.org_secret_delete(uuid, text)',

@@ -77,6 +77,20 @@ export const catalogItemsService = {
   } = {}) {
     try {
       if (!orgId) return { data: [], count: 0, error: null };
+      const mots = motsDeRecherche(search);
+      // Une recherche se classe par pertinence, en base (catalog_items_chercher) : PostgREST ne trie que par colonne.
+      // Les deux filtres de la page des articles que la fonction ne porte pas gardent la lecture alphabétique.
+      if (mots.length > 0 && actifsSeulement && !sansCategorie && !sansOffreFraiche) {
+        const { data, error } = await supabase.rpc('catalog_items_chercher', {
+          p_org_id: orgId, p_mots: mots,
+          p_categories: categories?.length ? categories : null, p_natures: natures?.length ? natures : null,
+          p_brand: brand || null, p_gamme: gamme || null, p_diametre: diametre || null,
+          p_proposable: !!proposable, p_sans_pieces: !!sansPiecesDetachees,
+          p_limit: pageSize, p_offset: page * pageSize,
+        });
+        if (error) throw error;
+        return { data: data?.items || [], count: data?.total || 0, error: null };
+      }
       let q = supabase.from('majordhome_catalog_items_list').select('*', { count: 'exact' }).eq('org_id', orgId).is('merged_into', null);
       if (actifsSeulement) q = q.eq('is_active', true);
       if (proposable) q = q.or('offres_actives.gt.0,offres_total.eq.0');
@@ -89,7 +103,7 @@ export const catalogItemsService = {
       if (gamme) q = q.eq('gamme', gamme);
       if (diametre) q = q.eq('diametre', diametre);
       if (sansOffreFraiche) q = q.or(`prix_le_plus_recent.is.null,prix_le_plus_recent.lt.${dateSeuilFraicheur()}`);
-      for (const mot of motsDeRecherche(search)) q = q.ilike('recherche', `%${mot}%`);
+      for (const mot of mots) q = q.ilike('recherche', `%${mot}%`);
       q = q.order('name').range(page * pageSize, page * pageSize + pageSize - 1);
       const { data, count, error } = await q;
       if (error) throw error;
