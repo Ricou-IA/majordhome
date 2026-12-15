@@ -13,8 +13,9 @@ import {
   FileDown,
 } from 'lucide-react';
 import { usePennylaneQuotes } from '@hooks/usePennylane';
-import { formatEuro } from '@/lib/utils';
 import { LignesSquelette } from '@/components/ui/squelette';
+import { StatutPL } from './StatutPL';
+import { datePL, montantPL } from '@/lib/pennylaneAffichage';
 
 // =============================================================================
 // STATUS CONFIG
@@ -53,35 +54,6 @@ const STATUS_CONFIG = {
     color: 'bg-red-100 text-red-700 border border-red-200',
   },
 };
-
-function StatusBadge({ status }) {
-  const config = STATUS_CONFIG[status] || {
-    label: status || 'Inconnu',
-    color: 'bg-secondary-100 text-secondary-600 border border-secondary-200',
-  };
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${config.color}`}>
-      {config.label}
-    </span>
-  );
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return '—';
-  try {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-  } catch {
-    return dateStr;
-  }
-}
-
-function formatAmount(str) {
-  if (!str) return '—';
-  const num = parseFloat(str);
-  if (isNaN(num)) return str;
-  return formatEuro(num);
-}
 
 // =============================================================================
 // COMPOSANT PRINCIPAL
@@ -171,19 +143,19 @@ export function TabDevisPL({ clientId, orgId }) {
                     {q.quote_number || q.label || '—'}
                   </td>
                   <td className="px-4 py-3 text-secondary-600">
-                    {formatDate(q.date)}
+                    {datePL(q.date)}
                   </td>
                   <td className="px-4 py-3 text-secondary-700 max-w-[200px] truncate" title={q.subject || q.label}>
                     {q.subject || q.label || '—'}
                   </td>
                   <td className="px-4 py-3 text-right font-medium text-secondary-800">
-                    {isDraft ? '—' : formatAmount(q.amount_ht)}
+                    {isDraft ? '—' : montantPL(q.amount_ht)}
                   </td>
                   <td className="px-4 py-3 text-right font-medium text-secondary-800">
-                    {isDraft ? '—' : formatAmount(q.amount_ttc)}
+                    {isDraft ? '—' : montantPL(q.amount_ttc)}
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <StatusBadge status={q.status} />
+                    <StatutPL config={STATUS_CONFIG} status={q.status} />
                   </td>
                   <td className="px-4 py-3 text-center">
                     {!isDraft && q.pdf_url ? (

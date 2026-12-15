@@ -21,6 +21,8 @@ import {
 import { usePennylaneInvoices } from '@hooks/usePennylane';
 import { formatEuro } from '@/lib/utils';
 import { LignesSquelette } from '@/components/ui/squelette';
+import { StatutPL } from './StatutPL';
+import { datePL, montantPL } from '@/lib/pennylaneAffichage';
 
 // =============================================================================
 // STATUS CONFIG
@@ -68,35 +70,6 @@ function resolveStatus(invoice) {
   if (remaining > 0 && remaining < ht) return 'partial';
   if (!invoice.paid) return 'unpaid';
   return 'pending';
-}
-
-function StatusBadge({ status }) {
-  const config = STATUS_CONFIG[status] || {
-    label: status || 'Inconnu',
-    color: 'bg-secondary-100 text-secondary-600 border border-secondary-200',
-  };
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${config.color}`}>
-      {config.label}
-    </span>
-  );
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return '—';
-  try {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-  } catch {
-    return dateStr;
-  }
-}
-
-function formatAmount(str) {
-  if (!str) return '—';
-  const num = parseFloat(str);
-  if (isNaN(num)) return str;
-  return formatEuro(num);
 }
 
 // =============================================================================
@@ -167,17 +140,17 @@ function InvoiceRow({ inv, isDeposit = false }) {
           )}
         </span>
       </td>
-      <td className="px-4 py-2.5 text-secondary-600">{formatDate(inv.date)}</td>
+      <td className="px-4 py-2.5 text-secondary-600">{datePL(inv.date)}</td>
       <td className="px-4 py-2.5 text-secondary-700 max-w-[200px] truncate" title={inv.subject || inv.label}>
         {inv.subject || inv.label || '—'}
       </td>
       <td className="px-4 py-2.5 text-right font-medium text-secondary-800">
-        {isDraft ? '—' : formatAmount(inv.amount_ht)}
+        {isDraft ? '—' : montantPL(inv.amount_ht)}
       </td>
       <td className="px-4 py-2.5 text-right font-medium text-secondary-800">
-        {isDraft ? '—' : formatAmount(inv.amount_ttc)}
+        {isDraft ? '—' : montantPL(inv.amount_ttc)}
       </td>
-      <td className="px-4 py-2.5 text-center"><StatusBadge status={displayStatus} /></td>
+      <td className="px-4 py-2.5 text-center"><StatutPL config={STATUS_CONFIG} status={displayStatus} /></td>
       <td className="px-4 py-2.5 text-center">
         {!isDraft && inv.pdf_url ? (
           <a href={inv.pdf_url} target="_blank" rel="noopener noreferrer"
