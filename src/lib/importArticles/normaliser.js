@@ -3,6 +3,7 @@
 // testé par scripts/import-articles/normaliser.test.mjs.
 import { champArticle } from './champs.js';
 import { lireSaisieDate } from '../datesFr.js';
+import { versIso } from '../datesFr.js';
 
 /** Taux de TVA admis (en %). */
 export const TAUX_TVA_ADMIS = [0, 5.5, 10, 20];
@@ -54,15 +55,13 @@ function lireEan(texte) {
   return /^\d{8,14}$/.test(s) && !/^0+$/.test(s) ? ok(s) : ILLISIBLE;
 }
 
-const jourLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
 // Une cellule date d'Excel arrive en AAAA-MM-JJ (voir `celluleEnTexte`) ; une saisie à la main en JJ/MM/AAAA.
 function lireDate(texte, maintenant) {
   // Une heure à la suite (2026-03-15T00:00:00, 2026-03-15 00:00:00) est ignorée : on garde la date.
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(texte);
   const iso = lireSaisieDate(m ? `${m[3]}/${m[2]}/${m[1]}` : texte, maintenant);
   if (!iso) return ILLISIBLE;
-  return iso > jourLocal(maintenant) ? ILLISIBLE : ok(iso);
+  return iso > versIso(maintenant) ? ILLISIBLE : ok(iso);
 }
 
 /**

@@ -5,6 +5,7 @@
 import { PDFDocument } from 'pdf-lib';
 import { logger } from '@lib/logger';
 import { storageService } from '@services/storage.service';
+import { aujourdhuiIso } from '../../../lib/datesFr.js';
 
 // Bucket existant (policies org-scoped `${orgId}/...` déjà en place — P0.0.7)
 export const TECH_DOCS_BUCKET = 'product-documents';
@@ -58,7 +59,7 @@ export function buildEtudeFilename(clientName) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 40) || 'client';
-  const date = new Date().toISOString().slice(0, 10);
+  const date = aujourdhuiIso();
   return `etude-pv-${slug}-${date}.pdf`;
 }
 

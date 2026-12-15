@@ -7,6 +7,7 @@ import { calculerPlanning } from './planning.js';
 import { delaiInstruction, demarcheEnedis, typeConsuel, rachat, alertesSituation, construireEtapes } from './regles.js';
 import { listerPieces } from './pieces.js';
 import { calculerFrais } from './frais.js';
+import { aujourdhuiIso } from '../../../../lib/datesFr.js';
 
 /** À incrémenter à tout changement de règle, de texte d'étape ou de calcul. */
 export const ENGINE_VERSION = 1;
@@ -44,7 +45,7 @@ export function normaliserInputs(partial = {}, { aujourdhui }) {
  * @param {{ aujourdhui?: string, societe?: string }} [opts]
  */
 export function calculerDemarches(inputsPartiels, params, { aujourdhui, societe } = {}) {
-  const jour = aujourdhui ?? new Date().toISOString().slice(0, 10);
+  const jour = aujourdhui ?? aujourdhuiIso();
   const inputs = normaliserInputs(inputsPartiels, { aujourdhui: jour });
 
   const instruction = delaiInstruction(inputs);

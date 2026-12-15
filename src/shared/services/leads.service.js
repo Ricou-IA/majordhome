@@ -30,6 +30,7 @@ import { buildDuplicateProbe, matchLeadDuplicates } from '@/lib/leadDuplicateMat
 import { clientsService } from '@services/clients.service';
 import { technicalVisitService } from '@services/technicalVisit.service';
 import { logger } from '@lib/logger';
+import { aujourdhuiIso, instantLe } from '@/lib/datesFr';
 
 // Statuts « bouclables » = cartes éligibles à un RDV Bouclage R2 (2ᵉ RDV commercial).
 // RDV planifié / Devis envoyé / Gagné uniquement. Nouveau & Contacté relèvent du R1
@@ -348,7 +349,7 @@ export const leadsService = {
       const insertData = {
         org_id: orgId,
         ...leadData,
-        created_date: leadData.created_date || new Date().toISOString().split('T')[0],
+        created_date: leadData.created_date || aujourdhuiIso(),
       };
 
       const { data, error } = await supabase.rpc('create_majordhome_lead', {
@@ -683,7 +684,7 @@ export const leadsService = {
 
       // Ecriture via RPC
       const updates = {
-        last_call_date: callDate ? `${callDate}T${new Date().toISOString().split('T')[1]}` : new Date().toISOString(),
+        last_call_date: callDate ? instantLe(callDate) : new Date().toISOString(),
         call_count: (current?.call_count || 0) + 1,
         updated_at: new Date().toISOString(),
       };
@@ -728,7 +729,7 @@ export const leadsService = {
       const current = Array.isArray(rawLead) ? rawLead[0] : rawLead;
 
       const updates = {
-        last_followup_date: callDate ? `${callDate}T${new Date().toISOString().split('T')[1]}` : new Date().toISOString(),
+        last_followup_date: callDate ? instantLe(callDate) : new Date().toISOString(),
         followup_count: (current?.followup_count || 0) + 1,
         updated_at: new Date().toISOString(),
       };
@@ -850,7 +851,7 @@ export const leadsService = {
         p_lead_id: leadId,
         p_updates: {
           client_id: client.id,
-          converted_date: new Date().toISOString().split('T')[0],
+          converted_date: aujourdhuiIso(),
           project_id: client.project_id || null,
           updated_at: new Date().toISOString(),
         },

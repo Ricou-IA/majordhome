@@ -10,11 +10,7 @@ import { useChantierGaillac, useChantierGaillacMutations } from '../useChantierG
 import { defaultPlanningCode, DEFAULT_FILTERS } from '../lib/chantierGaillacModel';
 import GaillacBoard from '../components/GaillacBoard';
 import SharePanel from '../components/SharePanel';
-
-const todayIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 function readStored(key) {
   try {
@@ -55,7 +51,7 @@ export default function ChantierGaillac() {
     const me = data.team.find((m) => m.user_id === userId);
     if (!isOrgAdmin && me && techniciens.some((t) => t.id === me.id)) {
       next.techId = me.id;
-      next.planningCode = defaultPlanningCode(data.planning, data.taches, me.id, todayIso());
+      next.planningCode = defaultPlanningCode(data.planning, data.taches, me.id, aujourdhuiIso());
     }
     return next;
     // Volontairement figé au premier chargement : un refetch ne doit pas réinitialiser les filtres

@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { X, Phone, PhoneOff, PhoneForwarded } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 const CALL_RESULTS = [
   { value: 'no_answer', label: 'Pas de réponse', icon: PhoneOff, color: 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100' },
@@ -18,7 +19,7 @@ const CALL_RESULTS = [
 
 export const CallModal = ({ isOpen, onClose, onConfirm, loading = false, title = 'Enregistrer un appel', variant = 'call' }) => {
   const isFollowup = variant === 'followup';
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => aujourdhuiIso());
   const [result, setResult] = useState('');
 
   const handleConfirm = () => {
@@ -28,7 +29,7 @@ export const CallModal = ({ isOpen, onClose, onConfirm, loading = false, title =
 
   const handleClose = () => {
     setResult('');
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(aujourdhuiIso());
     onClose();
   };
 

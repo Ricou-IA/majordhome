@@ -16,6 +16,8 @@
  * ============================================================================
  */
 
+import { versIso } from './datesFr.js';
+
 // Même override que le calendrier (planningEvents.INVOICED_EVENT_COLOR) —
 // recopié pour garder ce module sans import.
 const INVOICED_COLOR = '#6D28D9';
@@ -28,11 +30,6 @@ const LONG_FMT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long
 function parseISODate(iso) {
   const [y, m, d] = String(iso).split('-').map(Number);
   return new Date(y, m - 1, d);
-}
-
-function toISODate(date) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -165,7 +162,7 @@ export function buildWeeklyPlanningModel({
   for (let i = 0; i < 7; i += 1) {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
-    dayKeys.push(toISODate(d));
+    dayKeys.push(versIso(d));
   }
 
   const seen = new Set();

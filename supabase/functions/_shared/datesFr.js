@@ -15,6 +15,17 @@ const deux = (n) => String(n).padStart(2, '0');
 /** Date locale → `YYYY-MM-DD`. */
 export const versIso = (date) => `${date.getFullYear()}-${deux(date.getMonth() + 1)}-${deux(date.getDate())}`;
 
+/** Date du jour en heure locale, `YYYY-MM-DD`. */
+export const aujourdhuiIso = (maintenant = new Date()) => versIso(maintenant);
+
+/** Le jour `iso` à l'heure qu'il est, en instant ISO (un appel saisi « aujourd'hui » garde son heure). */
+export function instantLe(iso, maintenant = new Date()) {
+  const [a, m, j] = iso.split('-').map(Number);
+  const d = new Date(maintenant);
+  d.setFullYear(a, m - 1, j);
+  return d.toISOString();
+}
+
 /**
  * `YYYY-MM-DD` → Date locale à midi (à l'abri des changements d'heure), ou null si la date n'existe pas.
  * Un horodatage (`2026-11-23T10:00:00…`) se lit par sa date : une valeur stockée telle quelle reste lisible.

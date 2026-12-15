@@ -16,6 +16,7 @@ import { approsRecues, refusReculChantier, refusReculFacture, STATUTS_AMONT_PLAN
 import { formatDateForInput } from '@/lib/utils';
 import { fetchAllPages } from '@/lib/postgrestUtils';
 import { CAMPAGNE_AVIS_POSE } from '@/lib/chantierApresVente';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 // ============================================================================
 // CONSTANTES
@@ -200,7 +201,7 @@ export const chantiersService = {
     return withErrorHandling(async () => {
       await verifierRecul(chantierId, newStatus);
       const patch = { chantier_status: newStatus };
-      if (newStatus === 'planification') patch.planification_date = new Date().toISOString().split('T')[0];
+      if (newStatus === 'planification') patch.planification_date = aujourdhuiIso();
       return patchChantier(orgId, chantierId, patch);
     }, 'chantiers.updateChantierStatus');
   },
@@ -226,7 +227,7 @@ export const chantiersService = {
     }
     if (newChantierStatus) {
       patch.chantier_status = newChantierStatus;
-      if (newChantierStatus === 'planification') patch.planification_date = new Date().toISOString().split('T')[0];
+      if (newChantierStatus === 'planification') patch.planification_date = aujourdhuiIso();
     }
     const result = await withErrorHandling(() => patchChantier(orgId, chantierId, patch), 'chantiers.updateOrderStatus');
     return { ...result, autoTransitioned: Boolean(newChantierStatus), newChantierStatus };

@@ -10,9 +10,10 @@ import { useState } from 'react';
 import { X, FileText, Euro } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 export const QuoteModal = ({ isOpen, onClose, onConfirm, loading = false, defaultAmount = '' }) => {
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => aujourdhuiIso());
   const [amount, setAmount] = useState(defaultAmount ? String(defaultAmount) : '');
 
   const handleConfirm = () => {
@@ -21,7 +22,7 @@ export const QuoteModal = ({ isOpen, onClose, onConfirm, loading = false, defaul
 
   const handleClose = () => {
     setAmount(defaultAmount ? String(defaultAmount) : '');
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(aujourdhuiIso());
     onClose();
   };
 

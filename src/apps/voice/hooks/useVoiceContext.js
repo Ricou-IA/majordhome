@@ -4,6 +4,7 @@ import { useAuth } from '@contexts/AuthContext';
 import { useState } from 'react';
 import { useDebounce } from '@hooks/useDebounce';
 import { escapePostgrestSearchTerm } from '@lib/postgrestUtils';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 /**
  * Returns today's appointments for the current user (assigned_commercial_id),
@@ -14,7 +15,7 @@ export function useTodaysAppointments() {
   const { user, organization } = useAuth();
   const orgId = organization?.id;
   const userId = user?.id;
-  const today = new Date().toISOString().split('T')[0];
+  const today = aujourdhuiIso();
 
   return useQuery({
     queryKey: ['voice', 'todays-appointments', orgId, userId, today],

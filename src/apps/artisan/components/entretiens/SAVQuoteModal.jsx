@@ -13,9 +13,10 @@ import { useState } from 'react';
 import { X, FileText, Euro } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 export function SAVQuoteModal({ isOpen, onClose, onConfirm, loading = false, clientName = '' }) {
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => aujourdhuiIso());
   const [amount, setAmount] = useState('');
 
   const handleConfirm = () => {
@@ -24,7 +25,7 @@ export function SAVQuoteModal({ isOpen, onClose, onConfirm, loading = false, cli
 
   const handleClose = () => {
     setAmount('');
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(aujourdhuiIso());
     onClose();
   };
 

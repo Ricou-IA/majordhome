@@ -21,6 +21,7 @@
 import { appointmentKind, villesDeJournee } from './planningEvents.js';
 import { memberWorkingHoursForDate } from './scheduleConflicts.js';
 import { deduireSecteur } from './tournee/etat.js';
+import { versIso } from './datesFr.js';
 
 const STATUTS_EXCLUS = ['cancelled', 'no_show'];
 
@@ -53,7 +54,7 @@ export function joursDeLaPlage(debut, finExclue) {
   if (Number.isNaN(d.getTime())) return [];
   // Garde : une plage de calendrier ne dépasse jamais six semaines.
   for (let i = 0; i < 62; i += 1) {
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const iso = versIso(d);
     if (iso >= finExclue) break;
     jours.push(iso);
     d.setDate(d.getDate() + 1);

@@ -14,15 +14,10 @@ import { buildPipelineDashboard, debutDesDonnees, devisDepuisLeads } from '@lib/
 import { useLeadCommercials, useLeadSources } from './useLeads';
 import { usePennylaneEnabled } from './useOrgSettings';
 import { pipelineDashboardKeys } from './cacheKeys';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 /** Aucun lead ne porte cet identifiant : un commercial sans fiche de commercial ne voit rien. */
 const AUCUN_COMMERCIAL = '__aucun__';
-
-/** Date du jour en heure LOCALE (`toISOString` recule d'un jour entre minuit et 1 h ou 2 h). */
-function aujourdhuiLocal() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /**
  * @param {{ mois: string[], sourceIds: string[], enabled?: boolean }} filtres
@@ -66,7 +61,7 @@ export function usePipelineDashboard({ mois, sourceIds, enabled = true }) {
       sources,
       mois: moisCle.split(','),
       sourceIds: sourcesCle ? sourcesCle.split(',') : [],
-      aujourdhui: aujourdhuiLocal(),
+      aujourdhui: aujourdhuiIso(),
       seulCommercialId: estCommercial ? monCommercialId || AUCUN_COMMERCIAL : null,
     });
   }, [query.data, identiteEnAttente, pennylaneActive, commercials, sources, moisCle, sourcesCle, estCommercial, monCommercialId]);

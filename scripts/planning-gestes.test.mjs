@@ -1,16 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  dateLocale, heureLocale, plageDeVue, creneauDeSelection, creneauParDefaut, idDuRdv, horaireDeBloc,
+  heureLocale, plageDeVue, creneauDeSelection, creneauParDefaut, idDuRdv, horaireDeBloc,
   jourDOuverture,
 } from '../src/lib/planningGestes.js';
 
 const le = (j, h = 0, m = 0) => new Date(2026, 10, j, h, m);
 
-test('dateLocale / heureLocale : jamais de recul en UTC', () => {
-  // Minuit local : toISOString() donnerait la veille en France.
-  assert.equal(dateLocale(le(16)), '2026-11-16');
-  assert.equal(dateLocale(new Date(2026, 0, 1, 0, 30)), '2026-01-01');
+test('heureLocale : deux chiffres', () => {
   assert.equal(heureLocale(le(16, 8, 5)), '08:05');
   assert.equal(heureLocale(le(16, 14, 30)), '14:30');
 });

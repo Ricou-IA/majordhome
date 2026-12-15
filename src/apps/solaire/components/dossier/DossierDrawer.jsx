@@ -34,6 +34,7 @@ import { generatePlanSituationBlob } from './PlanSituationPDF';
 import { generatePlanMasseBlob } from './PlanMassePDF';
 import ValidateDossierModal from './ValidateDossierModal';
 import ConsentSignatureModal from './ConsentSignatureModal';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 const DOCS_BUCKET = 'product-documents';
 
@@ -173,7 +174,7 @@ export default function DossierDrawer({ open, onClose, simulation }) {
         parcelles: fresh.cadastre?.parcelles ?? [],
         abf: fresh.abf,
         description: noticeModel.projet.description,
-        todayIso: new Date().toISOString().slice(0, 10),
+        todayIso: aujourdhuiIso(),
         signedAtIso: cons?.signed_at,
         signatureLieu: cons?.lieu,
         piecesPresentes: [

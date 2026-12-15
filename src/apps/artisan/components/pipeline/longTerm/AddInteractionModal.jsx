@@ -15,11 +15,12 @@ import { toast } from 'sonner';
 import { DateInput } from '@/components/ui/date-input';
 import { CHANNEL_CONFIG } from './longTermUtils';
 import { logger } from '@lib/logger';
+import { aujourdhuiIso, instantLe } from '@/lib/datesFr';
 
 const CHANNEL_OPTIONS = ['phone', 'email', 'sms', 'meeting', 'note'];
 
 function todayStr() {
-  return new Date().toISOString().split('T')[0];
+  return aujourdhuiIso();
 }
 
 export function AddInteractionModal({
@@ -56,7 +57,7 @@ export function AddInteractionModal({
       await onConfirm({
         channel,
         summary: summary.trim(),
-        createdAt: date ? new Date(`${date}T${new Date().toISOString().split('T')[1]}`).toISOString() : null,
+        createdAt: date ? instantLe(date) : null,
         nextAction: nextAction.trim() || null,
         nextActionDate: nextActionDate || null,
       });

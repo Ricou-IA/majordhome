@@ -25,6 +25,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Button } from '@/components/ui/button';
 import { formatEuro, formatRelativeFR } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/page-header';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 const COLUMNS = [
   { id: 'pending', label: 'En attente', color: '#d97706' },
@@ -63,8 +64,7 @@ export default function DevisExplorer({ embarque = false }) {
   const visibleRows = useMemo(() => {
     const parVue = filterExplorerRows(rows, view);
     if (!sansReponse) return parVue;
-    const d = new Date();
-    const aujourdhui = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const aujourdhui = aujourdhuiIso();
     return parVue.filter((r) => sansReponseDepuis(r, aujourdhui));
   }, [rows, view, sansReponse]);
 

@@ -450,9 +450,6 @@ export function assessMatch(record, { matchMode, clientAddress } = {}) {
 // LECTURE DES LIBELLÉS DE GÉNÉRATEUR
 // ============================================================================
 
-/** Un générateur au-delà de cet âge est considéré comme à remplacer. */
-export const AGING_GENERATOR_YEARS = 15;
-
 /**
  * Extrait la période d'installation portée par le libellé ADEME.
  * Formes rencontrées : « avant 1981 », « 1991-2000 », « 2001-2015 »,
@@ -481,22 +478,6 @@ export function extractGeneratorPeriod(label) {
   if (lone) return { from: Number(lone[0]), to: Number(lone[0]) };
 
   return null;
-}
-
-/**
- * Le générateur est-il vieillissant ?
- * On raisonne sur la BORNE HAUTE de la période : « 2001-2015 » veut dire « au
- * plus tard 2015 ». Sans borne haute (« après 2015 »), on ne conclut pas — on
- * préfère taire une recommandation que d'annoncer au client que sa chaudière
- * neuve est à changer.
- *
- * @returns {boolean|null} null si l'âge est indéterminable
- */
-export function isAgingGenerator(label, refYear) {
-  const period = extractGeneratorPeriod(label);
-  if (!period) return null;
-  if (period.to === null) return false;
-  return refYear - period.to >= AGING_GENERATOR_YEARS;
 }
 
 // ============================================================================

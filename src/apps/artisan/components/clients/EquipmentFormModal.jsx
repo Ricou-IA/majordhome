@@ -49,12 +49,7 @@ import { champsRattachement, saisieOrigine, saisieModifiee } from '@/lib/equipem
 import { champsDuSchema } from '@/lib/catalogue/enrichissement';
 import { canonicalFieldsForCategory } from '@/shared/specs';
 import ChampsAppareil from './saisieAppareil/ChampsAppareil';
-
-/** Date du jour AAAA-MM-JJ (heure locale), pour la trace de la saisie d'origine. */
-const aujourdhui = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 // ============================================================================
 // UTILITAIRES
@@ -239,7 +234,7 @@ export function EquipmentFormModal({
       supplierProductId: form.supplierProductId || null,
       notes: form.notes || null,
       equipmentModelId: ficheId || null,
-      saisieOrigine: saisieAvant ? saisieOrigine(saisieAvant, 'saisie terrain', aujourdhui()) : null,
+      saisieOrigine: saisieAvant ? saisieOrigine(saisieAvant, 'saisie terrain', aujourdhuiIso()) : null,
     });
   };
 

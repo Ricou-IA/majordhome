@@ -7,6 +7,7 @@
  * date et pour la personne saisies) puis passe la carte en Réalisé : le suivi garde la trace de
  * qui est passé et quand. Écriture : `savService.closeSAVWithoutScheduling`.
  */
+import { versIso } from './datesFr.js';
 
 /** Statuts depuis lesquels une demande SAV peut être clôturée sans passer par le planning. */
 export const STATUTS_CLOTURE_DIRECTE = ['demande', 'devis_envoye', 'pieces_commandees', 'a_planifier'];
@@ -17,15 +18,6 @@ export const DUREES_CLOTURE = [15, 30, 45, 60, 90, 120, 180, 240];
 const DUREE_DEFAUT = 30;
 
 const deux = (n) => String(n).padStart(2, '0');
-
-/**
- * Date locale au format YYYY-MM-DD (jamais `toISOString` : en UTC, 23 h 30 à Paris tombe la veille).
- * @param {Date} d
- * @returns {string}
- */
-export function dateLocale(d) {
-  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
-}
 
 /**
  * "HH:MM" → minutes depuis minuit, `null` si illisible.
@@ -129,7 +121,7 @@ export function peutRangerSurDemandeSav({ canEditClient }) {
 export function clotureParDefaut(maintenant) {
   const fin = maintenant.getHours() * 60 + maintenant.getMinutes();
   const debut = Math.max(0, Math.floor((fin - DUREE_DEFAUT) / 15) * 15);
-  return { date: dateLocale(maintenant), startTime: heureDe(debut), durationMinutes: DUREE_DEFAUT, technicianIds: [], workPerformed: '' };
+  return { date: versIso(maintenant), startTime: heureDe(debut), durationMinutes: DUREE_DEFAUT, technicianIds: [], workPerformed: '' };
 }
 
 /**

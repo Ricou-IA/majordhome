@@ -26,6 +26,7 @@ import { validerImprevu, texteAnnulation, ligneImprevu } from '@/lib/imprevus';
 import { imprevusService } from '@services/imprevus.service';
 import { estTypeAdaptable } from '@/lib/souplesse';
 import { refusRdvFacture, CODE_RDV_FACTURE } from '@/lib/deplacementRdv';
+import { versIso } from '@/lib/datesFr';
 
 // Buckets de type — source unique dans le module pur (re-export pour les callers
 // existants : EventModal, EventFormSections).
@@ -175,7 +176,7 @@ async function syncCardStateOnCreate(appt) {
       const now = new Date();
       const { data: patched, error } = await supabase
         .from('majordhome_chantiers_write')
-        .update({ chantier_status: 'planification', planification_date: now.toISOString().split('T')[0], updated_at: now.toISOString() })
+        .update({ chantier_status: 'planification', planification_date: versIso(now), updated_at: now.toISOString() })
         .eq('id', chantier.id).eq('org_id', chantier.org_id)
         .select('id').maybeSingle();
       if (error || !patched) logger.error('[appointments] syncCreate install chantier error:', error || 'aucune ligne (RLS ?)');
@@ -1163,23 +1164,6 @@ export const appointmentsService = {
         provisoire,
         devisFait,
       },
-    };
-  },
-
-  /**
-   * Convertit un event FullCalendar → données update DB
-   */
-  fromCalendarEvent(event) {
-    const start = new Date(event.start);
-    const end = event.end ? new Date(event.end) : null;
-
-    const pad = (n) => String(n).padStart(2, '0');
-
-    return {
-      scheduled_date: start.toISOString().split('T')[0],
-      scheduled_start: `${pad(start.getHours())}:${pad(start.getMinutes())}`,
-      scheduled_end: end ? `${pad(end.getHours())}:${pad(end.getMinutes())}` : null,
-      duration_minutes: end ? Math.round((end - start) / 60000) : null,
     };
   },
 };

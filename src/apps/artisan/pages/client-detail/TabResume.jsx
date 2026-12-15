@@ -34,16 +34,10 @@ import { QuestionDocuments } from '@/apps/artisan/components/documents/QuestionD
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { getOrgHeadquarters } from '@lib/territoire-config';
 import { useHistoriqueClient } from './useHistoriqueClient';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 const NB_INTERVENTIONS = 3;
 const NB_HISTORIQUE = 5;
-
-/** Date locale du jour, 'YYYY-MM-DD' (jamais toISOString : il recule d'un jour après minuit). */
-function aujourdhuiLocal() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 const labelDe = (liste, valeur) => liste.find((x) => x.value === valeur)?.label || null;
 
@@ -91,7 +85,7 @@ function libelleAVenir(moment, type) {
 
 function ProchainesInterventions({ projectId, members, onToutVoir }) {
   const { interventions, isLoading, error } = useProjectInterventions(projectId);
-  const aujourdhui = aujourdhuiLocal();
+  const aujourdhui = aujourdhuiIso();
   const nomsTechniciens = useMemo(
     () => new Map((members || []).map((m) => [String(m.id), m.display_name || [m.first_name, m.last_name].filter(Boolean).join(' ')])),
     [members],

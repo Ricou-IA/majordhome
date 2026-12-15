@@ -63,6 +63,7 @@ import { StepPieces } from './steps/StepPieces';
 import { StepBilan } from './steps/StepBilan';
 import { StepSignature } from './steps/StepSignature';
 import { logger } from '@lib/logger';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 // ============================================================================
 // MAP STEP ID → COMPOSANT
@@ -126,7 +127,7 @@ export function CertificatWizard({
     const initial = getEmptyFormData();
     initial.date_intervention = intervention.scheduled_date
       ? new Date(intervention.scheduled_date).toISOString().split('T')[0]
-      : new Date().toISOString().split('T')[0];
+      : aujourdhuiIso();
 
     if (equipment) {
       // Le code de catégorie est posé par l'effet ci-dessous, une fois le

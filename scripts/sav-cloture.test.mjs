@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  STATUTS_CLOTURE_DIRECTE, dateLocale, minutesDe, heureDe, peutCloturerSansPlanifier,
+  STATUTS_CLOTURE_DIRECTE, minutesDe, heureDe, peutCloturerSansPlanifier,
   clotureParDefaut, validerCloture, construireRdvCloture, peutIdentifierPieces, peutRangerSurDemandeSav,
 } from '../src/lib/savCloture.js';
 
@@ -12,11 +12,6 @@ const carte = (extra = {}) => ({
   client_city: 'MONTBETON', client_postal_code: '82290', sav_description: 'problème chaudière', ...extra,
 });
 const saisie = (extra = {}) => ({ date: '2026-11-09', startTime: '10:15', durationMinutes: 30, technicianIds: ['tm-1'], workPerformed: '', ...extra });
-
-test('dateLocale : date du fuseau local, pas UTC', () => {
-  assert.equal(dateLocale(new Date(2026, 10, 9, 23, 45)), '2026-11-09');
-  assert.equal(dateLocale(new Date(2026, 0, 5, 0, 10)), '2026-01-05');
-});
 
 test('minutesDe / heureDe', () => {
   assert.equal(minutesDe('10:15'), 615);

@@ -14,16 +14,17 @@ import { X, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
 import { formatEuro } from '@/lib/utils';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 export function AcceptQuoteModal({ isOpen, onClose, onConfirm, loading = false, clientName = '', devisAmount = null }) {
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => aujourdhuiIso());
 
   const handleConfirm = () => {
     onConfirm({ date });
   };
 
   const handleClose = () => {
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(aujourdhuiIso());
     onClose();
   };
 

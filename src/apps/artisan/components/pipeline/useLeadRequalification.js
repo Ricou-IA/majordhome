@@ -16,6 +16,7 @@ import { savService } from '@services/sav.service';
 import { entretienSavKeys } from '@hooks/cacheKeys';
 import { logger } from '@lib/logger';
 import { emailRefuse, EMAIL_INVALIDE_MESSAGE } from '@/lib/emailUtils';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 export function useLeadRequalification({ orgId, userId, lead, form, deleteLead, onClose }) {
   const navigate = useNavigate();
@@ -95,7 +96,7 @@ export function useLeadRequalification({ orgId, userId, lead, form, deleteLead, 
         status: 'pending',
         workflowStatus: 'nouveau',
         frequency: 'annuel',
-        startDate: new Date().toISOString().split('T')[0],
+        startDate: aujourdhuiIso(),
         source: 'pipeline',
         notes: form.notes || null,
       });

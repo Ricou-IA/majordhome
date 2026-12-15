@@ -25,6 +25,7 @@ import { clusterSectorsByProximity } from '@/lib/sectorClustering';
 import { normaliserSecteur } from '@/lib/tournee/secteurs';
 import { fetchCityPopulations } from '@/lib/communePopulation';
 import { statutVisiteAnnee, compterVisitesAnnee } from '@/lib/entretienVisitStatus';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 // ============================================================================
 // RÉEXPORT DES CONSTANTES (pour backward-compat des imports)
@@ -710,7 +711,7 @@ export const entretiensService = {
         contract_id: contractId,
         org_id: orgId,
         visit_year: year,
-        visit_date: visitDate || new Date().toISOString().split('T')[0],
+        visit_date: visitDate || aujourdhuiIso(),
         status: status || 'completed',
         technician_id: technicianId || null,
         technician_name: technicianName || null,

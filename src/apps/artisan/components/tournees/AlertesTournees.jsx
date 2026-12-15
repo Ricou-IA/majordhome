@@ -50,6 +50,7 @@ import {
 } from 'lucide-react';
 import { retardStatus } from '@/lib/tournee/eligibilite.js';
 import { formatDateFR } from '@/lib/utils';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 /** Nombre de jours calendaires entre deux dates "YYYY-MM-DD". */
 function joursEntre(dateA, dateB) {
@@ -117,7 +118,7 @@ export function AlertesTournees({
 }) {
   const chargement = journees === undefined || candidats === undefined;
   const erreurChargement = journeesError || candidatsError;
-  const aujourdhui = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const aujourdhui = useMemo(() => aujourdhuiIso(), []);
   const moisCourant = useMemo(() => new Date().getMonth() + 1, []);
 
   // Journées sous-remplies qui approchent : une graine isolée qui reste isolée

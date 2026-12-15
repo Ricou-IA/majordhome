@@ -18,9 +18,9 @@ import PlanningPrevisionnel from './PlanningPrevisionnel';
 import ChecklistPieces from './ChecklistPieces';
 import TableauFrais from './TableauFrais';
 import AlertesDemarches from './AlertesDemarches';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 const SAISIES = ['mode_valorisation', 'copropriete_ou_lotissement', 'compteur_linky', 'date_depart', 'prise_en_charge', 'devis'];
-const todayIso = () => new Date().toISOString().slice(0, 10);
 
 function pick(obj, keys) {
   return Object.fromEntries(keys.map((k) => [k, obj?.[k]]));
@@ -42,7 +42,7 @@ export default function DemarchesSection({ state, dossier, dossierSim, activeKwc
 
   // Entrées complètes = dérivés (toujours à jour) + saisies persistées (ou défauts).
   const assembled = useMemo(
-    () => assemblerInputsDemarches({ state, dossier, activeKwc, company, aujourdhui: todayIso() }),
+    () => assemblerInputsDemarches({ state, dossier, activeKwc, company, aujourdhui: aujourdhuiIso() }),
     [state, dossier, activeKwc, company],
   );
   const [form, setForm] = useState(() => pick(assembled, SAISIES));
@@ -57,7 +57,7 @@ export default function DemarchesSection({ state, dossier, dossierSim, activeKwc
   const perime = useMemo(() => {
     if (!resultat) return false;
     if (resultat.engine_version !== ENGINE_VERSION) return true;
-    const now = normaliserInputs(inputs, { aujourdhui: todayIso() });
+    const now = normaliserInputs(inputs, { aujourdhui: aujourdhuiIso() });
     const old = resultat.inputs ?? {};
     const cles = ['puissance_kwc', 'batterie', 'perimetre_abf', 'installateur_rge', 'mode_valorisation', 'copropriete_ou_lotissement', 'compteur_linky', 'date_depart'];
     if (cles.some((k) => now[k] !== old[k])) return true;
@@ -68,7 +68,7 @@ export default function DemarchesSection({ state, dossier, dossierSim, activeKwc
 
   const calculer = async () => {
     try {
-      const res = calculerDemarches(inputs, params, { aujourdhui: todayIso(), societe: company.name });
+      const res = calculerDemarches(inputs, params, { aujourdhui: aujourdhuiIso(), societe: company.name });
       await persist({
         inputs: { ...res.inputs, devis: form.devis },
         resultat: res,

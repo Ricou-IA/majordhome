@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@contexts/AuthContext';
 import { inscriptionsService } from '@services/inscriptions.service';
 import { toCsv } from '@lib/csv';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 const formatDate = (iso) =>
   iso ? new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
@@ -160,7 +161,7 @@ export default function InscriptionsTab() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `inscriptions-${campaignFilter}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `inscriptions-${campaignFilter}-${aujourdhuiIso()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

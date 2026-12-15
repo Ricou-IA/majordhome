@@ -41,6 +41,7 @@ import { decrireIntervention, ordonnerInterventions } from '@/lib/interventionLi
 import { logger } from '@lib/logger';
 import { FicheInterventionCarte } from './FicheInterventionCarte';
 import { DocumentsChantier, DocumentsCarte } from './DocumentsIntervention';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 const STATUTS_TECHNIQUES = {
   completed: { label: 'Terminé', className: 'bg-green-100 text-green-700' },
@@ -50,13 +51,6 @@ const STATUTS_TECHNIQUES = {
   on_hold: { label: 'En attente', className: 'bg-orange-100 text-orange-700' },
   no_show: { label: 'Absent', className: 'bg-red-100 text-red-700' },
 };
-
-/** Date locale du jour, 'YYYY-MM-DD' (jamais toISOString : il recule d'un jour après minuit). */
-function aujourdhuiLocal() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 /** « RDV le 20 nov. 2026 à 09:30 », « Passage le … », « Réalisé le … », « Prévu le … », « Demande du … ». */
 function libelleMoment(moment, type) {
@@ -319,7 +313,7 @@ export const TabInterventions = ({ projectId, clientId }) => {
   const { members } = useTeamMembers(orgId);
   const [ouverte, setOuverte] = useState(null); // id de l'intervention dont la fiche est ouverte
 
-  const aujourdhui = aujourdhuiLocal();
+  const aujourdhui = aujourdhuiIso();
   const nomsTechniciens = useMemo(
     () => new Map(members.map((m) => [String(m.id), m.display_name || [m.first_name, m.last_name].filter(Boolean).join(' ')])),
     [members],

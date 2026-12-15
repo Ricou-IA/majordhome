@@ -26,6 +26,7 @@ import { ContractPdfSection } from './ContractPdfSection';
 import { useDevisByClient } from '@hooks/useDevis';
 import DevisStatusBadge from '@/apps/artisan/components/devis/DevisStatusBadge';
 import DevisModal from '@/apps/artisan/components/devis/DevisModal';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 // ============================================================================
 // SOUS-COMPOSANTS
@@ -201,7 +202,7 @@ const ContractVisitsSection = ({ contract, orgId, userId }) => {
   const openForm = (year) => {
     const existing = visitsByYear[year];
     setVisitForm({
-      date: existing?.visit_date || new Date().toISOString().split('T')[0],
+      date: existing?.visit_date || aujourdhuiIso(),
       notes: existing?.notes || '',
       status: year === currentYear ? 'cancelled' : (existing?.status || 'completed'),
     });

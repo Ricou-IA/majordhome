@@ -13,6 +13,7 @@
  */
 
 import { isoWeekNumber } from './planningPrintModel.js';
+import { versIso } from './datesFr.js';
 
 const DUREE_PAR_DEFAUT_MINUTES = 60;
 const HEURE_PAR_DEFAUT = '09:00';
@@ -20,15 +21,6 @@ const HEURE_PAR_DEFAUT = '09:00';
 const VUES_A_SEMAINE = ['timeGridWeek', 'timeGridDay', 'listWeek', 'listDay'];
 
 const pad = (n) => String(n).padStart(2, '0');
-
-/**
- * Date locale `YYYY-MM-DD`.
- * @param {Date} date
- * @returns {string}
- */
-export function dateLocale(date) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 /**
  * Heure locale `HH:MM`.
@@ -60,10 +52,10 @@ export function plageDeVue(info) {
     // Une seule écriture : majuscule initiale (« Novembre 2026 », « Janvier 2027 » — recette H5).
     titre: majusculeInitiale(info.view.title),
     plage: {
-      startDate: info.startStr?.split('T')[0] || dateLocale(info.start),
-      endDate: info.endStr?.split('T')[0] || dateLocale(info.end),
+      startDate: info.startStr?.split('T')[0] || versIso(info.start),
+      endDate: info.endStr?.split('T')[0] || versIso(info.end),
     },
-    periode: { debut: dateLocale(info.view.currentStart), finExclue: dateLocale(info.view.currentEnd) },
+    periode: { debut: versIso(info.view.currentStart), finExclue: versIso(info.view.currentEnd) },
     semaine: VUES_A_SEMAINE.includes(info.view.type) ? isoWeekNumber(info.start) : null,
   };
 }
@@ -82,7 +74,7 @@ const CRENEAU_CLIC_MINUTES = 30;
 export function creneauDeSelection({ start, end = null, allDay = false }) {
   const minutes = !allDay && end ? Math.round((end - start) / 60000) : 0;
   return {
-    defaultDate: dateLocale(start),
+    defaultDate: versIso(start),
     defaultTime: allDay ? HEURE_PAR_DEFAUT : heureLocale(start),
     defaultDuration: minutes > CRENEAU_CLIC_MINUTES ? minutes : null,
   };
@@ -99,14 +91,14 @@ export function creneauDeSelection({ start, end = null, allDay = false }) {
  * @returns {{ defaultDate: string, defaultTime: string }}
  */
 export function creneauParDefaut(maintenant = new Date(), { periode = null, joursMasques = [] } = {}) {
-  const aujourdhui = dateLocale(maintenant);
+  const aujourdhui = versIso(maintenant);
   if (!periode?.debut || !periode?.finExclue) return { defaultDate: aujourdhui, defaultTime: HEURE_PAR_DEFAUT };
   if (aujourdhui >= periode.debut && aujourdhui < periode.finExclue) {
     return { defaultDate: aujourdhui, defaultTime: HEURE_PAR_DEFAUT };
   }
   const [a, m, j] = periode.debut.split('-').map(Number);
-  for (let d = new Date(a, m - 1, j); dateLocale(d) < periode.finExclue; d.setDate(d.getDate() + 1)) {
-    if (!joursMasques.includes(d.getDay())) return { defaultDate: dateLocale(d), defaultTime: HEURE_PAR_DEFAUT };
+  for (let d = new Date(a, m - 1, j); versIso(d) < periode.finExclue; d.setDate(d.getDate() + 1)) {
+    if (!joursMasques.includes(d.getDay())) return { defaultDate: versIso(d), defaultTime: HEURE_PAR_DEFAUT };
   }
   return { defaultDate: periode.debut, defaultTime: HEURE_PAR_DEFAUT };
 }
@@ -122,7 +114,7 @@ export function jourDOuverture(maintenant = new Date()) {
   const jour = maintenant.getDay(); // 0 = dimanche, 6 = samedi
   if (jour !== 0 && jour !== 6) return undefined;
   const lundi = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() + (jour === 6 ? 2 : 1));
-  return dateLocale(lundi);
+  return versIso(lundi);
 }
 
 /**
@@ -144,7 +136,7 @@ export function idDuRdv(event) {
 export function horaireDeBloc({ start, end = null }) {
   const fin = end || new Date(start.getTime() + DUREE_PAR_DEFAUT_MINUTES * 60000);
   return {
-    scheduled_date: dateLocale(start),
+    scheduled_date: versIso(start),
     scheduled_start: heureLocale(start),
     scheduled_end: heureLocale(fin),
     duration_minutes: Math.round((fin - start) / 60000),
@@ -157,7 +149,7 @@ const VUES_JOUR = ['timeGridDay', 'listDay'];
 /** `YYYY-MM-DD` décalé de `jours` (date locale, sans dérive UTC). */
 function decaler(iso, jours) {
   const [a, m, j] = String(iso).split('-').map(Number);
-  return dateLocale(new Date(a, m - 1, j + jours));
+  return versIso(new Date(a, m - 1, j + jours));
 }
 
 /** Jour ouvré voisin (le calendrier masque samedi et dimanche). */

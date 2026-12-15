@@ -7,11 +7,6 @@
 
 export const DPE_RAPPORT_EMAIL_TEMPLATE_KEY = 'rapport_dpe';
 
-export const DPE_RAPPORT_EMAIL_PLACEHOLDERS = Object.freeze([
-  '{{CLIENT_NAME}}', '{{LIEN_RAPPORT}}', '{{NUMERO_DPE}}', '{{ETIQUETTE_DPE}}',
-  '{{BRAND_NAME}}', '{{ORG_EMAIL}}', '{{ORG_PHONE}}', '{{ORG_ADDRESS}}', '{{ORG_POSTAL_CODE}}', '{{ORG_CITY}}', '{{ORG_WEBSITE_URL}}',
-]);
-
 export const DEFAULT_DPE_RAPPORT_EMAIL = Object.freeze({
   key: DPE_RAPPORT_EMAIL_TEMPLATE_KEY,
   label: 'Rapport MonsieurDPE (envoi au client)',

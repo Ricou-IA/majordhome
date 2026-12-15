@@ -37,6 +37,7 @@ import { ContractModalFooter } from './ContractModalFooter';
 import { EnvoiPropositionDOffice } from './EnvoiProposition';
 import { logger } from '@lib/logger';
 import { emailsValides } from '@/lib/emailUtils';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 // ============================================================================
 // CONSTANTES
@@ -54,7 +55,7 @@ const INITIAL_CLIENT_DATA = {
 };
 
 const INITIAL_CONTRACT_DATA = {
-  startDate: new Date().toISOString().split('T')[0],
+  startDate: aujourdhuiIso(),
   maintenanceMonth: '',
   notes: '',
 };

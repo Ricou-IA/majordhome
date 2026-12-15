@@ -16,6 +16,7 @@ import { catalogItemsService } from '@services/catalogItems.service';
 import { cle } from '@/lib/catalogue/nomenclature';
 import { champsRattachement, saisieOrigine } from '@/lib/equipements/saisieAppareil';
 import { logger } from '@lib/logger';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 const BUCKET = 'product-documents';
 const COLONNES_LISTE = 'id, org_id, brand, brand_key, reference, name, model_name, category, lifecycle, is_active, photo_path, origin, review_status, equipment_type_id, catalog_item_id, catalog_source_product_id, merged_into';
@@ -110,7 +111,7 @@ export const equipmentModelsService = {
         patch = {
           equipment_model_id: modelId, brand: champs.brand, model: champs.model,
           ...(champs.supplierProductId ? { supplier_product_id: champs.supplierProductId } : {}),
-          ...(metadata.saisie_origine ? {} : { metadata: { ...metadata, saisie_origine: saisieOrigine(eq, 'rattachement', aujourdhui()) } }),
+          ...(metadata.saisie_origine ? {} : { metadata: { ...metadata, saisie_origine: saisieOrigine(eq, 'rattachement', aujourdhuiIso()) } }),
         };
       }
       const { data, error } = await supabase.from('majordhome_equipments')
@@ -213,12 +214,6 @@ export const equipmentModelsService = {
     }, 'equipmentModels.merge');
   },
 };
-
-/** Date du jour AAAA-MM-JJ (heure locale). */
-function aujourdhui() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /** Appel de l'edge de recherche web ; le message d'erreur de l'edge remonte tel quel (`{ data, error }`). */
 async function appelEdge(body, etape) {

@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { downloadBlob } from '@lib/utils';
 import { Panneau, Th, Td, Vide } from './Tableau';
 import { entier, euros, gagnes30 } from './format';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 function exporterCsv(sources) {
   const entete = ['Source', 'Leads reçus', 'RDV', 'Devis émis', 'Montant devis HT', 'Ventes', 'CA signé HT', 'Gagnés à 30 jours'];
@@ -17,7 +18,7 @@ function exporterCsv(sources) {
   ]);
   const csv = [entete, ...lignes].map((l) => l.join(';')).join('\n');
   // BOM : sans lui, Excel lit les accents en Latin-1.
-  downloadBlob(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8;' }), `sources-${new Date().toISOString().slice(0, 10)}.csv`);
+  downloadBlob(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8;' }), `sources-${aujourdhuiIso()}.csv`);
   toast.success('Export CSV téléchargé');
 }
 

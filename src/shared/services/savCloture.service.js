@@ -16,7 +16,8 @@
 import { supabase } from '@/lib/supabaseClient';
 import { logger } from '@lib/logger';
 import { appointmentsService } from './appointments.service';
-import { peutCloturerSansPlanifier, validerCloture, construireRdvCloture, dateLocale } from '@/lib/savCloture';
+import { peutCloturerSansPlanifier, validerCloture, construireRdvCloture } from '@/lib/savCloture';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 export const savClotureService = {
   /**
@@ -32,7 +33,7 @@ export const savClotureService = {
       if (!peutCloturerSansPlanifier(card)) {
         return { data: null, error: new Error('Cette carte ne peut pas être clôturée sans planification') };
       }
-      const erreurs = validerCloture(saisie, { aujourdhui: dateLocale(new Date()) });
+      const erreurs = validerCloture(saisie, { aujourdhui: aujourdhuiIso() });
       if (erreurs.length > 0) return { data: null, error: new Error(erreurs[0]) };
 
       const fait = (saisie.workPerformed || '').trim();

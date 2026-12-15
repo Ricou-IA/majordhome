@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDateLongueFR, lireSaisieDate, versIso, depuisIso, joursFeries, saisieDepuisIso, raccourcisDate } from '../src/lib/datesFr.js';
+import { formatDateLongueFR, lireSaisieDate, versIso, aujourdhuiIso, instantLe, depuisIso, joursFeries, saisieDepuisIso, raccourcisDate } from '../src/lib/datesFr.js';
 
 test('formatDateLongueFR : « lun. 23 nov. 2026 »', () => {
   assert.equal(formatDateLongueFR('2026-11-23'), 'lun. 23 nov. 2026');
@@ -29,6 +29,11 @@ test('lireSaisieDate : jj/mm/aaaa et variantes, dates impossibles refusées', ()
 test('versIso / depuisIso : date locale, jamais un jour de décalage', () => {
   assert.equal(versIso(new Date(2026, 10, 23, 23, 30)), '2026-11-23');
   assert.equal(versIso(new Date(2026, 10, 23, 0, 5)), '2026-11-23');
+  assert.equal(aujourdhuiIso(new Date(2026, 0, 1, 0, 30)), '2026-01-01');
+  // Saisi à 0 h 30 : le même jour local, jamais 23 h plus tard
+  const nuit = new Date(2026, 0, 2, 0, 30);
+  assert.equal(instantLe('2026-01-02', nuit), nuit.toISOString());
+  assert.equal(versIso(new Date(instantLe('2025-12-31', nuit))), '2025-12-31');
   const d = depuisIso('2026-11-23');
   assert.equal(d.getFullYear(), 2026);
   assert.equal(d.getMonth(), 10);

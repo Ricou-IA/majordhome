@@ -37,18 +37,6 @@ export const CLIENT_CATEGORIES = [
 export { buildClientDisplayName };
 
 /**
- * Types d'équipements — legacy (catégories simplifiées, utilisées par import Excel)
- */
-export const EQUIPMENT_TYPES = [
-  { value: 'heating', label: 'Chauffage' },
-  { value: 'cooling', label: 'Climatisation' },
-  { value: 'ventilation', label: 'Ventilation' },
-  { value: 'water_heating', label: 'Eau chaude' },
-  { value: 'renewable_energy', label: 'Énergie renouvelable' },
-  { value: 'other', label: 'Autre' },
-];
-
-/**
  * Types de logement (ENUM majordhome.housing_type)
  */
 export const HOUSING_TYPES = [

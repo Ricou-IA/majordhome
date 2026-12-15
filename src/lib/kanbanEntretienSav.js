@@ -71,9 +71,6 @@ export function colonneDeCarte(item, zone = null) {
   return statut;
 }
 
-/** Colonnes du registre qui n'ont plus de colonne à l'écran. */
-export const COLONNES_SANS_COLONNE = ['demande_contrat', 'pieces_commandees'];
-
 /**
  * SAV en attente de pièces : commandées (ou devis accepté, pièces à commander) et pas
  * encore reçues. La carte reste planifiable ; sa bande est hachurée.

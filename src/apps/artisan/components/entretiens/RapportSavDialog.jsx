@@ -20,12 +20,12 @@ import { useRapportSav } from '@hooks/useRapportSav';
 import { rapportSavService } from '@services/rapportSav.service';
 import { buildCompanyInfo } from '@/lib/orgBranding';
 import { libelleEquipement } from '@/lib/equipmentReferential';
-import { dateLocale } from '@/lib/savCloture';
 import { formatDateTimeFR } from '@/lib/utils';
 import { invoiceEmailAvailability, INVOICE_EMAIL_REASONS } from '@/lib/invoiceEmailModel';
 import { rapportDeCarte, messageErreurRapportSav } from '@/lib/rapportSav';
 import { contenuInitial, validerContenu, memeContenu, traceEnvoi } from '@/lib/rapportSavModel';
 import { editerRapportSav } from './rapportSavExport';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 const champ = 'w-full px-3 py-2 border border-secondary-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:bg-secondary-50';
 const etiquette = 'block text-sm font-medium text-secondary-700 mb-1.5';
@@ -49,7 +49,7 @@ export function RapportSavDialog({ item, equipements = [], referentiel, membres 
   const { orgId, passages, passagesInconnus, erreurPassages, rafraichirCartes, envoyer, envoiEnCours } = useRapportSav(item.id);
   const { selections, isLoading: piecesEnChargement, error: erreurPieces } = useSavPieces(item.id);
 
-  const aujourdhui = dateLocale(new Date());
+  const aujourdhui = aujourdhuiIso();
   const [traceLocale, setTraceLocale] = useState(null); // trace écrite pendant que la fenêtre est ouverte
   const [saisie, setSaisie] = useState(null); // `null` = contenu proposé, pas encore touché
   const [edition, setEdition] = useState(false);

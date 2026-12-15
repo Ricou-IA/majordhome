@@ -38,13 +38,14 @@ import {
   SectionSynthese,
 } from './FicheTechniqueFormSections';
 import { logger } from '@lib/logger';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 // ============================================================================
 // DEFAULT FORM STATE
 // ============================================================================
 
 const DEFAULT_FORM = {
-  visit_date: new Date().toISOString().split('T')[0],
+  visit_date: aujourdhuiIso(),
   commercial_id: null,
   commercial_name: '',
   project_type: '',

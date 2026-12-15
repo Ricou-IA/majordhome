@@ -6,6 +6,7 @@ import { formatDateForInput, computeEndTime, computeDuration } from './utils.js'
 import { PHONE_REQUIRED_TYPES } from './planningEvents.js';
 import { hasPhoneNumber } from './phoneUtils.js';
 import { emailRefuse, EMAIL_INVALIDE_MESSAGE } from './emailUtils.js';
+import { aujourdhuiIso } from './datesFr.js';
 
 // Une visite technique sans numéro = un commercial qui ne peut ni confirmer ni
 // prévenir d'un retard (vécu : lead LOLLENFANT, 2026-09-14). Si un client ou une
@@ -95,7 +96,7 @@ export function newEventForm({ defaultDate = null, defaultTime = null, lockedTyp
     client_address: prefillClient?.address || '',
     client_city: prefillClient?.city || '',
     client_postal_code: prefillClient?.postal_code || '',
-    scheduled_date: defaultDate || new Date().toISOString().split('T')[0],
+    scheduled_date: defaultDate || aujourdhuiIso(),
     scheduled_start: startTime,
     scheduled_end: computeEndTime(startTime, duration),
     duration_minutes: duration,

@@ -13,6 +13,8 @@
  * ============================================================================
  */
 
+import { versIso } from './datesFr.js';
+
 /** Un RDV posé depuis plus longtemps que ça et jamais confirmé est signalé « à confirmer ». */
 export const SEUIL_A_CONFIRMER_JOURS = 30;
 
@@ -23,12 +25,6 @@ const SANS_CLIENT = new Set(['leave', 'other']);
 const TYPES_RAPPEL = new Set(['maintenance', 'service']);
 
 const JOUR_MS = 86_400_000;
-
-/** Date locale `YYYY-MM-DD` (jamais `toISOString`, qui recule d'un jour la nuit). */
-function jourLocal(d) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
 
 /**
  * État de confirmation d'un RDV.
@@ -49,7 +45,7 @@ export function etatConfirmation(rdv, maintenant = new Date()) {
     ? Math.floor((maintenant.getTime() - cree.getTime()) / JOUR_MS)
     : null;
   if (rdv.client_confirmed_at) return { etat: 'confirme', joursDepuisPose };
-  const aVenir = !rdv.scheduled_date || rdv.scheduled_date >= jourLocal(maintenant);
+  const aVenir = !rdv.scheduled_date || rdv.scheduled_date >= versIso(maintenant);
   if (aVenir && joursDepuisPose != null && joursDepuisPose > SEUIL_A_CONFIRMER_JOURS) {
     return { etat: 'a_confirmer', joursDepuisPose };
   }
@@ -65,7 +61,7 @@ export function etatConfirmation(rdv, maintenant = new Date()) {
  */
 export function deplacementDemandeAccord(rdv, maintenant = new Date()) {
   if (etatConfirmation(rdv, maintenant).etat !== 'confirme') return false;
-  return !rdv.scheduled_date || rdv.scheduled_date >= jourLocal(maintenant);
+  return !rdv.scheduled_date || rdv.scheduled_date >= versIso(maintenant);
 }
 
 /**

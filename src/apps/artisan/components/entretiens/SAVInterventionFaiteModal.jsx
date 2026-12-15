@@ -16,8 +16,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTeamMembers } from '@hooks/useAppointments';
 import { useEntretienSAVMutations } from '@hooks/useEntretienSAV';
 import { TechnicianSelect } from '@apps/artisan/components/planning/TechnicianSelect';
-import { clotureParDefaut, validerCloture, dateLocale, DUREES_CLOTURE } from '@/lib/savCloture';
+import { clotureParDefaut, validerCloture, DUREES_CLOTURE } from '@/lib/savCloture';
 import { formatDateShortFR } from '@/lib/utils';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 const champ = 'w-full px-3 py-2 border border-secondary-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none';
 
@@ -52,7 +53,7 @@ export function SAVInterventionFaiteModal({ item, onClose, onDone }) {
   const { members } = useTeamMembers(orgId);
   const { closeWithoutScheduling, isClosingWithoutScheduling } = useEntretienSAVMutations();
 
-  const aujourdhui = dateLocale(new Date());
+  const aujourdhui = aujourdhuiIso();
   const [saisie, setSaisie] = useState(() => clotureParDefaut(new Date()));
   // La personne n'est pré-cochée que si l'utilisateur connecté est lui-même technicien ;
   // `null` = pas encore touché (les membres arrivent après le premier rendu).

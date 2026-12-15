@@ -18,6 +18,7 @@ import { leadsService } from '@services/leads.service';
 import { clientsService } from '@services/clients.service';
 import { devisKeys, leadKeys, kanbanCardKeys, clientKeys } from '@hooks/cacheKeys';
 import { useAuth } from '@contexts/AuthContext';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 // Re-export for backward compatibility
 export { devisKeys } from '@hooks/cacheKeys';
@@ -309,7 +310,7 @@ export function useDevisMutations(leadId) {
           customer_id: pushed.pennylane_customer_id,
           amount_ht: Number(quote.total_ht) || null,
           label: pushed.pennylane_number || quote.quote_number,
-          date: new Date().toISOString().slice(0, 10),
+          date: aujourdhuiIso(),
           status: 'draft',
           pdf_url: pushed.url || null,
         }]));

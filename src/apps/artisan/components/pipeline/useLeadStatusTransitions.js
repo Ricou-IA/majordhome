@@ -13,6 +13,7 @@ import { leadsService } from '@services/leads.service';
 import { devisService } from '@services/devis.service';
 import { logger } from '@lib/logger';
 import { hasPhoneNumber } from '@/lib/phoneUtils';
+import { aujourdhuiIso } from '@/lib/datesFr';
 
 // Une visite technique sans numéro = un commercial qui ne peut ni confirmer ni
 // prévenir d'un retard (vécu : lead LOLLENFANT, 2026-09-14).
@@ -269,7 +270,7 @@ export function useLeadStatusTransitions({
       const devisEnvoyeStatus = statuses.find((s) => s.label === 'Devis envoyé');
       if (devisEnvoyeStatus) {
         await updateLeadStatus(leadId, devisEnvoyeStatus.id, userId, {
-          quoteSentDate: new Date().toISOString().split('T')[0],
+          quoteSentDate: aujourdhuiIso(),
           quoteAmount: totalHt || null,
         });
       }

@@ -13,7 +13,8 @@
  * ============================================================================
  */
 
-import { dateLocale, jourDOuverture } from './planningGestes.js';
+import { jourDOuverture } from './planningGestes.js';
+import { versIso } from './datesFr.js';
 import { appointmentKind } from './planningEvents.js';
 
 /** Jours lus à partir du lundi de la semaine de référence (deux semaines). */
@@ -37,15 +38,15 @@ const pluriel = (n, singulier, plurielMot = `${singulier}s`) => (n > 1 ? pluriel
  *   cours, ou d'aujourd'hui le week-end, jusqu'à deux semaines après le lundi de référence).
  */
 export function plageAccueil(maintenant = new Date()) {
-  const aujourdhui = dateLocale(maintenant);
+  const aujourdhui = versIso(maintenant);
   const ouverture = jourDOuverture(maintenant);
   const jour = maintenant.getDay(); // 1 = lundi … 5 = vendredi quand `ouverture` est vide
   const lundi = ouverture ? depuisIso(ouverture) : decaler(maintenant, 1 - jour);
   return {
     aujourdhui,
-    startDate: ouverture ? aujourdhui : dateLocale(lundi),
-    endDate: dateLocale(decaler(lundi, JOURS_LUS - 1)),
-    semaine: { debut: dateLocale(lundi), finExclue: dateLocale(decaler(lundi, 7)) },
+    startDate: ouverture ? aujourdhui : versIso(lundi),
+    endDate: versIso(decaler(lundi, JOURS_LUS - 1)),
+    semaine: { debut: versIso(lundi), finExclue: versIso(decaler(lundi, 7)) },
   };
 }
 
@@ -148,7 +149,6 @@ export function lignesATraiter({ portefeuille = null, chantiers = null, seuilRel
 }
 
 const hhmm = (v) => String(v ?? '').slice(0, 5);
-const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /**
  * Le RDV est-il en cours à cet instant ? Même jour local, début inclus, fin exclue.
@@ -159,7 +159,7 @@ const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
  */
 export function rdvEnCours(rdv, maintenant) {
   if (!rdv || rdv.status === 'cancelled' || !rdv.scheduled_start || !rdv.scheduled_end) return false;
-  if (rdv.scheduled_date !== isoLocal(maintenant)) return false;
+  if (rdv.scheduled_date !== versIso(maintenant)) return false;
   const heure = `${String(maintenant.getHours()).padStart(2, '0')}:${String(maintenant.getMinutes()).padStart(2, '0')}`;
   return hhmm(rdv.scheduled_start) <= heure && heure < hhmm(rdv.scheduled_end);
 }
