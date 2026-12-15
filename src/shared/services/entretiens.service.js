@@ -322,13 +322,13 @@ export const entretiensService = {
         query = query.neq('status', 'archived');
       }
 
-      // Filtre recherche textuelle (nom client, commune, code postal)
+      // Filtre recherche textuelle (nom client, commune, code postal, numéro de contrat)
       // P0.26 : escape pour eviter injection PostgREST via virgule/parentheses.
       if (filters.search && filters.search.trim()) {
         const safe = escapePostgrestSearchTerm(filters.search);
         if (safe) {
           const term = `%${safe}%`;
-          query = query.or(`client_name.ilike.${term},client_city.ilike.${term},client_postal_code.ilike.${term}`);
+          query = query.or(`client_name.ilike.${term},client_city.ilike.${term},client_postal_code.ilike.${term},contract_number.ilike.${term}`);
         }
       }
 

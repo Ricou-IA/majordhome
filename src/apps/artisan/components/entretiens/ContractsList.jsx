@@ -185,7 +185,7 @@ export function ContractsList({
           <SearchBar
             value={searchInput}
             onChange={handleSearchChange}
-            placeholder="Rechercher par nom, code postal, commune..."
+            placeholder="Rechercher par nom, code postal, commune, n° de contrat..."
           />
         </div>
 
