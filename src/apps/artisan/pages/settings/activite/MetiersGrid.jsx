@@ -2,7 +2,7 @@
 //   « Projets et devis » : type de projet proposé dans les leads et « Nouveau devis » (settings.devis.familles).
 //   « Parc client » : catégorie et type d'équipement recensés chez le client et entretenus.
 // Chaque coche s'enregistre aussitôt. Décocher désactive, ne supprime jamais.
-// Un métier absent de la liste s'ajoute d'un nom, en bas : codes, catégorie et type se créent seuls.
+// Un métier absent de la liste s'ajoute d'un nom, en tête de grille (ses lignes viennent juste dessous) : codes, catégorie et type se créent seuls.
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -14,9 +14,9 @@ import { METIERS, avecFamille, etatMetier, metierLibre, metiersAjoutes, planMise
 import { depuisConfig, patchFamilles, versSettings } from '../devis/famillesSettings';
 
 const GROUPES = [
+  { key: 'ajoute', titre: 'Vos métiers ajoutés' },
   { key: 'pose', titre: 'Installation' },
   { key: 'hors_pose', titre: 'Hors installation' },
-  { key: 'ajoute', titre: 'Vos autres métiers' },
 ];
 const NOUVEAU = { nom: '', projet: false, parc: true };
 const CASE = 'w-4 h-4 rounded border-secondary-300 text-primary-600 focus:ring-primary-500 cursor-pointer';
@@ -106,7 +106,37 @@ export default function MetiersGrid({ admin }) {
             <th className="py-2 pl-3 font-medium text-center w-36">Parc client</th>
           </tr>
         </thead>
-        {GROUPES.map((g) => (
+        <tbody>
+          <tr className="border-b border-secondary-200">
+            <td className="py-2.5 pr-3">
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={nouveau.nom}
+                  onChange={(e) => setNouveau((n) => ({ ...n, nom: e.target.value }))}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouter(); } }}
+                  placeholder="Ajouter un métier, ex. Cheminée ouverte"
+                  aria-label="Nom du métier à ajouter"
+                  maxLength={60}
+                  className="h-[38px] w-full max-w-xs rounded-lg border border-secondary-300 bg-white px-3 text-sm outline-none focus-visible:border-primary-600 focus-visible:shadow-ring"
+                />
+                <button type="button" onClick={ajouter} disabled={!nouveau.nom.trim() || Boolean(enCours)} className="btn-secondary shrink-0">
+                  {enCours === 'nouveau' ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Plus className="w-4 h-4 mr-1" />}
+                  Ajouter
+                </button>
+              </div>
+            </td>
+            <td className="py-2.5 px-3 text-center">
+              <input type="checkbox" checked={nouveau.projet} onChange={(e) => setNouveau((n) => ({ ...n, projet: e.target.checked }))}
+                aria-label="Nouveau métier : projets et devis" className={CASE} />
+            </td>
+            <td className="py-2.5 pl-3 text-center">
+              <input type="checkbox" checked={nouveau.parc} onChange={(e) => setNouveau((n) => ({ ...n, parc: e.target.checked }))}
+                aria-label="Nouveau métier : parc client" className={CASE} />
+            </td>
+          </tr>
+        </tbody>
+        {GROUPES.filter((g) => lignes.some((m) => m.groupe === g.key)).map((g) => (
           <tbody key={g.key}>
             <tr>
               <th colSpan={3} className="pt-4 pb-1 text-left text-xs font-semibold uppercase tracking-wide text-secondary-500">{g.titre}</th>
@@ -138,36 +168,6 @@ export default function MetiersGrid({ admin }) {
                 </tr>
               );
             })}
-            {g.key === 'ajoute' && (
-              <tr className="border-t border-secondary-100">
-                <td className="py-2.5 pr-3">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={nouveau.nom}
-                      onChange={(e) => setNouveau((n) => ({ ...n, nom: e.target.value }))}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouter(); } }}
-                      placeholder="Ajouter un métier, ex. Cheminée ouverte"
-                      aria-label="Nom du métier à ajouter"
-                      maxLength={60}
-                      className="h-[38px] w-full max-w-xs rounded-lg border border-secondary-300 bg-white px-3 text-sm outline-none focus-visible:border-primary-600 focus-visible:shadow-ring"
-                    />
-                    <button type="button" onClick={ajouter} disabled={!nouveau.nom.trim() || Boolean(enCours)} className="btn-secondary shrink-0">
-                      {enCours === 'nouveau' ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Plus className="w-4 h-4 mr-1" />}
-                      Ajouter
-                    </button>
-                  </div>
-                </td>
-                <td className="py-2.5 px-3 text-center">
-                  <input type="checkbox" checked={nouveau.projet} onChange={(e) => setNouveau((n) => ({ ...n, projet: e.target.checked }))}
-                    aria-label="Nouveau métier : projets et devis" className={CASE} />
-                </td>
-                <td className="py-2.5 pl-3 text-center">
-                  <input type="checkbox" checked={nouveau.parc} onChange={(e) => setNouveau((n) => ({ ...n, parc: e.target.checked }))}
-                    aria-label="Nouveau métier : parc client" className={CASE} />
-                </td>
-              </tr>
-            )}
           </tbody>
         ))}
       </table>
