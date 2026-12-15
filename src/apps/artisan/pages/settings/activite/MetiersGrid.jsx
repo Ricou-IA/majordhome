@@ -2,16 +2,18 @@
 //   « Projets et devis » : type de projet proposé dans les leads et « Nouveau devis » (settings.devis.familles).
 //   « Parc client » : catégorie et type d'équipement recensés chez le client et entretenus.
 // Chaque coche s'enregistre aussitôt. Décocher désactive, ne supprime jamais.
-// Un métier absent de la liste s'ajoute d'un nom, en tête de grille (ses lignes viennent juste dessous) : codes, catégorie et type se créent seuls.
+// Un métier absent de la liste s'ajoute par le bouton « + Métier » (un nom, deux coches ; ses lignes viennent en tête) : codes, catégorie et type se créent seuls.
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { buildDevisConfig, outilDeFamille, validerDevisConfig } from '@/lib/devisConfig.js';
 import { moduleActif } from '@/lib/modules';
 import { METIERS, avecFamille, etatMetier, metierLibre, metiersAjoutes, planMiseAuParc, planRetraitDuParc } from '@/lib/activite/metiers';
 import { depuisConfig, patchFamilles, versSettings } from '../devis/famillesSettings';
+import { FormField, TextInput } from '@apps/artisan/components/FormFields';
+import { ModalShell, ToolbarHeader } from '../pricing/ui';
 
 const GROUPES = [
   { key: 'ajoute', titre: 'Vos métiers ajoutés' },
@@ -38,7 +40,7 @@ function Coche({ valeur, enCours, onChange, libelle }) {
 export default function MetiersGrid({ admin }) {
   const { settings, save } = useOrgSettings();
   const [enCours, setEnCours] = useState(null); // `${metier}:projet|parc`, ou 'nouveau'
-  const [nouveau, setNouveau] = useState(NOUVEAU);
+  const [nouveau, setNouveau] = useState(null); // fenêtre « Nouveau métier » : { nom, projet, parc }, ou null
 
   const config = useMemo(() => buildDevisConfig(settings), [settings]);
   const referentiel = { familles: config.familles, categories: admin.categories, types: admin.equipmentTypes };
@@ -78,7 +80,7 @@ export default function MetiersGrid({ admin }) {
   };
 
   const ajouter = async () => {
-    if (enCours) return;
+    if (enCours || !nouveau) return;
     const { metier, erreur } = metierLibre(nouveau.nom, referentiel);
     if (erreur) { toast.error(erreur); return; }
     if (!nouveau.projet && !nouveau.parc) { toast.error('Cochez au moins une colonne'); return; }
@@ -86,11 +88,17 @@ export default function MetiersGrid({ admin }) {
       if (nouveau.parc) await ecrireParc(metier, true);
       if (nouveau.projet) await ecrireProjet(metier, true);
     });
-    if (fait) { toast.success(`« ${metier.label} » ajouté`); setNouveau(NOUVEAU); }
+    if (fait) { toast.success(`« ${metier.label} » ajouté`); setNouveau(null); }
   };
 
   return (
     <div className="card max-w-3xl space-y-5">
+      <ToolbarHeader
+        title="Métiers actifs"
+        count={lignes.filter((m) => { const e = etatMetier(m, referentiel); return e.projet || e.parc; }).length}
+        addLabel="Métier"
+        onAdd={() => setNouveau(NOUVEAU)}
+      />
       <p className="text-sm text-secondary-600">
         Cochez ce que vous faites. <strong className="font-medium text-secondary-800">Projets et devis</strong> : le type
         est proposé dans les leads et les devis. <strong className="font-medium text-secondary-800">Parc client</strong> : vous
@@ -106,36 +114,6 @@ export default function MetiersGrid({ admin }) {
             <th className="py-2 pl-3 font-medium text-center w-36">Parc client</th>
           </tr>
         </thead>
-        <tbody>
-          <tr className="border-b border-secondary-200">
-            <td className="py-2.5 pr-3">
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={nouveau.nom}
-                  onChange={(e) => setNouveau((n) => ({ ...n, nom: e.target.value }))}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouter(); } }}
-                  placeholder="Ajouter un métier, ex. Cheminée ouverte"
-                  aria-label="Nom du métier à ajouter"
-                  maxLength={60}
-                  className="h-[38px] w-full max-w-xs rounded-lg border border-secondary-300 bg-white px-3 text-sm outline-none focus-visible:border-primary-600 focus-visible:shadow-ring"
-                />
-                <button type="button" onClick={ajouter} disabled={!nouveau.nom.trim() || Boolean(enCours)} className="btn-secondary shrink-0">
-                  {enCours === 'nouveau' ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Plus className="w-4 h-4 mr-1" />}
-                  Ajouter
-                </button>
-              </div>
-            </td>
-            <td className="py-2.5 px-3 text-center">
-              <input type="checkbox" checked={nouveau.projet} onChange={(e) => setNouveau((n) => ({ ...n, projet: e.target.checked }))}
-                aria-label="Nouveau métier : projets et devis" className={CASE} />
-            </td>
-            <td className="py-2.5 pl-3 text-center">
-              <input type="checkbox" checked={nouveau.parc} onChange={(e) => setNouveau((n) => ({ ...n, parc: e.target.checked }))}
-                aria-label="Nouveau métier : parc client" className={CASE} />
-            </td>
-          </tr>
-        </tbody>
         {GROUPES.filter((g) => lignes.some((m) => m.groupe === g.key)).map((g) => (
           <tbody key={g.key}>
             <tr>
@@ -172,14 +150,38 @@ export default function MetiersGrid({ admin }) {
         ))}
       </table>
 
-      <p className="text-xs text-secondary-500">
-        Un métier ajouté part avec le certificat générique et une TVA de 10 % : ils se règlent dans l&apos;onglet Catégories d&apos;équipement.
-      </p>
-
       {entretiensOuvert && (
         <p className="text-xs text-secondary-500">
           Durée et prix d&apos;entretien de chaque équipement : <Link to="/settings/pricing" className="text-primary-700 hover:underline">Tarification</Link>.
         </p>
+      )}
+
+      {nouveau && (
+        <ModalShell title="Nouveau métier" onClose={() => setNouveau(null)}>
+          <form onSubmit={(e) => { e.preventDefault(); ajouter(); }} className="space-y-4">
+            <FormField label="Nom" required>
+              <TextInput value={nouveau.nom} onChange={(v) => setNouveau((n) => ({ ...n, nom: v }))} placeholder="Cheminée ouverte" autoFocus />
+            </FormField>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" checked={nouveau.parc} onChange={(e) => setNouveau((n) => ({ ...n, parc: e.target.checked }))} className={`${CASE} mt-0.5`} />
+              <span>Parc client<span className="block text-xs text-secondary-500">Vous le recensez chez vos clients et vous l&apos;entretenez.</span></span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" checked={nouveau.projet} onChange={(e) => setNouveau((n) => ({ ...n, projet: e.target.checked }))} className={`${CASE} mt-0.5`} />
+              <span>Projets et devis<span className="block text-xs text-secondary-500">Proposé dans les leads et les devis.</span></span>
+            </label>
+            <p className="text-xs text-secondary-400">
+              Certificat générique et TVA de 10 % au départ : ils se règlent dans l&apos;onglet Catégories d&apos;équipement.
+            </p>
+            <div className="flex justify-end gap-3 pt-4 border-t">
+              <button type="button" onClick={() => setNouveau(null)} className="btn-secondary">Annuler</button>
+              <button type="submit" disabled={enCours === 'nouveau'} className="btn-primary">
+                {enCours === 'nouveau' && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                Créer
+              </button>
+            </div>
+          </form>
+        </ModalShell>
       )}
     </div>
   );
