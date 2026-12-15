@@ -298,3 +298,38 @@ export function avecFamille(familles, metier, actif) {
   if (!actif) return familles;
   return [...familles, { ...nouvelleFamille(familles.length + 1), key: metier.famille, label: metier.label }];
 }
+
+/**
+ * Ce qui existe derrière une ligne ajoutée : son type d'équipement, son type de projet, et sa catégorie seulement
+ * quand elle n'existe que pour lui (même nom, aucun autre type) : une catégorie partagée n'est jamais touchée.
+ * @param {Metier} metier
+ * @param {{ familles: Array<object>, categories: Array<object>, types: Array<object> }} r
+ * @returns {{ typeId: string|null, categorieId: string|null, famille: string|null }}
+ */
+export function elementsDuMetier(metier, { familles, categories, types }) {
+  const type = types.find((t) => t.code === metier.type?.code) || null;
+  const cat = type ? categories.find((c) => c.id === type.category_id) : null;
+  const propre = cat && slugFamille(cat.label) === slugFamille(metier.label)
+    && !types.some((t) => t.category_id === cat.id && t.id !== type.id);
+  return {
+    typeId: type ? type.id : null,
+    categorieId: propre ? cat.id : null,
+    famille: familles.some((f) => f.key === metier.famille) ? metier.famille : null,
+  };
+}
+
+/**
+ * Nouveau nom d'un métier ajouté : refusé s'il est vide ou porté par une AUTRE ligne (corriger un accent ou une
+ * majuscule de la même ligne passe). Les codes ne changent jamais, seul le libellé.
+ * @param {Metier} metier
+ * @param {string} libelle
+ * @param {{ familles: Array<object>, categories: Array<object>, types: Array<object> }} r
+ * @returns {{ label: string|null, erreur: string|null }}
+ */
+export function nomDuMetier(metier, libelle, r) {
+  const label = String(libelle || '').trim().replace(/\s+/g, ' ');
+  const slug = slugFamille(label);
+  if (!slug) return { label: null, erreur: 'Donnez un nom au métier' };
+  const autre = [...METIERS, ...metiersAjoutes(r)].find((m) => m.key !== metier.key && slugFamille(m.label) === slug);
+  return autre ? { label: null, erreur: `« ${autre.label} » est déjà dans la liste` } : { label, erreur: null };
+}
