@@ -14,7 +14,7 @@ import {
 } from '../src/lib/modules.js';
 
 const routesSource = readFileSync(new URL('../src/apps/artisan/routes.jsx', import.meta.url), 'utf8');
-const routesDeclarees = new Set([...routesSource.matchAll(/path:\s*'(settings(?:\/[a-z-]+)?)'/g)].map((m) => `/${m[1]}`));
+const routesDeclarees = new Set([...routesSource.matchAll(/path:\s*'(settings(?:\/[a-z-]+){0,2})'/g)].map((m) => `/${m[1]}`));
 
 test('le socle est le premier module et chaque module a au moins une tuile', () => {
   assert.equal(MODULES[0].key, 'socle');
@@ -37,7 +37,8 @@ test('clés de modules, clés de tuiles et routes sont uniques', () => {
 test('chaque tuile est complète et pointe vers une route déclarée dans routes.jsx', () => {
   for (const t of tuilesParametrage()) {
     assert.ok(t.title && t.description && t.icon, `tuile ${t.key} incomplète`);
-    assert.match(t.href, /^\/settings\/[a-z-]+$/, `tuile ${t.key} : href hors /settings/*`);
+    // une tuile peut viser une sous-page (Base articles, sous Fournisseurs) : la ligne suivante garde le 404
+    assert.match(t.href, /^\/settings\/[a-z-]+(\/[a-z-]+)?$/, `tuile ${t.key} : href hors /settings/*`);
     assert.ok(routesDeclarees.has(t.href), `tuile ${t.key} → ${t.href} : aucune route dans routes.jsx (404 garanti)`);
   }
 });
@@ -88,7 +89,7 @@ test('modulesVisibles : la tuile Fournisseurs & catalogue suit le droit articles
   const canTeamLeader = (r, a) => r === 'articles' && (a === 'edit' || a === 'view');
   const canCommercial = (r, a) => r === 'articles' && a === 'view';
   const tuiles = (ctx) => modulesVisibles({}, ctx).flatMap((m) => m.tiles.map((t) => t.key));
-  assert.deepEqual(tuiles({ isOrgAdmin: false, can: canTeamLeader }), ['suppliers'], 'un team_leader ne voit que la tuile gouvernée par articles.edit');
+  assert.deepEqual(tuiles({ isOrgAdmin: false, can: canTeamLeader }), ['suppliers', 'articles'], 'un team_leader ne voit que les tuiles gouvernées par articles.edit');
   assert.deepEqual(tuiles({ isOrgAdmin: false, can: canCommercial }), [], 'articles.view ne suffit pas');
   assert.deepEqual(tuiles({ isOrgAdmin: false }), [], 'sans `can`, une tuile à droit reste réservée à l’admin');
   assert.ok(tuiles({ isOrgAdmin: true }).includes('suppliers'));

@@ -494,7 +494,7 @@ export const artisanRoutes = [
     element: (
       <SuspenseWrapper>
         {/* ancienne adresse : les types de projet vivent dans Mon activité */}
-        <Navigate to="/settings/activite?tab=projets" replace />
+        <Navigate to="/settings/activite" replace />
       </SuspenseWrapper>
     ),
   },

@@ -102,3 +102,58 @@ export function reclasserDansSections(lines, sections, { typeAvant, typeApres })
   }
   return [...tete, ...aplatir(nouveaux), ...aplatir(gardes)];
 }
+
+/**
+ * Ajoute des lignes d'articles à un chapitre (bibliothèque à côté du devis : un clic = un ajout, plusieurs clics de
+ * suite sur le même article). Un article déjà posé dans CE chapitre, sous la même référence, voit sa quantité
+ * augmenter plutôt que de faire une seconde ligne ; toute autre ligne se pose en fin de chapitre. Les autres chapitres
+ * ne sont jamais touchés, et une ligne sans article (ligne libre) fait toujours une nouvelle ligne.
+ * @param {object[]} lines liste plate du devis
+ * @param {number} indexChapitre index de la ligne `section_title` du chapitre
+ * @param {object[]} nouvelles lignes à poser
+ * @returns {object[]} nouvelle liste (l'entrée n'est pas modifiée)
+ */
+export function ajouterAuChapitre(lines, indexChapitre, nouvelles) {
+  const out = [...(lines || [])];
+  if (out[indexChapitre]?.line_type !== 'section_title') return [...out, ...(nouvelles || [])];
+  for (const n of nouvelles || []) {
+    let fin = indexChapitre + 1;
+    while (fin < out.length && out[fin].line_type !== 'section_title') fin += 1;
+    let deja = -1;
+    if (n.catalog_item_id) {
+      for (let i = indexChapitre + 1; i < fin; i++) {
+        if (out[i].catalog_item_id === n.catalog_item_id && (out[i].reference || '') === (n.reference || '')) { deja = i; break; }
+      }
+    }
+    if (deja >= 0) out[deja] = { ...out[deja], quantity: (Number(out[deja].quantity) || 0) + (Number(n.quantity) || 0) };
+    else out.splice(fin, 0, n);
+  }
+  return out;
+}
+
+/**
+ * Rang d'un chapitre (0 = premier) depuis l'index de sa ligne de titre, et l'inverse. Le rang survit aux ajouts et aux
+ * retraits de lignes, pas l'index : c'est lui que garde la bibliothèque ouverte à côté du devis.
+ * @param {Array<{ line_type: string }>} lines
+ * @param {number} index index de la ligne `section_title`
+ * @returns {number} rang, ou -1 si l'index n'est pas un titre de chapitre
+ */
+export function rangDuChapitre(lines, index) {
+  if (lines?.[index]?.line_type !== 'section_title') return -1;
+  let rang = -1;
+  for (let i = 0; i <= index; i++) if (lines[i].line_type === 'section_title') rang += 1;
+  return rang;
+}
+
+/**
+ * @param {Array<{ line_type: string }>} lines
+ * @param {number} rang rang du chapitre (0 = premier)
+ * @returns {number} index de sa ligne de titre, ou -1 s'il n'existe pas
+ */
+export function indexDuChapitre(lines, rang) {
+  let n = -1;
+  for (let i = 0; i < (lines || []).length; i++) {
+    if (lines[i].line_type === 'section_title') { n += 1; if (n === rang) return i; }
+  }
+  return -1;
+}

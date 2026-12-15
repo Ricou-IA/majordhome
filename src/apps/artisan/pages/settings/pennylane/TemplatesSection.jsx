@@ -245,7 +245,7 @@ export default function TemplatesSection({ categories, typesByCategory, value, o
           </div>
         );
       })}
-      {categories.length === 0 && <p className={HINT_CLASS}>Aucune catégorie d&apos;équipement active (Paramètres → Équipements).</p>}
+      {categories.length === 0 && <p className={HINT_CLASS}>Aucune catégorie d&apos;équipement active (Paramètres → Mon activité).</p>}
     </div>
   );
 }

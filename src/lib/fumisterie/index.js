@@ -29,7 +29,8 @@ import { avecBoisseauSurMesure } from './boisseau.js';
 // buse quand ses pièces sont PLA, diamètres bornés (PLA : 80/100/130 ; poêle à granulés : 80/100).
 // fab-2026.12d : boisseau sur mesure (boisseau.js) — choix « Autre » et ses deux cotes, adaptateurs PLA n°6 / n°7
 // en référence sur mesure, plaque ventilée et kit de couronnement à chiffrer, passage du tube contrôlé sur les cotes.
-export const ENGINE_VERSION = 'fab-2026.12d';
+// fab-2026.12e : désignation d'une pièce sur mesure écrite avec la section saisie (plus de « XX x XX » du tarif).
+export const ENGINE_VERSION = 'fab-2026.12e';
 
 const GABARITS = {
   G1: { geometrie: geometrieG1, controles: controlesG1, sortieMinimale: hauteurSortieMinimale },

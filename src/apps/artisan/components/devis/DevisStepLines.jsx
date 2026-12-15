@@ -18,6 +18,7 @@
 
 import { ListeChoix } from '@/components/ui/liste-choix';
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { productCategoriesForSection } from '@services/devis.service';
 import { typeChapitre, tvaDuDevis, TAUX_TVA } from '@/lib/devisConfig.js';
@@ -34,7 +35,8 @@ import { useCanAccess } from '@hooks/usePermissions';
 import { useCatalogItemOffers, useCatalogItemMutations } from '@hooks/useCatalogItems';
 import { catalogItemKeys } from '@hooks/cacheKeys';
 import { catalogItemsService } from '@services/catalogItems.service';
-import { deplacerLigne, deplacerChapitre } from '@/lib/devisOrdre.js';
+import { deplacerLigne, deplacerChapitre, ajouterAuChapitre, rangDuChapitre, indexDuChapitre } from '@/lib/devisOrdre.js';
+import { VUE_APERCU, VUE_BIBLIOTHEQUE } from './usePanneauBibliotheque';
 import { articleDepuisLigne, lignesSansArticle } from '@/lib/catalogue/natures.js';
 import { insererLignesOffre } from '@/lib/catalogue/offreRapprochement.js';
 import DevisProductPicker from './DevisProductPicker';
@@ -60,9 +62,17 @@ const AUCUN_COMPTE = new Map();
  * @param {Array<object>|null|undefined} [props.metrePrecedent] lignes du moteur du métré déjà posé sur ce devis (session ou
  *   enregistré) ; null = aucun ; undefined = pas encore lu (la réinjection est alors refusée)
  * @param {string|null} [props.dossierMetre] clé du brouillon de métré (lead, carte SAV ou devis) ; null = pas de brouillon
+ * @param {{ cible: HTMLElement|null, vue: string, setVue: (v: string) => void }|null} [props.panneau] panneau de droite de la
+ *   saisie (usePanneauBibliotheque) : la bibliothèque du chapitre actif s'y rend quand il est affiché, sinon en fenêtre
  */
-export default function DevisStepLines({ orgId, lines, setLines, leadId, family, onMetreValidated, metrePrecedent = null, metreActuel = null, onRetirerMetre, dossierMetre = null, devisConfig, importOffreOuvert = false, onFermerImportOffre, articles = AUCUN_ARTICLE }) {
-  const [pickerForSection, setPickerForSection] = useState(null); // { index, categories, type }
+export default function DevisStepLines({ orgId, lines, setLines, leadId, family, onMetreValidated, metrePrecedent = null, metreActuel = null, onRetirerMetre, dossierMetre = null, devisConfig, importOffreOuvert = false, onFermerImportOffre, articles = AUCUN_ARTICLE, panneau = null }) {
+  // Bibliothèque ouverte sur un chapitre, désigné par son RANG (il survit aux ajouts et retraits de lignes) ;
+  // `enPanneau` : rendue dans le panneau de droite, le devis reste modifiable à côté.
+  const [pickerForSection, setPickerForSection] = useState(null); // { rang, enPanneau }
+  const dernierRang = useRef(0);
+  const ciblePanneau = panneau?.cible || null;
+  const panneauVue = panneau?.vue;
+  const setVuePanneau = panneau?.setVue;
   const [metreForSection, setMetreForSection] = useState(null); // index global de la section FUMISTERIE
   const [metreDepart, setMetreDepart] = useState(null); // relevé du métré du devis, rouvert par « Reprendre le relevé »
   const [retraitMetre, setRetraitMetre] = useState(null); // { index, retirees } : confirmation de « Retirer le métré »
@@ -119,14 +129,19 @@ export default function DevisStepLines({ orgId, lines, setLines, leadId, family,
   const onDragEnd = useCallback(({ source, destination, type }) => {
     if (!destination) return;
     if (type === 'CHAPITRE') {
-      if (source.index !== destination.index) setLines((prev) => deplacerChapitre(prev, source.index, destination.index));
+      if (source.index !== destination.index) {
+        setLines((prev) => deplacerChapitre(prev, source.index, destination.index));
+        // les rangs ont changé : la bibliothèque ne désigne plus le même chapitre, on la referme
+        setPickerForSection(null);
+        if (panneauVue === VUE_BIBLIOTHEQUE) setVuePanneau?.(VUE_APERCU);
+      }
       return;
     }
     const deBloc = Number(source.droppableId.replace('bloc-', ''));
     const versBloc = Number(destination.droppableId.replace('bloc-', ''));
     if (deBloc === versBloc && source.index === destination.index) return;
     setLines((prev) => deplacerLigne(prev, { deBloc, deRang: source.index, versBloc, versRang: destination.index }));
-  }, [setLines]);
+  }, [setLines, panneauVue, setVuePanneau]);
 
   // Créer l'article de la base depuis une ligne libre (articles.create) : la ligne reste telle quelle et pointe vers l'article
   const { can } = useCanAccess();
@@ -221,19 +236,48 @@ export default function DevisStepLines({ orgId, lines, setLines, leadId, family,
   }, [lines]);
 
 
-  const handleAddProductsToSection = useCallback((sectionGlobalIndex, sectionName, type) => {
-    setPickerForSection({ index: sectionGlobalIndex, categories: productCategoriesForSection(sectionName, family, devisConfig), type });
-  }, [family, devisConfig]);
+  /** Ouvre la bibliothèque sur le chapitre de ce rang : dans le panneau de droite s'il est à l'écran, sinon en fenêtre. */
+  const ouvrirBibliotheque = useCallback((rang) => {
+    if (indexDuChapitre(lines, rang) < 0) return false;
+    const enPanneau = !!ciblePanneau && ciblePanneau.offsetParent !== null; // panneau masqué sous l'écran large
+    dernierRang.current = rang;
+    setPickerForSection({ rang, enPanneau });
+    if (enPanneau) setVuePanneau?.(VUE_BIBLIOTHEQUE);
+    return true;
+  }, [lines, ciblePanneau, setVuePanneau]);
 
+  const handleAddProductsToSection = useCallback((sectionGlobalIndex) => {
+    ouvrirBibliotheque(rangDuChapitre(lines, sectionGlobalIndex));
+  }, [lines, ouvrirBibliotheque]);
+
+  // Le panneau commande aussi : « Aperçu » referme la bibliothèque, « Bibliothèque » l'ouvre sur le dernier chapitre
+  // servi (à défaut le premier). Sans chapitre il n'y a rien à ouvrir : on le dit et le panneau revient à l'aperçu.
+  useEffect(() => {
+    if (panneauVue === VUE_APERCU && pickerForSection?.enPanneau) setPickerForSection(null);
+    if (panneauVue === VUE_BIBLIOTHEQUE && !pickerForSection && !ouvrirBibliotheque(dernierRang.current) && !ouvrirBibliotheque(0)) {
+      setVuePanneau?.(VUE_APERCU);
+      toast.info('Choisissez d’abord une famille : la bibliothèque ajoute dans un chapitre.');
+    }
+  }, [panneauVue]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Chapitre de la bibliothèque : relu à chaque rendu (titre et type suivent une retouche du chapitre)
+  const indexActif = pickerForSection ? indexDuChapitre(lines, pickerForSection.rang) : -1;
+  const titreActif = indexActif >= 0 ? lines[indexActif].designation : '';
+  const typeActif = indexActif >= 0 ? typeChapitre(devisConfig, family, titreActif) : 'libre';
+  const categoriesActives = useMemo(() => (indexActif >= 0 ? productCategoriesForSection(titreActif, family, devisConfig) : []), [indexActif, titreActif, family, devisConfig]);
+  // chapitre supprimé pendant que la bibliothèque était ouverte : elle se referme
+  const chapitrePerdu = !!pickerForSection && indexActif < 0;
+  useEffect(() => {
+    if (!chapitrePerdu) return;
+    setPickerForSection(null);
+    if (panneauVue === VUE_BIBLIOTHEQUE) setVuePanneau?.(VUE_APERCU);
+  }, [chapitrePerdu, panneauVue, setVuePanneau]);
+
+  const rangActif = pickerForSection?.rang;
   const handlePickerAddLines = useCallback((newLines) => {
-    if (!pickerForSection) return;
-    const sectionIdx = pickerForSection.index;
-    setLines((prev) => {
-      const result = [...prev];
-      result.splice(finDuChapitre(prev, sectionIdx), 0, ...newLines);
-      return result;
-    });
-  }, [pickerForSection, setLines]);
+    if (rangActif == null) return;
+    setLines((prev) => ajouterAuChapitre(prev, indexDuChapitre(prev, rangActif), newLines));
+  }, [rangActif, setLines]);
 
   // Métré assisté validé → les lignes du métré précédent (session ou déjà enregistré) sont REMPLACÉES,
   // les nouvelles posées en fin de section FUMISTERIE. Métré précédent inconnu (lecture en cours ou en
@@ -353,6 +397,7 @@ export default function DevisStepLines({ orgId, lines, setLines, leadId, family,
                               section={sec.section}
                               type={typeChapitre(devisConfig, family, sec.section.designation)}
                               childLines={sec.children}
+                              actif={!!pickerForSection?.enPanneau && pickerForSection.rang === rang}
                               poigneeChapitre={drag.dragHandleProps}
                               onUpdate={updateLine}
                               onRemove={removeLine}
@@ -399,16 +444,22 @@ export default function DevisStepLines({ orgId, lines, setLines, leadId, family,
 
       {articleOuvert && <ArticleDrawer orgId={orgId} itemId={articleOuvert.itemId} onClose={fermerArticle} />}
 
-      {pickerForSection && (
-        <DevisProductPicker
-          orgId={orgId}
-          categories={pickerForSection.categories || []}
-          typeChapitre={pickerForSection.type}
-          tvaDevis={tvaDevis}
-          onAddLines={handlePickerAddLines}
-          onClose={() => setPickerForSection(null)}
-        />
-      )}
+      {pickerForSection && indexActif >= 0 && (() => {
+        const bibliotheque = (
+          <DevisProductPicker
+            key={`${typeActif}:${categoriesActives.join(',')}`}
+            orgId={orgId}
+            categories={categoriesActives}
+            typeChapitre={typeActif}
+            tvaDevis={tvaDevis}
+            onAddLines={handlePickerAddLines}
+            onClose={() => setPickerForSection(null)}
+            enPanneau={pickerForSection.enPanneau}
+            titreChapitre={titreActif}
+          />
+        );
+        return pickerForSection.enPanneau && ciblePanneau ? createPortal(bibliotheque, ciblePanneau) : bibliotheque;
+      })()}
 
       {metreForSection != null && (
         <MetreFumisterie

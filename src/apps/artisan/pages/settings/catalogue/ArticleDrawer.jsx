@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Save, Loader2, Link2, Image as ImageIcon, Upload, Sparkles } from 'lucide-react';
 import { CalqueModal } from '@/components/ui/calque-modal';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useCatalogItem, useCatalogItemOffers, useCatalogItemMutations } from '@hooks/useCatalogItems';
@@ -50,6 +51,7 @@ export default function ArticleDrawer({ orgId, itemId, onClose, enrichirDOffice 
   const [dirty, setDirty] = useState(false);
   const [attaching, setAttaching] = useState(false);
   const [enriching, setEnriching] = useState(enrichirDOffice);
+  const [aDetacher, setADetacher] = useState(null); // id de la ligne fournisseur à détacher, en attente de confirmation
   const fileRef = useRef(null);
 
   useEffect(() => {
@@ -87,8 +89,10 @@ export default function ArticleDrawer({ orgId, itemId, onClose, enrichirDOffice 
     catch (err) { toast.error(err?.message || 'Téléversement refusé'); }
   };
 
-  const handleDetach = async (productId) => {
-    if (!window.confirm('Détacher cette ligne fournisseur ? Elle recevra son propre article.')) return;
+  const handleDetach = async () => {
+    const productId = aDetacher;
+    setADetacher(null);
+    if (!productId) return;
     try { await detach(productId); toast.success('Ligne détachée : un nouvel article a été créé'); }
     catch (err) { toast.error(err?.message || 'Détachement refusé'); }
   };
@@ -199,7 +203,7 @@ export default function ArticleDrawer({ orgId, itemId, onClose, enrichirDOffice 
                   <button type="button" onClick={() => setAttaching(true)} className="btn-secondary btn-sm"><Link2 className="w-3.5 h-3.5 mr-1" /> Rattacher une ligne fournisseur</button>
                 )}
               </div>
-              <ArticleOffersTable offers={offers} canEdit={canEdit} onDetach={handleDetach} detaching={isLinking} />
+              <ArticleOffersTable offers={offers} canEdit={canEdit} onDetach={setADetacher} detaching={isLinking} />
               <p className="text-[11px] text-secondary-400">Au devis, la marge est estimée sur le prix d&apos;achat le plus bas de ces offres (le fournisseur se choisit à la commande) ; l&apos;âge du prix est indicatif.</p>
             </section>
 
@@ -222,6 +226,15 @@ export default function ArticleDrawer({ orgId, itemId, onClose, enrichirDOffice 
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={!!aDetacher}
+        onOpenChange={(o) => { if (!o) setADetacher(null); }}
+        title="Détacher cette ligne fournisseur ?"
+        description="Elle recevra son propre article."
+        confirmLabel="Détacher"
+        variant="default"
+        onConfirm={handleDetach}
+      />
       {enriching && item && canEdit && (
         <ArticleEnrichModal item={item} champs={champsEnrichissement} onClose={() => setEnriching(false)}
           propose={proposeEnrichment} apply={applyEnrichment} applying={isApplyingEnrichment} />

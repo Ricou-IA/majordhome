@@ -24,10 +24,11 @@ const TYPE_LABELS = {
 // BLOC CHAPITRE (titre + lignes enfants + boutons d'ajout)
 // =============================================================================
 
+// `actif` : la bibliothèque du panneau de droite ajoute dans ce chapitre (liseré cuivre).
 // `actionsMetre` : { onReprendre, onRetirer } quand le devis porte un métré (« Reprendre le relevé », « Retirer le métré »).
 // Chapitre Fumisterie : coche « Afficher sous forme de kit » — `section.kit_label` (chaîne, même vide) = cochée ; le libellé
 // est proposé depuis les lignes et le Ø du métré (`diametreMetre`), puis reste modifiable.
-export function SectionBlock({ blocIndex, sectionIndex, section, type, childLines, poigneeChapitre, onUpdate, onRemove, onAddProducts, onAddLabor, onAddFreeform, onMetre, actionsMetre = null, diametreMetre = null, marquesParItem, nbParItem, onMarque, onCreerArticle, creationIndex, onEditerArticle }) {
+export function SectionBlock({ blocIndex, sectionIndex, section, type, childLines, actif = false, poigneeChapitre, onUpdate, onRemove, onAddProducts, onAddLabor, onAddFreeform, onMetre, actionsMetre = null, diametreMetre = null, marquesParItem, nbParItem, onMarque, onCreerArticle, creationIndex, onEditerArticle }) {
   const productCount = childLines.length;
   const sectionTotalTtc = childLines.reduce((sum, { line }) => sum + (computeLineTotals(line).total_ttc || 0), 0);
   // un chapitre renommé garde son kit : la coche reste visible tant qu'il en porte un, pour pouvoir le retirer
@@ -35,7 +36,7 @@ export function SectionBlock({ blocIndex, sectionIndex, section, type, childLine
   const btn = 'flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors';
 
   return (
-    <div className="border border-secondary-200 rounded-xl overflow-hidden bg-white">
+    <div className={`border rounded-xl overflow-hidden bg-white ${actif ? 'border-primary-400 ring-2 ring-primary-200' : 'border-secondary-200'}`}>
       {/* En-tête du chapitre : la poignée déplace le chapitre avec ses lignes */}
       <div className="flex items-center justify-between gap-2 px-4 py-3 bg-secondary-50 border-b border-secondary-200">
         <div className="flex flex-1 items-center gap-2 min-w-0">
@@ -120,7 +121,7 @@ export function SectionBlock({ blocIndex, sectionIndex, section, type, childLine
 
       {/* Ajouts */}
       <div className="flex flex-wrap gap-2 px-4 py-1.5 bg-secondary-50/50 border-t border-secondary-100">
-        <button type="button" onClick={() => onAddProducts(sectionIndex, section.designation, type)} className={`${btn} text-primary-700 bg-primary-50 hover:bg-primary-100 border-primary-200`} title="Ajouter des articles du catalogue">
+        <button type="button" onClick={() => onAddProducts(sectionIndex, section.designation, type)} className={`${btn} ${actif ? 'text-white bg-primary-600 border-primary-700' : 'text-primary-700 bg-primary-50 hover:bg-primary-100 border-primary-200'}`} title="Ajouter des articles du catalogue" aria-pressed={actif}>
           <BookOpen className="w-3.5 h-3.5" /> Catalogue
         </button>
         <button

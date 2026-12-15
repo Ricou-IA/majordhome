@@ -2,8 +2,10 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { Popover, PopoverTrigger, PopoverContent } from './popover';
 import { cn } from '@lib/utils';
-import { avecRecherche, filtrerOptions, libelleDe } from '@/lib/listeOptions';
+import { aCreer, avecRecherche, filtrerOptions, libelleDe } from '@/lib/listeOptions';
 import { useDeviceClass } from '@hooks/useDeviceClass';
+
+const CREER = '\u0000creer';
 
 /**
  * Liste déroulante stylée (DA § 7 « Plus de `<select>` natif ») : champ de recherche dès
@@ -23,8 +25,10 @@ import { useDeviceClass } from '@hooks/useDeviceClass';
  * @param {string} [props.className]    classes du déclencheur
  * @param {boolean} [props.required]    annoncé (aria-required) ; la vérification reste à l'appelant
  *   (un Combobox ne bloque pas l'envoi d'un formulaire comme un <select required>).
+ * @param {(saisie: string) => void} [props.onCreer]  propose « Créer « saisie » » en fin de liste quand aucun
+ *   libellé ne vaut la saisie ; la recherche est alors toujours affichée. L'appelant crée et règle `value`.
  */
-export function Combobox({ value, onChange, options = [], placeholder = 'Choisir…', disabled = false, libelle, id, className, required = false }) {
+export function Combobox({ value, onChange, options = [], placeholder = 'Choisir…', disabled = false, libelle, id, className, required = false, onCreer }) {
   const [ouvert, setOuvert] = useState(false);
   const [saisie, setSaisie] = useState('');
   const [actif, setActif] = useState(0);
@@ -34,8 +38,11 @@ export function Combobox({ value, onChange, options = [], placeholder = 'Choisir
   // le focus va à la liste, la recherche s'ouvre d'un toucher.
   const { isMobileDevice } = useDeviceClass();
 
-  const recherche = avecRecherche(options);
-  const visibles = useMemo(() => filtrerOptions(options, saisie), [options, saisie]);
+  const recherche = avecRecherche(options) || Boolean(onCreer);
+  const visibles = useMemo(() => {
+    const trouvees = filtrerOptions(options, saisie);
+    return aCreer(options, saisie, onCreer) ? [...trouvees, { value: CREER, label: `Créer « ${saisie.trim()} »`, creer: true }] : trouvees;
+  }, [options, saisie, onCreer]);
   const libelle_ = libelleDe(options, value);
   const cleCourante = value === null || value === undefined ? '' : String(value);
 
@@ -71,6 +78,7 @@ export function Combobox({ value, onChange, options = [], placeholder = 'Choisir
 
   const choisir = (option) => {
     if (!option || option.disabled) return;
+    if (option.creer) { onCreer(saisie.trim()); setOuvert(false); return; }
     // Comme un <select> : rechoisir l'option déjà choisie ne déclenche pas onChange.
     if (String(option.value ?? '') !== cleCourante) onChange?.(String(option.value ?? ''));
     setOuvert(false);
@@ -130,7 +138,7 @@ export function Combobox({ value, onChange, options = [], placeholder = 'Choisir
               value={saisie}
               onChange={(e) => { setSaisie(e.target.value); setActif(0); }}
               onKeyDown={auClavier}
-              placeholder="Rechercher…"
+              placeholder={onCreer ? 'Rechercher ou créer…' : 'Rechercher…'}
               aria-label="Rechercher dans la liste"
               aria-controls={listeId}
               className="h-9 w-full rounded-md border border-secondary-200 bg-white pl-8 pr-2 text-sm outline-none focus:border-primary-600 focus:shadow-ring"
@@ -165,6 +173,7 @@ export function Combobox({ value, onChange, options = [], placeholder = 'Choisir
                   'flex cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-sm',
                   rang === actif ? 'bg-secondary-100' : '',
                   choisie ? 'font-semibold text-secondary-900' : 'text-secondary-800',
+                  option.creer && 'font-medium text-primary-700',
                   option.disabled && 'cursor-not-allowed opacity-50',
                 )}
               >

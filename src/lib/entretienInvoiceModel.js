@@ -253,7 +253,7 @@ export function buildEntretienInvoice({
     if (v == null) {
       warnings.push({
         code: 'tva_par_defaut',
-        message: `TVA ${DEFAULT_VAT_PERCENT} % appliquée par défaut sur « ${label} » : la catégorie de l’équipement n’a pas de TVA configurée (Paramètres → Équipements).`,
+        message: `TVA ${DEFAULT_VAT_PERCENT} % appliquée par défaut sur « ${label} » : la catégorie de l’équipement n’a pas de TVA configurée (Paramètres → Mon activité).`,
       });
       return DEFAULT_VAT_PERCENT;
     }

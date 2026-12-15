@@ -70,13 +70,28 @@ export const catalogItemsService = {
    * de moins de 30 jours ; `actifsSeulement` (défaut) exclut les désactivés et les absorbés. La recherche porte sur
    * chaque mot, sans accents, dans le libellé, la marque, la gamme, la clé modèle, l'EAN et les références fournisseur.
    * `sansPiecesDetachees` (sans `categories`) écarte la catégorie des pièces détachées.
+   * `sansPrixVente` = prix de vente nul ou absent ; `sansMarque` = marque vide (articles à compléter).
    */
   async listItems(orgId, {
-    search = '', categories = [], natures = [], brand = null, gamme = null, sansCategorie = false, sansOffreFraiche = false,
-    proposable = false, actifsSeulement = true, sansPiecesDetachees = false, page = 0, pageSize = 50,
+    search = '', categories = [], natures = [], brand = null, gamme = null, diametre = null, sansCategorie = false, sansOffreFraiche = false,
+    proposable = false, actifsSeulement = true, sansPiecesDetachees = false, sansPrixVente = false, sansMarque = false, page = 0, pageSize = 50,
   } = {}) {
     try {
       if (!orgId) return { data: [], count: 0, error: null };
+      const mots = motsDeRecherche(search);
+      // Une recherche se classe par pertinence, en base (catalog_items_chercher) : PostgREST ne trie que par colonne.
+      // Les filtres de la page des articles que la fonction ne porte pas gardent la lecture alphabétique.
+      if (mots.length > 0 && actifsSeulement && !sansCategorie && !sansOffreFraiche && !sansPrixVente && !sansMarque) {
+        const { data, error } = await supabase.rpc('catalog_items_chercher', {
+          p_org_id: orgId, p_mots: mots,
+          p_categories: categories?.length ? categories : null, p_natures: natures?.length ? natures : null,
+          p_brand: brand || null, p_gamme: gamme || null, p_diametre: diametre || null,
+          p_proposable: !!proposable, p_sans_pieces: !!sansPiecesDetachees,
+          p_limit: pageSize, p_offset: page * pageSize,
+        });
+        if (error) throw error;
+        return { data: data?.items || [], count: data?.total || 0, error: null };
+      }
       let q = supabase.from('majordhome_catalog_items_list').select('*', { count: 'exact' }).eq('org_id', orgId).is('merged_into', null);
       if (actifsSeulement) q = q.eq('is_active', true);
       if (proposable) q = q.or('offres_actives.gt.0,offres_total.eq.0');
@@ -87,8 +102,12 @@ export const catalogItemsService = {
       else if (sansPiecesDetachees) q = q.or('category.is.null,category.neq.piece_detachee');
       if (brand) q = q.eq('brand', brand);
       if (gamme) q = q.eq('gamme', gamme);
+      if (diametre) q = q.eq('diametre', diametre);
+      // chaînes fixes (aucune saisie)
+      if (sansPrixVente) q = q.or('selling_price_ht.is.null,selling_price_ht.eq.0');
+      if (sansMarque) q = q.is('brand', null); // la base ne garde jamais une marque vide (NULL)
       if (sansOffreFraiche) q = q.or(`prix_le_plus_recent.is.null,prix_le_plus_recent.lt.${dateSeuilFraicheur()}`);
-      for (const mot of motsDeRecherche(search)) q = q.ilike('recherche', `%${mot}%`);
+      for (const mot of mots) q = q.ilike('recherche', `%${mot}%`);
       q = q.order('name').range(page * pageSize, page * pageSize + pageSize - 1);
       const { data, count, error } = await q;
       if (error) throw error;
@@ -354,38 +373,41 @@ export const catalogItemsService = {
     }
   },
 
-  /** Marques distinctes des articles actifs de l'org, limitées à des catégories (vide = toutes). */
-  async getDistinctBrands(orgId, categories = []) {
+  /**
+   * Valeurs distinctes d'un filtre de la liste (`brand` | `gamme` | `diametre`) pour les articles actifs de l'org,
+   * calculées en base (RPC catalog_items_valeurs) : lire les lignes puis dédoublonner ici plafonnait à 1 000 lignes en
+   * silence (20 gammes affichées sur 828 en fumisterie). La marque resserre gammes et diamètres, la gamme les diamètres.
+   */
+  async getDistinctValues(orgId, champ, { categories = [], brand = null, gamme = null } = {}) {
     try {
       if (!orgId) return { data: [], error: null };
-      let q = supabase.from('majordhome_catalog_items_list').select('brand').eq('org_id', orgId)
-        .eq('is_active', true).is('merged_into', null).not('brand', 'is', null).limit(5000);
-      if (categories?.length) q = q.in('category', categories);
-      const { data, error } = await q;
+      const { data, error } = await supabase.rpc('catalog_items_valeurs', {
+        p_org_id: orgId, p_champ: champ, p_categories: categories?.length ? categories : null, p_brand: brand || null, p_gamme: gamme || null,
+      });
       if (error) throw error;
-      const marques = [...new Set((data || []).map((r) => r.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-      return { data: marques, error: null };
+      return { data: data || [], error: null };
     } catch (error) {
-      logger.error('[catalogItemsService] getDistinctBrands:', error);
+      logger.error(`[catalogItemsService] getDistinctValues(${champ}):`, error);
       return { data: [], error };
     }
   },
 
-  /** Gammes distinctes des articles actifs, limitées à des catégories (vide = toutes). */
-  async getDistinctGammes(orgId, categories = []) {
-    try {
-      if (!orgId) return { data: [], error: null };
-      let q = supabase.from('majordhome_catalog_items_list').select('gamme').eq('org_id', orgId)
-        .eq('is_active', true).is('merged_into', null).not('gamme', 'is', null).limit(5000);
-      if (categories?.length) q = q.in('category', categories);
-      const { data, error } = await q;
-      if (error) throw error;
-      const gammes = [...new Set((data || []).map((r) => r.gamme).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-      return { data: gammes, error: null };
-    } catch (error) {
-      logger.error('[catalogItemsService] getDistinctGammes:', error);
-      return { data: [], error };
-    }
+  /** Marques distinctes des articles actifs de l'org, limitées à des catégories (vide = toutes), triées. */
+  async getDistinctBrands(orgId, categories = []) {
+    const { data, error } = await this.getDistinctValues(orgId, 'brand', { categories });
+    return { data: [...data].sort((a, b) => a.localeCompare(b, 'fr')), error };
+  },
+
+  /** Gammes distinctes des articles actifs, limitées à des catégories (vide = toutes) et à une marque, triées. */
+  async getDistinctGammes(orgId, categories = [], brand = null) {
+    const { data, error } = await this.getDistinctValues(orgId, 'gamme', { categories, brand });
+    return { data: [...data].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })), error };
+  },
+
+  /** Diamètres distincts (lignes fournisseur actives) des articles actifs, du plus petit au plus grand (« 80/125 » après « 80 »). */
+  async getDistinctDiametres(orgId, categories = [], brand = null, gamme = null) {
+    const { data, error } = await this.getDistinctValues(orgId, 'diametre', { categories, brand, gamme });
+    return { data: [...data].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })), error };
   },
 
   /** Recherche courte (rattachement / fusion manuels). */

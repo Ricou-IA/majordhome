@@ -37,6 +37,20 @@ export function filtrerOptions(options, saisie) {
 }
 
 /**
+ * Faut-il proposer « Créer « saisie » » ? Oui quand l'appelant sait créer, que la saisie n'est pas vide
+ * et qu'aucune option ne porte déjà ce libellé (sans accent ni casse).
+ * @param {Array<{ value: unknown, label: string }>|null|undefined} options
+ * @param {string} saisie
+ * @param {unknown} onCreer
+ * @returns {boolean}
+ */
+export function aCreer(options, saisie, onCreer) {
+  const cherche = normaliser(saisie).trim();
+  if (!onCreer || !cherche) return false;
+  return !(options || []).some((o) => normaliser(String(o.label ?? '')).trim() === cherche);
+}
+
+/**
  * Libellé de l'option choisie. `null` / `undefined` se lisent comme `''` (un `<select value={x || ''}>`).
  * @param {Array<{ value: unknown, label: string }>|null|undefined} options
  * @param {unknown} value

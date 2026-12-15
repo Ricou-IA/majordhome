@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { METIERS, etatMetier, basculerFamille, planMiseAuParc, planRetraitDuParc, ajoutsHorsCatalogue } from '../src/lib/activite/metiers.js';
+import {
+  METIERS, etatMetier, basculerFamille, planMiseAuParc, planRetraitDuParc, ajoutsHorsCatalogue,
+  codeDepuisLibelle, metiersAjoutes, metierLibre, avecFamille, elementsDuMetier, nomDuMetier,
+} from '../src/lib/activite/metiers.js';
 import { DEFAULT_FAMILLES } from '../src/lib/devisConfig.js';
 import { CERTIFICATE_PROFILES } from '../src/lib/equipmentReferential.js';
 import { GABARITS_RECEPTION } from '../src/lib/pvPoints.js';
@@ -89,4 +92,110 @@ test('les ajouts de l’entreprise hors catalogue sont listés à part', () => {
   });
   assert.deepEqual(r.familles.map((f) => f.key), ['libre_1']);
   assert.deepEqual(r.types.map((t) => t.code), ['poele_hydro']);
+});
+
+test('le code se calcule depuis le libellé, sans accent, et reste libre', () => {
+  assert.equal(codeDepuisLibelle('Cheminée Ouverte'), 'cheminee_ouverte');
+  assert.equal(codeDepuisLibelle('  PAC air / eau  '), 'pac_air_eau');
+  assert.equal(codeDepuisLibelle('Poêle', ['poele', 'poele_2']), 'poele_3');
+  assert.equal(codeDepuisLibelle(' ?! '), '');
+  assert.match(codeDepuisLibelle('Ballon 300 L'), /^[a-z0-9_]+$/);
+});
+
+test('la cheminée ouverte est au catalogue et reconnaît un type déjà créé à la main', () => {
+  const categories = [{ id: 'c1', code: 'cheminee_ouverte', is_active: true }];
+  const types = [{ id: 't1', code: 'cheminee', category_id: 'c1', is_active: true }];
+  assert.equal(etatMetier(metier('cheminee_ouverte'), { familles: [], categories, types }).parc, true);
+  assert.deepEqual(ajoutsHorsCatalogue({ familles: [], types }).types, []);
+});
+
+test('un métier créé d’un nom : catégorie, type et type de projet au même code', () => {
+  const r = { familles: [{ key: 'autre', label: 'Autre', actif: true }], categories: [], types: [] };
+  const { metier: m, erreur } = metierLibre('  Conduit   inox ', r);
+  assert.equal(erreur, null);
+  assert.equal(m.label, 'Conduit inox');
+  assert.equal(m.famille, 'conduit_inox');
+  const plan = planMiseAuParc(m, r);
+  assert.equal(plan.categorie.payload.code, 'conduit_inox');
+  assert.equal(plan.categorie.payload.certificate_profile, 'generique');
+  assert.equal(plan.type.payload.code, 'conduit_inox');
+  assert.equal(plan.type.payload.reception_profile, 'generique');
+});
+
+test('un nom déjà porté par une ligne est refusé, catalogue ou ajout', () => {
+  const categories = [{ id: 'c1', code: 'poele', label: 'Poêle', is_active: true }];
+  const types = [{ id: 't1', code: 'poele_hydro', label: 'Poêle hydro', category_id: 'c1', is_active: true }];
+  const r = { familles: [], categories, types };
+  assert.match(metierLibre('vmc', r).erreur, /VMC/);
+  assert.match(metierLibre('Poêle Hydro', r).erreur, /Poêle hydro/);
+  assert.match(metierLibre('  ', r).erreur, /nom/);
+});
+
+test('les ajouts de l’entreprise deviennent des lignes de la grille, cochables comme le catalogue', () => {
+  const categories = [{ id: 'c1', code: 'poele', label: 'Poêle', certificate_profile: 'combustion_bois', default_vat_rate: 5.5, is_active: true }];
+  const types = [
+    { id: 't1', code: 'poele_hydro', label: 'Poêle hydro', category_id: 'c1', is_active: true, reception_profile: 'generique' },
+    { id: 't2', code: 'isolation', label: 'Isolation', category_id: 'c1', is_active: false, reception_profile: 'generique' },
+  ];
+  const familles = [{ key: 'vmc', label: 'VMC', actif: true }, { key: 'isolation', label: 'Isolation', actif: true }, { key: 'libre_1', label: 'Plomberie', actif: false }];
+  const r = { familles, categories, types };
+  const lignes = metiersAjoutes(r);
+  assert.deepEqual(lignes.map((l) => l.label), ['Poêle hydro', 'Isolation', 'Plomberie']);
+  // Type seul : au parc, type de projet à créer d'une coche.
+  assert.deepEqual(etatMetier(lignes[0], r), { projet: false, parc: true });
+  assert.equal(lignes[0].famille, 'poele_hydro');
+  // Type et type de projet du même nom : une seule ligne.
+  assert.deepEqual(etatMetier(lignes[1], r), { projet: true, parc: false });
+  assert.equal(planMiseAuParc(lignes[1], r).type.action, 'reactiver');
+  // Type de projet seul : le parc se crée d'une coche, au code du libellé.
+  assert.deepEqual(etatMetier(lignes[2], r), { projet: false, parc: false });
+  assert.equal(planMiseAuParc(lignes[2], r).type.payload.code, 'plomberie');
+  // Retirer du parc : même règle que le catalogue.
+  assert.deepEqual(planRetraitDuParc(lignes[0], r), { types: ['t1'], categories: ['c1'] });
+});
+
+test('un type dont le code est un type de projet proposé ne pilote pas ce type de projet', () => {
+  const categories = [{ id: 'c1', code: 'divers', label: 'Divers', is_active: true }];
+  const types = [{ id: 't1', code: 'entretien', label: 'Entretien divers', category_id: 'c1', is_active: true }];
+  const [ligne] = metiersAjoutes({ familles: [{ key: 'entretien', label: 'Entretien / ramonage', actif: true }], categories, types });
+  assert.equal(ligne.famille, null);
+});
+
+test('cocher « Projets et devis » sur un ajout crée le type de projet, le décocher le masque', () => {
+  const m = { famille: 'conduit_inox', label: 'Conduit inox' };
+  const base = [{ key: 'autre', label: 'Autre', actif: true }];
+  assert.equal(avecFamille(base, m, false), base);
+  const avec = avecFamille(base, m, true);
+  assert.equal(avec.length, 2);
+  assert.equal(avec[1].key, 'conduit_inox');
+  assert.equal(avec[1].label, 'Conduit inox');
+  assert.equal(avec[1].actif, true);
+  assert.ok(avec[1].chapitres.length > 0);
+  assert.equal(avecFamille(avec, m, false)[1].actif, false);
+});
+
+test('supprimer ou renommer un ajout ne touche jamais une catégorie partagée ou d’un autre nom', () => {
+  const categories = [{ id: 'c1', code: 'poele', label: 'Poêle' }, { id: 'c2', code: 'conduit_inox', label: 'Conduit inox' }];
+  const types = [
+    { id: 't1', code: 'poele_hydro', label: 'Poêle hydro', category_id: 'c1' },
+    { id: 't2', code: 'conduit_inox', label: 'Conduit inox', category_id: 'c2' },
+  ];
+  const familles = [{ key: 'conduit_inox', label: 'Conduit inox', actif: true }, { key: 'libre', label: 'Plomberie', actif: true }];
+  const r = { familles, categories, types };
+  const ligne = (label, ref = r) => metiersAjoutes(ref).find((m) => m.label === label);
+  assert.deepEqual(elementsDuMetier(ligne('Poêle hydro'), r), { typeId: 't1', categorieId: null, famille: null });
+  assert.deepEqual(elementsDuMetier(ligne('Conduit inox'), r), { typeId: 't2', categorieId: 'c2', famille: 'conduit_inox' });
+  assert.deepEqual(elementsDuMetier(ligne('Plomberie'), r), { typeId: null, categorieId: null, famille: 'libre' });
+  const partagee = { ...r, types: [...types, { id: 't3', code: 'autre_conduit', label: 'Autre conduit', category_id: 'c2' }] };
+  assert.equal(elementsDuMetier(ligne('Conduit inox', partagee), partagee).categorieId, null);
+});
+
+test('renommer : la ligne peut corriger son propre nom, pas prendre celui d’une autre', () => {
+  const categories = [{ id: 'c1', code: 'poele', label: 'Poêle' }];
+  const types = [{ id: 't1', code: 'poele_hydro', label: 'Poele hydro', category_id: 'c1' }];
+  const r = { familles: [], categories, types };
+  const [m] = metiersAjoutes(r);
+  assert.deepEqual(nomDuMetier(m, ' Poêle  Hydro ', r), { label: 'Poêle Hydro', erreur: null });
+  assert.match(nomDuMetier(m, 'vmc', r).erreur, /VMC/);
+  assert.match(nomDuMetier(m, ' ', r).erreur, /nom/);
 });

@@ -3,7 +3,7 @@
  * ============================================================================
  * Niveau 1 du référentiel équipements de l'org (catégorie → type). Chaque
  * catégorie porte : un code IMMUABLE (certificats et site vitrine désignent par
- * code), un libellé et un ordre libres, le gabarit de certificat (liste fermée
+ * code ; jamais saisi, calculé du libellé à la création), un libellé et un ordre libres, le gabarit de certificat (liste fermée
  * niveau app) et la TVA par défaut du certificat.
  *
  * Écriture via usePricingAdmin (vue updatable + RLS org_admin). Supprimer une
@@ -20,8 +20,8 @@ import { FormField, TextInput } from '@apps/artisan/components/FormFields';
 import { CERTIFICATE_PROFILES } from '@/lib/equipmentReferential';
 import { ToolbarHeader, ActionButtons, ModalShell } from '../pricing/ui';
 import { prochainOrdre } from '../pricing/ordre';
+import { codeDepuisLibelle } from '@/lib/activite/metiers';
 
-const CODE_RE = /^[a-z0-9_]+$/;
 const TVA_SUGGESTIONS = [5.5, 10, 20];
 
 const profilLabel = (value) => CERTIFICATE_PROFILES.find((p) => p.value === value)?.label || value || '—';
@@ -113,6 +113,7 @@ export function CategoriesPanel({ admin }) {
         <CategoryModal
           category={editing}
           nextSortOrder={prochainOrdre(admin.categories)}
+          codesPris={admin.categories.map((c) => c.code)}
           onClose={() => { setShowModal(false); setEditing(null); }}
           onSave={async (payload) => {
             try {
@@ -123,7 +124,7 @@ export function CategoriesPanel({ admin }) {
               setEditing(null);
             } catch (err) {
               const doublon = err?.code === '23505' || /duplicate|unique/i.test(err?.message || '');
-              toast.error(doublon ? 'Ce code existe déjà dans votre organisation' : (err?.message || 'Erreur'));
+              toast.error(doublon ? 'Cette catégorie existe déjà' : (err?.message || 'Erreur'));
             }
           }}
           isSaving={admin.createCategory.isPending || admin.updateCategory.isPending}
@@ -133,10 +134,9 @@ export function CategoriesPanel({ admin }) {
   );
 }
 
-function CategoryModal({ category, nextSortOrder, onClose, onSave, isSaving }) {
+function CategoryModal({ category, nextSortOrder, codesPris = [], onClose, onSave, isSaving }) {
   const isEdit = !!category;
   const [form, setForm] = useState({
-    code: category?.code || '',
     label: category?.label || '',
     is_active: category?.is_active ?? true,
     certificate_profile: category?.certificate_profile || 'generique',
@@ -146,12 +146,8 @@ function CategoryModal({ category, nextSortOrder, onClose, onSave, isSaving }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const code = form.code.trim().toLowerCase();
-    if (!isEdit && !CODE_RE.test(code)) {
-      toast.error('Code : lettres minuscules, chiffres et _ uniquement (ex. pac_air_air)');
-      return;
-    }
-    if (!form.label.trim()) { toast.error('Libellé requis'); return; }
+    const code = isEdit ? null : codeDepuisLibelle(form.label, codesPris);
+    if (!form.label.trim() || (!isEdit && !code)) { toast.error('Libellé requis'); return; }
     const tva = Number(String(form.default_vat_rate).replace(',', '.'));
     if (!Number.isFinite(tva) || tva < 0 || tva >= 100) { toast.error('TVA : entre 0 et 100'); return; }
     const payload = {
@@ -170,22 +166,9 @@ function CategoryModal({ category, nextSortOrder, onClose, onSave, isSaving }) {
   return (
     <ModalShell title={isEdit ? 'Modifier la catégorie' : 'Nouvelle catégorie'} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Code" required>
-            <TextInput
-              value={form.code}
-              onChange={(v) => set('code', v)}
-              placeholder="pac_air_air"
-              disabled={isEdit}
-            />
-            {isEdit
-              ? <p className="text-xs text-secondary-400 mt-1">Immuable : les certificats le référencent.</p>
-              : <p className="text-xs text-secondary-400 mt-1">Minuscules, chiffres, _ — définitif après création.</p>}
-          </FormField>
-          <FormField label="Libellé" required>
-            <TextInput value={form.label} onChange={(v) => set('label', v)} placeholder="PAC Air/Air" />
-          </FormField>
-        </div>
+        <FormField label="Libellé" required>
+          <TextInput value={form.label} onChange={(v) => set('label', v)} placeholder="PAC Air/Air" />
+        </FormField>
 
         <FormField label="Gabarit du certificat d'entretien" required>
           <Combobox

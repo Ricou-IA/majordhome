@@ -57,7 +57,7 @@ export default function PricingSettings() {
 
       <div>
         <h1 className="text-2xl font-bold text-secondary-900">Tarification</h1>
-        <p className="text-secondary-600">Ce que vaut l&apos;entretien de chaque type d&apos;équipement : zones, grille de prix, remises, options, durées. Les types eux-mêmes se gèrent dans Paramètres → Équipements.</p>
+        <p className="text-secondary-600">Ce que vaut l&apos;entretien de chaque type d&apos;équipement : zones, grille de prix, remises, options, durées. Les types eux-mêmes s&apos;ajoutent dans Paramètres → Mon activité.</p>
       </div>
 
       {/* Tabs */}

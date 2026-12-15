@@ -81,6 +81,9 @@ const LIBELLES = Object.freeze({
   PHRASE_CONTRAT: 'Phrase annonçant le contrat joint (vide si le contrat ne peut pas être joint)',
   NOMBRE: 'Nombre total de lignes du récapitulatif hebdomadaire (conservé pour les anciens textes enregistrés)',
   LIGNES: 'Toutes les lignes du récapitulatif hebdomadaire (conservé pour les anciens textes enregistrés)',
+  A_VERIFIER: 'Incidents à vérifier (vide s’il n’y en a pas)',
+  NOUVEAUX: 'Incidents nouveaux cette semaine (vide s’il n’y en a pas)',
+  OUVERTS: 'Incidents toujours ouverts (vide s’il n’y en a pas)',
   // Devis envoyé au client
   QUOTE_NUMBER: 'Numéro du devis',
   QUOTE_SUBJECT: 'Objet du devis',

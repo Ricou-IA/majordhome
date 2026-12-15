@@ -4,13 +4,13 @@
 // sort à prix null + alerte `article_manquant` (rien n'est avalé). Prix : vente = tarif_public,
 // achat = purchase_price_ht (prix net Mayer).
 import { resoudreArticle, motifDependDuBoisseau } from './articles.js';
-import { boisseauSurMesure, texteSectionBoisseau } from './boisseau.js';
+import { boisseauSurMesure, texteSectionBoisseau, designationSurMesure } from './boisseau.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
 function ligne(comp, art, quantite, extra = {}) {
   return {
-    repere: comp.repere, composant_code: comp.composant_code, libelle: art ? art.name : comp.libelle,
+    repere: comp.repere, composant_code: comp.composant_code, libelle: art ? (extra.libelle || art.name) : comp.libelle,
     sous_libelle: extra.sous_libelle || comp.note || null, troncon: comp.troncon, statut: comp.statut,
     article_id: art ? art.id : null, reference: art ? art.reference : null, quantite, unite: art?.unit || 'pièce',
     prix_vente_ht: art ? Number(art.tarif_public ?? art.selling_price_ht) : null,
@@ -71,7 +71,7 @@ export function construireNomenclature({ composants, mapping, articles, geometri
         ? texteSectionBoisseau(releve) : null;
       const criteres = pente != null ? `pour Ø${releve.diametre} et une pente de ${pente}°` : `Ø${releve.diametre}`;
       pousser(comp, article, qte(m, 1), section ? `${criteres} pour un boisseau sur mesure de ${section}` : criteres,
-        { sous_libelle: section ? `Sur mesure : boisseau de ${section}` : pente != null && article ? `Choisi d'après la pente saisie (${pente}°)` : undefined });
+        { libelle: section && article ? designationSurMesure(article.name, releve) : undefined, sous_libelle: section ? `Sur mesure : boisseau de ${section}` : pente != null && article ? `Choisi d'après la pente saisie (${pente}°)` : undefined });
     } else if (regle === 'par_longueur') {
       if (!tr) { alertes.push({ niveau: 'warn', code: 'troncon_inconnu', source: 'gabarit', message: `${comp.libelle} : tronçon ${arg} absent de la géométrie.` }); continue; }
       const comp2 = tr.composition;

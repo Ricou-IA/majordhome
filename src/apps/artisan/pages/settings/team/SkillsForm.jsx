@@ -100,7 +100,7 @@ export function SkillsForm({ teamMember, canEdit }) {
         <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-primary-600 animate-spin" /></div>
       ) : totalTypes === 0 ? (
         <p className="text-sm text-secondary-500 text-center py-8">
-          Aucun type d&apos;équipement actif — créez-les dans Paramètres → Équipements.
+          Aucun type d&apos;équipement actif — ajoutez-les dans Paramètres → Mon activité.
         </p>
       ) : (
         <table className="w-full text-sm">

@@ -41,6 +41,8 @@ import { CalqueModal } from '@/components/ui/calque-modal';
 import { MODAL_PANEL_PHONE, MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAfficherMarges } from '@hooks/useAfficherMarges';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { usePanneauBibliotheque, VUE_APERCU, VUE_BIBLIOTHEQUE } from './usePanneauBibliotheque';
 import { toast } from 'sonner';
 
 /**
@@ -109,6 +111,8 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   const marges = useAfficherMarges();
   // Aperçu pendant la saisie : même modèle de document que le PDF (buildDevisDocumentModel), rien de recalculé ici.
   const [apercuOuvert, setApercuOuvert] = useState(false);
+  // Panneau de droite (grand écran) : aperçu du document ou bibliothèque du chapitre actif
+  const panneau = usePanneauBibliotheque();
   const modeleApercu = useMemo(() => buildDevisDocumentModel({
     quote: quoteApercu({ lead, form, quote: edition ? devisAModifier.quote : null }),
     lines, totals, company: buildCompanyInfo(settings), config: devisConfig, invoicing: invoicingSettings(settings),
@@ -282,14 +286,23 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
             erreurObjet={erreurObjet} onObjetQuitte={objetQuitte} familles={famillesActives(devisConfig).map((f) => f.label)} onImportOffre={() => setImportOffre(true)} />
           <div id="devis-lignes" className="scroll-mt-4">
             <DevisStepLines orgId={orgId} lines={lines} setLines={setLinesSaisie} leadId={lead?.id} family={selectedFamily} onMetreValidated={metres.valider}
-              metrePrecedent={metres.metrePrecedent} metreActuel={metres.metreActuel} onRetirerMetre={metres.retirer} dossierMetre={metres.dossierMetre} devisConfig={devisConfig} importOffreOuvert={importOffre} onFermerImportOffre={() => setImportOffre(false)} articles={articles} />
+              metrePrecedent={metres.metrePrecedent} metreActuel={metres.metreActuel} onRetirerMetre={metres.retirer} dossierMetre={metres.dossierMetre} devisConfig={devisConfig} importOffreOuvert={importOffre} onFermerImportOffre={() => setImportOffre(false)} articles={articles} panneau={panneau} />
           </div>
           {nbLignes > 0 && <DevisConditions form={form} setField={setFieldSaisie} lines={lines} devisConfig={devisConfig} />}
         </div>
         {/* Aperçu du devis tel que le client le recevra (même modèle que le PDF) : à droite sur grand écran */}
-        <aside aria-label="Aperçu du devis" className="hidden xl:block w-[32rem] shrink-0 overflow-y-auto border-l border-secondary-200 bg-secondary-100 p-4">
-          <p className="mb-2 text-xs font-medium text-secondary-600">Aperçu</p>
-          <div style={{ zoom: 0.66 }}><ApercuDevis model={modeleApercu} lecture /></div>
+        <aside aria-label="Aperçu du devis et bibliothèque d’articles" className="hidden xl:flex xl:flex-col w-[32rem] shrink-0 min-h-0 border-l border-secondary-200 bg-secondary-100">
+          <div className="px-4 pt-3 pb-2">
+            <SegmentedControl label="Panneau de droite" value={panneau.vue} onChange={panneau.setVue}
+              options={[{ value: VUE_APERCU, label: 'Aperçu' }, { value: VUE_BIBLIOTHEQUE, label: 'Bibliothèque' }]} />
+          </div>
+          {/* la bibliothèque du chapitre actif est rendue ici par DevisStepLines (portail) */}
+          <div ref={panneau.setCible} className={panneau.vue === VUE_BIBLIOTHEQUE ? 'flex-1 min-h-0 border-t border-secondary-200' : ''} />
+          {panneau.vue === VUE_APERCU && (
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4">
+              <div style={{ zoom: 0.66 }}><ApercuDevis model={modeleApercu} lecture /></div>
+            </div>
+          )}
         </aside>
         </div>
 
