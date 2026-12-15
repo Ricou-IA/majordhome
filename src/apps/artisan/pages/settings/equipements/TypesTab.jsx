@@ -6,8 +6,10 @@
  * déconseillés) vit dans Settings → Tarification → « Durées d'entretien »
  * (pricing/DureesTab.jsx) — même table `pricing_equipment_types`, deux natures,
  * séparées à l'écran pour le découpage par module (Eric, 2026-09-13).
- * Le code n'est envoyé qu'à la création : le site vitrine et les icônes
- * désignent les types par code, un renommage à l'édition les casserait en silence.
+ * Le code n'est jamais saisi : calculé du libellé à la création (codeDepuisLibelle),
+ * puis immuable — le site vitrine et les icônes désignent les types par code, un
+ * renommage à l'édition les casserait en silence. Une catégorie absente se crée
+ * depuis la liste (« Créer « … » »), sans quitter la fenêtre.
  * ============================================================================
  */
 import { Combobox } from '@/components/ui/combobox';
@@ -18,6 +20,7 @@ import { FormField, TextInput } from '@apps/artisan/components/FormFields';
 import { ToolbarHeader, ActionButtons, ModalShell } from '../pricing/ui';
 import { prochainOrdre } from '../pricing/ordre';
 import { GABARITS_RECEPTION, LIBELLES_GABARIT, GABARIT_GENERIQUE, normaliserGabarit } from '@/lib/pvPoints';
+import { CATEGORIE_LIBRE, codeDepuisLibelle } from '@/lib/activite/metiers';
 
 export function TypesPanel({ admin }) {
   const [showModal, setShowModal] = useState(false);
@@ -29,6 +32,22 @@ export function TypesPanel({ admin }) {
       toast.success('Type supprimé');
     } catch (err) {
       toast.error(err?.message || 'Erreur');
+    }
+  };
+
+  /** Catégorie créée d'un nom depuis la fenêtre du type. Rend son id, ou null (refus déjà annoncé). */
+  const creerCategorie = async (nom) => {
+    const code = codeDepuisLibelle(nom, admin.categories.map((c) => c.code));
+    if (!code) { toast.error('Donnez un nom à la catégorie'); return null; }
+    try {
+      const cat = await admin.createCategory.mutateAsync({
+        code, label: nom, sort_order: prochainOrdre(admin.categories), is_active: true, ...CATEGORIE_LIBRE,
+      });
+      toast.success(`Catégorie « ${nom} » créée`);
+      return cat;
+    } catch (err) {
+      toast.error(err?.message || 'Erreur');
+      return null;
     }
   };
 
@@ -85,6 +104,8 @@ export function TypesPanel({ admin }) {
         <TypeModal
           type={editing}
           nextSortOrder={prochainOrdre(admin.equipmentTypes)}
+          codesPris={admin.equipmentTypes.map((t) => t.code)}
+          onCreerCategorie={creerCategorie}
           categories={admin.categories.filter((c) => c.is_active || c.id === editing?.category_id)}
           onClose={() => { setShowModal(false); setEditing(null); }}
           onSave={async (payload) => {
@@ -105,10 +126,11 @@ export function TypesPanel({ admin }) {
   );
 }
 
-function TypeModal({ type, categories = [], nextSortOrder, onClose, onSave, isSaving }) {
+function TypeModal({ type, categories = [], nextSortOrder, codesPris = [], onCreerCategorie, onClose, onSave, isSaving }) {
   const isEdit = !!type;
+  // Catégorie créée dans cette fenêtre : proposée tout de suite, sans attendre la relecture du référentiel.
+  const [creee, setCreee] = useState(null);
   const [form, setForm] = useState({
-    code: type?.code || '',
     label: type?.label || '',
     category_id: type?.category_id || '',
     reception_profile: type ? normaliserGabarit(type.reception_profile) : GABARIT_GENERIQUE,
@@ -116,20 +138,28 @@ function TypeModal({ type, categories = [], nextSortOrder, onClose, onSave, isSa
   });
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
 
+  const liste = creee && !categories.some((c) => c.id === creee.id) ? [...categories, creee] : categories;
+
+  const creerCategorie = async (nom) => {
+    const cat = await onCreerCategorie(nom);
+    if (cat) { setCreee(cat); set('category_id', cat.id); }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.code.trim() || !form.label.trim()) {
-      toast.error('Code et libellé requis');
+    const code = isEdit ? null : codeDepuisLibelle(form.label, codesPris);
+    if (!form.label.trim() || (!isEdit && !code)) {
+      toast.error('Libellé requis');
       return;
     }
     if (!form.category_id) {
-      toast.error('Catégorie requise — créez-la dans l\'onglet Catégories si elle n\'existe pas');
+      toast.error('Choisissez une catégorie, ou tapez son nom pour la créer');
       return;
     }
     // Mise à jour PARTIELLE : les champs d'entretien (durée, unités, mois) ne
     // sont pas envoyés, donc jamais écrasés (cf. pricingService.updateEquipmentType).
     onSave({
-      ...(isEdit ? {} : { code: form.code.trim(), sort_order: nextSortOrder }),
+      ...(isEdit ? {} : { code, sort_order: nextSortOrder }),
       label: form.label.trim(),
       category_id: form.category_id,
       reception_profile: form.reception_profile,
@@ -140,29 +170,21 @@ function TypeModal({ type, categories = [], nextSortOrder, onClose, onSave, isSa
   return (
     <ModalShell title={isEdit ? 'Modifier le type' : 'Nouveau type'} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Code" required>
-            <TextInput value={form.code} onChange={(v) => set('code', v)} placeholder="poele_granules_elec" disabled={isEdit} />
-            {isEdit && <p className="text-xs text-secondary-400 mt-1">Immuable : site vitrine et icônes le référencent.</p>}
-          </FormField>
-          <FormField label="Libellé" required>
-            <TextInput value={form.label} onChange={(v) => set('label', v)} />
-          </FormField>
-        </div>
+        <FormField label="Libellé" required>
+          <TextInput value={form.label} onChange={(v) => set('label', v)} placeholder="Cheminée ouverte" />
+        </FormField>
         <FormField label="Catégorie" required>
           <Combobox
             value={form.category_id}
             onChange={(v) => set('category_id', v)}
             libelle="Catégorie"
+            onCreer={creerCategorie}
             options={[
               { value: '', label: '— Choisir —' },
-              ...categories.map((c) => ({ value: c.id, label: `${c.label}${c.is_active ? '' : ' (inactive)'}` })),
+              ...liste.map((c) => ({ value: c.id, label: `${c.label}${c.is_active ? '' : ' (inactive)'}` })),
             ]}
           />
-          {categories.length === 0 && (
-            <p className="text-xs text-amber-700 mt-1">Aucune catégorie active : créez-en une dans l&apos;onglet Catégories.</p>
-          )}
-          <p className="text-xs text-secondary-400 mt-1">Porte la compétence requise (Équipe) et le gabarit du certificat.</p>
+          <p className="text-xs text-secondary-400 mt-1">Porte le gabarit du certificat et la TVA. Absente de la liste : tapez son nom pour la créer.</p>
         </FormField>
         <FormField label="Gabarit du PV de réception">
           <Combobox

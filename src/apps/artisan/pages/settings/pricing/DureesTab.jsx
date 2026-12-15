@@ -35,7 +35,7 @@ export function DureesPanel({ admin }) {
     return (
       <div className="text-center py-12 text-secondary-500">
         <Timer className="w-10 h-10 mx-auto mb-2 opacity-40" />
-        <p>Aucun type d&apos;équipement — créez-les dans Paramètres → Équipements</p>
+        <p>Aucun type d&apos;équipement — ajoutez-les dans Paramètres → Mon activité</p>
       </div>
     );
   }

@@ -13,6 +13,8 @@
  *   categorie: CategorieMetier|null, type: TypeMetier|null }} Metier
  */
 
+import { nouvelleFamille, slugFamille } from '../devisConfig.js';
+
 const POELE = { code: 'poele', label: 'Poêle', certificate_profile: 'combustion_bois', default_vat_rate: 5.5 };
 const ENERGIE = ['energie'];
 
@@ -27,6 +29,11 @@ export const METIERS = Object.freeze([
     key: 'poele_bois', label: 'Poêle à bois ou insert', groupe: 'pose', famille: 'poele_bois',
     categorie: POELE,
     type: { code: 'poele_bois', label: 'Poêle à bois ou insert', alias: ['poele_bois_insert'], reception_profile: 'poele_buches' },
+  },
+  {
+    key: 'cheminee_ouverte', label: 'Cheminée ouverte', groupe: 'pose', famille: null,
+    categorie: { code: 'cheminee_ouverte', label: 'Cheminée ouverte', alias: ['cheminee'], certificate_profile: 'combustion_bois', default_vat_rate: 10 },
+    type: { code: 'cheminee_ouverte', label: 'Cheminée ouverte', alias: ['cheminee'], reception_profile: 'generique' },
   },
   {
     key: 'chaudiere_bois', label: 'Chaudière bois ou granulés', groupe: 'pose', famille: null,
@@ -185,4 +192,109 @@ export function ajoutsHorsCatalogue({ familles, types }) {
     familles: familles.filter((f) => !cles.has(f.key)),
     types: types.filter((t) => !codes.has(t.code)),
   };
+}
+
+// ----------------------------------------------------------------------------
+// Métiers ajoutés par l'entreprise : mêmes lignes, mêmes coches que le catalogue.
+// L'artisan ne saisit qu'un nom ; les codes (immuables, lus par le site vitrine,
+// les icônes et les certificats) se calculent ici.
+// ----------------------------------------------------------------------------
+
+/** Gabarits d'une catégorie ou d'un type créés d'un seul nom (réglables ensuite dans les onglets de détail). */
+export const CATEGORIE_LIBRE = Object.freeze({ certificate_profile: 'generique', default_vat_rate: 10 });
+export const TYPE_LIBRE = Object.freeze({ reception_profile: 'generique' });
+
+/**
+ * Code d'un libellé, libre parmi `pris` (« Cheminée ouverte » → `cheminee_ouverte`, puis `cheminee_ouverte_2`).
+ * @param {string} libelle
+ * @param {Iterable<string>} [pris]
+ * @returns {string} '' quand le libellé ne contient ni lettre ni chiffre
+ */
+export function codeDepuisLibelle(libelle, pris = []) {
+  const base = slugFamille(libelle);
+  if (!base) return '';
+  const occupes = new Set(pris);
+  let code = base;
+  for (let n = 2; occupes.has(code); n += 1) code = `${base}_${n}`;
+  return code;
+}
+
+const CLES_FAMILLES = new Set(METIERS.map((m) => m.famille).filter(Boolean));
+const CODES_TYPES = new Set(METIERS.flatMap((m) => codesDe(m.type)));
+const defCategorie = (c) => ({ code: c.code, label: c.label, certificate_profile: c.certificate_profile, default_vat_rate: c.default_vat_rate });
+
+/**
+ * Lignes de la grille pour ce que l'entreprise a ajouté hors catalogue : un type d'équipement, un type de projet,
+ * ou les deux quand ils portent le même nom. Même forme qu'un métier du catalogue : `etatMetier`, `planMiseAuParc`
+ * et `planRetraitDuParc` s'y appliquent tels quels. `null` = la colonne ne peut pas concerner cette ligne.
+ * @param {{ familles: Array<object>, categories: Array<object>, types: Array<object> }} r
+ * @returns {Metier[]}
+ */
+export function metiersAjoutes({ familles, categories, types }) {
+  const ajouts = ajoutsHorsCatalogue({ familles, types });
+  const prises = new Set();
+  const lignes = [];
+  for (const t of ajouts.types) {
+    const cat = categories.find((c) => c.id === t.category_id);
+    if (!cat) continue;
+    const slug = slugFamille(t.label);
+    const f = ajouts.familles.find((x) => !prises.has(x.key) && (x.key === t.code || x.key === slug || slugFamille(x.label) === slug));
+    if (f) prises.add(f.key);
+    const libre = !CLES_FAMILLES.has(t.code) && !ajouts.familles.some((x) => x.key === t.code);
+    lignes.push({
+      key: `type:${t.code}`, label: t.label, groupe: 'ajoute', famille: f ? f.key : (libre ? t.code : null),
+      categorie: defCategorie(cat), type: { code: t.code, label: t.label, reception_profile: t.reception_profile },
+    });
+  }
+  const codesPris = new Set([...CODES_TYPES, ...types.map((t) => t.code)]);
+  for (const f of ajouts.familles) {
+    if (prises.has(f.key)) continue;
+    const code = slugFamille(f.label);
+    const cat = categories.find((c) => c.code === code);
+    const parc = code && !codesPris.has(code);
+    lignes.push({
+      key: `famille:${f.key}`, label: f.label, groupe: 'ajoute', famille: f.key,
+      categorie: parc ? (cat ? defCategorie(cat) : { code, label: f.label, ...CATEGORIE_LIBRE }) : null,
+      type: parc ? { code, label: f.label, ...TYPE_LIBRE } : null,
+    });
+  }
+  return lignes;
+}
+
+/**
+ * Métier à créer d'un seul nom. Refusé quand le nom est vide ou qu'une ligne de la grille le porte déjà
+ * (catalogue ou ajout) : on coche la ligne existante, on ne crée pas de doublon.
+ * @param {string} libelle
+ * @param {{ familles: Array<object>, categories: Array<object>, types: Array<object> }} r
+ * @returns {{ metier: Metier, erreur: null } | { metier: null, erreur: string }}
+ */
+export function metierLibre(libelle, r) {
+  const label = String(libelle || '').trim().replace(/\s+/g, ' ');
+  const code = slugFamille(label);
+  if (!code) return { metier: null, erreur: 'Donnez un nom au métier' };
+  const existant = [...METIERS, ...metiersAjoutes(r)].find((m) =>
+    slugFamille(m.label) === code || m.famille === code || codesDe(m.type).includes(code));
+  if (existant) return { metier: null, erreur: `« ${existant.label} » est déjà dans la liste : cochez-le` };
+  const cat = r.categories.find((c) => c.code === code);
+  return {
+    erreur: null,
+    metier: {
+      key: `nouveau:${code}`, label, groupe: 'ajoute', famille: code,
+      categorie: cat ? defCategorie(cat) : { code, label, ...CATEGORIE_LIBRE },
+      type: { code, label, ...TYPE_LIBRE },
+    },
+  };
+}
+
+/**
+ * Familles avec ce type de projet activé ou non ; absent et à activer, il est ajouté en fin de liste
+ * (chapitres par défaut d'un type libre, réglables dans Devis).
+ * @param {Array<object>} familles
+ * @param {{ famille: string, label: string }} metier
+ * @param {boolean} actif
+ */
+export function avecFamille(familles, metier, actif) {
+  if (familles.some((f) => f.key === metier.famille)) return basculerFamille(familles, metier.famille, actif);
+  if (!actif) return familles;
+  return [...familles, { ...nouvelleFamille(familles.length + 1), key: metier.famille, label: metier.label }];
 }

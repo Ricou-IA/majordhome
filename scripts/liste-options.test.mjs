@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filtrerOptions, avecRecherche, libelleDe, SEUIL_RECHERCHE } from '../src/lib/listeOptions.js';
+import { aCreer, filtrerOptions, avecRecherche, libelleDe, SEUIL_RECHERCHE } from '../src/lib/listeOptions.js';
 
 const OPTIONS = [
   { value: '', label: 'Toutes' },
@@ -35,4 +35,15 @@ test('libelleDe : valeur comparée en chaîne, comme un <select>', () => {
   assert.equal(libelleDe(OPTIONS, ''), 'Toutes');
   assert.equal(libelleDe(OPTIONS, 'inconnu'), null);
   assert.equal(libelleDe(OPTIONS, null), 'Toutes'); // null se lit comme '' (value={x || ''})
+});
+
+test('« Créer » n’est proposé que si l’appelant sait créer et qu’aucun libellé ne vaut la saisie', () => {
+  const options = [{ value: '', label: '— Choisir —' }, { value: 'a', label: 'Poêle' }];
+  const creer = () => {};
+  assert.equal(aCreer(options, 'Cheminée', creer), true);
+  assert.equal(aCreer(options, ' poele ', creer), false);
+  assert.equal(aCreer(options, 'Poêle à bois', creer), true);
+  assert.equal(aCreer(options, '   ', creer), false);
+  assert.equal(aCreer(options, 'Cheminée', undefined), false);
+  assert.equal(aCreer(null, 'Cheminée', creer), true);
 });
