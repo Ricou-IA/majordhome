@@ -35,32 +35,8 @@ import { logger } from '@lib/logger';
 // Re-export zone detection par temps de trajet (Phase unification contrats)
 export { detectZoneForAddress, detectZoneByDuration } from '@/lib/zoneDetection';
 
-// ============================================================================
-// CONSTANTES
-// ============================================================================
-
-// ============================================================================
-// HELPERS
-// ============================================================================
-
-/**
- * Détecte la zone tarifaire à partir d'un code postal
- */
-export function detectZoneFromPostalCode(postalCode, zones) {
-  if (!postalCode || !zones?.length) return null;
-
-  const dept = postalCode.substring(0, 2);
-
-  // Chercher une zone dont les departments contiennent le département
-  const matched = zones.find(
-    (z) => z.departments?.includes(dept) && z.is_active
-  );
-
-  if (matched) return matched;
-
-  // Fallback : zone par défaut (HZ)
-  return zones.find((z) => z.is_default && z.is_active) || null;
-}
+// Repli par département et zone par défaut : module pur src/lib/zoneTarifaire.js.
+export { detectZoneFromPostalCode } from '@/lib/zoneTarifaire';
 
 // Calcul tarifaire (lignes, dégressivité, présentation) : module PUR partagé avec
 // la facture Pennylane — src/lib/contractPricing.js (2026-09-21). Ré-exporté ici pour

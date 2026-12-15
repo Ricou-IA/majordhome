@@ -225,4 +225,5 @@ scripts/import-articles/libelles.test.mjs
 scripts/import-articles/lots.test.mjs
 scripts/import-articles/normaliser.test.mjs
 scripts/import-articles/valeurs.test.mjs
+scripts/zone-tarifaire.test.mjs
 scripts/run-tests.test.mjs

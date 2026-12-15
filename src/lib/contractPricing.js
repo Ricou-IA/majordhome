@@ -33,6 +33,33 @@ export function calculateLineTotal(rate, equipType, quantity = 1, zoneSupplement
   return basePrice + supplement;
 }
 
+/** Tarif d'un type d'équipement dans une zone. Sans zone : aucun tarif, jamais celui d'une autre. */
+export function trouverTarif(rates, zoneId, equipmentTypeId) {
+  if (!zoneId || !equipmentTypeId) return null;
+  return (rates || []).find(
+    (r) => (r.zone_id || r.zone?.id) === zoneId && (r.equipment_type_id || r.equipment_type?.id) === equipmentTypeId,
+  ) || null;
+}
+
+/**
+ * Chiffre les types d'équipement ajoutés à la main dans un contrat en cours de création.
+ * Sans zone (entreprise qui n'en a aucune) : 0 €, mais la ligne garde son type.
+ */
+export function calculerLignesTypes({ items = [], rates = [], equipmentTypes = [], zone = null }) {
+  return items.map((item) => {
+    const rate = trouverTarif(rates, zone?.id, item.equipmentTypeId);
+    const equipType = (equipmentTypes || []).find((et) => et.id === item.equipmentTypeId);
+    return {
+      ...item,
+      rate,
+      equipType,
+      basePrice: rate ? parseFloat(rate.price) || 0 : 0,
+      unitPrice: rate ? parseFloat(rate.unit_price) || 0 : 0,
+      lineTotal: calculateLineTotal(rate, equipType, item.quantity, zone?.supplement),
+    };
+  });
+}
+
 /**
  * Calcule le montant total d'un contrat à partir des lignes tarifaires.
  * Accepte les deux formats : camelCase (frontend) et snake_case (DB).

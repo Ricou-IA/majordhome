@@ -398,7 +398,8 @@ export function CreateContractModal({ isOpen, onClose, onSuccess, preSelectedCli
               <h2 className="text-lg font-semibold text-secondary-900">
                 {isProposal ? 'Proposition de contrat' : 'Nouveau contrat'}
               </h2>
-              <StepIndicator current={step} total={preSelectedClient ? 2 : 3} />
+              {/* Client déjà choisi : l'étape client est sautée, « Équipements » est la première */}
+              <StepIndicator current={preSelectedClient ? Math.max(0, step - 1) : step} total={preSelectedClient ? 2 : 3} />
             </div>
             <button
               type="button"

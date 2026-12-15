@@ -42,6 +42,7 @@ export async function saveContractCreationEquipments({ contractId, clientId, new
 
   // Photo tarifaire de création : types ajoutés + équipements recensés typés. `equipment_id` reste
   // NULL — une ligne avec `equipment_id` voudrait dire « prix forcé par ligne » (cf. CLAUDE.md).
+  // Sans zone (entreprise qui n'en a aucune), pas de photo tarifaire ; les équipements se créent quand même.
   const recensedSnapshot = zoneId
     ? recensedLines.filter((line) => line.equipmentTypeId).map((line) => ({
       equipmentTypeId: line.equipmentTypeId,
@@ -52,7 +53,7 @@ export async function saveContractCreationEquipments({ contractId, clientId, new
       lineTotal: line.lineTotal,
     }))
     : [];
-  const saveResult = await pricingService.saveContractPricingItems(contractId, [...newItems, ...recensedSnapshot]);
+  const saveResult = await pricingService.saveContractPricingItems(contractId, [...(zoneId ? newItems : []), ...recensedSnapshot]);
   if (saveResult.error) logger.warn('[contractCreation] Erreur sauvegarde pricing items:', saveResult.error);
 
   if (clientId && newItems.length > 0) {

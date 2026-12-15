@@ -27,6 +27,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { indexReferentiel, grouperTypesParCategorie } from '@/lib/equipmentReferential';
+import { trouverTarif } from '@/lib/contractPricing';
 
 // ============================================================================
 // COMPOSANT PRINCIPAL
@@ -89,12 +90,12 @@ export function Step2Equipment({ pricingData, calculator, clientAddress, lines =
               <span className="text-blue-600 ml-1">
                 {durationMinutes != null
                   ? `(~${durationMinutes} min${hqLabel ? ` depuis ${hqLabel}` : ''}${activeZone.supplement > 0 ? ` · +${parseFloat(activeZone.supplement).toFixed(0)}€ déplacement` : ''})`
-                  : `(CP ${clientAddress?.postalCode || ''}${activeZone.supplement > 0 ? ` · +${parseFloat(activeZone.supplement).toFixed(0)}€ déplacement` : ''})`
+                  : `(${clientAddress?.postalCode ? `CP ${clientAddress.postalCode}` : 'adresse non renseignée, zone par défaut'}${activeZone.supplement > 0 ? ` · +${parseFloat(activeZone.supplement).toFixed(0)}€ déplacement` : ''})`
                 }
               </span>
             </>
           ) : (
-            <span className="text-amber-700">Adresse non renseignée — zone par défaut appliquée</span>
+            <span className="text-amber-700">Aucune zone tarifaire : le contrat ne sera pas chiffré</span>
           )}
         </span>
       </div>
@@ -120,11 +121,7 @@ export function Step2Equipment({ pricingData, calculator, clientAddress, lines =
               {group.items.map((et) => {
                 const isSelected = selectedIds.has(et.id);
                 const selectedItem = items.find((item) => item.equipmentTypeId === et.id);
-                const rate = pricingData.rates?.find(
-                  (r) =>
-                    (r.zone_id === activeZone?.id || r.zone?.id === activeZone?.id) &&
-                    (r.equipment_type_id === et.id || r.equipment_type?.id === et.id)
-                );
+                const rate = trouverTarif(pricingData.rates, activeZone?.id, et.id);
                 const price = rate ? parseFloat(rate.price) : 0;
                 const unitPrice = rate ? parseFloat(rate.unit_price) : 0;
 

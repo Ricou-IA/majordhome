@@ -17,7 +17,7 @@
 
 import { MAPBOX_CONFIG } from '@/lib/mapbox';
 import { geocodeAddress } from '@services/geocoding.service';
-import { detectZoneFromPostalCode } from '@services/pricing.service';
+import { detectZoneFromPostalCode } from '@/lib/zoneTarifaire';
 import { logger } from '@lib/logger';
 
 // Cache module-level pour éviter les appels Mapbox redondants

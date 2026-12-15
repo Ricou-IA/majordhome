@@ -14,7 +14,8 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { detectZoneForAddress, detectZoneFromPostalCode } from '@services/pricing.service';
+import { detectZoneForAddress } from '@services/pricing.service';
+import { detectZoneFromPostalCode, zoneEffective } from '@/lib/zoneTarifaire';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { getOrgHeadquarters } from '@/lib/territoire-config';
 import { logger } from '@lib/logger';
@@ -80,12 +81,7 @@ export function useContractZone(client, contract, zones) {
   // 4. Zone effective — on privilégie la détection dynamique pour que tout
   //    changement d'adresse cascade automatiquement sur la zone/tarif du contrat.
   //    storedZone ne sert que de fallback tant que l'async n'a pas répondu.
-  const activeZone =
-    asyncZone ||
-    storedZone ||
-    fallbackZone ||
-    (zones?.length ? zones.find((z) => z.is_default && z.is_active) : null) ||
-    null;
+  const activeZone = zoneEffective([asyncZone, storedZone, fallbackZone], zones);
 
   return { activeZone, isDetecting, durationMinutes, hqLabel: orgHq?.label || null };
 }

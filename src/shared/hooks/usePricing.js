@@ -15,11 +15,11 @@ import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   pricingService,
-  detectZoneFromPostalCode,
   detectZoneForAddress,
-  calculateLineTotal,
   calculateContractTotal,
 } from '@services/pricing.service';
+import { detectZoneFromPostalCode, zoneEffective } from '@/lib/zoneTarifaire';
+import { calculerLignesTypes } from '@/lib/contractPricing';
 import { useAuth } from '@contexts/AuthContext';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { getOrgHeadquarters } from '@/lib/territoire-config';
@@ -392,8 +392,8 @@ export function usePricingCalculator(pricingData, clientAddressOrPostalCode) {
     return () => clearTimeout(timer);
   }, [address, postalCode, city, zones, orgHq]);
 
-  // Zone effective : async (Mapbox) > sync (département) > manual override
-  const detectedZone = asyncZone || syncZone;
+  // Zone effective : trajet (Mapbox) > département > zone par défaut de l'entreprise
+  const detectedZone = zoneEffective([asyncZone, syncZone], zones);
 
   // Zone sélectionnée (auto-détectée par défaut, overridable)
   const [selectedZoneId, setSelectedZoneId] = useState(null);
@@ -406,44 +406,10 @@ export function usePricingCalculator(pricingData, clientAddressOrPostalCode) {
   // Structure : [{ equipmentTypeId, equipmentTypeCode, quantity, rate, equipType, lineTotal }]
   const [selectedItems, setSelectedItems] = useState([]);
 
-  // Index des tarifs par zone + equipment_type pour lookup rapide
-  const rateIndex = useMemo(() => {
-    if (!rates) return {};
-    const idx = {};
-    for (const r of rates) {
-      const zId = r.zone_id || r.zone?.id;
-      const etId = r.equipment_type_id || r.equipment_type?.id;
-      if (zId && etId) {
-        idx[`${zId}_${etId}`] = r;
-      }
-    }
-    return idx;
-  }, [rates]);
-
-  // Lookup d'un tarif
-  const getRate = useCallback(
-    (zoneId, equipmentTypeId) => rateIndex[`${zoneId}_${equipmentTypeId}`] || null,
-    [rateIndex]
+  const computedItems = useMemo(
+    () => calculerLignesTypes({ items: selectedItems, rates, equipmentTypes, zone: activeZone }),
+    [selectedItems, rates, equipmentTypes, activeZone]
   );
-
-  // Recalculer les lignes quand la zone change
-  const zoneSupplement = parseFloat(activeZone?.supplement || 0);
-  const computedItems = useMemo(() => {
-    if (!activeZone) return selectedItems;
-    return selectedItems.map((item) => {
-      const rate = getRate(activeZone.id, item.equipmentTypeId);
-      const equipType = equipmentTypes?.find((et) => et.id === item.equipmentTypeId);
-      const lineTotal = calculateLineTotal(rate, equipType, item.quantity, zoneSupplement);
-      return {
-        ...item,
-        rate,
-        equipType,
-        basePrice: rate ? parseFloat(rate.price) : 0,
-        unitPrice: rate ? parseFloat(rate.unit_price) : 0,
-        lineTotal,
-      };
-    });
-  }, [selectedItems, activeZone, getRate, equipmentTypes, zoneSupplement]);
 
   // Calcul total avec remises
   const pricing = useMemo(
@@ -494,32 +460,13 @@ export function usePricingCalculator(pricingData, clientAddressOrPostalCode) {
   }, []);
 
   /**
-   * Initialise le calculator avec des items existants (édition contrat)
-   * @param {Array} existingItems - Items depuis majordhome_contract_pricing_items
-   * @param {string} existingZoneId - UUID de la zone du contrat
-   */
-  const initializeItems = useCallback((existingItems, existingZoneId = null) => {
-    if (!existingItems?.length) return;
-    const mapped = existingItems.map((item) => ({
-      equipmentTypeId: item.equipment_type_id,
-      equipmentTypeCode: item.equipment_type_code || '',
-      quantity: item.quantity || 1,
-    }));
-    setSelectedItems(mapped);
-    if (existingZoneId) {
-      setSelectedZoneId(existingZoneId);
-    }
-  }, []);
-
-  /**
    * Prépare les lignes pour l'envoi au service (format DB)
    */
   const getItemsForSave = useCallback(() => {
-    if (!activeZone) return [];
     return computedItems.map((item) => ({
       equipmentTypeId: item.equipmentTypeId,
       equipmentTypeCode: item.equipmentTypeCode,
-      zoneId: activeZone.id,
+      zoneId: activeZone?.id || null,
       quantity: item.quantity,
       basePrice: item.basePrice,
       unitPrice: item.unitPrice,
@@ -544,7 +491,6 @@ export function usePricingCalculator(pricingData, clientAddressOrPostalCode) {
     updateItemQuantity,
     setZone,
     reset,
-    initializeItems,
     getItemsForSave,
   };
 }
