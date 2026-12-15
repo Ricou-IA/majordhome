@@ -475,8 +475,8 @@ dit oui à chaque geste. Ordre :
    contrat PDF. Vérification : `SELECT public.mensualisation_contexte('<id du contrat>') #> '{settings,siret}';`.
    **Appliquée en production et vérifiée le 2026-12-15** (accord d'Eric) : avant, corps de la fonction identique à
    `20261223_1` (même empreinte) ; après, empreinte du corps identique au fichier, `SECURITY DEFINER`, `search_path`,
-   exécution réservée à `service_role`, les cinq clés rendues sur CTR-00930. Reste à redéployer les edges qui génèrent
-   le contrat (`mensualisation`, `stripe-mensualisation-webhook`).
+   exécution réservée à `service_role`, les cinq clés rendues sur CTR-00930. Edges redéployés le même jour
+   (voir plus bas).
 1. **Migration `20261223_1_mensualisation_contexte_visite.sql`** : reprend `public.mensualisation_contexte` à
    l'identique, avec en plus `contrat.maintenance_month` et `mensualisation.accord_texte` (le texte d'engagement accepté,
    repris par le contrat PDF ; jamais renvoyé au navigateur). Vérification :
@@ -516,6 +516,10 @@ dit oui à chaque geste. Ordre :
    ACTIVE, déployés avec `--no-verify-jwt`. Réponses relues sans jeton : `contrat_pdf` jeton invalide → 400
    `invalid_token`, webhook sans organisation → 400 `org_invalide`, échéances sans secret → 401 `Unauthorized` rendu par
    la fonction (la passerelle laisse donc passer les trois).
+   **Redéployés le 2026-12-15 (13 h 41 UTC) au commit `b9179626`** (A7, contrat PDF à la présentation du devis) :
+   `mensualisation` version 7, `stripe-mensualisation-webhook` version 5, ACTIVE, déployés avec `--no-verify-jwt` ;
+   `mensualisation-echeances` non concerné (version 4 inchangée). Réponses relues sans jeton : `contrat_pdf` jeton
+   invalide → 400 `invalid_token`, webhook sans organisation → 400 `org_invalide`.
 4. **Le site** (poussée) : page de l'offre, réglage « Ce qui est compris ».
 5. **Recette C16 à C21** de `docs/recette-2026-12-mensualisation.md`, en bac à sable, offre rouverte le temps des
    essais.
