@@ -484,6 +484,7 @@ Details logement. `project_id` (PK), `property_type`, `qr_code_id` (unique), `qr
 ### majordhome.mailing_logs
 Historique des emails envoyés par campagne. Enrichi par les events Resend webhook.
 Colonnes : `id`, `org_id`, `client_id` (nullable), `lead_id` (nullable), `campaign_name`, `subject`, `email_to`, `sent_at`, `status` (sent/failed/delivered/opened/clicked/bounced/complained), `provider_id` (Resend), `error_message`, `delivered_at`, `opened_at`, `clicked_at`, `bounced_at`, `complained_at`, `last_event_at`, `open_count`, `click_count`.
+Contrainte `mailing_logs_target_check` : un client ou un prospect est obligatoire, sauf pour la campagne `mensualisation_incident` (récapitulatif envoyé au bureau ; migration `20261225_1`).
 Vue : `public.majordhome_mailing_logs`.
 
 ### majordhome.mailing_events

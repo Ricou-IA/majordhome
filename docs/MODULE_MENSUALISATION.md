@@ -314,7 +314,8 @@ contact), par le gabarit `mensualisation_incident`. Aucun e-mail les semaines sa
   `force` (essai à la main) ignore l'heure et ajoute à la clé `-force-<minute>` : un essai peut repartir sans jamais
   doubler l'e-mail normal de la semaine.
 - **Journal** : une ligne `majordhome_mailing_logs` par envoi (`campaign_name` = `mensualisation_incident`,
-  `status` `sent` ou `failed`). Sans adresse à prévenir : `recap_sans_destinataire` au journal de l'edge et compte
+  `status` `sent` ou `failed`), sans client ni prospect : il faut la migration `20261225_1`, sans laquelle la ligne est
+  refusée et l'envoi ne laisse pas de trace (recette, R4). Sans adresse à prévenir : `recap_sans_destinataire` au journal de l'edge et compte
   `sans_destinataire` au bilan ; clé Resend, expéditeur ou gabarit absent : `recap_non_configure`.
 - **Paiement à vérifier** : quand le passage relève un prélèvement parti sur une échéance close, il note la date et la
   référence du paiement (`paiement_a_verifier_at`, `paiement_a_verifier_ref`, par
