@@ -25,7 +25,7 @@ import { EntretienSAVCard } from './EntretienSAVCard';
 import { EntretienSAVModal } from './EntretienSAVModal';
 import { CreateSAVModal } from './CreateSAVModal';
 import { ClientModal } from '../clients/ClientModal';
-import { SAVQuoteModal } from './SAVQuoteModal';
+import { QuoteModal } from '../pipeline/QuoteModal';
 import { AcceptQuoteModal } from './AcceptQuoteModal';
 import { SchedulingTransitionModal } from './SchedulingTransitionModal';
 import { useOrgSettings } from '@hooks/useOrgSettings';
@@ -408,12 +408,13 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
       />
 
       {/* Modales de transition (drag & drop) */}
-      <SAVQuoteModal
+      <QuoteModal
         isOpen={pendingTransition?.type === 'quote'}
         onClose={handleCancelTransition}
         onConfirm={handleConfirmQuote}
         loading={transitionLoading}
         clientName={pendingClientName}
+        placeholder="Ex : 350"
       />
       <AcceptQuoteModal
         isOpen={pendingTransition?.type === 'accept'}

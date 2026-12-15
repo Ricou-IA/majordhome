@@ -1,105 +1,39 @@
 /**
  * QuoteModal.jsx - Majord'home Artisan
  * ============================================================================
- * Modale compacte pour qualifier l'envoi d'un devis.
- * Champs : montant HT du devis + date d'envoi.
+ * Qualifie l'envoi d'un devis : montant HT et date d'envoi. Servie par le pipeline
+ * et par le kanban des SAV (`clientName`). Montée à l'ouverture seulement : chaque
+ * carte part de son propre montant, jamais de celui de la carte précédente.
  * ============================================================================
  */
 
 import { useState } from 'react';
-import { X, FileText, Euro } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { DateInput } from '@/components/ui/date-input';
+import { FileText } from 'lucide-react';
 import { aujourdhuiIso } from '@/lib/datesFr';
+import { FenetreQualification, ChampDate, ChampMontantHT } from '../shared/FenetreQualification';
 
-export const QuoteModal = ({ isOpen, onClose, onConfirm, loading = false, defaultAmount = '' }) => {
+function QuoteForm({ onClose, onConfirm, loading, defaultAmount, clientName, placeholder }) {
   const [date, setDate] = useState(() => aujourdhuiIso());
   const [amount, setAmount] = useState(defaultAmount ? String(defaultAmount) : '');
 
-  const handleConfirm = () => {
-    onConfirm({ date, amount: amount ? parseFloat(amount) : null });
-  };
-
-  const handleClose = () => {
-    setAmount(defaultAmount ? String(defaultAmount) : '');
-    setDate(aujourdhuiIso());
-    onClose();
-  };
-
-  if (!isOpen) return null;
-
   return (
-    <>
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/50 z-[60]" onClick={handleClose} />
-
-      {/* Modal */}
-      <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[61] w-full max-w-sm bg-white rounded-xl shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-orange-100 flex items-center justify-center">
-              <FileText className="h-4 w-4 text-orange-600" />
-            </div>
-            <h3 className="text-base font-semibold text-secondary-900">Devis envoyé</h3>
-          </div>
-          <button
-            onClick={handleClose}
-            className="p-1.5 text-secondary-400 hover:text-secondary-600 rounded-lg hover:bg-secondary-100 transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="px-5 py-4 space-y-4">
-          {/* Montant */}
-          <div>
-            <label className="block text-sm font-medium text-secondary-700 mb-1.5">
-              Montant du devis HT
-            </label>
-            <div className="relative">
-              <Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary-400" />
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="Ex : 8 500"
-                className="w-full pl-9 pr-3 py-2 border border-secondary-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-colors"
-              />
-            </div>
-          </div>
-
-          {/* Date d'envoi */}
-          <div>
-            <label className="block text-sm font-medium text-secondary-700 mb-1.5">
-              Date d&apos;envoi
-            </label>
-            <DateInput
-              libelle="Date d'envoi"
-              value={date}
-              onChange={(v) => setDate(v)}
-            />
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-5 py-3 border-t bg-secondary-50 rounded-b-xl">
-          <Button variant="ghost" size="sm" onClick={handleClose} className="min-h-[36px]">
-            Annuler
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleConfirm}
-            disabled={loading}
-            className="min-h-[36px] bg-orange-600 hover:bg-orange-700 text-white"
-          >
-            {loading ? 'Enregistrement...' : 'Valider le devis'}
-          </Button>
-        </div>
-      </div>
-    </>
+    <FenetreQualification
+      icon={FileText}
+      ton="orange"
+      titre="Devis envoyé"
+      sousTitre={clientName}
+      libelleValider="Valider le devis"
+      loading={loading}
+      onClose={onClose}
+      onValider={() => onConfirm({ date, amount: amount ? parseFloat(amount) : null })}
+    >
+      <ChampMontantHT value={amount} onChange={setAmount} placeholder={placeholder} autoFocus />
+      <ChampDate libelle="Date d'envoi" value={date} onChange={setDate} />
+    </FenetreQualification>
   );
-};
+}
+
+export function QuoteModal({ isOpen, onClose, onConfirm, loading = false, defaultAmount = '', clientName = '', placeholder = 'Ex : 8 500' }) {
+  if (!isOpen) return null;
+  return <QuoteForm {...{ onClose, onConfirm, loading, defaultAmount, clientName, placeholder }} />;
+}
