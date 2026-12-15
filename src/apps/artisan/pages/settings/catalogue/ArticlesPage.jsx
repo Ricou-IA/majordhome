@@ -1,18 +1,20 @@
 // src/apps/artisan/pages/settings/catalogue/ArticlesPage.jsx
 // Settings → Fournisseurs → Articles Majord'home : la base du devis de l'org (un article par ligne fournisseur,
-// fusionnés quand ils sont communs). Liste filtrée (recherche, catégorie, marque, gamme, sans offre fraîche),
-// paginée ; `?item=<id>` ouvre la fiche (ArticleDrawer). Page ouverte au rôle qui a `articles.edit` (team_leader par
+// fusionnés quand ils sont communs). Liste filtrée (recherche classée, nature, catégorie → marque → gamme → diamètre,
+// articles à compléter), paginée ; les pièces détachées (un tiers de la base) sont masquées tant qu'on ne les demande pas ; `?item=<id>` ouvre la fiche (ArticleDrawer). Page ouverte au rôle qui a `articles.edit` (team_leader par
 // défaut, org_admin compris — Eric 2026-10-27) via `SettingsPage acces` ; l'harmonisation reste réservée à l'org_admin.
 // Spec docs/superpowers/specs/2026-10-24-articles-majordhome-matrice-fournisseurs-design.md § 5.6.
 import { Combobox } from '@/components/ui/combobox';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, Loader2, ChevronLeft, ChevronRight, Package, Boxes, Plus, Layers, Upload } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Package, Boxes, Plus, Layers, Upload } from 'lucide-react';
+import { LignesSquelette } from '@/components/ui/squelette';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useDebounce } from '@hooks/useDebounce';
-import { useCatalogItems, useCatalogBrands, useCatalogGammes } from '@hooks/useCatalogItems';
+import { useCatalogItems, useCatalogBrands, useCatalogGammes, useCatalogDiametres } from '@hooks/useCatalogItems';
+import { CATEGORIE_PIECE_DETACHEE } from '@/lib/catalogue/piecesDetachees';
 import { PRODUCT_CATEGORIES } from '@services/suppliers.service';
 import { formatEuro } from '@/lib/utils';
 import { estFrais } from '@/lib/catalogue/ageDePrix.js';
@@ -25,6 +27,13 @@ import { NATURES_ARTICLE } from '@/lib/catalogue/natures.js';
 const PAGE_SIZE = 50;
 const SANS_CATEGORIE = '__sans__';
 const CATEGORIE_LABELS = Object.fromEntries(PRODUCT_CATEGORIES.map((c) => [c.value, c.label]));
+// Articles à compléter : ce qu'il manque pour qu'un article soit proposable proprement au devis
+const A_COMPLETER = [
+  { value: '', label: 'Tous les articles' },
+  { value: 'prix', label: 'Sans prix de vente' },
+  { value: 'marque', label: 'Sans marque' },
+  { value: 'offre', label: 'Sans offre fraîche' },
+];
 const NATURE_LABELS = { main: 'équipement', accessory: 'option', consumable: 'consommable', stock: 'matériel stocké', main_oeuvre: 'main d’œuvre' };
 
 export default function ArticlesPage() {
@@ -41,29 +50,50 @@ export default function ArticlesPage() {
   const [category, setCategory] = useState('');
   const [brand, setBrand] = useState('');
   const [gamme, setGamme] = useState('');
-  const [sansOffreFraiche, setSansOffreFraiche] = useState(false);
+  const [diametre, setDiametre] = useState('');
+  const [aCompleter, setACompleter] = useState('');
+  const [avecPieces, setAvecPieces] = useState(false);
   const [nature, setNature] = useState('');
   const [page, setPage] = useState(0);
   const [creation, setCreation] = useState(null); // null | 'article' | 'stock'
 
-  useEffect(() => { setPage(0); }, [debounced, category, brand, gamme, sansOffreFraiche, nature]);
+  useEffect(() => { setPage(0); }, [debounced, category, brand, gamme, diametre, aCompleter, avecPieces, nature]);
+
+  // un filtre plus large qui change vide les filtres plus fins : ils ne désignent plus forcément quelque chose
+  const changerCategorie = (c) => { setCategory(c); setBrand(''); setGamme(''); setDiametre(''); };
+  const changerMarque = (b) => { setBrand(b); setGamme(''); setDiametre(''); };
+  const changerGamme = (g) => { setGamme(g); setDiametre(''); };
+  const changerACompleter = (v) => { setACompleter(v); if (v === 'marque') changerMarque(''); };
+  const cats = useMemo(() => (category && category !== SANS_CATEGORIE ? [category] : []), [category]);
 
   const filtres = useMemo(() => ({
     search: debounced,
-    categories: category && category !== SANS_CATEGORIE ? [category] : [],
+    categories: cats,
     sansCategorie: category === SANS_CATEGORIE,
     natures: nature ? [nature] : [],
     brand: brand || null,
     gamme: gamme || null,
-    sansOffreFraiche,
+    diametre: diametre || null,
+    sansPrixVente: aCompleter === 'prix',
+    sansMarque: aCompleter === 'marque',
+    sansOffreFraiche: aCompleter === 'offre',
+    sansPiecesDetachees: !avecPieces,
     page,
     pageSize: PAGE_SIZE,
-  }), [debounced, category, brand, gamme, sansOffreFraiche, nature, page]);
+  }), [debounced, cats, category, brand, gamme, diametre, aCompleter, avecPieces, nature, page]);
 
   const { items, count, isLoading, isFetching } = useCatalogItems(orgId, filtres);
-  const { brands } = useCatalogBrands(orgId);
-  const { gammes } = useCatalogGammes(orgId, category && category !== SANS_CATEGORIE ? [category] : []);
   const pages = Math.max(1, Math.ceil(count / PAGE_SIZE));
+  const { brands } = useCatalogBrands(orgId, cats);
+  const { gammes } = useCatalogGammes(orgId, cats, brand || null);
+  const { diametres } = useCatalogDiametres(orgId, cats, brand || null, gamme || null);
+  const pagination = (
+    <div className="flex items-center gap-1">
+      <button type="button" disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label="Page précédente" className="p-1 rounded hover:bg-secondary-100 disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>
+      <span>page {page + 1} / {pages}</span>
+      <button type="button" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} aria-label="Page suivante" className="p-1 rounded hover:bg-secondary-100 disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
+    </div>
+  );
 
   const ouvrir = (id) => setSearchParams(id ? { item: id } : {});
 
@@ -94,29 +124,36 @@ export default function ArticlesPage() {
           </div>
           <Combobox value={nature} onChange={(v) => setNature(v)} libelle="Nature" className="w-auto min-w-[11rem]"
             options={[{ value: '', label: 'Toutes les natures' }, ...NATURES_ARTICLE.map((n) => ({ value: n.value, label: n.label }))]} />
-          <Combobox value={category} onChange={(v) => { setCategory(v); setGamme(''); }} libelle="Catégorie" className="w-auto min-w-[11rem]"
+          <Combobox value={category} onChange={changerCategorie} libelle="Catégorie" className="w-auto min-w-[11rem]"
             options={[{ value: '', label: 'Toutes les catégories' }, ...PRODUCT_CATEGORIES.map((c) => ({ value: c.value, label: c.label })), { value: SANS_CATEGORIE, label: 'Sans catégorie' }]} />
-          <Combobox value={brand} onChange={(v) => setBrand(v)} libelle="Marque" className="w-auto min-w-[11rem]"
-            options={[{ value: '', label: `Toutes les marques (${brands.length})` }, ...brands.map((b) => ({ value: b, label: b }))]} />
-          <Combobox value={gamme} onChange={(v) => setGamme(v)} libelle="Gamme" className="w-auto min-w-[11rem]"
-            options={[{ value: '', label: `Toutes les gammes (${gammes.length})` }, ...gammes.map((g) => ({ value: g, label: g }))]} />
-          <label className="inline-flex items-center gap-1.5 text-sm text-secondary-700 cursor-pointer">
-            <input type="checkbox" checked={sansOffreFraiche} onChange={(e) => setSansOffreFraiche(e.target.checked)} className="w-4 h-4 rounded border-secondary-300 text-primary-600" />
-            Sans offre fraîche
-          </label>
+          {brands.length > 0 && aCompleter !== 'marque' && (
+            <Combobox value={brand} onChange={changerMarque} libelle="Marque" className="w-auto min-w-[11rem]"
+              options={[{ value: '', label: `Toutes les marques (${brands.length})` }, ...brands.map((b) => ({ value: b, label: b }))]} />
+          )}
+          {gammes.length > 0 && (
+            <Combobox value={gamme} onChange={changerGamme} libelle="Gamme" className="w-auto min-w-[11rem]"
+              options={[{ value: '', label: `Toutes les gammes (${gammes.length})` }, ...gammes.map((g) => ({ value: g, label: g }))]} />
+          )}
+          {diametres.length > 0 && (
+            <Combobox value={diametre} onChange={setDiametre} libelle="Diamètre" className="w-auto min-w-[9rem]"
+              options={[{ value: '', label: 'Tous les diamètres' }, ...diametres.map((v) => ({ value: v, label: `Ø ${v}` }))]} />
+          )}
+          <Combobox value={aCompleter} onChange={changerACompleter} libelle="À compléter" className="w-auto min-w-[11rem]" options={A_COMPLETER} />
+          {category !== CATEGORIE_PIECE_DETACHEE && (
+            <label className="inline-flex items-center gap-1.5 text-sm text-secondary-700 cursor-pointer">
+              <input type="checkbox" checked={avecPieces} onChange={(e) => setAvecPieces(e.target.checked)} className="w-4 h-4 rounded border-secondary-300 text-primary-600" />
+              Avec les pièces détachées
+            </label>
+          )}
         </div>
 
         <div className="flex items-center justify-between text-xs text-secondary-500">
           <span>{count} article{count > 1 ? 's' : ''}{isFetching && !isLoading ? ' · actualisation…' : ''}</span>
-          <div className="flex items-center gap-1">
-            <button type="button" disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="p-1 rounded hover:bg-secondary-100 disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>
-            <span>page {page + 1} / {pages}</span>
-            <button type="button" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} className="p-1 rounded hover:bg-secondary-100 disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
-          </div>
+          {pagination}
         </div>
 
         {isLoading ? (
-          <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary-600" /></div>
+          <LignesSquelette nombre={8} libelle="Chargement des articles" className="py-2" />
         ) : items.length === 0 ? (
           <div className="text-center py-12 text-secondary-400">
             <Boxes className="w-10 h-10 mx-auto mb-2 opacity-40" />
@@ -140,7 +177,7 @@ export default function ArticlesPage() {
                       {it.offres_actives === 0 && it.offres_total > 0 && <span className="px-1 py-0.5 text-[11px] bg-secondary-200 text-secondary-600 rounded">plus au catalogue</span>}
                     </div>
                     <p className="text-xs text-secondary-400 truncate">
-                      {it.gamme ? `${it.gamme} · ` : ''}
+                      {it.gamme ? `${it.gamme} · ` : ''}{it.diametre ? `Ø ${it.diametre} · ` : ''}
                       {it.offres_actives} offre{it.offres_actives > 1 ? 's' : ''}{it.fournisseurs?.length ? ` (${it.fournisseurs.join(', ')})` : ''}
                       {it.meilleur_prix_achat != null ? ` · achat ${formatEuro(it.meilleur_prix_achat)}` : ''}
                       {it.offres_actives > 0 && !frais ? ' · aucun prix frais' : ''}
@@ -154,6 +191,7 @@ export default function ArticlesPage() {
             })}
           </div>
         )}
+        {!isLoading && pages > 1 && <div className="flex justify-end text-xs text-secondary-500">{pagination}</div>}
       </div>
 
       {itemOuvert && <ArticleDrawer orgId={orgId} itemId={itemOuvert} onClose={() => ouvrir(null)} />}

@@ -70,17 +70,18 @@ export const catalogItemsService = {
    * de moins de 30 jours ; `actifsSeulement` (défaut) exclut les désactivés et les absorbés. La recherche porte sur
    * chaque mot, sans accents, dans le libellé, la marque, la gamme, la clé modèle, l'EAN et les références fournisseur.
    * `sansPiecesDetachees` (sans `categories`) écarte la catégorie des pièces détachées.
+   * `sansPrixVente` = prix de vente nul ou absent ; `sansMarque` = marque vide (articles à compléter).
    */
   async listItems(orgId, {
     search = '', categories = [], natures = [], brand = null, gamme = null, diametre = null, sansCategorie = false, sansOffreFraiche = false,
-    proposable = false, actifsSeulement = true, sansPiecesDetachees = false, page = 0, pageSize = 50,
+    proposable = false, actifsSeulement = true, sansPiecesDetachees = false, sansPrixVente = false, sansMarque = false, page = 0, pageSize = 50,
   } = {}) {
     try {
       if (!orgId) return { data: [], count: 0, error: null };
       const mots = motsDeRecherche(search);
       // Une recherche se classe par pertinence, en base (catalog_items_chercher) : PostgREST ne trie que par colonne.
-      // Les deux filtres de la page des articles que la fonction ne porte pas gardent la lecture alphabétique.
-      if (mots.length > 0 && actifsSeulement && !sansCategorie && !sansOffreFraiche) {
+      // Les filtres de la page des articles que la fonction ne porte pas gardent la lecture alphabétique.
+      if (mots.length > 0 && actifsSeulement && !sansCategorie && !sansOffreFraiche && !sansPrixVente && !sansMarque) {
         const { data, error } = await supabase.rpc('catalog_items_chercher', {
           p_org_id: orgId, p_mots: mots,
           p_categories: categories?.length ? categories : null, p_natures: natures?.length ? natures : null,
@@ -102,6 +103,9 @@ export const catalogItemsService = {
       if (brand) q = q.eq('brand', brand);
       if (gamme) q = q.eq('gamme', gamme);
       if (diametre) q = q.eq('diametre', diametre);
+      // chaînes fixes (aucune saisie)
+      if (sansPrixVente) q = q.or('selling_price_ht.is.null,selling_price_ht.eq.0');
+      if (sansMarque) q = q.is('brand', null); // la base ne garde jamais une marque vide (NULL)
       if (sansOffreFraiche) q = q.or(`prix_le_plus_recent.is.null,prix_le_plus_recent.lt.${dateSeuilFraicheur()}`);
       for (const mot of mots) q = q.ilike('recherche', `%${mot}%`);
       q = q.order('name').range(page * pageSize, page * pageSize + pageSize - 1);
