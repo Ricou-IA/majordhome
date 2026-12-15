@@ -22,19 +22,22 @@
 //     si ANTHROPIC_API_KEY est dans l'environnement ou dans .env.local. Aucune clé n'est affichée.
 // À lancer APRÈS la mise en service (migration 20261205_1 appliquée, documents du jeu préparés), sur le oui d'Eric :
 // c'est un appel payant par question. Les attendus `valide_par_eric: false` sont signalés dans le rapport.
-// Écart connu avec l'edge : le banc ne lit aucune fiche de client (les questions du jeu portent sur des appareils).
+// Écarts connus avec l'edge : le banc ne lit aucune fiche de client (les questions du jeu portent sur des appareils),
+// n'ajoute ni les passages maillés, ni les documents courts lus en entier, ni l'état des appareils.
+// Réponses entières et passages fournis : fichier .json à côté du rapport.
 // ============================================================================
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requeteDeLaQuestion } from '../../src/lib/documents/motsCles.js';
+import { fusionnerAvecPart, metiersDuTexte } from '../../src/lib/documents/natureDocument.js';
 import { MODELE_VECTEURS_ACTIF, RECHERCHE } from '../../src/lib/documents/reglages.js';
 import {
   MAX_TOKENS_QUESTION, OUTIL_REPONSE_QUESTION, PASSAGES_MAX, construireConsigneQuestion, decisionAppel,
   sourcesDeLaReponse, verifierReponseQuestion,
 } from '../../src/lib/documents/reponseQuestion.js';
 import { USAGES, coutUsd } from '../../src/lib/ia/credits.js';
-import { questionsDuBanc, sqlRecherche } from './banc-recherche-regles.mjs';
+import { questionsDuBanc, sqlLibellesAppareils, sqlRecherche } from './banc-recherche-regles.mjs';
 import { noterReponse, passagesDepuisLignes, resumerReponses, sqlAppareils, sqlNomDuModele } from './banc-reponse-regles.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -203,11 +206,21 @@ for (const q of questions) {
   const ligne = { ...q, note: null, passages: [], verif: null, sources: [], coutUsd: null, appelFait: false, erreur: null, dureeMs: 0 };
   try {
     const modeleBorne = SANS_FILTRE ? null : q.equipmentModelId;
-    const trouvees = await sql(sqlRecherche({
+    const parametres = {
       userId, orgId: ORG, modele: MODELE_VECTEURS_ACTIF.cle, vecteur: await vecteurDe(q.question),
       requeteMots: requeteDeLaQuestion(q.question, { appareilConnu: Boolean(modeleBorne) }).requete, nombre: PASSAGES_MAX, equipmentModelId: modeleBorne,
-      poidsCommune: 1, seuil: RECHERCHE.seuil, contenuEntier: true,
-    }));
+      poidsCommune: 1, seuil: RECHERCHE.seuil, contenuEntier: true, metiersFavoris: metiersDuTexte(q.question),
+    };
+    let trouvees = await sql(sqlRecherche(parametres));
+    // Question sur un appareil : la bibliothèque des métiers de l'appareil s'ajoute, comme dans l'edge (R803).
+    if (modeleBorne) {
+      const libelles = (await sql(sqlLibellesAppareils({ userId, orgId: ORG, clientId: null, equipmentModelId: modeleBorne })))[0]?.libelles ?? [];
+      const metiers = [...new Set(libelles.flatMap((l) => metiersDuTexte(l)))].sort();
+      if (metiers.length) {
+        const biblio = await sql(sqlRecherche({ ...parametres, equipmentModelId: null, metiers }));
+        trouvees = fusionnerAvecPart(trouvees, biblio, { nombre: PASSAGES_MAX });
+      }
+    }
     const idsDocuments = [...new Set(trouvees.map((l) => l.document_id))];
     const liens = idsDocuments.length ? await sql(sqlAppareils({ orgId: ORG, documentIds: idsDocuments })) : [];
     ligne.passages = passagesDepuisLignes(trouvees, liens, PASSAGES_MAX, modeleBorne ? await nomDuModele(modeleBorne) : null);
@@ -276,6 +289,11 @@ const rapport = [
 fs.mkdirSync(SORTIE, { recursive: true });
 const fichier = path.join(SORTIE, `banc-reponse-${horodatage}-${MODELE}${SANS_FILTRE ? '-sans-filtre' : ''}.md`);
 fs.writeFileSync(fichier, rapport, 'utf8');
+fs.writeFileSync(fichier.replace(/\.md$/, '.json'), JSON.stringify(lignes.map((l) => ({
+  id: l.id, question: l.question, erreur: l.erreur, note: l.note, coutUsd: l.coutUsd, reponse: l.verif?.reponse ?? null,
+  rienTrouve: l.verif?.rienTrouve ?? null, citations: l.verif?.citations ?? [],
+  passages: l.passages.map((p) => ({ rang: p.rang, titre: p.titre, pages: [p.pageDebut, p.pageFin], autorite: p.autorite })),
+})), null, 1), 'utf8');
 console.log(`\nPage citée ${sur(bilan.pageCitee, bilan.pagesAttendues)}, document cité ${sur(bilan.documentCite, bilan.documentsAttendus)}, refus justes ${sur(bilan.refusJustes, bilan.refusAttendus)}, sans source ${bilan.sansSource}, coût moyen ${bilan.coutMoyenUsd.toFixed(4)} $.`);
 console.log(`Rapport : ${path.relative(RACINE, fichier)}`);
 if (bilan.erreurs) process.exit(1);

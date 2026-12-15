@@ -9,7 +9,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * (rang 1 = premier passage rendu), chaque passage porte les appareils que sert son document.
  * @param {Array<{passage_id: string, document_id: string, titre?: string|null, document_type?: string|null,
  *   page_debut?: number|null, page_fin?: number|null, titre_section?: string|null, contenu?: string|null,
- *   bucket?: string|null, storage_path?: string|null}>} lignes lignes de rag_rechercher
+ *   bucket?: string|null, storage_path?: string|null, autorite?: number|null, remplace_par_titre?: string|null}>} lignes lignes de rag_rechercher
  * @param {Array<{document_id: string, appareil: string}>} liens lignes de rag_documents_appareils
  * @param {number} max nombre de passages gardés
  * @param {string|null} [enPremier] appareil nommé en premier quand la question est bornée à un modèle
@@ -32,7 +32,7 @@ export function passagesDepuisLignes(lignes, liens, max, enPremier = null) {
     rang: i + 1, passageId: l.passage_id, documentId: l.document_id, titre: l.titre ?? 'Document',
     typeDocument: l.document_type ?? null, pageDebut: l.page_debut ?? null, pageFin: l.page_fin ?? null,
     section: l.titre_section ?? null, contenu: l.contenu ?? '', bucket: l.bucket ?? null, chemin: l.storage_path ?? null,
-    appareils: appareilsDe(l.document_id),
+    appareils: appareilsDe(l.document_id), autorite: l.autorite ?? null, remplacePar: l.remplace_par_titre ?? null,
   }));
 }
 

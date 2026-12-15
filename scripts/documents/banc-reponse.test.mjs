@@ -23,6 +23,9 @@ test('passagesDepuisLignes : ordre de la recherche gardé, appareils du document
   assert.equal(p[1].chemin, 'etag_x.pdf');
   assert.equal(p[1].contenu, 'texte');
   assert.equal(passagesDepuisLignes(lignes, [], 1).length, 1);
+  // niveau d'autorité et édition remplaçante transmis : sans eux, le banc ne verrait pas l'ordre « règle d'abord » (R805)
+  const [norme] = passagesDepuisLignes([{ ...ligne(D1, 'NF DTU', 3, 3), autorite: 1, remplace_par_titre: 'NF DTU 2023' }], [], 8);
+  assert.deepEqual([norme.autorite, norme.remplacePar, p[0].autorite], [1, 'NF DTU 2023', null]);
   // question bornée à un modèle : ce modèle est nommé en premier, comme dans l'edge
   assert.deepEqual(passagesDepuisLignes(lignes, liens, 8, 'INVICTA Lodi 10')[1].appareils, ['INVICTA Lodi 10', 'INVICTA Lodi 7']);
 });

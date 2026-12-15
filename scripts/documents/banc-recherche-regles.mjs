@@ -137,7 +137,7 @@ export function sqlRecherche(p) {
          set_config('request.jwt.claim.sub', ${texte(sub)}, true) AS b
 )
 SELECT r.passage_id, r.document_id, r.couche, r.titre, r.document_type, r.page_debut, r.page_fin, r.titre_section,
-       ${p.contenuEntier === true ? 'r.contenu, r.bucket, r.storage_path' : 'left(r.contenu, 200) AS extrait'}, r.similarite, r.score, r.provenance
+       ${p.contenuEntier === true ? 'r.contenu, r.bucket, r.storage_path, r.autorite, r.remplace_par_titre' : 'left(r.contenu, 200) AS extrait'}, r.similarite, r.score, r.provenance
 FROM qui, LATERAL public.rag_rechercher(
   p_org_id := CASE WHEN qui.a IS NOT NULL AND qui.b IS NOT NULL THEN ${org} END,
   p_modele := ${texte(p.modele)},
