@@ -1,5 +1,7 @@
 # COMPONENTS.md - Cartographie des composants Majord'home
 
+> ⚠ **Périmé** : liste arrêtée au 2026-04-19, gardée pour mémoire. L'organisation actuelle est dans `CLAUDE.md` (Architecture), le détail dans `docs/regles/`.
+
 > **Dernière MàJ** : 2026-04-19 — Mailing : refactor TEMPLATES en dur → table `mail_campaigns` paramétrable + onglet Éditeur (wizard 3 étapes) + caisse à outils URLs Mayer
 
 ---

@@ -32,8 +32,8 @@ Créé le 2026-12-14 à la demande d'Eric, par l'écran « Nouveau client » :
 
 Anomalies vues en créant le contrat (hors module mensualisation, à reprendre à part) :
 
-- [!] **R1.** Fenêtre « Nouveau contrat » : « Poêle à bois ou Insert » coché à 90 €, le récapitulatif affiche « 1 équipement — 0.00 € » (`poele_bois_insert — 0€`) ; le contrat est créé sans montant ni équipement lié. Fiche sans adresse (« zone par défaut appliquée »).
-- [!] **R2.** Même fenêtre : le compteur affiche « Étape 3/2 ».
+- [!] **R1.** Fenêtre « Nouveau contrat » : « Poêle à bois ou Insert » coché à 90 €, le récapitulatif affiche « 1 équipement — 0.00 € » (`poele_bois_insert — 0€`) ; le contrat est créé sans montant ni équipement lié. Fiche sans adresse (« zone par défaut appliquée »). **Corrigé le 2026-12-16** : fiche sans adresse ⇒ zone par défaut réellement appliquée (`src/lib/zoneTarifaire.js`, testé). À revoir à l'écran.
+- [!] **R2.** Même fenêtre : le compteur affiche « Étape 3/2 ». **Corrigé le 2026-12-16** : le compteur part de 1 quand le client est déjà choisi. À revoir à l'écran.
 
 Reste à créer dans l'interface (les autres fiches PUDEBAT ERIC n'ont pas de contrat non plus) :
 
@@ -67,7 +67,7 @@ Remarques d'Eric sur la page (2026-12-14), à traiter avant d'écrire aux client
 - **A2.** « Reprendre les éléments du contrat » : la page ne montre que le numéro du contrat ; y faire figurer ce que le contrat couvre (appareils, visite annuelle, montant).
 - **A3.** « Il faut faire une page de remerciement » : la page de retour après la signature (« C'est noté ») est à refaire en vraie page de remerciement.
 - **A4.** « Prévoir d'envoyer le contrat de mensualisation par mail » : joindre à l'e-mail de confirmation un document récapitulant l'engagement (montant, échéancier, texte accepté, date de l'accord). Contenu et forme à définir avec Eric.
-- [!] **R3.** « soit 1 prélèvements » : pluriel fautif quand il n'y a qu'une échéance (`Mensualisation.jsx:217`). Ne se voit qu'à une échéance, donc en décembre.
+- [!] **R3.** « soit 1 prélèvements » : pluriel fautif quand il n'y a qu'une échéance (`Mensualisation.jsx:217`). Ne se voit qu'à une échéance, donc en décembre. **Corrigé** : accord au singulier (commit `970723cb`, constaté dans le code). À revoir à l'écran.
 
 - [x] 2026-12-14 **C6. Accord et mandat.** Eric : capture de la page Stripe (« Environnement de test », e-mail prérempli, prélèvement SEPA seul, mandat au nom de « environnement de test Mayer Energie »), puis de la page de retour « C'est noté — Votre mandat de prélèvement est signé », échéance « 14 décembre, 12,00 €, à venir ».
   Saisi : nom, case d'accord ; IBAN d'essai `AT611904300234573201`.

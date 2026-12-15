@@ -1,7 +1,12 @@
-# CLAUDE.md - Majord'home Module Artisan
+# CLAUDE.md - Arpet (dépôt « Majord'home »)
 
-> **Consolidation multi-tenant** (onboarding d'une 2ᵉ entreprise sur la même instance Supabase) — hardening Sem 0 quasi terminé. Détails : `docs/AUDIT_PRE_ONBOARDING_2026-05-20.md`.
-> **Référence par domaine** : `docs/DATABASE.md`, `docs/COMPONENTS.md`, `docs/SPRINT_LOG.md`, `docs/MODULE_*.md`, et **`docs/regles/`** : les règles de chaque module, à lire avant d'y toucher (index en bas de ce fichier). Historique des modifs : git.
+> Ce fichier est chargé à chaque session : il ne garde que ce qui sert à toute tâche. Le détail vit dans **`docs/regles/`** (une fiche par sujet, index en bas, à lire avant d'y toucher), le schéma dans `docs/DATABASE.md`, l'historique dans git.
+
+## Projet
+Logiciel métier en ligne pour les artisans du bâtiment (chauffage, climatisation, solaire) : clients, pipeline, devis, planning, chantiers, entretiens, SAV, tournées, territoire, e-mails, documentation technique et IA. Les textes visibles disent **Arpet** ; le code, la base et les adresses gardent `majordhome`, sans renommage.
+- Pilote : **Mayer Énergie** (Gaillac, 81). D'autres entreprises sont sur la même instance : aucune valeur propre à Mayer dans le code.
+- Cap : améliorer l'interface, puis commercialiser par modules (`docs/CADRE_UI_COMMERCIALISATION.md`).
+- `main` = production : un push déploie le site par Vercel. Migrations et edges se déploient à part ; une edge, un secret ou une migration en production se fait sur le oui d'Eric.
 
 ## Posture de travail (à chaque tâche)
 1. **Réfléchir avant de coder** — énoncer les hypothèses, ne pas deviner. Si le code peut répondre (caller, export, convention existante), le lire d'abord.
@@ -19,8 +24,6 @@ Avant de démarrer un loop auto-rythmé, TOUJOURS définir :
 - Conditions d'arrêt : fini OU bloqué OU ambigu
 
 Pas d'objectif d'output défini → on ne lance pas (le loop s'arrête trop tôt ou tourne sans fin). Objectif gros/multi-étapes → l'écrire dans un plan `docs/superpowers/plans/` et y pointer le loop.
-## Projet
-Plateforme SaaS métier pour artisans du bâtiment (CVC). CRM, planning, pipeline commercial, outil terrain tablette, carte territoire. Pilote : **Mayer Énergie** (Gaillac, 81). Préparation onboarding 2ème entreprise sur la même instance Supabase.
 
 ## Multi-tenant & sécurité
 
@@ -37,38 +40,27 @@ Instance Supabase partagée avec d'autres applications : toute fuite entre organ
 - Org Mayer : `3c68193e-783b-4aa9-bc0d-fb2ce21e99b1` (core) ≠ org majordhome (`getMajordhomeOrgId()`).
 
 ## Stack
-- React 18 + Vite 5 + React Router 6
-- Supabase (PostgreSQL + Auth + Storage)
-- Tailwind CSS 3.4 + Radix UI
-- TanStack React Query v5
-- FullCalendar 6 (planning)
-- Recharts (graphiques)
-- Mapbox GL JS + @turf/turf (carte territoire)
-- Sonner (toasts), Lucide React (icons)
-- N8N (webhooks, automatisations)
+React 18, Vite 5, React Router 6, TanStack React Query 5, Tailwind 3.4, Radix UI, Supabase (PostgreSQL, Auth, Storage, edges Deno), FullCalendar 6, Mapbox GL + Turf, Recharts, react-pdf, Sonner, Lucide. Quelques automatisations restent dans N8N, en sortie progressive vers des edges.
 
 ## Commandes
 ```bash
-npm run dev               # Dev server (port 5173)
-npm run build             # Build production
-npm run lint              # ESLint (max-warnings = count actuel, regression guard CI)
-npm run lint:errors       # ESLint errors uniquement (--quiet)
-npm run audit:dead-code   # Détecte les fichiers sources jamais importés
-npm run audit:quality     # lint:errors + audit:dead-code (à lancer avant PR)
+npm run dev               # serveur local (5173)
+npm run build             # build de production
+npm run lint              # ESLint, zéro avertissement admis
+npm run audit:quality     # lint, tests, code mort, droits, interface : à lancer avant de livrer
+npm run sync:tournee-engine   # recopie les modules purs pour les edges
 ```
 
-Tests Node de `audit:quality` : la liste vit dans **`scripts/tests-audit-quality.txt`** (un fichier par ligne, lancée par `scripts/run-tests.mjs`, sans shell) ; un nouveau fichier de test s'y ajoute, jamais sur la ligne de `package.json` (elle dépassait 8191 caractères sous Windows).
-
-**Pre-commit hook actif** (`.githooks/pre-commit`) : lance `npm run lint:errors` avant chaque commit, bloque si une error apparaît. Setup automatique via `npm prepare` (`git config core.hooksPath .githooks`). Bypass d'urgence : `git commit --no-verify`.
-
-**Build Vercel** : un push qui ne touche que `docs/`, `.claude/` ou les `.md` racine ne déclenche pas de build Vercel (`ignoreCommand` dans `vercel.json`). Un fichier `.md` publié sur le site doit rester hors de ces exclusions.
+- Un nouveau test Node s'ajoute à **`scripts/tests-audit-quality.txt`** (un fichier par ligne), jamais à la ligne de `package.json`. Les tests de `scripts/ia/`, `scripts/documents/` et `scripts/assistant/` sont pris d'office.
+- Le crochet `.githooks/pre-commit` lance `lint:errors` (posé par `npm prepare`).
+- Un push limité à `docs/`, `.claude/` ou aux `.md` racine ne construit pas le site (`ignoreCommand` de `vercel.json`).
 
 ## Conventions qualité
 
 Détail : `docs/regles/conventions-qualite.md` (à lire avant de créer un composant, un écran ou un hook). L'essentiel :
 
 - Composant ≤ 500 lignes et ≤ 10 `useState` ; aucune règle métier dans le JSX : module pur de `src/lib/` avec son test, ou hook. Tailwind seulement.
-- Interface : pièces de `src/components/ui/` (`Button`, `PageHeader`, `Card`, `StatusPill`, `EmptyState`, `Combobox`, `DateInput`, `CalqueModal`, `ConfirmDialog`, `MenuActions`). Texte blanc sur `bg-primary-600` ; le cuivre n'est jamais un statut (`toneFor` + `StatusPill`) ; pas de texte sous 11 px ; action destructive dans le menu « … » ; jamais `window.confirm` ; chargement en blocs gris. `scripts/audit-ui.mjs` : un total ne peut que baisser.
+- Interface : pièces de `src/components/ui/` (`Button`, `PageHeader`, `Card`, `StatusPill`, `EmptyState`, `Combobox`, `DateInput`, `CalqueModal`, `SidePanel`, `ConfirmDialog`, `MenuActions`) ; petite fenêtre de qualification = `FenetreQualification`, dépôt d'un fichier = `DepotFichier` (`components/shared/`). Texte blanc sur `bg-primary-600` ; le cuivre n'est jamais un statut (`toneFor` + `StatusPill`) ; pas de texte sous 11 px ; action destructive dans le menu « … » ; jamais `window.confirm` ; chargement en blocs gris. `scripts/audit-ui.mjs` : un total ne peut que baisser.
 - Service : `{ data, error }`, jamais de throw, `{ error }` lu sur chaque écriture, ≤ 700 lignes.
 - Hook : clés de `cacheKeys.js` (orgId en premier), `enabled: !!orgId`, `mutationFn` déballée par `unwrapResult()`, `logger` et non `console`.
 - Un warning ESLint se corrige tout de suite ; `npm run audit:quality` avant de livrer ; la dette voisine se signale, elle ne s'embarque pas.
@@ -76,45 +68,21 @@ Détail : `docs/regles/conventions-qualite.md` (à lire avant de créer un compo
 ## Architecture
 ```
 src/
-├── main.jsx                    # Point d'entrée
-├── App.jsx                     # Routes
-├── lib/                        # supabaseClient, mapbox, territoire-config, serviceHelpers, phoneUtils, constants, deviceViewport
-├── contexts/AuthContext.jsx     # Auth + org + rôles
-├── pages/                      # Pages publiques (Login, Reset)
-├── components/
-│   ├── ProtectedRoute.jsx
-│   └── ui/                     # Radix UI (button, card, input, tabs, confirm-dialog...)
-├── layouts/AppLayout.jsx       # Sidebar + header
-├── hooks/pipeline/             # useDashboardFilters (période + sources du Dashboard du pipeline)
-├── apps/artisan/
-│   ├── routes.jsx              # Routes lazy-loaded (16 routes)
-│   ├── pages/                  # Dashboard, Clients, ClientDetail (+ client-detail/Tab*.jsx), Pipeline, Planning, Chantiers, Entretiens, Territoire, InterventionDetail, Settings, Profile, Mailing, GeoGrid
-│   └── components/
-│       ├── FormFields.jsx      # Composants formulaire partagés (FormField, TextInput, etc.)
-│       ├── shared/             # KanbanBoard, SearchBar, LinkedClientCard (composants génériques)
-│       ├── clients/            # ClientModal+Tabs (4 onglets: Info/Contrat/Équipements/Historique), ClientCard, EquipmentList, EquipmentFormModal
-│       # Note : ClientDetail a 6 onglets : Info/Contrat/Équipements/Interventions/Timeline/Mailings
-│       ├── chantiers/          # ChantierKanban, ChantierCard, ChantierModal, ChantierInterventionSection
-│       ├── entretiens/         # CreateContractModal+Steps, ContractModal, ContractsList, EntretiensDashboard
-│       ├── pipeline/           # LeadModal+FormSections+StatusConfig, LeadKanban
-│       │   └── longTerm/       # LongTermTab, LongTermLeadDrawer, MoveToLongTermModal (suivi projets MT-LT, ⚠️ WIP)
-│       ├── planning/           # EventModal+FormSections+Confirmations, TechnicianSelect, scheduling/SchedulingAssistant
-│       ├── territoire/         # TerritoireMap, MapControls, MapPopup, MapSearch, useMapZones, useTerritoireData
-│       └── geogrid/            # ScanTab, KeywordListsPanel, BenchmarksPanel, BenchmarkLauncher, BenchmarkResultTable, ScanConfigPanel, ScanHistory, GeoGridMap, communesService
-├── apps/prospection/
-│   ├── _shared/
-│   │   ├── lib/               # sireneApi, scoringCedants, scoringCommercial
-│   │   ├── hooks/             # useSireneSearch
-│   │   └── components/        # SearchSireneModal, ProspectTable, ProspectKPIs, ProspectFilters, ProspectDrawer
-│   ├── cedants/               # config, CedantsPipeline
-│   └── commercial/            # config, CommercialPipeline
-└── shared/
-    ├── services/               # auth, clients, contracts, chantiers, entretiens, geocoding, territoire, prospects, storage
-    └── hooks/                  # cacheKeys, usePaginatedList, useDebounce + useClients, useContracts, useChantiers, useLeads, useAppointments, useProspects, etc.
+├── App.jsx, main.jsx, layouts/     routes publiques, coquille, menu
+├── contexts/AuthContext.jsx        session, organisation, rôles
+├── components/ui/                  boîte commune de l'interface (toute l'app)
+├── apps/
+│   ├── artisan/                    l'application : routes.jsx, pages/, components/<domaine>/, components/shared/
+│   └── solaire, thermique, clim, prospection, maintenance, voice, client, chantier-gaillac
+├── shared/services/                accès à Supabase, un service par domaine
+├── shared/hooks/                   React Query au-dessus des services, cacheKeys.js
+└── lib/                            règles métier pures, testées par scripts/*.test.mjs
+supabase/functions/                 edges ; _shared/ contient des copies générées de src/lib
+supabase/migrations/                migrations versionnées
 ```
+Sens unique : page → composant → hook → service → Supabase ; la règle métier est dans `src/lib/`. Une page de réglages vit dans `pages/settings/`, ses morceaux dans le dossier du même nom. Le découpage de l'offre est `src/lib/modules.js`.
 
-## Aliases (vite.config.js)
-`@` → `src/`, `@components`, `@pages`, `@layouts`, `@contexts`, `@lib`, `@services` → `src/shared/services`, `@hooks` → `src/shared/hooks`, `@hooksPipeline` → `src/hooks/pipeline`, `@apps`
+Alias (`vite.config.js`) : `@` → `src/`, `@components`, `@pages`, `@layouts`, `@contexts`, `@lib`, `@apps`, `@services` → `src/shared/services`, `@hooks` → `src/shared/hooks`, `@hooksPipeline` → `src/hooks/pipeline`. Un module testé par Node importe en relatif avec l'extension, jamais par alias.
 
 ## Base de données (Supabase)
 
@@ -144,7 +112,7 @@ Détail : `docs/regles/conventions-code.md` (services, hooks, edges, utilitaires
 - Service : `export const xxxService = { async method() {…} }`, helpers de `src/lib/serviceHelpers.js`. Réglages d'org : `useOrgSettings()`, seul canal.
 - Edge : helper `_shared/auth.ts` ; un cron annoncé a une entrée `cron.job` réelle ; secrets partagés préfixés `MDH_`.
 - Modules purs copiés pour Deno : `npm run sync:tournee-engine`, jamais d'édition des copies de `supabase/functions/_shared/` ; puis redéployer les edges qui les embarquent, sur le oui d'Eric.
-- Dates locales, jamais `toISOString()` pour un jour. PDF (react-pdf, Helvetica) : formatters PDF-safe, pas d'espace fine ni de flèche.
+- Un jour se lit par `aujourdhuiIso()` / `versIso(date)` (`src/lib/datesFr.js`), jamais par `toISOString()` (en UTC, il donne la veille après minuit). PDF (react-pdf, Helvetica) : formatters PDF-safe, pas d'espace fine ni de flèche.
 - Un artefact remis au client lit les valeurs enregistrées, jamais recalculées.
 - Affichage à 75 % sur ordinateur sans zoom : un `px` écrit dans un style en ligne passe par `px(n)`.
 
@@ -152,6 +120,7 @@ Détail : `docs/regles/conventions-code.md` (services, hooks, edges, utilitaires
 
 **Avant de toucher à un module, lire sa fiche en entier.** Elle porte les règles qui mordent, les écrivains uniques, les limites connues et l'état de mise en service. **Une nouvelle règle de module s'écrit dans sa fiche, jamais ici** : ce fichier est chargé à chaque session et doit rester court.
 
+- **Cadre de l'UI/UX et de la commercialisation** (ce qui est prêt, ce qui bloque, l'ordre) → `docs/CADRE_UI_COMMERCIALISATION.md`
 - Mailing, e-mails automatiques, séquences, habillage, SMS → `docs/regles/mailing.md`
 - Planning, RDV, vignettes, charge, confirmation, imprévus → `docs/regles/planning.md`
 - Journal d'audit (qui a modifié quoi), Timeline de la fiche client → `docs/regles/mouchard.md`
@@ -197,17 +166,3 @@ Détail : `docs/regles/conventions-code.md` (services, hooks, edges, utilitaires
 - Aspirateur de sites fournisseurs → `docs/regles/aspirateur-fournisseurs.md`
 - Chantier Gaillac (provisoire) → `docs/regles/chantier-gaillac.md`
 - Ouverture à une 2ᵉ entité (Cimaj) : fait, reste à faire → `docs/regles/ouverture-cimaj.md`
-
-## Plan de Développement
-| Sprint | Titre | Statut |
-|--------|-------|--------|
-| 0-5b | Auth, CRM, Planning, Terrain, Pipeline, Entretiens, Territoire | ✅ FAIT |
-| 6 | Chantiers (Kanban post-vente, commandes, planification) + Dashboard réel + Planning multi-select | ✅ FAIT |
-| 7 | Droits & Accès (permissions granulaires par rôle) | ✅ FAIT |
-| P | Prospection (Cédants + Commercial, Screener SIRENE, Pipeline, Drawer) | ✅ FAIT |
-| M | Mailing (Configurateur campagnes, mailing_logs, onglet Mailings fiche client) | ✅ FAIT |
-| **Sem 0** | **Hardening DB pré-onboarding 2ème entreprise (cf. `docs/AUDIT_PRE_ONBOARDING_2026-05-20.md`)** | **✅ ~97% (2026-05-21)** |
-| **Sem 3** | **Branding multi-tenant (P0.13-P0.20 — settings org, PDFs paramétrés, edges multi-tenant)** | **✅ FAIT (2026-05-21)** |
-| 8 | Portail Client | ⬜ À FAIRE |
-| 9 | Intégration Pennylane (devis/factures) | 🔧 EN COURS (proxy hardened P0.3, lignes libres + ledger_account livrés) |
-| 10 | N8N Avancé (Facebook Ads, Slack bidirectionnel) | ⬜ À FAIRE |
