@@ -49,13 +49,13 @@ import { statutDeRetour } from '@/lib/leadReactivation';
 // Sous-composants extraits
 import { getAllowedNextStatuses } from './LeadStatusConfig';
 import {
-  SectionClientLinking,
   SectionContact,
   SectionPipeline,
-  SectionSuivi,
   SectionActions,
   SectionNotes,
 } from './LeadFormSections';
+import { SectionClientLinking } from './SectionClientLinking';
+import { SectionSuivi } from './SectionSuivi';
 import { EMPTY_LEAD_FORM, newLeadForm, leadToForm, contactPayload, buildLeadPayload } from '@/lib/leadForm';
 import { useLeadStatusTransitions, VT_PHONE_REQUIRED_MESSAGE } from './useLeadStatusTransitions';
 import { useLeadRequalification } from './useLeadRequalification';

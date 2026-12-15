@@ -24,7 +24,7 @@ import { leadsService } from '@services/leads.service';
 import { DuplicateLeadDialog } from '../shared/DuplicateLeadDialog';
 import { DuplicateClientPanel } from '../shared/DuplicateClientPanel';
 import { useLeadClientLinking } from '../pipeline/useLeadClientLinking';
-import { SectionClientLinking } from '../pipeline/LeadFormSections';
+import { SectionClientLinking } from '../pipeline/SectionClientLinking';
 import CreateDevisModal from './CreateDevisModal';
 
 const inputClass = 'w-full px-3 py-2 border border-secondary-200 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-secondary-50 disabled:text-secondary-500';

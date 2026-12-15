@@ -39,12 +39,12 @@ import { DuplicateLeadDialog } from '../shared/DuplicateLeadDialog';
 import { SectionRepliee, HistoriqueReplie } from './SectionRepliee';
 import {
   SectionType,
-  SectionClient,
   SectionAssignee,
   SectionNotes,
   SectionSouplesse,
   SectionObjetAutre,
 } from './EventFormSections';
+import { SectionClient } from './EventSectionClient';
 import {
   VT_PHONE_REQUIRED_MESSAGE, appointmentToForm, newEventForm, linkedClientFromAppointment,
   linkedLeadFromAppointment, linkedClientFromPrefill, applyFieldChange, validateEventForm,

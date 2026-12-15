@@ -1,0 +1,410 @@
+/**
+ * EventSectionClient.jsx — client du rendez-vous : recherche, coordonnées, liens.
+ */
+
+import { useState } from 'react';
+import { User, UserCircle, FileText, Wrench, Search, ExternalLink, Link2, X, Loader2, Phone } from 'lucide-react';
+import { FormField, TextInput } from '@/apps/artisan/components/FormFields';
+import { formatPhoneNumber, formatEuro } from '@/lib/utils';
+import { PHONE_REQUIRED_TYPES } from '@services/appointments.service';
+import { FicheSavDepuisRdv } from './FicheSavDepuisRdv';
+import { AdresseItineraire } from '@/apps/artisan/components/shared/AdresseItineraire';
+import { ClientLocationMap } from '@/apps/artisan/components/clients/ClientLocationMap';
+import { useOrgSettings } from '@hooks/useOrgSettings';
+import { getOrgHeadquarters } from '@lib/territoire-config';
+
+// ============================================================================
+// SECTION CLIENT
+// ============================================================================
+
+/** Chip « lien » de la carte contact : ouvre la cible, `×` pour délier (null = pas de délier). */
+const LinkChip = ({ icon: Icon, label, title, tone, onOpen, onUnlink, unlinkTitle }) => (
+  <span className={`inline-flex items-center rounded-md border text-xs shrink-0 ${tone}`}>
+    <button
+      type="button"
+      onClick={onOpen}
+      title={title}
+      className="flex items-center gap-1 px-2 py-1 hover:bg-white/60 rounded-l-md transition-colors"
+    >
+      <Icon className="w-3.5 h-3.5" />
+      {label}
+      <ExternalLink className="w-3 h-3" />
+    </button>
+    {onUnlink && (
+      <button
+        type="button"
+        onClick={onUnlink}
+        title={unlinkTitle}
+        className="px-1.5 py-1 border-l border-black/10 text-secondary-400 hover:text-red-500 rounded-r-md transition-colors"
+      >
+        <X className="w-3.5 h-3.5" />
+      </button>
+    )}
+  </span>
+);
+
+export const SectionClient = ({
+  formData,
+  updateField,
+  errors,
+  isCancelled,
+  selectedClient,
+  selectedLead,
+  // quotes : devis Pennylane de la carte (RDV d'installation = chantier), liens PDF.
+  quotes = [],
+  // savInterventionId : carte (intervention) liée au RDV — puce « SAV » si c'est une demande SAV.
+  savInterventionId = null,
+  navigate,
+  handleUnlinkClient,
+  handleUnlinkLead,
+  showContactDetails = false,
+  // leadOnly : mode « RDV Bouclage R2 » — on ne propose QUE des cartes pipeline
+  // existantes (leads). Ni résultats clients, ni saisie manuelle, ni client libre.
+  leadOnly = false,
+  // browseLeads : cartes pipeline récentes affichées d'emblée en leadOnly (champ vide),
+  // la recherche (>= 2 car.) prenant le relais dès qu'on tape.
+  browseLeads = [],
+  // Search
+  clientSearchQuery,
+  searchClient,
+  searchLead,
+  showClientDropdown,
+  setShowClientDropdown,
+  clientSearching,
+  leadSearching,
+  clientSearchResults,
+  leadSearchResults,
+  handleSelectClient,
+  handleSelectLead,
+}) => {
+  // Cartes affichées dans le dropdown leadOnly : recherche dès 2 caractères, sinon
+  // liste parcourable des cartes récentes. Hors leadOnly : recherche unifiée classique.
+  const displayLeads = leadOnly
+    ? (clientSearchQuery.length >= 2 ? leadSearchResults : browseLeads)
+    : leadSearchResults;
+
+  // Carte contact : photo du RDV d'abord, fiche client liée en repli.
+  const showClientChip = !!selectedClient && !leadOnly;
+  const contactName = [formData.client_name, formData.client_first_name].filter(Boolean).join(' ')
+    || (showClientChip ? selectedClient.display_name : '')
+    || selectedLead?.display_name
+    || 'Sans nom';
+  const contactPhone = formData.client_phone || (showClientChip ? selectedClient.phone : '') || '';
+  const contactAddress = [
+    formData.client_address || (showClientChip ? selectedClient.address : ''),
+    [
+      formData.client_postal_code || (showClientChip ? selectedClient.postal_code : ''),
+      formData.client_city || (showClientChip ? selectedClient.city : ''),
+    ].filter(Boolean).join(' '),
+  ].filter(Boolean).join(', ');
+  const [savOuvert, setSavOuvert] = useState(false);
+  const { settings } = useOrgSettings();
+  const siege = getOrgHeadquarters(settings);
+  // Adresse affichée, éclatée pour la carte (photo du RDV, fiche liée en repli).
+  const mapAddress = {
+    address: formData.client_address || (showClientChip ? selectedClient.address : '') || '',
+    postalCode: formData.client_postal_code || (showClientChip ? selectedClient.postal_code : '') || '',
+    city: formData.client_city || (showClientChip ? selectedClient.city : '') || '',
+  };
+  const showContactCard = showClientChip || !!selectedLead
+    || (showContactDetails && (contactName !== 'Sans nom' || contactPhone || contactAddress));
+
+  return (
+  <div>
+    <h3 className="text-sm font-semibold text-secondary-900 mb-3 flex items-center gap-2">
+      <User className="w-4 h-4 text-secondary-500" />
+      Client
+    </h3>
+
+    {/* Carte contact UNIQUE : nom + téléphone + adresse, avec les liens (fiche client /
+        carte pipeline) en chips. Une seule source affichée : la photo du RDV (formData),
+        complétée par la fiche client liée quand la photo est incomplète (téléphone,
+        adresse — selon le chemin de création, le RDV ne les porte pas toujours).
+        Avant : trois blocs (coordonnées + bannière client + bannière lead) répétaient
+        le même nom. Client masqué en leadOnly (R2 raisonne par carte, pas par client). */}
+    {showContactCard && (
+      <div className="mb-3 px-3 py-2.5 bg-secondary-50 border border-secondary-200 rounded-lg space-y-1.5">
+        <div className="flex items-start gap-2">
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-semibold text-secondary-900 truncate">{contactName}</div>
+            {showClientChip && selectedClient.client_number && (
+              <div className="text-xs text-secondary-500">N° client {selectedClient.client_number}</div>
+            )}
+          </div>
+          {showClientChip && (
+            <LinkChip
+              icon={UserCircle}
+              label="Fiche"
+              title="Voir la fiche client"
+              tone="border-blue-200 bg-blue-50 text-blue-700"
+              onOpen={() => navigate(`/clients/${selectedClient.id}`)}
+              onUnlink={isCancelled ? null : handleUnlinkClient}
+              unlinkTitle="Délier le client"
+            />
+          )}
+          {savInterventionId && (
+            <LinkChip
+              icon={Wrench}
+              label="SAV"
+              title="Ouvrir la demande SAV liée à ce RDV"
+              tone="border-amber-200 bg-amber-50 text-amber-700"
+              onOpen={() => setSavOuvert(true)}
+            />
+          )}
+          {selectedLead && (
+            <LinkChip
+              icon={Link2}
+              label={selectedLead.status_label ? `Lead · ${selectedLead.status_label}` : 'Lead'}
+              title="Voir dans le pipeline"
+              tone="border-violet-200 bg-violet-50 text-violet-700"
+              onOpen={() => navigate('/pipeline')}
+              onUnlink={isCancelled ? null : handleUnlinkLead}
+              unlinkTitle="Délier le lead"
+            />
+          )}
+        </div>
+        {savOuvert && savInterventionId && (
+          <FicheSavDepuisRdv interventionId={savInterventionId} onClose={() => setSavOuvert(false)} />
+        )}
+        {contactPhone && (
+          <a
+            href={`tel:${contactPhone}`}
+            className="flex items-center gap-1.5 text-sm text-blue-700 hover:underline w-fit"
+          >
+            <Phone className="w-3.5 h-3.5 shrink-0" />
+            {formatPhoneNumber(contactPhone)}
+          </a>
+        )}
+        {/* Adresse = itinéraire (Google Maps au tap, Waze en bouton) ; coordonnées
+            de la fiche client liée quand elle est géocodée. */}
+        <AdresseItineraire
+          adresse={contactAddress}
+          lat={showClientChip ? selectedClient.latitude : null}
+          lng={showClientChip ? selectedClient.longitude : null}
+        />
+        {contactAddress && (
+          <ClientLocationMap
+            saved={showClientChip ? { lat: selectedClient.latitude, lng: selectedClient.longitude } : null}
+            savedAddress={showClientChip ? {
+              address: selectedClient.address || '', postalCode: selectedClient.postal_code || '', city: selectedClient.city || '',
+            } : null}
+            {...mapAddress}
+            siege={siege}
+            mapHeight="h-[220px]"
+          />
+        )}
+        {/* Devis du chantier : PDF Pennylane (jamais d'URL app.pennylane.com construite). */}
+        {quotes.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {quotes.map((q) => {
+              const label = q.quote_number_pl || q.quote_label || `#${q.pennylane_quote_id}`;
+              const amount = q.quote_amount_ht != null ? ` · ${formatEuro(Number(q.quote_amount_ht))} HT` : '';
+              return q.pdf_url ? (
+                <a
+                  key={q.id}
+                  href={q.pdf_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Ouvrir le devis (PDF Pennylane)"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-emerald-200 bg-emerald-50 text-xs text-emerald-800 hover:bg-white/60 transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Devis {label}{amount}
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ) : (
+                <span
+                  key={q.id}
+                  title="PDF pas encore synchronisé depuis Pennylane"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-secondary-200 bg-white text-xs text-secondary-500"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Devis {label}{amount}
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    )}
+
+    {/* Recherche unifiée clients + leads (leadOnly : leads seuls, le client implicite
+        d'une fiche n'empêche pas de choisir la carte à boucler). */}
+    {(leadOnly ? !selectedLead : (!selectedClient && !selectedLead)) && !isCancelled && (
+      <div className="relative mb-3">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary-400" />
+          <input
+            type="text"
+            value={clientSearchQuery}
+            onChange={(e) => {
+              const val = e.target.value;
+              searchClient(val);
+              searchLead(val);
+              setShowClientDropdown(true);
+            }}
+            onFocus={() => {
+              // leadOnly : ouvre d'emblée pour montrer la liste des cartes récentes.
+              if (leadOnly || clientSearchQuery.length >= 2) setShowClientDropdown(true);
+            }}
+            onBlur={() => setTimeout(() => setShowClientDropdown(false), 200)}
+            className="w-full pl-9 pr-9 py-2 border border-secondary-300 rounded-lg text-sm outline-none transition-colors bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            placeholder={leadOnly ? 'Rechercher une carte du pipeline…' : 'Rechercher un client ou un lead...'}
+          />
+          {(clientSearching || leadSearching) && (
+            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-secondary-400" />
+          )}
+        </div>
+        {/* Dropdown résultats unifiés (leadOnly : cartes récentes ou recherche) */}
+        {showClientDropdown && (leadOnly ? displayLeads.length > 0 : (clientSearchResults.length > 0 || leadSearchResults.length > 0)) && (
+          <div className="absolute z-50 w-full mt-1 bg-white border border-secondary-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+            {clientSearchResults.length > 0 && !leadOnly && (
+              <>
+                <div className="px-3 py-1.5 bg-secondary-50 text-xs font-semibold text-secondary-500 uppercase tracking-wide border-b border-secondary-100">
+                  Clients ({clientSearchResults.length})
+                </div>
+                {clientSearchResults.map((client) => (
+                  <button
+                    key={`client-${client.id}`}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleSelectClient(client)}
+                    className="w-full text-left px-3 py-2 hover:bg-blue-50 transition-colors border-b border-secondary-100 last:border-b-0"
+                  >
+                    <span className="text-sm font-medium text-secondary-900 block truncate">
+                      {client.display_name}
+                    </span>
+                    <span className="text-xs text-secondary-500">
+                      {client.client_number}{client.city ? ` — ${client.city}` : ''}{client.phone ? ` — ${client.phone}` : ''}
+                    </span>
+                  </button>
+                ))}
+              </>
+            )}
+            {displayLeads.length > 0 && (
+              <>
+                <div className="px-3 py-1.5 bg-violet-50 text-xs font-semibold text-violet-600 uppercase tracking-wide border-b border-secondary-100">
+                  {leadOnly && clientSearchQuery.length < 2
+                    ? `Cartes récentes (${displayLeads.length})`
+                    : `Leads (${displayLeads.length})`}
+                </div>
+                {displayLeads.map((lead) => (
+                  <button
+                    key={`lead-${lead.id}`}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleSelectLead(lead)}
+                    className="w-full text-left px-3 py-2 hover:bg-violet-50 transition-colors border-b border-secondary-100 last:border-b-0"
+                  >
+                    <span className="text-sm font-medium text-secondary-900 block truncate">
+                      {lead.display_name}
+                    </span>
+                    <span className="text-xs text-secondary-500">
+                      {lead.status_label && (
+                        <span
+                          className="inline-block px-1.5 py-0.5 rounded text-xs mr-1"
+                          style={{
+                            backgroundColor: lead.status_color ? `${lead.status_color}20` : '#f3f4f6',
+                            color: lead.status_color || '#6b7280',
+                          }}
+                        >
+                          {lead.status_label}
+                        </span>
+                      )}
+                      {lead.source_name && `· ${lead.source_name}`}
+                      {lead.city && ` · ${lead.city}`}
+                    </span>
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+        {showClientDropdown && clientSearchQuery.length >= 2 && !clientSearching && !leadSearching
+          && leadSearchResults.length === 0 && (leadOnly || clientSearchResults.length === 0) && (
+          <div className="absolute z-50 w-full mt-1 bg-white border border-secondary-200 rounded-lg shadow-lg px-3 py-3 text-sm text-secondary-500 italic">
+            {leadOnly ? 'Aucune carte du pipeline trouvée' : 'Aucun client ou lead trouvé'}
+          </div>
+        )}
+      </div>
+    )}
+
+    {/* Séparateur saisie manuelle (jamais en leadOnly : R2 exige une carte existante) */}
+    {!selectedClient && !selectedLead && !isCancelled && !leadOnly && (
+      <p className="text-xs text-secondary-400 mb-2 text-center">— ou saisie manuelle —</p>
+    )}
+
+    {/* Saisie manuelle / compact : masquée dès qu'un client ou lead est lié
+        (le banner ci-dessus tient lieu de « client implicite »), et jamais en leadOnly (R2). */}
+    {!selectedClient && !selectedLead && !leadOnly && (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <FormField label="Nom" required error={errors.client_name}>
+          <TextInput
+            value={formData.client_name}
+            onChange={(v) => updateField('client_name', v)}
+            placeholder="DUPONT"
+            disabled={isCancelled || !!selectedClient || !!selectedLead}
+          />
+        </FormField>
+        <FormField label="Prénom">
+          <TextInput
+            value={formData.client_first_name}
+            onChange={(v) => updateField('client_first_name', v)}
+            placeholder="Jean"
+            disabled={isCancelled || !!selectedClient || !!selectedLead}
+          />
+        </FormField>
+      </div>
+      {/* Téléphone et e-mail chacun sur sa ligne : une adresse e-mail ne tient pas en demi-colonne */}
+      <div className="space-y-3">
+        <FormField label="Téléphone" required={PHONE_REQUIRED_TYPES.includes(formData.appointment_type)} error={errors.client_phone}>
+          <TextInput
+            value={formData.client_phone}
+            onChange={(v) => updateField('client_phone', v)}
+            placeholder="06 12 34 56 78"
+            type="tel"
+            disabled={isCancelled || !!selectedClient || !!selectedLead}
+          />
+        </FormField>
+        <FormField label="Email" error={errors.client_email}>
+          <TextInput
+            value={formData.client_email}
+            onChange={(v) => updateField('client_email', v)}
+            placeholder="client@email.com"
+            type="email"
+            disabled={isCancelled || !!selectedClient || !!selectedLead}
+          />
+        </FormField>
+      </div>
+      <FormField label="Adresse">
+        <TextInput
+          value={formData.client_address}
+          onChange={(v) => updateField('client_address', v)}
+          placeholder="12 rue des Lilas"
+          disabled={isCancelled || !!selectedClient || !!selectedLead}
+        />
+      </FormField>
+      <div className="grid grid-cols-2 gap-4">
+        <FormField label="Code postal">
+          <TextInput
+            value={formData.client_postal_code}
+            onChange={(v) => updateField('client_postal_code', v)}
+            placeholder="40100"
+            disabled={isCancelled || !!selectedClient || !!selectedLead}
+          />
+        </FormField>
+        <FormField label="Ville">
+          <TextInput
+            value={formData.client_city}
+            onChange={(v) => updateField('client_city', v)}
+            placeholder="Dax"
+            disabled={isCancelled || !!selectedClient || !!selectedLead}
+          />
+        </FormField>
+      </div>
+    </div>
+    )}
+  </div>
+  );
+};

@@ -32,11 +32,10 @@ import {
 } from './FicheTechniqueConfig';
 import {
   SectionContexte,
-  SectionBatiment,
-  SectionReleveTechnique,
   SectionPhotos,
   SectionSynthese,
 } from './FicheTechniqueFormSections';
+import { SectionBatiment, SectionReleveTechnique } from './FicheTechniqueReleve';
 import { logger } from '@lib/logger';
 import { aujourdhuiIso } from '@/lib/datesFr';
 
