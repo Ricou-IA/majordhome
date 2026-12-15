@@ -301,3 +301,11 @@ test('R805, R811 : chaque passage dit la nature de son document et l’édition 
   assert.match(system, /texte de plus haut niveau/);
   assert.match(system, /édition remplacée/);
 });
+
+test('R805 : la règle du métier se lit avant la notice, sans changer les numéros cités', () => {
+  const p = (rang, titre, autorite) => ({ rang, passageId: `p${rang}`, documentId: `d${rang}`, titre, contenu: 'x', autorite, appareils: [] });
+  const passages = [p(1, 'Notice', 4), p(2, 'Sans nature', null), p(3, 'Guide', 2), p(4, 'Arrêté A', 1), p(5, 'Arrêté B', 1)];
+  const { blocs } = construireConsigneQuestion({ question: 'q', passages, contexte: '' });
+  assert.deepEqual([...blocs[0].text.matchAll(/\[Passage (\d)\]/g)].map((m) => m[1]), ['4', '5', '3', '1', '2']);
+  assert.deepEqual(passages.map((x) => x.rang), [1, 2, 3, 4, 5]);
+});
