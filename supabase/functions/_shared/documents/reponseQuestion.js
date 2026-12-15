@@ -3,7 +3,7 @@
 // Deno). L'edge documents-repondre ne valide, ne décide, ne vérifie et ne met en forme rien elle-même.
 import { QUESTION_MAX, libellePages } from './reponseRecherche.js';
 import { coutUsd, creditsDepuisCout } from '../ia/credits.js';
-import { AUTORITE, libelleAutorite } from './natureDocument.js';
+import { libelleAutorite } from './natureDocument.js';
 
 /**
  * Passage donné au modèle : une ligne de la recherche, numérotée, avec les appareils que sert son document.
@@ -145,18 +145,6 @@ function blocDuPassage(p) {
 }
 
 /**
- * Passages dans l'ordre où le modèle les lit : la règle du métier d'abord, la documentation du fabricant ensuite (R805) ;
- * à autorité égale, l'ordre de la recherche. Chaque passage garde son numéro (`rang`), donc ses citations. Sans nature
- * connue, il se lit avec le fabricant : rien ne dit que c'est une règle.
- * @param {Passage[]} passages
- * @returns {Passage[]}
- */
-export function passagesParAutorite(passages) {
-  const niveau = (p) => p.autorite ?? AUTORITE.FABRICANT;
-  return [...passages].sort((a, b) => niveau(a) - niveau(b));
-}
-
-/**
  * État des appareils vus par la référence commune (rendu de `rag_cibles_question`) : une ligne par appareil. Dit au modèle
  * si l'appareil est reconnu et si sa carte électronique est incertaine. Chaîne vide quand il n'y a rien à dire.
  * @param {{ appareils?: Array<{ libelle: string, reconnu: boolean, ref_libelle: string|null, serie_connue: boolean, cartes: string[], cartes_incertaines: boolean }> }|null|undefined} etat
@@ -191,7 +179,7 @@ export function construireConsigneQuestion({ question, passages, contexte, fiche
   /** @type {Array<{ type: 'text', text: string }>} */
   const blocs = [];
   const liste = Array.isArray(passages) ? passages : [];
-  if (liste.length) blocs.push({ type: 'text', text: passagesParAutorite(liste).map(blocDuPassage).join('\n\n') });
+  if (liste.length) blocs.push({ type: 'text', text: liste.map(blocDuPassage).join('\n\n') });
   const fiche = String(contexte ?? '').trim();
   const titreFiche = ficheIncomplete ? 'Fiche du client (incomplète : une partie n’a pas pu être lue)' : 'Fiche du client';
   if (fiche || ficheIncomplete) blocs.push({ type: 'text', text: fiche ? `${titreFiche}\n${fiche}` : titreFiche });
