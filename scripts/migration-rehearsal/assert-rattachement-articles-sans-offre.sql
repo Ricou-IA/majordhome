@@ -25,7 +25,7 @@ DECLARE
                      "specs":{"canonical":{}}}'::jsonb;
 BEGIN
   -- (0) signatures et droits inchangés : service_role seul
-  FOREACH f IN ARRAY ARRAY['public.catalog_items_ensure(uuid, integer)', 'public.catalog_item_proposals_propose(uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['public.catalog_items_ensure(uuid, integer, uuid, text[])', 'public.catalog_item_proposals_propose(uuid)'] LOOP
     IF has_function_privilege('anon', f, 'EXECUTE') THEN RAISE EXCEPTION '% exécutable par anon', f; END IF;
     IF has_function_privilege('authenticated', f, 'EXECUTE') THEN RAISE EXCEPTION '% exécutable par authenticated', f; END IF;
     IF has_function_privilege('service_role', f, 'EXECUTE') IS NOT TRUE THEN RAISE EXCEPTION '% non exécutable par service_role', f; END IF;

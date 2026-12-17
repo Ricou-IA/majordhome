@@ -143,7 +143,7 @@ const FUNCTIONS = [
   'public.mail_campaign_mark_run(uuid)',
   // 20261111_1 : relevé de pièces détachées — supplier_pieces_upsert enveloppe l'écrivain (qui appelle
   // catalog_items_ensure), les modèles d'appareil dérivent leurs clés d'equipment_model_key
-  'public.catalog_items_ensure(uuid, integer)',
+  'public.catalog_items_ensure(uuid, integer, uuid, text[])', // 20261227_1
   'majordhome.equipment_model_key(text)',
   // 20261113_3 : en prod depuis 20261111_1/_2 — l'assertion de la vue de recherche (assert-pieces-catalogue.sql)
   // appelle l'écrivain des pièces tel qu'en prod, sans rejouer la chaîne 20261111_x

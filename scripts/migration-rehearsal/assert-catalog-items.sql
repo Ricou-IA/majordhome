@@ -53,8 +53,8 @@ BEGIN
   IF v_membre IS NULL THEN RAISE EXCEPTION 'aucun membre de Mayer sans articles.edit dans le snapshot'; END IF;
 
   -- (0) droits et structure
-  IF has_function_privilege('authenticated', 'public.catalog_items_ensure(uuid, int)', 'EXECUTE') THEN RAISE EXCEPTION 'authenticated exécute catalog_items_ensure'; END IF;
-  IF has_function_privilege('anon', 'public.catalog_items_ensure(uuid, int)', 'EXECUTE') THEN RAISE EXCEPTION 'anon exécute catalog_items_ensure'; END IF;
+  IF has_function_privilege('authenticated', 'public.catalog_items_ensure(uuid, integer, uuid, text[])', 'EXECUTE') THEN RAISE EXCEPTION 'authenticated exécute catalog_items_ensure'; END IF;
+  IF has_function_privilege('anon', 'public.catalog_items_ensure(uuid, integer, uuid, text[])', 'EXECUTE') THEN RAISE EXCEPTION 'anon exécute catalog_items_ensure'; END IF;
   IF has_table_privilege('anon', 'majordhome.catalog_items', 'SELECT') THEN RAISE EXCEPTION 'anon lit catalog_items'; END IF;
   IF NOT has_table_privilege('service_role', 'majordhome.catalog_items', 'SELECT') THEN RAISE EXCEPTION 'service_role sans SELECT sur catalog_items'; END IF;
   SELECT count(*) INTO v_n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public'
