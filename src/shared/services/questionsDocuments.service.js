@@ -31,11 +31,12 @@ export const questionsDocumentsService = {
     return withErrorHandling(() => appeler('preparer', orgId, { client_id: clientId }), 'questionsDocuments.preparer');
   },
 
-  /** → { question_id, reponse, par_mots_seulement }. Une question porte sur un client OU sur un modèle, jamais les deux. */
-  demander(orgId, { question, clientId, equipmentModelId } = {}) {
+  /** → { question_id, reponse, par_mots_seulement }. Une question porte sur un client OU sur un modèle, jamais les deux ; `genre` (« regles », « notices ») seulement sans l'un ni l'autre. */
+  demander(orgId, { question, clientId, equipmentModelId, genre } = {}) {
     const extra = { question };
     if (clientId) extra.client_id = clientId;
     else if (equipmentModelId) extra.equipment_model_id = equipmentModelId;
+    else if (genre) extra.genre = genre;
     return withErrorHandling(() => appeler('demander', orgId, extra), 'questionsDocuments.demander');
   },
 

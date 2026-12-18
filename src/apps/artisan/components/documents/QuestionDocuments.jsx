@@ -13,6 +13,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Squelette } from '@/components/ui/squelette';
 import { inputClass } from '@/apps/artisan/components/FormFields';
 import { useOrgSettings } from '@hooks/useOrgSettings';
@@ -21,7 +22,7 @@ import { useDemanderDocumentation, useEtatQuestion, usePreparerDocumentation } f
 import { moduleActif } from '@/lib/modules';
 import { QUESTION_MAX } from '@/lib/documents/reponseRecherche';
 import {
-  creerVerrou, documentsEnPreparation, etatBarre, messageErreurQuestion, phraseCouverture,
+  CHOIX_GENRE, creerVerrou, documentsEnPreparation, etatBarre, genreAEnvoyer, messageErreurQuestion, phraseCouverture,
 } from '@/lib/documents/questionEcran';
 import { ReponseDocumentation } from './ReponseDocumentation';
 
@@ -40,6 +41,7 @@ export function QuestionDocuments({ clientId = null, equipmentModel = null, onRe
 
   const idChamp = useId();
   const [question, setQuestion] = useState('');
+  const [choixGenre, setChoixGenre] = useState('tout');
   const [resultat, setResultat] = useState(null);
   const [erreur, setErreur] = useState('');
   const verrou = useRef(null);
@@ -69,7 +71,9 @@ export function QuestionDocuments({ clientId = null, equipmentModel = null, onRe
     const posee = question.trim();
     setErreur('');
     try {
-      const rendu = await demander.mutateAsync({ question: posee, clientId, equipmentModelId: clientId ? null : equipmentModel?.id || null });
+      const equipmentModelId = clientId ? null : equipmentModel?.id || null;
+      const genre = genreAEnvoyer({ choix: choixGenre, clientId, equipmentModelId });
+      const rendu = await demander.mutateAsync({ question: posee, clientId, equipmentModelId, genre });
       setResultat({ question: posee, ...rendu });
       setQuestion('');
     } catch (err) {
@@ -86,6 +90,9 @@ export function QuestionDocuments({ clientId = null, equipmentModel = null, onRe
     <Card as="section" className={className}>
       <CardHeader title="Demander à la documentation" subtitle="Notices et fiches techniques des appareils" />
       <div className="space-y-3 px-5 pb-5">
+        {!clientId && !equipmentModel && (
+          <SegmentedControl label="Chercher dans" options={CHOIX_GENRE} value={choixGenre} onChange={setChoixGenre} />
+        )}
         <form onSubmit={envoyer} className="flex flex-col gap-2 sm:flex-row">
           <label htmlFor={idChamp} className="sr-only">Votre question</label>
           <input

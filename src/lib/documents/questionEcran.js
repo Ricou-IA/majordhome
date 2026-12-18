@@ -1,6 +1,6 @@
 // src/lib/documents/questionEcran.js — règles de l'écran « Demander à la documentation » (module PUR, non copié
 // pour Deno). Les composants de `components/documents/` ne calculent rien : ils lisent ces fonctions.
-import { QUESTION_MAX } from './reponseRecherche.js';
+import { GENRES, QUESTION_MAX } from './reponseRecherche.js';
 import { CODES_QUESTION } from './reponseQuestion.js';
 
 /**
@@ -14,6 +14,23 @@ export function creerVerrou() {
     prendre() { if (pris) return false; pris = true; return true; },
     rendre() { pris = false; },
   };
+}
+
+/** Choix au-dessus d'une question générale ; « tout » n'est pas envoyé (recherche dans tous les documents). */
+export const CHOIX_GENRE = Object.freeze([
+  { value: 'tout', label: 'Tout' },
+  { value: 'regles', label: 'Règles et guides' },
+  { value: 'notices', label: 'Notices' },
+]);
+
+/**
+ * Genre à envoyer : seulement pour une question générale (ni client, ni modèle), et jamais « tout ».
+ * @param {{ choix?: string, clientId?: string|null, equipmentModelId?: string|null }} p
+ * @returns {string|null}
+ */
+export function genreAEnvoyer({ choix, clientId, equipmentModelId }) {
+  if (clientId || equipmentModelId) return null;
+  return GENRES.includes(choix) ? choix : null;
 }
 
 /**

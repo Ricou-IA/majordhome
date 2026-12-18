@@ -125,3 +125,10 @@ test('R803, R810 : métiers de la question et de l’appareil, bibliothèque fus
   assert.match(r, /autorite: l\.autorite/);
   assert.match(r, /remplacePar: l\.remplace_par_titre/);
 });
+
+test('genre : passé par les deux edges, envoyé à la base seulement s’il est demandé', () => {
+  for (const f of ['documents-rechercher', 'documents-repondre']) {
+    assert.match(lire(`supabase/functions/${f}/index.ts`), /rechercherPassages\(user, \{[^}]*genre: p\.genre/, f);
+  }
+  assert.match(lire('supabase/functions/_shared/documents/recherche.ts'), /p\.genre \? \{ p_genre: p\.genre \} : \{\}/);
+});

@@ -92,6 +92,9 @@ test('la requête : une seule instruction, l\'utilisateur posé avant l\'appel, 
   assert.doesNotMatch(requete, /\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b/i);
   // vecteur absent : recherche par mots seule
   assert.match(sqlRecherche({ ...base, vecteur: null }), /p_vecteur := NULL/);
+  assert.doesNotMatch(requete, /p_genre/);
+  assert.match(sqlRecherche({ ...base, genre: 'regles' }), /p_genre := 'regles'/);
+  assert.throws(() => sqlRecherche({ ...base, genre: "x' OR 1=1" }), /genre invalide/);
   assert.match(sqlRecherche({ ...base, equipmentModelId: '6aa03593-0000-4000-8000-000000000000' }), /p_equipment_model_id := '6aa03593-0000-4000-8000-000000000000'::uuid/);
   // tout identifiant est contrôlé, tout nombre est un nombre
   assert.throws(() => sqlRecherche({ ...base, userId: "x'; DROP TABLE a; --" }), /identifiant/);

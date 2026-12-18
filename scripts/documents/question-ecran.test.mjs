@@ -3,8 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   creerVerrou, etatBarre, phraseCouverture, libelleSource, provenances, documentsEnPreparation, messageErreurQuestion,
-  modelePourQuestion,
+  modelePourQuestion, CHOIX_GENRE, genreAEnvoyer,
 } from '../../src/lib/documents/questionEcran.js';
+
+test('genreAEnvoyer : le choix part seulement sur une question générale, « tout » jamais', () => {
+  assert.deepEqual(CHOIX_GENRE.map((c) => genreAEnvoyer({ choix: c.value })), [null, 'regles', 'notices']);
+  assert.equal(genreAEnvoyer({ choix: 'regles', clientId: 'c' }), null);
+  assert.equal(genreAEnvoyer({ choix: 'regles', equipmentModelId: 'm' }), null);
+});
 
 test('verrou : un seul envoi à la fois', () => {
   const v = creerVerrou();

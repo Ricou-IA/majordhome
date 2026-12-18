@@ -46,7 +46,7 @@ export function usePreparerDocumentation() {
   });
 }
 
-/** Pose une question. `mutateAsync({ question, clientId?, equipmentModelId? })` → { question_id, reponse, par_mots_seulement }. */
+/** Pose une question. `mutateAsync({ question, clientId?, equipmentModelId?, genre? })` → { question_id, reponse, par_mots_seulement }. */
 export function useDemanderDocumentation() {
   const { organization } = useAuth();
   const orgId = organization?.id;

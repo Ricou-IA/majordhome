@@ -1,7 +1,7 @@
 // ⚠️ COPIE GÉNÉRÉE par scripts/sync-tournee-engine.mjs depuis src/lib/documents/reponseQuestion.js — ne pas éditer.
 // src/lib/documents/reponseQuestion.js — règles de la question posée à la documentation (module PUR, copié pour
 // Deno). L'edge documents-repondre ne valide, ne décide, ne vérifie et ne met en forme rien elle-même.
-import { QUESTION_MAX, libellePages } from './reponseRecherche.js';
+import { QUESTION_MAX, libellePages, validerGenre } from './reponseRecherche.js';
 import { coutUsd, creditsDepuisCout } from '../ia/credits.js';
 import { libelleAutorite } from './natureDocument.js';
 
@@ -25,6 +25,7 @@ export const CODES_QUESTION = Object.freeze({
   question_requise: 'Écrivez une question.',
   question_trop_longue: `La question dépasse ${QUESTION_MAX} caractères.`,
   identifiant_invalide: 'Un identifiant de la demande n’est pas valide.',
+  genre_invalide: 'Ce choix de documents n’est pas reconnu.',
   client_introuvable: 'Ce client est introuvable.',
   fiche_indisponible: 'La fiche du client n’a pas pu être lue. Réessayez.',
   credits_epuises: 'Les crédits IA du mois sont épuisés.',
@@ -38,7 +39,7 @@ export const CODES_QUESTION = Object.freeze({
 /**
  * Valide le corps de l'action `demander`. Une question porte sur un client OU sur un modèle, jamais les deux.
  * @param {unknown} corps
- * @returns {{ ok: true, params: { orgId: string, question: string, clientId: string|null, equipmentModelId: string|null } } | { ok: false, code: string }}
+ * @returns {{ ok: true, params: { orgId: string, question: string, clientId: string|null, equipmentModelId: string|null, genre: string|null } } | { ok: false, code: string }}
  */
 export function validerDemande(corps) {
   const c = corps && typeof corps === 'object' ? /** @type {Record<string, unknown>} */ (corps) : {};
@@ -49,6 +50,8 @@ export function validerDemande(corps) {
     if (present(c[cle]) && !uuid(c[cle])) return { ok: false, code: 'identifiant_invalide' };
   }
   if (present(c.client_id) && present(c.equipment_model_id)) return { ok: false, code: 'identifiant_invalide' };
+  const genre = validerGenre(c);
+  if (!genre.ok) return { ok: false, code: 'genre_invalide' };
   const question = typeof c.question === 'string' ? c.question.trim() : '';
   if (!question) return { ok: false, code: 'question_requise' };
   if (question.length > QUESTION_MAX) return { ok: false, code: 'question_trop_longue' };
@@ -58,6 +61,7 @@ export function validerDemande(corps) {
       orgId: /** @type {string} */ (c.org_id), question,
       clientId: /** @type {string|null} */ (c.client_id ?? null),
       equipmentModelId: /** @type {string|null} */ (c.equipment_model_id ?? null),
+      genre: genre.valeur,
     },
   };
 }

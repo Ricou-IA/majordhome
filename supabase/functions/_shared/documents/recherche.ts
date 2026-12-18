@@ -43,6 +43,8 @@ export type ResultatRecherche =
  */
 export async function rechercherPassages(user: SupabaseClient, p: {
   orgId: string; question: string; couches: string[]; clientId: string | null; equipmentModelId: string | null; nombre: number;
+  /** « regles » ou « notices » (question générale seulement, validerGenre) ; null = tous les documents. */
+  genre: string | null;
 }): Promise<ResultatRecherche> {
   // Vocabulaire du métier (« codes erreurs » → « alarme ») : seulement dans la requête par mots ; les termes rendus
   // restent ceux de la question. Une seule définition, partagée avec les bancs. Question sur un client ou un modèle :
@@ -104,6 +106,8 @@ export async function rechercherPassages(user: SupabaseClient, p: {
     p_seuil: RECHERCHE.seuil,
     p_metiers: null as string[] | null,
     p_metiers_favoris: metiersQuestion.length ? metiersQuestion : null,
+    // Envoyé seulement s'il est demandé : sans lui, l'appel reste celui d'avant 20261226_1.
+    ...(p.genre ? { p_genre: p.genre } : {}),
   };
   // Question sur un client ou un modèle : deux ensembles, ses documents ET la bibliothèque des métiers de l'appareil
   // (R803), fusionnés avec une part garantie à chacun (fusionnerAvecPart).

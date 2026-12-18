@@ -1,6 +1,8 @@
 // Règles du banc de recherche de l'outil Documents (module PUR, testé par banc-recherche.test.mjs).
 // Le script banc-recherche.mjs fait les appels ; ici : le jeu de questions, la notation, le résumé et la requête.
 
+import { GENRES } from '../../src/lib/documents/reponseRecherche.js';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COUCHES = ['commune', 'entreprise', 'dossier', 'personnel'];
 
@@ -150,7 +152,14 @@ FROM qui, LATERAL public.rag_rechercher(
   p_poids_commune := ${nombre('poidsCommune', p.poidsCommune)},
   p_seuil := ${nombre('seuil', p.seuil)},
   p_metiers := ${metiers(p.metiers)},
-  p_metiers_favoris := ${metiers(p.metiersFavoris)}) r`;
+  p_metiers_favoris := ${metiers(p.metiersFavoris)}${genre(p.genre)}) r`;
+}
+
+/** Genre demandé (20261226_1) ; absent : le paramètre n'est pas envoyé. */
+function genre(g) {
+  if (g == null) return '';
+  if (!GENRES.includes(g)) throw new Error('genre invalide');
+  return `,\n  p_genre := ${texte(g)}`;
 }
 
 /** Liste de clés de métier (taxonomie de l'application) en tableau SQL ; vide ou absente : NULL. */

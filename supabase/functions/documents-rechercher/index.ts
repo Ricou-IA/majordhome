@@ -5,7 +5,7 @@
 // appellera ; le banc de recherche en est le premier consommateur.
 // verify_jwt = true + requireOrgMembership + module `ia_service`.
 //
-// Corps : { org_id, question, couches?, client_id?, equipment_model_id?, nombre? }
+// Corps : { org_id, question, couches?, client_id?, equipment_model_id?, nombre?, genre? }
 // Réponse (HTTP 200) : { data: { passages, termes, par_mots_seulement }, error: null } ou { data: null, error: code }
 // (codes ↔ messages : CODES_RECHERCHE de reponseRecherche.js).
 //
@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
 
     // La recherche n'a qu'une définition (_shared/documents/recherche.ts), partagée avec documents-repondre.
     const r = await rechercherPassages(user, {
-      orgId, question: p.question, couches: p.couches, clientId: p.clientId, equipmentModelId: p.equipmentModelId, nombre: p.nombre,
+      orgId, question: p.question, couches: p.couches, clientId: p.clientId, equipmentModelId: p.equipmentModelId, nombre: p.nombre, genre: p.genre,
     });
     if (!r.ok) return refus(r.code);
     if (!r.cherche) return ok({ passages: [], termes: r.termes, par_mots_seulement: true });

@@ -16,7 +16,7 @@ test('validerParametres : question obligatoire, 500 caractères au plus', () => 
 
 test('validerParametres : valeurs par défaut et bornes', () => {
   const r = validerParametres({ org_id: ORG, question: '  vitre fêlée ' });
-  assert.deepEqual(r, { ok: true, params: { orgId: ORG, question: 'vitre fêlée', couches: ['commune', 'entreprise', 'dossier'], clientId: null, equipmentModelId: null, nombre: 8 } });
+  assert.deepEqual(r, { ok: true, params: { orgId: ORG, question: 'vitre fêlée', couches: ['commune', 'entreprise', 'dossier'], clientId: null, equipmentModelId: null, nombre: 8, genre: null } });
   assert.equal(validerParametres({ org_id: ORG, question: 'x', nombre: 20 }).params.nombre, 20);
   assert.deepEqual(validerParametres({ org_id: ORG, question: 'x', nombre: 21 }), { ok: false, code: 'nombre_invalide' });
   assert.deepEqual(validerParametres({ org_id: ORG, question: 'x', nombre: 0 }), { ok: false, code: 'nombre_invalide' });
@@ -31,6 +31,12 @@ test('validerParametres : couches parmi les quatre, sans doublon ; identifiants 
   assert.equal(validerParametres({ org_id: ORG, question: 'x', client_id: ID, equipment_model_id: ID }).params.clientId, ID);
   assert.deepEqual(validerParametres({ org_id: ORG, question: 'x', client_id: '1 OR 1=1' }), { ok: false, code: 'identifiant_invalide' });
   assert.deepEqual(validerParametres({ org_id: ORG, question: 'x', equipment_model_id: 12 }), { ok: false, code: 'identifiant_invalide' });
+});
+
+test('validerParametres : genre connu, jamais avec un client ou un modèle', () => {
+  assert.equal(validerParametres({ org_id: ORG, question: 'x', genre: 'regles' }).params.genre, 'regles');
+  assert.deepEqual(validerParametres({ org_id: ORG, question: 'x', genre: "regles' OR 1=1" }), { ok: false, code: 'genre_invalide' });
+  assert.deepEqual(validerParametres({ org_id: ORG, question: 'x', genre: 'notices', client_id: ID }), { ok: false, code: 'genre_invalide' });
 });
 
 test('libellePages : « p. 52 » ou « p. 52-53 »', () => {

@@ -7,6 +7,7 @@
 //   node scripts/documents/banc-recherche.mjs                      # recherche hybride (vecteurs + mots)
 //   node scripts/documents/banc-recherche.mjs --mots-seuls         # mots seuls : aucun appel au service de vecteurs
 //   node scripts/documents/banc-recherche.mjs --sans-filtre        # sans borner à l'appareil de la question
+//   node scripts/documents/banc-recherche.mjs --genre regles       # « Règles et guides » ou « notices », sans appareil
 //
 // Options : --nombre <1..20> (défaut 8), --modele <clé> (défaut : modèle actif), --ids a,b, --user <uuid>,
 //           --env <fichier> (défaut .env.local), --ref <project_ref>, --org <org CORE> (défaut Mayer), --out <dossier>.
@@ -39,7 +40,9 @@ const arreter = (message) => { console.error(`Erreur : ${message}`); process.exi
 
 const DRY = drapeau('--dry-run');
 const MOTS_SEULS = drapeau('--mots-seuls');
-const SANS_FILTRE = drapeau('--sans-filtre');
+const GENRE = option('--genre');
+// Un genre ne va qu'avec une question générale (validerGenre) : il suppose --sans-filtre.
+const SANS_FILTRE = drapeau('--sans-filtre') || GENRE !== null;
 // --sans-nature : recherche d'avant 20261213_1 (ni métier de la question, ni bibliothèque de l'appareil), pour comparer.
 const SANS_NATURE = drapeau('--sans-nature');
 const NOMBRE = Number(option('--nombre', String(RECHERCHE.nombre)));
@@ -150,6 +153,7 @@ for (const q of questions) {
     const parametres = {
       userId, orgId: ORG, modele: MODELE, vecteur, requeteMots: requeteDeLaQuestion(q.question, { appareilConnu: Boolean(clientId || equipmentModelId) }).requete, nombre: NOMBRE,
       equipmentModelId, clientId, poidsCommune: 1, seuil: RECHERCHE.seuil, metiersFavoris: SANS_NATURE ? [] : metiersDuTexte(q.question),
+      genre: GENRE,
     };
     ligne.passages = await sql(sqlRecherche(parametres));
     if (!SANS_NATURE && (clientId || equipmentModelId)) {
@@ -186,7 +190,7 @@ const cellule = (s) => String(s ?? '').replace(/\|/g, '/').replace(/\s+/g, ' ').
 const rapport = [
   `# Banc de recherche — ${horodatage}`,
   '',
-  `Modèle de vecteurs : ${MOTS_SEULS ? 'aucun (mots seuls)' : MODELE} · ${NOMBRE} passages par question · ${SANS_FILTRE ? 'sans filtre d\'appareil' : 'borné à l\'appareil de la question quand elle en a un'} · seuil ${RECHERCHE.seuil}.`,
+  `Modèle de vecteurs : ${MOTS_SEULS ? 'aucun (mots seuls)' : MODELE} · ${NOMBRE} passages par question · ${GENRE ? `genre « ${GENRE} », sans filtre d'appareil` : SANS_FILTRE ? 'sans filtre d\'appareil' : 'borné à l\'appareil de la question quand elle en a un'} · seuil ${RECHERCHE.seuil}.`,
   '',
   `- Questions : ${lignes.length}, dont ${lignes.length - sansErreur.length} en erreur.`,
   `- Notées : ${bilan.controlees} ; trouvées : ${bilan.trouvees} (${pct(bilan.taux)}) ; rang réciproque moyen : ${bilan.mrr == null ? '—' : bilan.mrr.toFixed(2)}.`,

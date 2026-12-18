@@ -7,6 +7,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const QUESTION_MAX = 500;
 export const NOMBRE_MAX = 20;
 export const EXTRAIT_MAX = 600;
+/** Genres de documents auxquels une question peut se limiter (p_genre de rag_rechercher) ; absent = tous. */
+export const GENRES = Object.freeze(['regles', 'notices']);
 const COUCHES_PAR_DEFAUT = ['commune', 'entreprise', 'dossier'];
 
 /** Codes de refus ↔ messages (l'edge rend le code, l'écran ou l'assistant lit le message). */
@@ -16,6 +18,7 @@ export const CODES_RECHERCHE = Object.freeze({
   couches_invalides: 'Les couches demandées ne sont pas reconnues.',
   nombre_invalide: `Le nombre de résultats doit être compris entre 1 et ${NOMBRE_MAX}.`,
   identifiant_invalide: 'Un identifiant de la demande n’est pas valide.',
+  genre_invalide: 'Ce choix de documents n’est pas reconnu.',
   non_autorise: 'Vous n’avez pas accès à ces documents.',
   donnee_client: 'Décrivez ce que vous cherchez, sans nommer le client.',
   module_ferme: 'La recherche dans les documents n’est pas ouverte pour votre entreprise.',
@@ -23,9 +26,21 @@ export const CODES_RECHERCHE = Object.freeze({
 });
 
 /**
+ * Genre demandé. Il ne va qu'avec une question générale : sur un client ou un modèle, la recherche réunit déjà ses
+ * documents et la bibliothèque de son métier.
+ * @param {Record<string, unknown>} c
+ * @returns {{ ok: true, valeur: string|null } | { ok: false }}
+ */
+export function validerGenre(c) {
+  if (c.genre === undefined || c.genre === null) return { ok: true, valeur: null };
+  if (!GENRES.includes(/** @type {string} */ (c.genre)) || c.client_id || c.equipment_model_id) return { ok: false };
+  return { ok: true, valeur: /** @type {string} */ (c.genre) };
+}
+
+/**
  * Valide le corps reçu par l'edge. Les identifiants sont des uuid stricts (aucun texte libre ne rejoint une requête).
  * @param {unknown} corps
- * @returns {{ ok: true, params: { orgId: string, question: string, couches: string[], clientId: string|null, equipmentModelId: string|null, nombre: number } } | { ok: false, code: string }}
+ * @returns {{ ok: true, params: { orgId: string, question: string, couches: string[], clientId: string|null, equipmentModelId: string|null, nombre: number, genre: string|null } } | { ok: false, code: string }}
  */
 export function validerParametres(corps) {
   const c = corps && typeof corps === 'object' ? /** @type {Record<string, unknown>} */ (corps) : {};
@@ -47,6 +62,9 @@ export function validerParametres(corps) {
     if (c[cle] !== undefined && c[cle] !== null && !uuid(c[cle])) return { ok: false, code: 'identifiant_invalide' };
   }
 
+  const genre = validerGenre(c);
+  if (!genre.ok) return { ok: false, code: 'genre_invalide' };
+
   let nombre = RECHERCHE.nombre;
   if (c.nombre !== undefined && c.nombre !== null) {
     if (!Number.isInteger(c.nombre) || c.nombre < 1 || c.nombre > NOMBRE_MAX) return { ok: false, code: 'nombre_invalide' };
@@ -59,7 +77,7 @@ export function validerParametres(corps) {
       orgId: /** @type {string} */ (c.org_id), question, couches,
       clientId: /** @type {string|null} */ (c.client_id ?? null),
       equipmentModelId: /** @type {string|null} */ (c.equipment_model_id ?? null),
-      nombre,
+      nombre, genre: genre.valeur,
     },
   };
 }

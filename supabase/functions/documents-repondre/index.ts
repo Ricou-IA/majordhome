@@ -50,7 +50,7 @@ const COLONNES_HISTORIQUE = "id, created_by, created_by_name, client_id, equipme
 
 type Ligne = Record<string, unknown>;
 type Client = { id: string; project_id: string | null };
-type Params = { orgId: string; question: string; clientId: string | null; equipmentModelId: string | null };
+type Params = { orgId: string; question: string; clientId: string | null; equipmentModelId: string | null; genre: string | null };
 
 const codeDe = (e: unknown): string | null =>
   e && typeof e === "object" && typeof (e as { code?: unknown }).code === "string" ? (e as { code: string }).code : null;
@@ -215,7 +215,7 @@ Deno.serve(async (req) => {
 
     // 2. Recherche : une seule définition, au jeton de la personne. Une panne n'est jamais « rien trouvé ».
     const r = await rechercherPassages(user, {
-      orgId, question: p.question, couches: COUCHES, clientId: p.clientId, equipmentModelId: p.equipmentModelId, nombre: PASSAGES_MAX,
+      orgId, question: p.question, couches: COUCHES, clientId: p.clientId, equipmentModelId: p.equipmentModelId, nombre: PASSAGES_MAX, genre: p.genre,
     });
     if (!r.ok) return refus(r.code);
     if (!r.cherche) return refus("recherche_indisponible");

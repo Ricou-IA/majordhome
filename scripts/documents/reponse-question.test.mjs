@@ -29,9 +29,17 @@ test('validerDemande : identifiants stricts, question rognée', () => {
   assert.equal(validerDemande({ org_id: 'abc', question: 'x' }).code, 'identifiant_invalide');
   assert.equal(validerDemande({ org_id: UUID, question: 'x', client_id: "1' or 1=1" }).code, 'identifiant_invalide');
   assert.deepEqual(validerDemande({ org_id: UUID, question: '  Quel diamètre ?  ', client_id: UUID }), {
-    ok: true, params: { orgId: UUID, question: 'Quel diamètre ?', clientId: UUID, equipmentModelId: null },
+    ok: true, params: { orgId: UUID, question: 'Quel diamètre ?', clientId: UUID, equipmentModelId: null, genre: null },
   });
   assert.equal(validerDemande({ org_id: UUID, question: 'a'.repeat(500) }).ok, true);
+});
+
+test('validerDemande : genre, seulement sur une question générale', () => {
+  assert.equal(validerDemande({ org_id: UUID, question: 'x', genre: 'regles' }).params.genre, 'regles');
+  assert.equal(validerDemande({ org_id: UUID, question: 'x', genre: 'notices' }).params.genre, 'notices');
+  for (const refuse of [{ genre: 'tout' }, { genre: '' }, { genre: 1 }, { genre: 'regles', client_id: UUID }, { genre: 'regles', equipment_model_id: UUID }]) {
+    assert.deepEqual(validerDemande({ org_id: UUID, question: 'x', ...refuse }), { ok: false, code: 'genre_invalide' });
+  }
 });
 
 test('decisionAppel', () => {
