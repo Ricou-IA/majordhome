@@ -107,6 +107,89 @@ Sur une liste de clients **vide sans filtre**, l'administrateur voyait « Aucun 
 - Étape 1 validée par Eric ; feu vert pour l'étape 2.
 - Décision d'Eric (2026-12-20) : l'organisation « Recette Eric Pudebat » et le compte de Grok sont gardés pour les recettes suivantes.
 
+---
+
+# Étape 2 : types de RDV en clair, consigne de pose visible
+
+- **Correction testée** : commit `af2381a9` sur `main`, *fix(planning): types de RDV en clair et consigne de pose au-dessus de la grille*. Fichiers : `src/shared/services/appointments.service.js` (libellés), `components/planning/scheduling/DayResourceGrid.jsx` (consigne et légende).
+- **Adresse** : https://app.arpet.ai, une fois `af2381a9` poussé (sur accord d'Eric). **Avant le push**, la production montre encore l'ancien écran : C10 se fait à ce moment-là.
+- **Comptes** : administrateur de **« Recette Eric Pudebat »** (une ressource de planning : le compte de Grok ; aucun RDV) pour C10 à C13 ; administrateur de **Mayer Energie** pour C14 et C15, **sans capture qui montre un nom de client**.
+- **Interdits** : n'enregistrer aucun RDV (fermer chaque fenêtre sans valider), ne rien modifier sur Mayer.
+
+## Ce que la correction change
+
+- Libellés des types : « Visite Technique R1 » → **« Visite technique (1er RDV) »** ; « RDV Bouclage R2 » → **« 2e RDV commercial (sur un lead existant) »**. Libellés courts des vignettes du planning : « VT R1 » → **« Visite »**, « R2 » → **« 2e RDV »**. Les valeurs en base (`rdv_technical`, `rdv_closing`) ne changent pas ; la recherche limitée aux leads existants pour le 2e RDV non plus.
+- Grille de pose de la fenêtre « Nouveau RDV » : la consigne quitte la fin de la légende (petit italique gris) et devient une phrase en texte normal **au-dessus de la grille**. Elle dépend du type :
+  - Visite technique : « Cliquez dans la colonne d'une personne, à l'heure du début : le créneau de 1 h est posé. »
+  - Congés : « Cliquez sur une personne pour poser sa journée, ou glissez dans sa colonne pour une partie de journée. »
+  - 2e RDV, SAV, Autre (et Entretien sans contrat) : « Cliquez et glissez vers le bas dans la colonne d'une personne pour poser le créneau. »
+  - Suivie de « Glissez un RDV existant pour le déplacer. » quand la grille le permet.
+- La légende, sous la grille, ne garde que les trois couleurs avec leur libellé : « Créneau à planifier », « Occupé », « Chevauchement (bande à droite d'un RDV) ».
+- Effet de bord voulu : l'objet automatique d'un **nouveau** RDV reprend le nouveau libellé (« Visite technique (1er RDV) — Nom Prénom »). Les RDV existants gardent leur objet et leur type.
+
+## Déjà fait, vérifié le 2026-12-20
+
+- `npm run lint:errors`, `npm run build`, `npm run audit:quality` : au vert (2 606 tests et suites suivantes, 0 échec) ; compteurs d'interface inchangés.
+- Base, lecture seule : « Recette Eric Pudebat » = 1 ressource de planning, 0 RDV. Mayer : 35 visites techniques entre J-14 et J+14, **aucun 2e RDV commercial** entre J-30 et J+30 (la vignette « 2e RDV » ne pourra probablement pas être vue sur des RDV existants).
+- Push de `af2381a9` : fait le 2026-12-20, emporté sur `main` par `91f2b1d5` (11 h 39).
+
+## Tests
+
+- [x] **C10. Captures « avant », sur la production non encore mise à jour.**
+  Où : compte de « Recette Eric Pudebat », menu « Planning », bouton « Nouveau RDV » (ou menu « Créer » › RDV).
+  Saisir : ouvrir la liste « Type de RDV », capture ; choisir « Visite Technique R1 », capture de la grille et de sa légende. Fermer sans enregistrer.
+  Attendu : les anciens libellés « Visite Technique R1 » et « RDV Bouclage R2 » ; la consigne en petit italique en fin de légende.
+  Vérification : rien (affichage seul). Si les nouveaux libellés sont déjà là, le push a eu lieu : le noter, passer à C11.
+  _2026-12-20 (Grok, sur « Recette Eric Pudebat ») : avant le push, la liste montrait « Visite Technique R1 » et « RDV Bouclage R2 », avec la petite légende sous la grille. Fermé sans enregistrer. Captures `c10-avant-types.webp`, `c10-avant-grille.webp`._
+
+- [x] **C11. Types de RDV en clair dans « Nouveau RDV ».**
+  Où : après le push et un rechargement forcé (Ctrl+Maj+R), même compte, Planning › « Nouveau RDV ».
+  Saisir : ouvrir la liste « Type de RDV », capture « après ». Fermer sans enregistrer.
+  Attendu : « Visite technique (1er RDV) », « 2e RDV commercial (sur un lead existant) », « Entretien », « SAV », « Congés », « Autre ». Ni « R1 », ni « R2 », ni « Bouclage » nulle part dans la fenêtre.
+  Vérification : rien (affichage seul).
+  _2026-12-20 (Grok) : après rechargement forcé, les 6 libellés attendus ; aucun « R1 », « R2 » ni « Bouclage ». Capture `c11-apres-types.webp`._
+
+- [x] **C12. Consigne de pose au-dessus de la grille, selon le type.**
+  Où : Planning › « Nouveau RDV », même compte.
+  Saisir : choisir successivement « Visite technique (1er RDV) », « Congés », « SAV » ; à chaque fois, lire la phrase au-dessus de la grille (sous le jour affiché, au-dessus des colonnes de personnes). Capture pour « Visite technique ». **Ne poser aucun créneau, ou fermer sans enregistrer si un créneau a été posé.**
+  Attendu : les trois phrases de « Ce que la correction change », en texte normal (ni italique, ni gris pâle), lisibles sans zoom. Sous la grille, la légende ne montre plus que les trois couleurs avec leur libellé, sans consigne.
+  Vérification : `select count(*) from majordhome.appointments where org_id = (select id from majordhome.organizations where core_org_id = (select id from core.organizations where name = 'Recette Eric Pudebat'))` = 0.
+  _2026-12-20 (Grok) : consigne en texte normal au-dessus de la grille pour « Visite technique (1er RDV) », « Congés » et « 2e RDV commercial » ; légende réduite aux 3 couleurs. Sur « Recette Eric Pudebat », « SAV » n'affiche pas de grille (« Aucun membre assignable », « Choisissez la fiche du client pour ouvrir la demande SAV ») : la 3e consigne a été vue sur « 2e RDV commercial », qui porte la même phrase. Capture `c12-apres-visite.webp`. Vérifié en base (production, lecture seule) : 0 RDV dans « Recette Eric Pudebat »._
+
+- [x] **C13. 2e RDV : le comportement de la recherche n'a pas changé.**
+  Où : Planning › « Nouveau RDV », même compte.
+  Saisir : choisir « 2e RDV commercial (sur un lead existant) ». Regarder le champ de recherche du client. Fermer sans enregistrer.
+  Attendu : comme avant la correction, la recherche ne propose que des leads existants (texte d'aide « Rechercher une carte du pipeline… ») ; l'organisation n'ayant aucun lead, aucune carte proposée, et pas de saisie libre d'un client.
+  Vérification : rien (affichage seul).
+  _2026-12-20 (Grok) : placeholder « Rechercher une carte du pipeline… », aucune carte proposée (organisation vide), pas de saisie libre._
+
+- [x] **C14. Les RDV existants gardent leur type et affichent le nouveau libellé.**
+  Où : compte administrateur de Mayer Energie, Planning, vue Semaine, semaine en cours ou précédente (35 visites techniques entre J-14 et J+14).
+  Saisir : repérer une visite technique sur le calendrier ; lire sa vignette ; l'ouvrir et lire son type ; fermer sans rien changer. **Pas de capture de la vignette ni de la fenêtre** (nom du client visible).
+  Attendu : vignette courte « Visite » (au lieu de « VT R1 ») ou libellé complet « Visite technique (1er RDV) » selon la place ; dans la fenêtre, type « Visite technique (1er RDV) ». L'objet du RDV, écrit à sa création, peut encore porter « Visite Technique R1 — … » : c'est attendu (texte enregistré, pas recalculé).
+  Vérification : lecture seule après le retour — le RDV ouvert garde `appointment_type = 'rdv_technical'` et son `updated_at` n'a pas bougé.
+  _2026-12-20 (Grok, Mayer Energie, semaine du 21 au 25 décembre) : vignettes « Visite » ou « Visite technique (1er RDV) » selon la largeur ; infobulle et fenêtre « Modifier le RDV » sur « Visite technique (1er RDV) » ; ancien objet « Visite Technique R1 — … » conservé. Fermé sans enregistrer, sans capture. Vérifié en base (production, lecture seule) : les 8 visites techniques de la semaine sont toujours `rdv_technical`, dernière modification le 2026-12-18 ; aucun RDV de Mayer modifié depuis le push._
+
+- [x] **C15. Filtre « Type » du planning.**
+  Où : compte Mayer, Planning, barre des filtres : bouton de nature « Commercial », puis liste « Type ».
+  Saisir : ouvrir la liste des types ; capture de la liste seule (pas de nom de client). Ne pas laisser de filtre posé.
+  Attendu : « Visite technique (1er RDV) » et « 2e RDV commercial (sur un lead existant) » dans la liste ; plus de « R1 » / « R2 ». « RDV Commercial » (ancien type, plus proposé à la création) peut encore y figurer : voir A2.
+  Vérification : rien (affichage seul).
+  _2026-12-20 (Grok, Mayer) : « Tous les types », « RDV Commercial », « Visite technique (1er RDV) », « 2e RDV commercial (sur un lead existant) », « Congés », « Autre » ; ni « R1 » ni « R2 ». « RDV Commercial » encore présent : voir A2. Filtres remis sur « Tout »._
+
+- [x] **C16. Niveaux de gris et simulation deutéranope.**
+  Où : l'écran de C12 (type « Visite technique »), outils de Chrome › Rendering › « Emulate vision deficiencies ».
+  Saisir : « Achromatopsia » puis « Deuteranopia », capture à chaque fois ; revenir à « No emulation ».
+  Attendu : la consigne et les trois libellés de la légende restent lisibles ; les trois couleurs de la légende se comprennent par leur libellé.
+  Vérification : rien (affichage seul).
+  _2026-12-20 (Grok) : en Achromatopsia et Deuteranopia, la consigne et les 3 libellés de la légende restent lisibles ; émulation remise à « No emulation ». Captures `c16-achromatopsia.webp`, `c16-deuteranopia.webp`._
+
+## Remarques connues avant la recette
+
+- **A2. « RDV Commercial » reste à côté de « 2e RDV commercial ».** L'ancien type `rdv_agency` (« RDV Commercial », un 1er RDV en agence) n'est plus proposé à la création mais s'affiche encore pour les anciens RDV et dans le filtre des types. Libellé non touché (hors brief) ; à renommer si Eric le veut, par exemple « RDV en agence (1er RDV) ».
+- **A3. Changer le type d'un ancien RDV ne recalcule plus son objet.** Quand l'administrateur change le type d'un RDV en édition, l'objet automatique n'est recalculé que s'il commence par le libellé du type actuel. Un RDV créé avant la correction porte « Visite Technique R1 — … » : son objet restera tel quel s'il est retypé. Cas rare (administrateur seul), aucun RDV modifié par la correction.
+- **A4. La légende de la grille reste en texte de 10 px**, sous le minimum de 11 px des conventions (dette déjà comptée par `audit-ui`) ; non changé ici pour rester dans le périmètre.
+
 ## Retour attendu de Grok
 
 Pour chaque test : le numéro, `[x]`, `[!]` ou `[-]`, ce qu'il a vu en une ou deux phrases, et le nom des captures (C1 avant, C2 après, C8 niveaux de gris et deutéranope). Une anomalie se décrit par ce qui était attendu, ce qui s'est affiché, et l'adresse de la page. Les numéros d'anomalie (R…) et de remarque (A…) sont attribués par Claude à la relecture.
