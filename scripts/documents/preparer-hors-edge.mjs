@@ -10,8 +10,12 @@
 // Refus si une page demande une lecture par l'image (pas de modèle ici : laisser ces documents à l'edge).
 //
 // node scripts/documents/preparer-hors-edge.mjs --document <id rag_documents> --pdf <fichier> [--pages-blanches 12,14]
-//   [--essai] [--env .env.local]
+//   [--decision] [--essai] [--env .env.local]
 //   --pages-blanches : pages signalées « à lire par l'image » mais constatées vides (versos blancs) ; écrites vides.
+//   --decision : pages à lire par l'image acceptées. Le texte lu et la décision (qualite.a_lire) sont écrits « en cours »,
+//     comme le premier passage de preparerUnLot, puis le bail est rendu : l'edge reprend par decisionEnregistree et ne
+//     fait plus que les lots par l'image, sans relire le PDF (lecture trop longue pour elle, 2026-12-19). Remettre
+//     ensuite le document en file (reprendre-document-commun.mjs --garder-texte).
 //   --essai : tout est écrit puis annulé (RAISE à la fin), compteurs dans le message.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,19 +71,24 @@ const blanches = (arg('--pages-blanches') ?? '').split(',').map((s) => Number(s.
 const aLire = choix.pagesALire.filter((n) => !blanches.includes(n));
 const blanchesInutiles = blanches.filter((n) => !choix.pagesALire.includes(n));
 if (blanchesInutiles.length) { console.error(`pages déclarées blanches mais lisibles : ${blanchesInutiles.join(', ')}`); process.exit(1); }
-if (aLire.length) {
-  console.error(`${aLire.length} page(s) à lire par l'image (${aLire.slice(0, 20).join(', ')}…) : document laissé à l'edge, ou --pages-blanches si elles sont vides`);
+const avecDecision = process.argv.includes('--decision') && aLire.length > 0;
+if (aLire.length && !avecDecision) {
+  console.error(`${aLire.length} page(s) à lire par l'image (${aLire.slice(0, 20).join(', ')}…) : --decision pour les laisser à l'edge, ou --pages-blanches si elles sont vides`);
   process.exit(1);
 }
-// Mêmes pages et même qualité que preparerUnLot (_shared/ia/preparationDocument.ts), document entièrement lu.
+// Mêmes pages et même qualité que preparerUnLot (_shared/ia/preparationDocument.ts) : document entièrement lu, ou
+// (--decision) texte retenu et pages à lire par l'image, comme son premier passage.
 const pages = [
   ...choix.pages.flatMap((t, i) => (t ? [{ page: i + 1, texte: t }] : [])),
   ...blanches.map((n) => ({ page: n, texte: '' })),
 ].sort((a, b) => a.page - b.page);
-const qualite = { ...choix.qualite, pagesNonTranscrites: 0, pagesBlanches: blanches.length, essais_sans_texte: 0, lot_essai: null };
+const qualite = avecDecision
+  ? { ...choix.qualite, a_lire: aLire, pagesNonTranscrites: 0, pagesBlanches: blanches.length, essais_sans_texte: 0, lot_essai: null, omises_reessayees: [] }
+  : { ...choix.qualite, pagesNonTranscrites: 0, pagesBlanches: blanches.length, essais_sans_texte: 0, lot_essai: null };
 // Méthode de choisirMethode, les pages blanches ôtées : aucune page n'est lue par l'image.
-if (choix.methode === 'lecture_image') choix.methode = choix.qualite.pagesDecalees > 0 ? 'decalage' : 'texte';
-console.log(JSON.stringify({ document: doc.id, empreinte: doc.empreinte, pages: brutes.length, pages_texte: pages.length, methode: choix.methode, lecture_ms: Date.now() - t0 }));
+if (!avecDecision && choix.methode === 'lecture_image') choix.methode = choix.qualite.pagesDecalees > 0 ? 'decalage' : 'texte';
+const statut = avecDecision ? 'en_cours' : 'pret';
+console.log(JSON.stringify({ document: doc.id, empreinte: doc.empreinte, pages: brutes.length, pages_texte: pages.length, a_lire: aLire.length, methode: choix.methode, statut, lecture_ms: Date.now() - t0 }));
 
 const requete = `do $bloc$
 declare r jsonb; n int;
@@ -87,7 +96,8 @@ begin
   r := public.document_texte_prendre(${litteral(doc.empreinte)}, 'commun', null);
   if r->>'etat' is distinct from 'pris' then raise exception 'texte_non_pris %', r; end if;
   perform public.document_texte_avancer((r->>'id')::uuid, ${litteral(JSON.stringify(pages))}::jsonb, ${litteral(choix.methode)},
-    ${litteral(JSON.stringify(qualite))}::jsonb, ${brutes.length}, 'pret', null, (r->>'jeton')::uuid);
+    ${litteral(JSON.stringify(qualite))}::jsonb, ${brutes.length}, '${statut}', null, (r->>'jeton')::uuid);
+  ${avecDecision ? `perform public.document_texte_liberer((r->>'id')::uuid, (r->>'jeton')::uuid);` : ''}
   select jsonb_array_length(pages) into n from majordhome.document_textes where id = (r->>'id')::uuid;
   ${essai ? `raise exception 'ESSAI_OK % pages écrites (annulé)', n;` : `raise notice 'ecrit % pages', n;`}
 end $bloc$;`;
