@@ -193,3 +193,111 @@ Sur une liste de clients **vide sans filtre**, l'administrateur voyait « Aucun 
 ## Retour attendu de Grok
 
 Pour chaque test : le numéro, `[x]`, `[!]` ou `[-]`, ce qu'il a vu en une ou deux phrases, et le nom des captures (C1 avant, C2 après, C8 niveaux de gris et deutéranope). Une anomalie se décrit par ce qui était attendu, ce qui s'est affiché, et l'adresse de la page. Les numéros d'anomalie (R…) et de remarque (A…) sont attribués par Claude à la relecture.
+
+# Étape 3 : le catalogue dans le menu, un seul nom
+
+- **Correction testée** : commit `f1b5b9bc` sur `main`, *feat(catalogue): entrée « Catalogue » au menu, tuiles doublons retirées des Paramètres*. Fichiers principaux : `src/layouts/AppLayout.jsx` (menu), `src/lib/modules.js` (tuiles), `src/apps/artisan/routes.jsx` (adresse `/catalogue`), `pages/settings/catalogue/ArticlesPage.jsx` (page), `pages/settings/SupplierManagement.jsx` (fil d'Ariane), `components/devis/CreateDevisModal.jsx` (panneau du devis).
+- **Adresse** : https://app.arpet.ai, une fois `f1b5b9bc` poussé (sur accord d'Eric). **Avant le push**, la production montre encore l'ancien écran : C17 se fait à ce moment-là. ⚠️ Si une autre session pousse `main` entre-temps, `f1b5b9bc` part avec elle (vécu à l'étape 1) : le noter et passer à C18.
+- **Comptes** : administrateur de **« Recette Eric Pudebat »** (aucun article, aucun fournisseur, aucun devis) pour C17 à C24 ; administrateur de **Mayer Energie** pour C25 et C26, **sans capture qui montre un nom de client**.
+- **Format** : ordinateur, fenêtre de 1440 px de large, zoom à 100 % (le panneau de droite du devis n'existe qu'à partir de 1280 px).
+- **Interdits** : ne créer aucun article, aucun fournisseur, aucun devis, n'importer aucun fichier ; fermer chaque fenêtre sans enregistrer ; ne rien modifier sur Mayer.
+
+## Ce que la correction change
+
+- **Menu latéral** : nouvelle entrée **« Catalogue »** (icône de cartons), dans le groupe « Clients & ventes », juste sous « Devis ». Elle ouvre la liste des articles (la base du devis) à l'adresse `/catalogue`. Elle n'apparaît que pour un rôle qui peut modifier les articles (administrateur et responsable d'équipe par défaut ; ni commercial, ni technicien). La recherche (Ctrl K ou bouton « Rechercher ») la trouve par « catalogue » et par son ancien nom « articles ».
+- **Paramètres** : les tuiles **« Fournisseurs & catalogue »** et **« Base articles »** disparaissent (une seule entrée pour un même usage). Le responsable d'équipe, qui n'avait que ces deux tuiles, n'a plus de lien « Paramètres » en pied de menu.
+- **Page Catalogue** : titre « Catalogue » (au lieu d'« Articles »), plus de fil d'Ariane « Paramètres / … ». Le lien « ← Fournisseurs » devient un bouton **« Fournisseurs »**. « Importer » (administrateur seul) ouvre `/catalogue/import`, dont le lien de retour s'appelle « Retour au catalogue ».
+- **Catalogue vide, sans filtre** : au lieu de « Aucun article pour ces filtres », la page dit **« Aucun article dans le catalogue »**, « Importez votre base d'articles ou créez votre premier article. », avec **« Importer »** (secondaire, administrateur seul) et **« Nouvel article »** (principal). Une recherche ou un filtre sans résultat garde « Aucun article pour ces filtres ».
+- **Fournisseurs** : fil d'Ariane « Catalogue / Fournisseurs » (au lieu de « Paramètres / Fournisseurs ») ; le lien « Voir les articles » devient « Voir le catalogue ».
+- **Anciennes adresses** : `/settings/suppliers/articles` renvoie vers `/catalogue` (avec `?item=` gardé) et `/settings/suppliers/articles/import` vers `/catalogue/import`.
+- **Devis** : dans la saisie d'un devis, le choix du panneau de droite « Aperçu / Bibliothèque » devient **« Aperçu / Catalogue »**. La Bibliothèque (documents techniques) garde son nom dans le menu.
+
+## Déjà fait, vérifié le 2026-12-20
+
+- `npm run lint:errors`, `npm run build`, `npm run audit:quality` : au vert (2 606 + 167 + 148 + 469 + 102 tests, 0 échec ; aucun fichier orphelin ; registre des droits OK) ; compteurs d'interface inchangés (97 textes trop petits, 649 couleurs en dur, 65 emojis).
+- Base de production, lecture seule (2026-12-20, 14 h 47) : « Recette Eric Pudebat » = 0 article, 0 fournisseur, 0 devis. Mayer = 34 521 articles (dernière modification le 2026-12-19 à 5 h, tâche de nuit), 13 fournisseurs (dernière modification le 2026-12-20 à 5 h, tâche de nuit), 94 devis (dernière modification le 2026-12-16).
+- Push de `f1b5b9bc` : fait le 2026-12-20 sur accord d'Eric (`origin/main` = `f1b5b9bc`).
+
+## Tests
+
+- [x] **C17. Captures « avant », sur la production non encore mise à jour.**
+  Où : compte de « Recette Eric Pudebat ».
+  Saisir : (a) menu latéral entier, capture ; (b) « Paramètres », capture du groupe « Socle » ; (c) tuile « Base articles », capture de la page vide ; (d) sur Mayer, un devis existant ouvert en modification, capture du **seul panneau de droite** avec le choix « Aperçu / Bibliothèque », puis fermer sans enregistrer.
+  Attendu : pas d'entrée « Catalogue » au menu ; tuiles « Fournisseurs & catalogue » et « Base articles » dans le Socle ; page « Articles » avec « Paramètres / Articles » et « Aucun article pour ces filtres » ; panneau « Aperçu / Bibliothèque ».
+  Vérification : rien (affichage seul). Si « Catalogue » est déjà au menu, le push a eu lieu : le noter, passer à C18.
+  _2026-12-20 (Grok, « Recette Eric Pudebat », avant le push) : menu sans « Catalogue » ; Socle avec « Fournisseurs & catalogue » et « Base articles » ; `/settings/suppliers/articles` affichait « Aucun article pour ces filtres ». Captures `c17-avant-menu.webp`, `c17-avant-parametres.webp`, `c17-avant-articles-vide.webp` (la capture d du panneau du devis n'a pas été prise ; C25 a vérifié l'« après »)._
+
+- [x] **C18. Entrée « Catalogue » au menu latéral.**
+  Où : après le push et un rechargement forcé (Ctrl+Maj+R), même compte.
+  Saisir : regarder le groupe « Clients & ventes » ; cliquer sur « Catalogue » ; replier le menu (icônes seules) et survoler l'icône ; redéplier.
+  Attendu : « Catalogue » sous « Devis » ; le clic ouvre `/catalogue` ; seule l'entrée « Catalogue » est surlignée (pas « Paramètres ») ; menu replié : l'icône porte l'infobulle « Catalogue ». Capture `c18-menu.webp`.
+  Vérification : rien (affichage seul).
+  _2026-12-20 (Grok) : « Catalogue » sous « Devis » dans « Clients & ventes », ouvre `/catalogue`, seul « Catalogue » surligné ; menu replié : infobulle « Catalogue ». Capture `c18-apres-menu-catalogue.webp`._
+
+- [x] **C19. La recherche trouve le catalogue.**
+  Où : même compte, bouton « Rechercher » du menu (ou Ctrl K).
+  Saisir : « catalogue », puis « articles ». Choisir le résultat la seconde fois.
+  Attendu : « Catalogue » proposé dans les pages pour les deux saisies ; le choix ouvre `/catalogue`.
+  Vérification : rien (affichage seul).
+  _2026-12-20 (Grok) : « catalogue » et « articles » donnent Pages › « Catalogue »._
+
+- [x] **C20. Page Catalogue vide : titre, boutons, état vide.**
+  Où : `/catalogue`, même compte.
+  Saisir : lire l'en-tête et la liste, capture. Cliquer « Importer » de l'état vide, lire la page, revenir par « Retour au catalogue ». Cliquer « Nouvel article » de l'état vide, regarder le formulaire, **l'annuler sans enregistrer**.
+  Attendu : titre « Catalogue », pas de fil d'Ariane « Paramètres / … » ; en haut, bouton « Fournisseurs » à gauche, « Importer », « Article de stock depuis mes achats » et « Nouvel article » à droite ; dans la liste, « Aucun article dans le catalogue », la phrase « Importez votre base d'articles ou créez votre premier article. », « Importer » (secondaire) à gauche et « Nouvel article » (principal, orange) à droite. « Importer » ouvre `/catalogue/import`. Capture `c20-catalogue-vide.webp`.
+  Vérification : 0 article et 0 import d'articles dans « Recette Eric Pudebat » (Claude, lecture seule).
+  _2026-12-20 (Grok) : titre « Catalogue » sans fil d'Ariane, les 4 boutons attendus ; état vide « Aucun article dans le catalogue » ; « Importer » ouvre `/catalogue/import`, « ← Retour au catalogue » ramène ; « Nouvel article » ouvre le formulaire, annulé. Le pied du formulaire cite encore « (Paramètres → Fournisseurs → Articles) » : voir R1. Capture `c20-apres-catalogue-vide.webp`. En plus : Achromatopsia et Deuteranopia lisibles, émulation remise à « No emulation » (captures `c20-achromatopsia.webp`, `c20-deuteranopia.webp`). Vérifié en base (production, lecture seule) : 0 article dans « Recette Eric Pudebat »._
+
+- [x] **C21. Une recherche sans résultat ne propose rien.**
+  Où : `/catalogue`, même compte.
+  Saisir : « zzz » dans la recherche ; puis effacer, choisir une catégorie (par ex. « Poêle »), puis la remettre sur « Toutes les catégories ».
+  Attendu : avec « zzz » ou la catégorie, « Aucun article pour ces filtres », sans bouton ; une fois les filtres retirés, l'état vide de C20 revient.
+  Vérification : rien (affichage seul).
+  _2026-12-20 (Grok) : « zzz » → « Aucun article pour ces filtres », sans bouton ; effacer rétablit l'état vide de C20._
+
+- [x] **C22. Fournisseurs atteints depuis le Catalogue, et retour.**
+  Où : `/catalogue`, même compte.
+  Saisir : cliquer « Fournisseurs » ; lire le fil d'Ariane et les liens sous le titre ; cliquer « Voir le catalogue ». Ne créer aucun fournisseur.
+  Attendu : page « Fournisseurs » (`/settings/suppliers`), fil d'Ariane « Catalogue / Fournisseurs » (« Catalogue » cliquable) ; lien « Voir le catalogue » (au lieu de « Voir les articles ») qui ramène sur `/catalogue`. Capture `c22-fournisseurs.webp`.
+  Vérification : 0 fournisseur dans « Recette Eric Pudebat » (Claude, lecture seule).
+  _2026-12-20 (Grok) : `/settings/suppliers`, fil d'Ariane « Catalogue / Fournisseurs », « Voir le catalogue » ramène sur `/catalogue` ; « Paramètres » surligné, conforme à A6. Vérifié en base : 0 fournisseur dans « Recette Eric Pudebat »._
+
+- [x] **C23. Paramètres sans les deux tuiles.**
+  Où : « Paramètres » (pied du menu), même compte.
+  Saisir : lire le groupe « Socle », capture ; taper « fournisseur » puis « articles » dans la recherche des réglages.
+  Attendu : plus de « Fournisseurs & catalogue » ni de « Base articles » ; les autres tuiles du Socle inchangées (Entreprise, Administration utilisateurs, Mon activité, Pennylane, Devis…). La recherche des réglages ne trouve plus ces deux tuiles : c'est attendu, le catalogue est au menu. Capture `c23-parametres.webp`.
+  Vérification : rien (affichage seul).
+  _2026-12-20 (Grok) : Socle sans les 2 tuiles ; restent Entreprise, Administration utilisateurs, Mon activité, Pennylane, Devis. Capture `c23-apres-parametres.webp`._
+
+- [x] **C24. Anciennes adresses renvoyées vers le Catalogue.**
+  Où : barre d'adresse, même compte.
+  Saisir : https://app.arpet.ai/settings/suppliers/articles, puis https://app.arpet.ai/settings/suppliers/articles/import.
+  Attendu : arrivée sur `/catalogue`, puis sur `/catalogue/import` (l'adresse affichée change).
+  Vérification : rien (affichage seul).
+  _2026-12-20 (Grok) : les deux anciennes adresses mènent à `/catalogue` et `/catalogue/import`._
+
+- [x] **C25. Devis : le panneau s'appelle « Catalogue ».**
+  Où : compte Mayer, « Devis », un devis existant ouvert en modification (comme en C17 d).
+  Saisir : dans le panneau de droite, choisir « Catalogue » ; lire le titre du panneau ; revenir sur « Aperçu ». Capture du **seul panneau de droite** (articles, pas de nom de client). **Fermer sans enregistrer.**
+  Attendu : choix « Aperçu / Catalogue » ; « Catalogue » affiche les articles du chapitre actif (« Ajouter à « … » »), comme l'ancien « Bibliothèque ». Si aucun chapitre n'a de famille, le message dit « Choisissez d'abord une famille : le catalogue ajoute dans un chapitre. ». Dans le menu, « Bibliothèque » (documents) garde son nom. Capture `c25-devis-catalogue.webp`.
+  Vérification : aucun devis de Mayer modifié pendant la recette (Claude, lecture seule ; dernière modification connue le 2026-12-16).
+  _2026-12-20 (Grok, Mayer) : panneau de droite « Aperçu / Catalogue », « Bibliothèque » n'apparaît plus ; fermé sans enregistrer, sans capture. Vérifié en base : 94 devis, dernière modification le 2026-12-16 (inchangé) ; 0 devis dans « Recette Eric Pudebat »._
+
+- [x] **C26. Mayer : le Catalogue plein s'affiche comme avant.**
+  Où : compte Mayer, menu « Catalogue ».
+  Saisir : lire le compteur d'articles et la première page ; ouvrir une fiche article puis la fermer sans rien changer. Pas de capture nécessaire (aucun nom de client, mais inutile).
+  Attendu : titre « Catalogue », environ 34 500 articles moins les pièces détachées masquées, la liste et la fiche comme avant ; pas d'état vide.
+  Vérification : aucun article ni fournisseur de Mayer modifié pendant la recette, hors tâches de nuit (Claude, lecture seule).
+  _2026-12-20 (Grok, Mayer) : « 22 352 articles », page 1 / 448, pièces détachées masquées, liste normale ; sans capture. Vérifié en base : 34 521 articles, dont 11 fusionnés et 11 inactifs (non listés) ; parmi les 34 499 listables, 12 147 pièces détachées et **22 352 hors pièces : le compteur affiché est exact**. Aucun article modifié depuis le début de la recette (dernière modification le 2026-12-19, tâche de nuit) ; 13 fournisseurs, dernière modification le 2026-12-20 à 5 h (tâche de nuit, avant la recette)._
+
+## Remarques connues avant la recette
+
+- **A5. Le responsable d'équipe perd le lien « Paramètres ».** Il n'y avait que les deux tuiles retirées ; il garde le catalogue et les fournisseurs par le menu. Taper `/settings` le renvoie à l'accueil (garde de la route ramenée à `settings.view`). Non testable sur « Recette Eric Pudebat » (un seul membre, administrateur).
+- **A6. « Fournisseurs » et « Associer les catalogues » restent sous `/settings/...`.** Sur ces pages, c'est « Paramètres » qui est surligné au menu, pas « Catalogue ». Les déplacer sous `/catalogue` est possible plus tard ; hors périmètre ici.
+- **A7. Un catalogue fait seulement de pièces détachées** afficherait l'état vide « Aucun article dans le catalogue » (les pièces sont masquées par défaut). Cas théorique : aucune organisation dans ce cas.
+- **R1. Trois textes visibles citent encore l'ancien chemin « Paramètres → Fournisseurs → Articles »** (relevé par Grok en C20) : pied du formulaire « Nouvel article » (`components/devis/DevisCreateArticleForm.jsx:58`), aide du catalogue du devis quand il est vide (`components/devis/DevisProductPicker.jsx:222`), avertissement de la climatisation (`apps/clim/components/ResultatPanel.jsx:81`, « Paramètres → Fournisseurs »). Mineur, non bloquant ; correction proposée : « depuis le Catalogue ». Pas encore corrigé.
+- **A8. La copie `supabase/functions/_shared/modules.js`** est régénérée (tuiles retirées). Une dizaine d'edges l'embarquent (`baikal-admin`, `assistant-base`, `ia-notice`…) pour savoir si un module est ouvert ; aucune ne lit les tuiles : pas de redéploiement nécessaire.
+
+## Retour attendu de Grok (étape 3)
+
+Pour chaque test : le numéro, `[x]`, `[!]` ou `[-]`, ce qu'il a vu en une ou deux phrases, et le nom des captures (C17 « avant » : `c17-avant-menu.webp`, `c17-avant-parametres.webp`, `c17-avant-articles.webp`, `c17-avant-devis.webp` ; puis celles nommées dans chaque test). Une anomalie se décrit par ce qui était attendu, ce qui s'est affiché, et l'adresse de la page.
