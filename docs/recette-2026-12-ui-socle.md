@@ -301,3 +301,89 @@ Pour chaque test : le numéro, `[x]`, `[!]` ou `[-]`, ce qu'il a vu en une ou de
 ## Retour attendu de Grok (étape 3)
 
 Pour chaque test : le numéro, `[x]`, `[!]` ou `[-]`, ce qu'il a vu en une ou deux phrases, et le nom des captures (C17 « avant » : `c17-avant-menu.webp`, `c17-avant-parametres.webp`, `c17-avant-articles.webp`, `c17-avant-devis.webp` ; puis celles nommées dans chaque test). Une anomalie se décrit par ce qui était attendu, ce qui s'est affiché, et l'adresse de la page.
+
+# R1 et étape 4 : aides du Catalogue, « Nouveau devis » sans jargon de lead
+
+- **Corrections testées** (sur `main`) :
+  - `b958e3bf`, *fix(catalogue): les aides renvoient au Catalogue, plus à « Paramètres → Fournisseurs »* (R1) : `components/devis/DevisCreateArticleForm.jsx`, `components/devis/DevisProductPicker.jsx`, `apps/clim/components/ResultatPanel.jsx` ;
+  - `24b9cf1b`, *fix(devis): « Nouveau devis » parle du client, plus du lead technique* (étape 4) : `components/devis/NouveauDevisRapideModal.jsx`, `components/shared/DuplicateLeadDialog.jsx`, et les libellés du bouton de l'alerte dans `devis/CreateLeadFromQuoteModal.jsx`, `pipeline/LeadModal.jsx`, `planning/EventModal.jsx`.
+- **Adresse** : https://app.arpet.ai, une fois les deux commits poussés (sur accord d'Eric). **Avant le push** : C27 (captures « avant »). ⚠️ Si une autre session pousse `main` entre-temps, les commits partent avec elle : le noter et passer à C28.
+- **Comptes** : administrateur de **« Recette Eric Pudebat »** (0 client, 0 lead, 0 devis) pour C27 à C30 ; administrateur de **Mayer Energie** pour C31 et C32, **uniquement avec le client d'essai `CLI-20544`**. On ne choisit, on n'ouvre et on ne capture jamais un vrai client de Mayer.
+- **Format** : ordinateur, fenêtre de 1440 px de large, zoom à 100 %.
+- **Interdits** : **ne jamais cliquer « Continuer vers le devis »** (il crée le lead) ; fermer par « Annuler » ou la croix ; aucun article, client, lead ni devis créé ; ne rien modifier sur Mayer.
+
+## Ce que les corrections changent
+
+- **R1** : trois aides citaient encore l'ancien chemin. Elles disent maintenant :
+  - formulaire « Nouvel article » (Catalogue et devis) : « Les références fournisseur se rattachent ensuite depuis la fiche article, dans le Catalogue. » ;
+  - catalogue du devis, filtre du matériel stocké vide : « Regroupez vos achats par type depuis le Catalogue (« Article de stock depuis mes achats »). » ;
+  - écran Climatisation, articles sans prix : « … sans prix de vente : à renseigner depuis le Catalogue, ou directement sur le devis. »
+- **Étape 4, fenêtre « Nouveau devis »** (même parcours : le client, puis la fenêtre du devis ; le lead naît toujours en « Nouveau » au pipeline) :
+  - sous-titre : « Choisissez le client du devis, ou saisissez-le s'il est nouveau. » (plus de « Le lead est créé en « Nouveau », puis le devis s'ouvre. ») ;
+  - confirmation après « Continuer vers le devis » : « Client noté, le devis s'ouvre » (au lieu de « Lead créé en « Nouveau » ») ;
+  - **client existant choisi** : les champs Nom, Prénom, Téléphone, E-mail, Adresse, Code postal, Ville (avant : grisés) disparaissent ; restent la fiche choisie (« Client lié », nom, numéro, ville) et une ligne avec ses coordonnées (adresse · code postal ville · téléphone · e-mail). « Délier » fait revenir les champs vides ;
+  - Commercial, Source, Projet : inchangés.
+- **Alerte de doublon** (Nouveau devis, fiche lead, RDV du planning, devis à rattacher) : titre « Ce lead existe déjà » / « Ces leads existent déjà » (avant : « prospect ») ; texte « Un lead correspond aux informations saisies : en créer un second éclate le suivi (RDV et devis répartis sur deux leads). » (avant : « carte du pipeline ») ; boutons « Faire le devis sur ce lead », « Ouvrir ce lead », « Lier le RDV à ce lead », « Rattacher le devis à ce lead » (avant : « … cette carte »). « Retour » et « Créer quand même » inchangés.
+
+## Déjà fait, vérifié le 2026-12-20
+
+- `npm run lint:errors`, `npm run build`, `npm run audit:quality` : au vert (2 606 + 167 + 148 + 469 + 102 tests, 0 échec ; aucun fichier orphelin ; registre des droits OK) ; compteurs d'interface inchangés (97 · 649 · 0 · 65).
+- Base de production, lecture seule (2026-12-20, 15 h 22) : « Recette Eric Pudebat » = 0 client, 0 lead, 0 devis. Client d'essai `CLI-20544` (Mayer, Gaillac) : nom, téléphone et e-mail renseignés, **0 lead, 0 devis**, fiche modifiée pour la dernière fois le 2026-12-12. Mayer : 757 leads, dernier créé le 2026-12-18.
+- Push de `b958e3bf` et `24b9cf1b` : fait le 2026-12-20 sur accord d'Eric (`origin/main` = `24b9cf1b`).
+
+## Tests
+
+- [x] **C27. Captures « avant », sur la production non encore mise à jour.**
+  Où : compte de « Recette Eric Pudebat », menu « Devis », bouton « Nouveau devis » (ou menu « Créer » › Nouveau devis).
+  Saisir : capture de la fenêtre vide (sous-titre lisible) ; puis menu « Catalogue », « Nouvel article » de l'état vide, capture du pied du formulaire ; annuler, fermer.
+  Attendu : sous-titre « Le client d'abord : cherchez-le, ou saisissez-le s'il est nouveau. Le lead est créé en « Nouveau », puis le devis s'ouvre. » ; pied du formulaire « (Paramètres → Fournisseurs → Articles) ». Captures `c27-avant-nouveau-devis.webp`, `c27-avant-nouvel-article.webp`.
+  Vérification : rien (affichage seul). Si le nouveau sous-titre est déjà là, le push a eu lieu : le noter, passer à C28.
+  _2026-12-20 (Grok, « Recette Eric Pudebat », avant le push) : ancien sous-titre « Le client d'abord… Le lead est créé en « Nouveau », puis le devis s'ouvre. » et pied « Nouvel article » avec « (Paramètres → Fournisseurs → Articles) » ; fermés par « Annuler ». Captures `c27-avant-nouveau-devis.webp`, `c27-avant-nouvel-article.webp`._
+
+- [x] **C28. « Nouveau devis » : sous-titre et champs d'un nouveau client.**
+  Où : après le push et un rechargement forcé (Ctrl+Maj+R), même compte, « Devis » › « Nouveau devis ».
+  Saisir : lire l'en-tête ; taper « Essai » dans Nom et « 0600000000 » dans Téléphone sans rien valider ; lire le pied de la fenêtre ; **fermer par « Annuler »**.
+  Attendu : sous-titre « Choisissez le client du devis, ou saisissez-le s'il est nouveau. », aucun mot « lead » dans la fenêtre ; recherche du client en haut, « Nouveau client : saisissez-le ci-dessous. », les 7 champs de coordonnées actifs, puis Commercial, Source, Projet ; bouton « Continuer vers le devis » actif une fois le nom et le téléphone saisis (**ne pas cliquer**). Capture `c28-apres-nouveau-devis.webp`.
+  Vérification : 0 client, 0 lead, 0 devis dans « Recette Eric Pudebat » (Claude, lecture seule).
+  _2026-12-20 (Grok) : sous-titre « Choisissez le client du devis, ou saisissez-le s'il est nouveau. », aucun « lead » ; les 7 champs éditables, fermé par « Annuler » ; `/devis` à 0 devis. En plus : Achromatopsia et Deuteranopia lisibles (`c28-achromatopsia.webp`, `c28-deuteranopia.webp`). Capture `c28-apres-nouveau-devis.webp`. Vérifié en base (production, lecture seule) : « Recette Eric Pudebat » = 0 client, 0 lead, 0 devis._
+
+- [x] **C29. R1 : aide du formulaire « Nouvel article ».**
+  Où : même compte, menu « Catalogue », « Nouvel article » de l'état vide.
+  Saisir : lire le pied du formulaire, capture ; « Annuler ».
+  Attendu : « Les références fournisseur se rattachent ensuite depuis la fiche article, dans le Catalogue. » ; plus de « Paramètres → Fournisseurs ». Capture `c29-apres-nouvel-article.webp`.
+  Vérification : 0 article dans « Recette Eric Pudebat » (Claude, lecture seule).
+  _2026-12-20 (Grok) : pied exact « Les références fournisseur se rattachent ensuite depuis la fiche article, dans le Catalogue. » ; « Annuler ». Capture `c29-apres-nouvel-article.webp`._
+
+- [-] **C30. R1 : écran Climatisation (si le module est ouvert).**
+  Où : même compte, menu « Études » › « Climatisation ». Si l'entrée n'est pas au menu : `[-]`, module fermé.
+  Saisir : regarder le panneau de résultat ; sur une organisation sans article, l'avertissement « … sans prix de vente : à renseigner depuis le Catalogue, ou directement sur le devis. » n'apparaît que si la proposition contient des articles sans prix. Ne rien enregistrer.
+  Attendu : si l'avertissement s'affiche, il dit « depuis le Catalogue » ; s'il ne s'affiche pas, `[-]` (non testable sans article, vérifié par Claude dans le code).
+  Vérification : rien (affichage seul).
+  _2026-12-20 (Grok) : `[-]`, module Climatisation fermé sur « Recette Eric Pudebat » (absent du menu, `/clim` renvoie à l'accueil) ; aucun réglage modifié. Texte vérifié dans le code (`b958e3bf`)._
+
+- [x] **C31. Client existant choisi : le résumé seul, plus de champs grisés.**
+  Où : compte Mayer, « Devis » › « Nouveau devis ».
+  Saisir : dans la recherche du client, taper `CLI-20544` et choisir **ce client d'essai uniquement** ; lire la fenêtre, capture ; cliquer l'icône « Délier le client » ; regarder les champs ; **fermer par « Annuler »**.
+  Attendu : bloc « Client lié » avec la fiche du client d'essai (nom, `CLI-20544`, Gaillac) et, juste dessous, une ligne de ses coordonnées (adresse · code postal ville · téléphone · e-mail) ; **aucun champ grisé** Nom / Prénom / Téléphone / E-mail / Adresse / Code postal / Ville ; Commercial, Source, Projet toujours là. Après « Délier » : « Nouveau client : saisissez-le ci-dessous. » et les 7 champs reviennent, vides. Capture `c31-client-essai-choisi.webp` (client d'essai seulement).
+  Vérification : `CLI-20544` = toujours 0 lead et 0 devis, fiche inchangée depuis le 2026-12-12 ; aucun lead de Mayer créé pendant la recette (Claude, lecture seule).
+  _2026-12-20 (Grok, Mayer, `CLI-20544` seul) : les 7 champs grisés disparaissent ; restent « Client lié », la fiche `CLI-20544 — Gaillac` et la ligne « Gaillac · téléphone · e-mail » ; « Délier » rétablit les 7 champs éditables ; fermé par « Annuler », sans capture. Vérifié en base : la fiche `CLI-20544` n'a **ni adresse ni code postal** (ville seule), la ligne affichée est donc exacte ; toujours 0 lead, 0 devis, fiche inchangée depuis le 2026-12-12 ; Mayer garde 757 leads (aucun créé, dernier créé le 2026-12-18)._
+
+- [-] **C32. R1 : aide du catalogue du devis (matériel stocké vide), si visible.**
+  Où : compte Mayer, un devis existant ouvert en modification, panneau « Catalogue » (ou bouton d'ajout d'articles d'un chapitre), filtre du matériel stocké.
+  Saisir : si le filtre du matériel stocké est vide pour Mayer, lire l'aide ; capture du **seul panneau** (articles, aucun nom de client). Fermer sans enregistrer.
+  Attendu : « Regroupez vos achats par type depuis le Catalogue (« Article de stock depuis mes achats »). » Si Mayer a du matériel stocké (aide non affichée) : `[-]`, vérifié par Claude dans le code.
+  Vérification : aucun devis de Mayer modifié pendant la recette (94 devis, dernière modification le 2026-12-16).
+  _2026-12-20 (Grok) : `[-]`, le chapitre actif du devis ouvert a 157 articles et « Matériel stocké » y est un titre de chapitre ; l'aide n'apparaît qu'avec le filtre du matériel stocké vide, impossible sans modifier le devis. Aucune mention de l'ancien chemin vue. Texte vérifié dans le code (`b958e3bf`). Vérifié en base : 94 devis de Mayer, dernière modification le 2026-12-16 (inchangé)._
+
+## Remarques connues avant la recette
+
+- **A9. L'alerte de doublon de leads n'est pas testable sans créer de lead.** Elle n'apparaît que si un lead existe déjà avec le même téléphone, e-mail, nom ou client : « Recette Eric Pudebat » n'a aucun lead et `CLI-20544` non plus, et la tester sur un vrai lead de Mayer montrerait un vrai client. Ses nouveaux textes sont vérifiés dans le code. Pour la voir à l'écran, il faudrait autoriser la création d'**un lead d'essai** sur « Recette Eric Pudebat » (puis un second « Nouveau devis » au même téléphone) : décision d'Eric.
+- **A10. Client choisi sans nom de famille** : la validation demande toujours le nom ; si la fiche choisie n'en a pas (entreprise saisie en raison sociale seule ?), « Le nom est requis » s'affiche en pied sans champ à remplir. C'était déjà le cas avant (champ grisé, donc non modifiable) ; cas non rencontré, à surveiller.
+- **A11. Les messages d'erreur gardent « lead »** (« Création du lead impossible », « Ouverture du lead impossible ») : c'est le mot du menu, conservé à dessein.
+- **A12. Le changement de l'alerte vaut pour ses quatre écrans** (Nouveau devis, fiche lead, RDV du planning, devis à rattacher), pour qu'elle ne mélange plus « lead » et « carte » d'un écran à l'autre.
+
+- **A13. 390 leads de Mayer ont changé d'`updated_at` le 2026-12-20 entre 15 h 45 min 03 s et 15 h 45 min 50 s** (constaté au contrôle de C31). Sans lien avec la recette : aucun lead créé (757), aucune ligne au journal d'audit ni activité, et la fenêtre de 47 s tombe sur le passage de 15 h 45 de `pennylane-sync-quote-status` (les passages de 15 h, 15 h 15 et 15 h 30 n'avaient rien touché). À éclaircir à part (une synchronisation qui réécrit des leads sans changement ?) ; hors périmètre de l'étape 4.
+
+## Retour attendu de Grok (R1 et étape 4)
+
+Pour chaque test : le numéro, `[x]`, `[!]` ou `[-]`, ce qu'il a vu en une ou deux phrases, et le nom des captures. Une anomalie se décrit par ce qui était attendu, ce qui s'est affiché, et l'adresse de la page. Rappel : jamais « Continuer vers le devis », jamais un vrai client de Mayer.
