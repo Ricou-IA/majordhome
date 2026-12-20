@@ -78,7 +78,7 @@ export default function ResultatPanel({ resultat, mode, onMode, onCreerDevis, pe
           <span className="text-secondary-600">Achat HT (DEEE incluse)</span>
           <span className="font-semibold text-secondary-900">{formatEuro(proposition.total_achat_ht)}</span>
         </div>
-        {aChiffrer > 0 && <p className="text-xs text-amber-700">{aChiffrer} article{aChiffrer > 1 ? 's' : ''} sans prix de vente : à renseigner dans Paramètres → Fournisseurs, ou directement sur le devis.</p>}
+        {aChiffrer > 0 && <p className="text-xs text-amber-700">{aChiffrer} article{aChiffrer > 1 ? 's' : ''} sans prix de vente : à renseigner depuis le Catalogue, ou directement sur le devis.</p>}
         <button type="button" onClick={onCreerDevis} disabled={!peutCreerDevis || proposition.postes.length === 0} className="btn-primary w-full flex items-center justify-center gap-2" title={peutCreerDevis ? '' : 'Ouvrez cette page depuis la fiche d\'un lead pour créer le devis'}>
           <FileText className="w-4 h-4" /> Créer le devis
         </button>

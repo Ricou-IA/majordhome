@@ -55,7 +55,7 @@ export default function DevisCreateArticleForm({ orgId, defaultKind = 'main', de
         <ListeChoix value={form.unit} onChange={(v) => set('unit', v)} libelle="Unité" options={PRODUCT_UNITS.map((u) => ({ value: u.value, label: u.label }))} />
         <input type="number" min="0" step="0.01" value={form.sellingPriceHt} onChange={(e) => set('sellingPriceHt', e.target.value)} placeholder="Prix de vente HT" className={INPUT} />
       </div>
-      <p className="text-[11px] text-secondary-500">Les références fournisseur se rattachent ensuite depuis la fiche article (Paramètres → Fournisseurs → Articles).</p>
+      <p className="text-[11px] text-secondary-500">Les références fournisseur se rattachent ensuite depuis la fiche article, dans le Catalogue.</p>
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="btn-secondary btn-sm">Annuler</button>
         <button type="submit" disabled={isCreating} className="btn-primary btn-sm">

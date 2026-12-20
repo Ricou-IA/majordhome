@@ -219,7 +219,7 @@ export default function DevisProductPicker({ orgId, categories = [], typeChapitr
               {stockVide ? (
                 <>
                   <p className="text-sm text-secondary-600">Aucun article de matériel stocké pour l&apos;instant.</p>
-                  <p className="text-xs">Regroupez vos achats par type dans Paramètres → Fournisseurs → Articles (« Article de stock depuis mes achats »).</p>
+                  <p className="text-xs">Regroupez vos achats par type depuis le Catalogue (« Article de stock depuis mes achats »).</p>
                   <button type="button" onClick={() => setFiltreKey('catalogue')} className="btn-secondary btn-sm">Chercher dans tout le catalogue</button>
                 </>
               ) : (
