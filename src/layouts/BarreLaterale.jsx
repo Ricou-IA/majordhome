@@ -176,7 +176,7 @@ export function BarreLaterale({
       </nav>
 
       {/* Pied du menu : Paramètres à gauche — admins (settings.view) ou tout rôle qui a au moins
-          une tuile de Paramètres (Fournisseurs & catalogue → articles.edit) — et profil à
+          une tuile de Paramètres (champ `acces` de modules.js) — et profil à
           droite. Sans accès aux Paramètres, le nom de la personne prend la place du lien. */}
       <div
         className={`flex gap-2 border-t border-secondary-200 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${

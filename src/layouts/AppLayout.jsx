@@ -37,6 +37,7 @@ import {
   LifeBuoy,
   Library,
   Sparkles,
+  Boxes,
 } from 'lucide-react';
 import { chantierGaillacVisible } from '@apps/chantier-gaillac/config';
 import { peutOuvrirAssistant } from '@/lib/assistant/ecran';
@@ -52,6 +53,7 @@ const assistantVisible = (_organization, { settings, isOrgAdmin }) => peutOuvrir
 // menu se range en groupes repliables ; en dessous il reste cette liste, dans cet ordre.
 // Toute nouvelle entrée porte son groupe (scripts/menu-groupes.test.mjs le vérifie).
 // `alias` = ancien nom d'une page renommée : Ctrl K la trouve encore par lui (jamais affiché).
+// `action` = droit qui affiche l'entrée (`view` par défaut).
 const navigation = [
   { name: 'Accueil',    alias: 'Dashboard', href: '/',           icon: LayoutDashboard, resource: 'dashboard', groupe: 'quotidien' },
   { name: 'Planning',   href: '/planning',   icon: Calendar,        resource: 'planning', groupe: 'quotidien' },
@@ -60,6 +62,8 @@ const navigation = [
   { name: 'Bibliothèque', alias: 'Documents', href: '/bibliotheque', icon: Library,        resource: 'documents', groupe: 'outils' },
   { name: 'Leads',      alias: 'Pipeline', href: '/pipeline',   icon: Kanban,          resource: 'pipeline', groupe: 'ventes' },
   { name: 'Devis',      href: '/devis',      icon: FileSignature,   resource: 'devis', groupe: 'ventes' },
+  // Catalogue (la base du devis, fournisseurs, import) : socle, ouvert au rôle qui a `articles.edit` (Eric 2026-12-20)
+  { name: 'Catalogue',  alias: 'Articles', href: '/catalogue', icon: Boxes,    resource: 'articles', action: 'edit', module: 'socle', groupe: 'ventes' },
   { name: 'Boutique',   alias: 'Webshop', href: '/webshop',    icon: ShoppingCart,    resource: 'pipeline', module: 'webshop', groupe: 'ventes' },
   { name: 'Chantiers',  href: '/chantiers',  icon: HardHat,         resource: 'chantiers', groupe: 'terrain' },
   { name: 'Contrats',   href: '/contrats',   icon: FileText,        resource: 'entretiens', module: 'entretiens', groupe: 'ventes' },
@@ -119,7 +123,7 @@ export default function AppLayout() {
   const { user, profile, organization, effectiveRole, isOrgAdmin, signOut } = useAuth();
   const { can } = useCanAccess();
   const { settings: orgSettings } = useOrgSettings();
-  // Paramètres : admins, ou un rôle qui a une tuile à droit (team_leader → Fournisseurs & catalogue, Eric 2026-10-27)
+  // Paramètres : admins, ou un rôle qui a une tuile à droit (`acces` d'une tuile de modules.js)
   const peutOuvrirReglages = can('settings', 'view') || peutOuvrirParametres(orgSettings, { isOrgAdmin: false, can });
 
   // État sidebar mobile
@@ -131,7 +135,7 @@ export default function AppLayout() {
   const { pathname } = useLocation();
   const entreesVisibles = navigation.filter((item) => (item.visible
     ? item.visible(organization, { settings: orgSettings, isOrgAdmin })
-    : itemVisiblePourOrg(item, orgSettings) && can(item.resource, 'view')));
+    : itemVisiblePourOrg(item, orgSettings) && can(item.resource, item.action || 'view')));
   const groupesDuMenu = grouperMenu(entreesVisibles);
   // Groupes repliés ou dépliés par la personne, gardés sur son appareil (clé par utilisateur :
   // cette coque n'est montée qu'une fois la personne connue, et démontée à la déconnexion).

@@ -275,7 +275,7 @@ export default function ProductDetailDrawer({ productId, supplierId, orgId, onCl
                 <p className="text-xs text-secondary-600 bg-st-info-bg border border-st-info/20 rounded px-3 py-2">
                   Libellé, marque, catégorie, gamme et prix de vente sont portés par l&apos;article (ce que voit le client) :
                   ils se corrigent sur sa fiche, pas sur la ligne fournisseur.{' '}
-                  <Link to={`/settings/suppliers/articles?item=${product.catalog_item_id}`} className="text-primary-700 hover:underline">Ouvrir l&apos;article →</Link>
+                  <Link to={`/catalogue?item=${product.catalog_item_id}`} className="text-primary-700 hover:underline">Ouvrir l&apos;article →</Link>
                 </p>
               )}
               <section className="space-y-3">

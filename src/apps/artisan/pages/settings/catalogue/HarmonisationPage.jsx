@@ -126,7 +126,7 @@ export default function HarmonisationPage() {
     <SettingsPage title="Harmoniser les bases" description="Repérer les articles communs à plusieurs fournisseurs et les fusionner en un seul article. Rien n'est modifié dans les catalogues fournisseurs.">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Link to="/settings/suppliers" className="text-primary-700 hover:underline">← Fournisseurs</Link>
-        <Link to="/settings/suppliers/articles" className="text-primary-700 hover:underline">Articles</Link>
+        <Link to="/catalogue" className="text-primary-700 hover:underline">Catalogue</Link>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

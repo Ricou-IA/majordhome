@@ -12,12 +12,16 @@ import { toast } from 'sonner';
 import { useAuth } from '@contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
 
+const PARAMETRES = { libelle: 'Paramètres', href: '/settings' };
+
 /**
  * @param {object} p
  * @param {string} p.title
  * @param {string} p.description
+ * @param {{ libelle: string, href: string } | null} [p.parent]  début du fil d'Ariane (Paramètres par défaut) ; `null` = page
+ *   ouverte depuis le menu, sans fil d'Ariane (Catalogue)
  * @param {{ resource: string, action: string }} [p.acces]  droit qui ouvre la page à un non-admin (ex. `articles.edit`
- *   pour Fournisseurs & catalogue, Eric 2026-10-27) ; absent = org_admin seul
+ *   pour le Catalogue, Eric 2026-10-27) ; absent = org_admin seul
  * @param {Array<{ key: string, label: string, icon: React.ComponentType }>} [p.tabs]
  * @param {string} [p.tab]  onglet actif
  * @param {(key: string) => void} [p.onTabChange]
@@ -25,7 +29,7 @@ import { useCanAccess } from '@hooks/usePermissions';
  *   large (pages à nombreux chapitres, ex. E-mails & SMS) ; onglets défilants sur écran étroit
  * @param {React.ReactNode} p.children
  */
-export default function SettingsPage({ title, description, acces, tabs, tab, onTabChange, disposition = 'onglets', children }) {
+export default function SettingsPage({ title, description, parent = PARAMETRES, acces, tabs, tab, onTabChange, disposition = 'onglets', children }) {
   const { isOrgAdmin } = useAuth();
   const { can, permissionsLoading } = useCanAccess();
   const autorise = isOrgAdmin || (!!acces && can(acces.resource, acces.action) === true);
@@ -43,11 +47,13 @@ export default function SettingsPage({ title, description, acces, tabs, tab, onT
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 text-sm text-secondary-500">
-        <Link to="/settings" className="hover:text-secondary-700">Paramètres</Link>
-        <span>/</span>
-        <span className="text-secondary-900">{title}</span>
-      </div>
+      {parent && (
+        <div className="flex items-center gap-2 text-sm text-secondary-500">
+          <Link to={parent.href} className="hover:text-secondary-700">{parent.libelle}</Link>
+          <span>/</span>
+          <span className="text-secondary-900">{title}</span>
+        </div>
+      )}
 
       <div>
         <h1 className="text-2xl font-bold text-secondary-900">{title}</h1>

@@ -48,7 +48,7 @@ export default function ProductArticleBlock({ product, orgId }) {
               {item.fournisseurs?.length ? ` · ${item.fournisseurs.join(', ')}` : ''}
             </p>
           </div>
-          <Link to={`/settings/suppliers/articles?item=${item.id}`} className="inline-flex items-center gap-1 text-xs text-primary-700 hover:underline whitespace-nowrap">
+          <Link to={`/catalogue?item=${item.id}`} className="inline-flex items-center gap-1 text-xs text-primary-700 hover:underline whitespace-nowrap">
             Ouvrir l&apos;article <ExternalLink className="w-3.5 h-3.5" />
           </Link>
         </div>

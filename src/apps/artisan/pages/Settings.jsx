@@ -54,7 +54,7 @@ export default function Settings() {
   // Socle en tête, puis les modules ; un module sans tuile visible pour ce rôle
   // n'affiche pas son en-tête. Modules opt-in (Maintenance) seulement s'ils sont
   // activés ; une org sans CRM ne voit que les tuiles `horsCrm`. Une tuile `acces`
-  // (Fournisseurs & catalogue → articles.edit) s'ouvre au rôle qui a ce droit.
+  // (champ `acces` de modules.js) s'ouvre au rôle qui a ce droit.
   const tousLesGroupes = modulesVisibles(settings, { isOrgAdmin, can });
   // Retrouver un réglage par son nom (brief UX P2-01) : filtre titres, descriptions et modules.
   const [recherche, setRecherche] = useState('');

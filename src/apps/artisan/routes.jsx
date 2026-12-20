@@ -1,8 +1,14 @@
 /* eslint-disable react-refresh/only-export-components -- fichier de routes : wrappers locaux + export de config, l'édition recharge l'app entière, fast refresh sans objet */
 import { lazy, Suspense } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useCanAccess } from '@hooks/usePermissions';
 import AccueilSelonOrg from '@apps/maintenance/components/AccueilSelonOrg';
+
+/** Ancienne adresse du catalogue (sous Paramètres) : renvoie vers `/catalogue`, en gardant `?item=`. */
+function VersCatalogue({ sousPage = '' }) {
+  const { search } = useLocation();
+  return <Navigate to={`/catalogue${sousPage}${search}`} replace />;
+}
 
 // =============================================================================
 // LAZY LOADING DES PAGES
@@ -322,8 +328,9 @@ export const artisanRoutes = [
     path: 'settings',
     element: (
       <SuspenseWrapper>
-        {/* hub : admins (settings.view) ou tout rôle qui a une tuile à droit (Fournisseurs & catalogue → articles.edit) */}
-        <RouteGuard anyOf={[['settings', 'view'], ['articles', 'edit']]}>
+        {/* hub : admins (settings.view). Le team_leader n'y avait que Fournisseurs & catalogue (articles.edit) : depuis le
+            2026-12-20 c'est l'entrée « Catalogue » du menu, plus une tuile, le hub ne lui montrerait qu'une page vide */}
+        <RouteGuard resource="settings">
           <Settings />
         </RouteGuard>
       </SuspenseWrapper>
@@ -362,7 +369,7 @@ export const artisanRoutes = [
     path: 'settings/suppliers',
     element: (
       <SuspenseWrapper>
-        {/* Fournisseurs & catalogue et Articles : ouverts au rôle qui a articles.edit (team_leader par défaut, Eric 2026-10-27) ; Harmoniser reste admin */}
+        {/* Fournisseurs et Catalogue : ouverts au rôle qui a articles.edit (team_leader par défaut, Eric 2026-10-27) ; Harmoniser reste admin */}
         <RouteGuard resource="articles" action="edit">
           <SupplierManagement />
         </RouteGuard>
@@ -370,7 +377,8 @@ export const artisanRoutes = [
     ),
   },
   {
-    path: 'settings/suppliers/articles',
+    // Catalogue (la base du devis) : entrée du menu depuis le 2026-12-20 (ex-tuile « Base articles » des Paramètres)
+    path: 'catalogue',
     element: (
       <SuspenseWrapper>
         <RouteGuard resource="articles" action="edit">
@@ -379,9 +387,11 @@ export const artisanRoutes = [
       </SuspenseWrapper>
     ),
   },
+  { path: 'settings/suppliers/articles', element: <VersCatalogue /> },
+  { path: 'settings/suppliers/articles/import', element: <VersCatalogue sousPage="/import" /> },
   {
     // Import d'articles depuis un fichier : org_admin seul, tenu dans la page (et par chaque RPC).
-    path: 'settings/suppliers/articles/import',
+    path: 'catalogue/import',
     element: (
       <SuspenseWrapper>
         <RouteGuard resource="articles" action="edit">

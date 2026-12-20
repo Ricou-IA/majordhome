@@ -256,7 +256,7 @@ export default function DevisStepLines({ orgId, lines, setLines, leadId, family,
     if (panneauVue === VUE_APERCU && pickerForSection?.enPanneau) setPickerForSection(null);
     if (panneauVue === VUE_BIBLIOTHEQUE && !pickerForSection && !ouvrirBibliotheque(dernierRang.current) && !ouvrirBibliotheque(0)) {
       setVuePanneau?.(VUE_APERCU);
-      toast.info('Choisissez d’abord une famille : la bibliothèque ajoute dans un chapitre.');
+      toast.info('Choisissez d’abord une famille : le catalogue ajoute dans un chapitre.');
     }
   }, [panneauVue]); // eslint-disable-line react-hooks/exhaustive-deps
 

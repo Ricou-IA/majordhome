@@ -87,7 +87,7 @@ export default function EtapeResultat({
           {aDesEcartees && <BoutonEcartees onClick={onTelechargerEcartees} />}
           <Button type="button" onClick={onVoirArticles}>
             <Boxes aria-hidden="true" />
-            Voir les articles
+            Voir le catalogue
           </Button>
         </div>
       </Card>

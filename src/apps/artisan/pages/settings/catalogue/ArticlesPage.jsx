@@ -1,15 +1,16 @@
 // src/apps/artisan/pages/settings/catalogue/ArticlesPage.jsx
-// Settings → Fournisseurs → Articles Majord'home : la base du devis de l'org (un article par ligne fournisseur,
+// Catalogue (`/catalogue`, entrée du menu depuis le 2026-12-20 ; avant : Paramètres → Fournisseurs → Articles) : la base du devis de l'org (un article par ligne fournisseur,
 // fusionnés quand ils sont communs). Liste filtrée (recherche classée, nature, catégorie → marque → gamme → diamètre,
 // articles à compléter), paginée ; les pièces détachées (un tiers de la base) sont masquées tant qu'on ne les demande pas ; `?item=<id>` ouvre la fiche (ArticleDrawer). Page ouverte au rôle qui a `articles.edit` (team_leader par
 // défaut, org_admin compris — Eric 2026-10-27) via `SettingsPage acces` ; l'harmonisation reste réservée à l'org_admin.
 // Spec docs/superpowers/specs/2026-10-24-articles-majordhome-matrice-fournisseurs-design.md § 5.6.
 import { Combobox } from '@/components/ui/combobox';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Search, ChevronLeft, ChevronRight, Package, Boxes, Plus, Layers, Upload } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Search, ChevronLeft, ChevronRight, Package, Boxes, Plus, Layers, Upload, Truck } from 'lucide-react';
 import { LignesSquelette } from '@/components/ui/squelette';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { useAuth } from '@contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useDebounce } from '@hooks/useDebounce';
@@ -42,6 +43,7 @@ export default function ArticlesPage() {
   const peutCreer = can('articles', 'create');
   const peutCorriger = can('articles', 'edit');
   const orgId = organization?.id;
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const itemOuvert = searchParams.get('item');
 
@@ -96,15 +98,18 @@ export default function ArticlesPage() {
   );
 
   const ouvrir = (id) => setSearchParams(id ? { item: id } : {});
+  // Catalogue vide (aucun filtre posé) : on propose d'importer ou de créer, au lieu de « pour ces filtres »
+  const sansFiltre = !debounced && !category && !brand && !gamme && !diametre && !aCompleter && !nature;
 
   return (
-    <SettingsPage title="Articles" acces={{ resource: 'articles', action: 'edit' }} description="La base du devis : un article par ligne fournisseur, fusionnés quand ils sont communs. Au devis, la marge est estimée sur le prix d'achat le plus bas en base ; l'âge du prix est indicatif.">
+    <SettingsPage title="Catalogue" parent={null} acces={{ resource: 'articles', action: 'edit' }} description="La base du devis : un article par ligne fournisseur, fusionnés quand ils sont communs. Au devis, la marge est estimée sur le prix d'achat le plus bas en base ; l'âge du prix est indicatif.">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Link to="/settings/suppliers" className="text-primary-700 hover:underline">← Fournisseurs</Link>
+        {/* fournisseurs et leurs catalogues : même droit que cette page (articles.edit) */}
+        <Button asChild variant="secondary" size="sm"><Link to="/settings/suppliers"><Truck aria-hidden="true" /> Fournisseurs</Link></Button>
         {/* créer un article = articles.create (la base refuse aussi) ; le stock rattache aussi des lignes = articles.edit */}
         {/* importer un fichier d'articles = org_admin seul (écran et RPC) */}
         {(peutCreer || isOrgAdmin) && <span className="ml-auto flex flex-wrap gap-2">
-          {isOrgAdmin && <Button asChild variant="secondary" size="sm"><Link to="/settings/suppliers/articles/import"><Upload aria-hidden="true" /> Importer</Link></Button>}
+          {isOrgAdmin && <Button asChild variant="secondary" size="sm"><Link to="/catalogue/import"><Upload aria-hidden="true" /> Importer</Link></Button>}
           {peutCreer && peutCorriger && <button type="button" onClick={() => setCreation('stock')} className="btn-secondary btn-sm"><Layers className="w-3.5 h-3.5 mr-1" /> Article de stock depuis mes achats</button>}
           {peutCreer && <button type="button" onClick={() => setCreation(creation === 'article' ? null : 'article')} className="btn-primary btn-sm"><Plus className="w-3.5 h-3.5 mr-1" /> Nouvel article</button>}
         </span>}
@@ -154,6 +159,11 @@ export default function ArticlesPage() {
 
         {isLoading ? (
           <LignesSquelette nombre={8} libelle="Chargement des articles" className="py-2" />
+        ) : items.length === 0 && sansFiltre ? (
+          <EmptyState icon={Boxes} message="Aucun article dans le catalogue"
+            detail={isOrgAdmin || peutCreer ? 'Importez votre base d’articles ou créez votre premier article.' : undefined}
+            secondaryAction={isOrgAdmin ? { label: 'Importer', icon: Upload, onClick: () => navigate('/catalogue/import') } : undefined}
+            action={peutCreer ? { label: 'Nouvel article', icon: Plus, onClick: () => setCreation('article') } : undefined} />
         ) : items.length === 0 ? (
           <div className="text-center py-12 text-secondary-400">
             <Boxes className="w-10 h-10 mx-auto mb-2 opacity-40" />

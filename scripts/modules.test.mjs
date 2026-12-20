@@ -37,7 +37,7 @@ test('clés de modules, clés de tuiles et routes sont uniques', () => {
 test('chaque tuile est complète et pointe vers une route déclarée dans routes.jsx', () => {
   for (const t of tuilesParametrage()) {
     assert.ok(t.title && t.description && t.icon, `tuile ${t.key} incomplète`);
-    // une tuile peut viser une sous-page (Base articles, sous Fournisseurs) : la ligne suivante garde le 404
+    // une tuile peut viser une sous-page : la ligne suivante garde le 404
     assert.match(t.href, /^\/settings\/[a-z-]+(\/[a-z-]+)?$/, `tuile ${t.key} : href hors /settings/*`);
     assert.ok(routesDeclarees.has(t.href), `tuile ${t.key} → ${t.href} : aucune route dans routes.jsx (404 garanti)`);
   }
@@ -85,16 +85,13 @@ test('modulesVisibles : un module fermé disparaît des Paramètres ; sans CRM s
   assert.deepEqual(modulesVisibles(s, { isOrgAdmin: false }), []);
 });
 
-test('modulesVisibles : la tuile Fournisseurs & catalogue suit le droit articles.edit (team_leader), le hub s’ouvre avec elle', () => {
+test('modulesVisibles : le catalogue n’a plus de tuile (entrée « Catalogue » du menu, Eric 2026-12-20)', () => {
   const canTeamLeader = (r, a) => r === 'articles' && (a === 'edit' || a === 'view');
-  const canCommercial = (r, a) => r === 'articles' && a === 'view';
-  const tuiles = (ctx) => modulesVisibles({}, ctx).flatMap((m) => m.tiles.map((t) => t.key));
-  assert.deepEqual(tuiles({ isOrgAdmin: false, can: canTeamLeader }), ['suppliers', 'articles'], 'un team_leader ne voit que les tuiles gouvernées par articles.edit');
-  assert.deepEqual(tuiles({ isOrgAdmin: false, can: canCommercial }), [], 'articles.view ne suffit pas');
-  assert.deepEqual(tuiles({ isOrgAdmin: false }), [], 'sans `can`, une tuile à droit reste réservée à l’admin');
-  assert.ok(tuiles({ isOrgAdmin: true }).includes('suppliers'));
-  assert.equal(peutOuvrirParametres({}, { isOrgAdmin: false, can: canTeamLeader }), true);
-  assert.equal(peutOuvrirParametres({}, { isOrgAdmin: false, can: canCommercial }), false);
+  const tuiles = (ctx) => modulesVisibles({}, ctx).flatMap((m) => m.tiles);
+  assert.deepEqual(tuiles({ isOrgAdmin: false, can: canTeamLeader }), [], 'un team_leader n’a plus de tuile : son catalogue est au menu');
+  assert.equal(peutOuvrirParametres({}, { isOrgAdmin: false, can: canTeamLeader }), false);
+  const doublons = tuiles({ isOrgAdmin: true }).filter((t) => /^\/(settings\/suppliers|catalogue)/.test(t.href));
+  assert.deepEqual(doublons, [], 'pas deux entrées de navigation pour le même usage');
 });
 
 test('modulesEffectifs : état de chaque module du catalogue, défauts appliqués', () => {

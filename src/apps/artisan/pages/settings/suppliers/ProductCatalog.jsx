@@ -367,7 +367,7 @@ export function ProductCatalog({ supplier, orgId, onBack, onEditSupplier }) {
                         {(() => {
                           const autres = autresFournisseurs(articles.get(product.catalog_item_id)?.fournisseurs, supplier.name);
                           return autres.length > 0 ? (
-                            <Link to={`/settings/suppliers/articles?item=${product.catalog_item_id}`} onClick={(e) => e.stopPropagation()}
+                            <Link to={`/catalogue?item=${product.catalog_item_id}`} onClick={(e) => e.stopPropagation()}
                               className="text-[11px] text-primary-700 hover:underline" title="Même article chez d'autres fournisseurs : ouvrir l'article">
                               aussi chez {autres.join(', ')}
                             </Link>

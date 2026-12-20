@@ -87,7 +87,7 @@ export default function SupplierManagement() {
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-2 text-sm text-secondary-500">
-          <Link to="/settings" className="hover:text-secondary-700">Paramètres</Link>
+          <Link to="/catalogue" className="hover:text-secondary-700">Catalogue</Link>
           <span>/</span>
           <button onClick={() => setSelectedSupplier(null)} className="hover:text-secondary-700">Fournisseurs</button>
           <span>/</span>
@@ -110,7 +110,7 @@ export default function SupplierManagement() {
     <div className="space-y-6">
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-secondary-500">
-        <Link to="/settings" className="hover:text-secondary-700">Paramètres</Link>
+        <Link to="/catalogue" className="hover:text-secondary-700">Catalogue</Link>
         <span>/</span>
         <span className="text-secondary-900">Fournisseurs</span>
       </div>
@@ -128,7 +128,7 @@ export default function SupplierManagement() {
 
       {/* La base du devis : articles Majord'home (un par ligne fournisseur, fusionnés quand communs) */}
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Link to="/settings/suppliers/articles" className="text-primary-700 hover:underline">Voir les articles</Link>
+        <Link to="/catalogue" className="text-primary-700 hover:underline">Voir le catalogue</Link>
         <Link to="/settings/suppliers/harmoniser" className="text-primary-700 hover:underline">Associer les catalogues</Link>
         {suppliers.length > 5 && (
           <input

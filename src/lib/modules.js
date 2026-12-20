@@ -27,10 +27,8 @@ export const MODULES = [
       { key: 'organization', title: 'Entreprise', description: 'Identité, coordonnées, siège et territoire', icon: 'Building2', href: '/settings/organization', adminOnly: true, horsCrm: true },
       { key: 'team', title: 'Administration utilisateurs', description: 'Membres, rôles, profils et droits d\'accès, couleur planning, compétences', icon: 'Users', href: '/settings/team', adminOnly: true },
       { key: 'equipements', title: 'Mon activité', description: 'Vos métiers : types de projet et équipements du parc client', icon: 'Wrench', href: '/settings/activite', adminOnly: true },
-      // Ouverte au team_leader (Eric 2026-10-27) : visible dès que le rôle a le droit `articles.edit` (org_admin compris)
-      { key: 'suppliers', title: 'Fournisseurs & catalogue', description: 'Fournisseurs et catalogues produits', icon: 'Truck', href: '/settings/suppliers', acces: { resource: 'articles', action: 'edit' } },
-      // Accès direct à la base d'articles (Eric 2026-12-15 : la page n'était atteinte que par un lien de la page Fournisseurs)
-      { key: 'articles', title: 'Base articles', description: 'Les articles du devis : prix de vente, marque, gamme, offres des fournisseurs', icon: 'Layers', href: '/settings/suppliers/articles', acces: { resource: 'articles', action: 'edit' } },
+      // Catalogue et fournisseurs : plus de tuile ici depuis le 2026-12-20, entrée « Catalogue » du menu (/catalogue),
+      // les fournisseurs s'ouvrent depuis elle (pas deux entrées pour le même usage).
       { key: 'pennylane', title: 'Pennylane', description: 'Lien Pennylane, mentions et coordonnées bancaires (IBAN, BIC)', icon: 'Receipt', href: '/settings/pennylane', adminOnly: true },
       { key: 'plan-comptable', title: 'Plan comptable', description: 'Les comptes de vente Pennylane utilisables dans Arpet', icon: 'BookOpen', href: '/settings/plan-comptable', adminOnly: true, si: 'pennylane' },
       { key: 'devis', title: 'Devis', description: 'Chapitres par type de projet, mentions et affichage du document', icon: 'FileSignature', href: '/settings/devis', adminOnly: true },

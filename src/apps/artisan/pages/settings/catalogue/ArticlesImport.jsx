@@ -29,7 +29,7 @@ import EtapeResultat from '@/apps/artisan/components/catalogue/import/EtapeResul
 import ImportsPrecedents from '@/apps/artisan/components/catalogue/import/ImportsPrecedents';
 import { Encadre } from '@/apps/artisan/components/catalogue/import/Encadres';
 
-const PAGE_ARTICLES = '/settings/suppliers/articles';
+const PAGE_ARTICLES = '/catalogue';
 
 const ETAPES = [
   { cle: 'fichier', libelle: 'Fichier' },
@@ -151,7 +151,7 @@ export default function ArticlesImport() {
       ) : (
         <Link to={PAGE_ARTICLES} className="inline-flex items-center gap-1 text-sm text-secondary-600 hover:text-secondary-900">
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          Retour aux articles
+          Retour au catalogue
         </Link>
       )}
       <PageHeader

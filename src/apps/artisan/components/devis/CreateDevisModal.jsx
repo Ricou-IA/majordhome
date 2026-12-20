@@ -291,10 +291,10 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
           {nbLignes > 0 && <DevisConditions form={form} setField={setFieldSaisie} lines={lines} devisConfig={devisConfig} />}
         </div>
         {/* Aperçu du devis tel que le client le recevra (même modèle que le PDF) : à droite sur grand écran */}
-        <aside aria-label="Aperçu du devis et bibliothèque d’articles" className="hidden xl:flex xl:flex-col w-[32rem] shrink-0 min-h-0 border-l border-secondary-200 bg-secondary-100">
+        <aside aria-label="Aperçu du devis et catalogue d’articles" className="hidden xl:flex xl:flex-col w-[32rem] shrink-0 min-h-0 border-l border-secondary-200 bg-secondary-100">
           <div className="px-4 pt-3 pb-2">
             <SegmentedControl label="Panneau de droite" value={panneau.vue} onChange={panneau.setVue}
-              options={[{ value: VUE_APERCU, label: 'Aperçu' }, { value: VUE_BIBLIOTHEQUE, label: 'Bibliothèque' }]} />
+              options={[{ value: VUE_APERCU, label: 'Aperçu' }, { value: VUE_BIBLIOTHEQUE, label: 'Catalogue' }]} />
           </div>
           {/* la bibliothèque du chapitre actif est rendue ici par DevisStepLines (portail) */}
           <div ref={panneau.setCible} className={panneau.vue === VUE_BIBLIOTHEQUE ? 'flex-1 min-h-0 border-t border-secondary-200' : ''} />
