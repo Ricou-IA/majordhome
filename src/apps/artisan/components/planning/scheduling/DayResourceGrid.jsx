@@ -20,6 +20,7 @@ import { ChevronLeft, ChevronRight, AlertTriangle, CalendarDays, Check } from 'l
 import { getAppointmentTypeConfig } from '@services/appointments.service';
 import { peutDeplacer } from '@/lib/deplacementRdv';
 import { formatDateForInput } from '@/lib/utils';
+import { formatDuree } from '@/lib/dureeFr';
 import { findMemberConflicts, memberWorkingHoursForDate, timeToMinutes } from '@/lib/scheduleConflicts';
 
 // ============================================================================
@@ -444,6 +445,18 @@ export function DayResourceGrid({
         {date ? formatDayLabel(date) : '—'}
       </div>
 
+      {/* Consigne de pose, là où l'on regarde avant de cliquer (brief UX du 2026-12-16) */}
+      {members.length > 0 && (
+        <p className="px-3 py-2 bg-white border-b text-body-sm text-secondary-700">
+          {fullDayClick
+            ? 'Cliquez sur une personne pour poser sa journée, ou glissez dans sa colonne pour une partie de journée.'
+            : fixedDuration
+              ? `Cliquez dans la colonne d’une personne, à l’heure du début : le créneau de ${formatDuree(fixedDuration)} est posé.`
+              : 'Cliquez et glissez vers le bas dans la colonne d’une personne pour poser le créneau.'}
+          {onMoveAppointment && ' Glissez un RDV existant pour le déplacer.'}
+        </p>
+      )}
+
       {members.length === 0 ? (
         <div className="px-3 py-8 text-center text-sm text-secondary-400">Aucun membre assignable</div>
       ) : (
@@ -619,14 +632,6 @@ export function DayResourceGrid({
         <span className="flex items-center gap-1">
           <span className="w-2.5 h-2.5 bg-amber-400 rounded-sm" />
           Chevauchement (bande à droite d’un RDV)
-        </span>
-        {onMoveAppointment && (
-          <span className="text-secondary-400 italic">Glisser un RDV existant pour le déplacer ·</span>
-        )}
-        <span className="text-secondary-400 italic">
-          {fullDayClick
-            ? 'Cliquer sur une personne = sa journée · glisser = une partie de journée'
-            : 'Cliquer-glisser dans une colonne'}
         </span>
       </div>
     </div>
