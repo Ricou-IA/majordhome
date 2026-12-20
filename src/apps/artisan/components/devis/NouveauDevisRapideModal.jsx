@@ -8,7 +8,8 @@
 //      créer quand même ; le lead naît en « Nouveau » ;
 //   2. la fenêtre de devis habituelle (CreateDevisModal) s'ouvre sur ce lead.
 // Rien n'est créé tant que l'utilisateur n'a pas validé la fiche ; le lead créé reste si le devis est abandonné
-// (il est dans le pipeline, en « Nouveau »).
+// (il est dans le pipeline, en « Nouveau »). L'écran ne parle pas de ce lead (Eric 2026-12-20, recette UI du Socle) :
+// le nouvel utilisateur fait un devis pour un client ; client choisi ⇒ son résumé seul, pas de champs grisés.
 import { ListeChoix } from '@/components/ui/liste-choix';
 import { CalqueModal } from '@/components/ui/calque-modal';
 import { useMemo, useState } from 'react';
@@ -98,7 +99,7 @@ export default function NouveauDevisRapideModal({ onClose, onDone }) {
       });
       if (error) throw error;
       if (!cree?.id) throw new Error('Le lead n\'a pas été créé');
-      toast.success('Lead créé en « Nouveau »');
+      toast.success('Client noté, le devis s’ouvre');
       onDone?.();
       setLead(cree);
     } catch (e) {
@@ -111,9 +112,9 @@ export default function NouveauDevisRapideModal({ onClose, onDone }) {
     setEnCours(true);
     try {
       const { data, error } = await leadsService.getLeadById(candidat.id);
-      if (error || !data) throw error || new Error('Carte introuvable');
+      if (error || !data) throw error || new Error('Lead introuvable');
       setLead(data);
-    } catch (e) { toast.error(`Ouverture de la carte impossible : ${e?.message || e}`); }
+    } catch (e) { toast.error(`Ouverture du lead impossible : ${e?.message || e}`); }
     finally { setEnCours(false); }
   };
 
@@ -134,7 +135,7 @@ export default function NouveauDevisRapideModal({ onClose, onDone }) {
         <div className="flex items-center justify-between px-6 py-3 border-b">
           <div>
             <h2 id="devis-rapide-titre" className="text-lg font-semibold text-secondary-900">Nouveau devis</h2>
-            <p className="text-xs text-secondary-500">Le client d&apos;abord : cherchez-le, ou saisissez-le s&apos;il est nouveau. Le lead est créé en « Nouveau », puis le devis s&apos;ouvre.</p>
+            <p className="text-xs text-secondary-500">Choisissez le client du devis, ou saisissez-le s&apos;il est nouveau.</p>
           </div>
           <button type="button" onClick={onClose} className="p-1 hover:bg-secondary-100 rounded" aria-label="Fermer"><X className="w-5 h-5 text-secondary-500" /></button>
         </div>
@@ -162,19 +163,25 @@ export default function NouveauDevisRapideModal({ onClose, onDone }) {
             handleImportPennylane={liaison.handleImportPennylane}
             isImportingPennylane={liaison.isImportingPennylane}
           />
+          {clientLie && (
+            <p className="text-xs text-secondary-500 -mt-2">
+              {[form.address, [form.postal_code, form.city].filter(Boolean).join(' '), form.phone, form.email].filter(Boolean).join(' · ') || 'Coordonnées reprises de la fiche client.'}
+            </p>
+          )}
           {!clientLie && <p className="text-xs text-secondary-500 -mt-2">Nouveau client : saisissez-le ci-dessous.</p>}
 
-          <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Champ id="ndr-nom" label="Nom" requis><input id="ndr-nom" disabled={!!clientLie} value={form.last_name} onChange={(e) => set('last_name')(e.target.value)} className={inputClass} /></Champ>
-            <Champ id="ndr-prenom" label="Prénom"><input id="ndr-prenom" disabled={!!clientLie} value={form.first_name} onChange={(e) => set('first_name')(e.target.value)} className={inputClass} /></Champ>
-            <Champ id="ndr-tel" label="Téléphone"><input id="ndr-tel" disabled={!!clientLie} type="tel" value={form.phone} onChange={(e) => set('phone')(e.target.value)} className={inputClass} /></Champ>
-            <Champ id="ndr-email" label="E-mail"><input id="ndr-email" disabled={!!clientLie} type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} className={inputClass} /></Champ>
+          {/* Client choisi : ses coordonnées viennent de sa fiche, le résumé ci-dessus suffit */}
+          {!clientLie && <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Champ id="ndr-nom" label="Nom" requis><input id="ndr-nom" value={form.last_name} onChange={(e) => set('last_name')(e.target.value)} className={inputClass} /></Champ>
+            <Champ id="ndr-prenom" label="Prénom"><input id="ndr-prenom" value={form.first_name} onChange={(e) => set('first_name')(e.target.value)} className={inputClass} /></Champ>
+            <Champ id="ndr-tel" label="Téléphone"><input id="ndr-tel" type="tel" value={form.phone} onChange={(e) => set('phone')(e.target.value)} className={inputClass} /></Champ>
+            <Champ id="ndr-email" label="E-mail"><input id="ndr-email" type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} className={inputClass} /></Champ>
             <div className="sm:col-span-2">
-              <Champ id="ndr-adresse" label="Adresse"><input id="ndr-adresse" disabled={!!clientLie} value={form.address} onChange={(e) => set('address')(e.target.value)} className={inputClass} /></Champ>
+              <Champ id="ndr-adresse" label="Adresse"><input id="ndr-adresse" value={form.address} onChange={(e) => set('address')(e.target.value)} className={inputClass} /></Champ>
             </div>
-            <Champ id="ndr-cp" label="Code postal"><input id="ndr-cp" disabled={!!clientLie} value={form.postal_code} onChange={(e) => set('postal_code')(e.target.value)} className={inputClass} /></Champ>
-            <Champ id="ndr-ville" label="Ville"><input id="ndr-ville" disabled={!!clientLie} value={form.city} onChange={(e) => set('city')(e.target.value)} className={inputClass} /></Champ>
-          </section>
+            <Champ id="ndr-cp" label="Code postal"><input id="ndr-cp" value={form.postal_code} onChange={(e) => set('postal_code')(e.target.value)} className={inputClass} /></Champ>
+            <Champ id="ndr-ville" label="Ville"><input id="ndr-ville" value={form.city} onChange={(e) => set('city')(e.target.value)} className={inputClass} /></Champ>
+          </section>}
 
           {doublonClientAVoir && (
             <DuplicateClientPanel
@@ -218,11 +225,11 @@ export default function NouveauDevisRapideModal({ onClose, onDone }) {
         </div>
       </div>
 
-      {/* Filet anti-doublon : devis sur la carte existante, ou créer quand même (homonymes légitimes) */}
+      {/* Filet anti-doublon : devis sur le lead existant, ou créer quand même (homonymes légitimes) */}
       <DuplicateLeadDialog
         open={!!doublons}
         candidates={doublons || []}
-        primaryActionLabel="Faire le devis sur cette carte"
+        primaryActionLabel="Faire le devis sur ce lead"
         onPrimaryAction={utiliserCarte}
         onCreateAnyway={() => { setDoublons(null); creerLead({ force: true }); }}
         onCancel={() => setDoublons(null)}

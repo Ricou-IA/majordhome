@@ -327,7 +327,7 @@ export function CreateLeadFromQuoteModal({ quote = null, quotes = null, clientId
       <DuplicateLeadDialog
         open={!!duplicateCandidates}
         candidates={duplicateCandidates || []}
-        primaryActionLabel={n > 1 ? `Rattacher les ${n} devis à cette carte` : 'Rattacher le devis à cette carte'}
+        primaryActionLabel={n > 1 ? `Rattacher les ${n} devis à ce lead` : 'Rattacher le devis à ce lead'}
         onPrimaryAction={(c) => {
           setDuplicateCandidates(null);
           setAttachTarget({ leadId: c.id, created: false });

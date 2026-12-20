@@ -733,7 +733,7 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
       <DuplicateLeadDialog
         open={!!duplicateCandidates}
         candidates={duplicateCandidates || []}
-        primaryActionLabel={onOpenLead ? 'Ouvrir cette carte' : null}
+        primaryActionLabel={onOpenLead ? 'Ouvrir ce lead' : null}
         onPrimaryAction={onOpenLead ? (c) => {
           setDuplicateCandidates(null);
           onOpenLead(c.id);

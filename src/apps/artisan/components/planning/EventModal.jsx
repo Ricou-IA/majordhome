@@ -898,7 +898,7 @@ export function EventModal({
       <DuplicateLeadDialog
         open={!!duplicatePrompt}
         candidates={duplicatePrompt?.candidates || []}
-        primaryActionLabel="Lier le RDV à cette carte"
+        primaryActionLabel="Lier le RDV à ce lead"
         onPrimaryAction={(c) => resumeDuplicate({ action: 'link', leadId: c.id })}
         onCreateAnyway={() => resumeDuplicate({ action: 'create' })}
         onCancel={() => setDuplicatePrompt(null)}
