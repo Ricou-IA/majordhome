@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import {
   SEUIL_LISIBLE, SEUIL_DECALAGE, LONGUEUR_PAGE_VIDE, partMotsFrancais, decaler, choisirMethode,
   texteNaturel, pageEtrangere, PART_MINUSCULES_MIN, PART_VOYELLES_MIN, PART_VOYELLES_MAX, nettoyerTextePdf,
+  partLettresEtrangeres, pagesFrancaises, PART_LETTRES_ETRANGERES_MIN, PART_OUTILS_FRANCAIS_PAGE,
+  RAPPORT_OUTILS_ETRANGERS, PART_OUTILS_ETRANGERS_MIN,
 } from '../../src/lib/ia/lisibilite.js';
 
 test('nettoyerTextePdf : retire ce que la base refuse (caractère nul, contrôles, demi-substituts), garde le reste', () => {
@@ -191,6 +193,64 @@ test('pageEtrangere : détection positive par les mots-outils étrangers', () =>
   assert.equal(texteNaturel(DESIGNATIONS), true);
   assert.equal(pageEtrangere(DESIGNATIONS), false, 'désignations françaises sans mot-outil prises pour une page étrangère');
   assert.equal(pageEtrangere(DESIGNATIONS_DE), false, 'désignations françaises avec « de » prises pour une page étrangère');
+});
+
+// ── Bibliothèque en français (2026-12-20) : alphabet et mots-outils propres au français. Textes fabriqués. ─────────
+const ESPAGNOL = 'Antes de encender la estufa, lea atentamente las instrucciones de este manual. La puerta debe permanecer '
+  + 'cerrada durante el funcionamiento y la ceniza se retira cuando la cámara de combustión está fría.';
+const PORTUGAIS = 'Antes de acender o fogão, leia atentamente as instruções deste manual. A porta deve permanecer fechada '
+  + 'durante o funcionamento e a cinza é retirada quando o fogão está frio.';
+const NEERLANDAIS = 'Lees de handleiding zorgvuldig voordat de kachel voor het eerst wordt aangestoken. De deur moet tijdens '
+  + 'het gebruik gesloten blijven en de as moet worden verwijderd als de kachel koud is.';
+const SUEDOIS = 'Läs bruksanvisningen noggrant innan kaminen tänds för första gången. Luckan ska vara stängd under drift '
+  + 'och askan ska tömmas när kaminen är kall.';
+const TCHEQUE = 'Před prvním zapálením kamen si pozorně přečtěte návod. Dvířka musí být během provozu zavřená a popel se '
+  + 'vybírá, když jsou kamna studená.';
+// Police décalée relue : les accents tombent sur d'autres lettres (Ï pour é, Ë pour à, Ò pour è, Ù pour ô).
+const FRANCAIS_ACCENTS_FAUX = 'Le granulÏ de bois doit Òtre stockÏ Ë lhabri de lhhumiditÏ. ContrÙler la vitre avant chaque '
+  + 'allumage et vider le cendrier lorsque lhappareil est froid, selon les instructions de la notice.';
+// Légende française d'une figure montrant une plaque signalétique multilingue (DTA, page 34 de UJHZ-8, reproduite).
+const LEGENDE_PLAQUE = 'Figure 15 – Exemple de plaque signalétique d\'un poêle à granulés. '
+  + 'Apparecchio per il riscaldamento domestico alimentato a pellet di legno con circuito di combustione ermetico - '
+  + 'Residential space heating appliance fired by wood pellet with airtight combustion circuit - '
+  + 'Appareil de chauffage domestique alimenté au pellet de bois à circuit de combustion étanche. '
+  + 'Les valeurs de la plaque sont celles mesurées lors des essais pour la puissance nominale et la puissance réduite.';
+const FRANCAIS_SYMBOLES = 'Le conduit Ø 80 mm est raccordé au poêle par un té de purge ; l\'écart ΔT entre départ et retour '
+  + 'reste inférieur à 20 K et la conductivité λ de l\'isolant est donnée par le fabricant pour chaque épaisseur.';
+
+test('pageEtrangere : alphabet et mots-outils (espagnol, portugais, néerlandais, suédois, tchèque)', () => {
+  for (const [nom, t] of Object.entries({ ESPAGNOL, PORTUGAIS, NEERLANDAIS, SUEDOIS, TCHEQUE })) {
+    assert.equal(pageEtrangere(t), true, nom);
+  }
+  assert.equal(pageEtrangere(`${ESPAGNOL}\n${SUEDOIS}`), true, 'page à deux colonnes espagnol et suédois');
+});
+
+test('pageEtrangere : jamais une page française (accents mal décodés, plaque multilingue, symboles)', () => {
+  assert.equal(texteNaturel(FRANCAIS_ACCENTS_FAUX), true);
+  assert.equal(pageEtrangere(FRANCAIS_ACCENTS_FAUX), false, 'accents faux d\'une police décalée');
+  assert.equal(pageEtrangere(LEGENDE_PLAQUE), false, 'page française montrant une plaque multilingue');
+  assert.equal(pageEtrangere(FRANCAIS_SYMBOLES), false, 'Ø, Δ, λ d\'une page technique');
+  assert.equal(pageEtrangere(FRANCAIS), false);
+});
+
+test('partLettresEtrangeres : lettres latines absentes du français seulement', () => {
+  assert.equal(partLettresEtrangeres('élève à côté, œuvre, naïf, où, ça'), 0);
+  assert.equal(partLettresEtrangeres('Ø 80, nº 3, ΔT, λ, µ'), 0);
+  assert.ok(partLettresEtrangeres(SUEDOIS) >= PART_LETTRES_ETRANGERES_MIN);
+  assert.ok(partLettresEtrangeres(TCHEQUE) >= PART_LETTRES_ETRANGERES_MIN);
+  assert.ok(partLettresEtrangeres(FRANCAIS_ACCENTS_FAUX) < PART_LETTRES_ETRANGERES_MIN);
+  assert.equal(partLettresEtrangeres(''), 0);
+  assert.deepEqual([PART_LETTRES_ETRANGERES_MIN, PART_OUTILS_FRANCAIS_PAGE, RAPPORT_OUTILS_ETRANGERS, PART_OUTILS_ETRANGERS_MIN],
+    [0.02, 0.25, 3, 0.08]);
+});
+
+test('pagesFrancaises : pages étrangères retirées si le document a une page française, sinon tout reste', () => {
+  const p = (page, texte) => ({ page, texte });
+  const notice = [p(1, 'NOTICE CLEMY'), p(2, FRANCAIS), p(3, `${ESPAGNOL}\n${SUEDOIS}`), p(4, LEGENDE_PLAQUE), p(5, TCHEQUE)];
+  assert.deepEqual(pagesFrancaises(notice).map((x) => x.page), [1, 2, 4]);
+  const anglaise = [p(1, 'USER MANUAL'), p(2, ANGLAIS), p(3, ANGLAIS_2)];
+  assert.deepEqual(pagesFrancaises(anglaise), anglaise, 'notice sans page française : gardée entière');
+  assert.deepEqual(pagesFrancaises([]), []);
 });
 
 test("page de désignations françaises en minuscules : reste à lire par l'image, pas écartée", () => {

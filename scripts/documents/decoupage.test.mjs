@@ -170,7 +170,7 @@ test('aucune perte hors bruit structurel : passages = texte des pages moins en-t
 // ─── Version 3 (R804) : mentions d'une source, sommaire → chemin de sections, bibliographie ──────────────────────
 // Extraits fabriqués : aucun texte d'éditeur dans le dépôt.
 
-test('version 3 déclarée', () => { assert.equal(DECOUPAGE.version, 3); });
+test('version 4 déclarée', () => { assert.equal(DECOUPAGE.version, 4); });
 
 test('segments d’une ligne : coupée aux collages (minuscule, chiffre ou ponctuation suivi de deux majuscules)', () => {
   assert.deepEqual(segmentsDeLigne('est illicite et constitue une contrefaçon.NF DTU 24.1 P1 (2020) : Travaux'),
@@ -335,4 +335,30 @@ test('en-tête collé au numéro de page (« 16 « Règles … »NEUF ») : rép
   const tout = decouperDocument({ titre: 'N', pages }).map((x) => x.contenu).join('\n');
   assert.doesNotMatch(tout, /Règles de l’Art Programme/);
   assert.equal(tout.match(/Température 120 °C/g).length, 6, 'une ligne du milieu de page reste');
+});
+
+// ─── Version 4 (2026-12-20) : la bibliothèque est en français. Textes fabriqués. ────────────────────────────────────
+const ESPAGNOL = 'Antes de encender la estufa, lea atentamente las instrucciones de este manual. La puerta debe permanecer '
+  + 'cerrada durante el funcionamiento y la ceniza se retira cuando la cámara de combustión está fría. ';
+const SUEDOIS = 'Läs bruksanvisningen noggrant innan kaminen tänds för första gången. Luckan ska vara stängd under drift '
+  + 'och askan ska tömmas när kaminen är kall. ';
+const ANGLAIS = 'Please read the user manual before lighting the stove for the first time. Keep the door closed during '
+  + 'operation and remove the ashes regularly when the stove is cold. ';
+
+test('version 4 : les pages étrangères d\'une notice française ne font aucun passage', () => {
+  const pages = [
+    { page: 2, texte: phrase('fr', 14) },
+    { page: 3, texte: `${ESPAGNOL.repeat(3)}\n${SUEDOIS.repeat(3)}` },
+    { page: 4, texte: phrase('suite', 14) },
+  ];
+  const p = decouperDocument({ titre: 'Notice (FR, ES, SV)', pages });
+  assert.ok(p.length >= 2);
+  assert.ok(p.every((x) => x.pageDebut !== 3 && x.pageFin !== 3), 'un passage couvre la page étrangère');
+  assert.equal(compact(p.map((x) => x.contenu).join('')), compact(pages[0].texte + pages[2].texte));
+});
+
+test('version 4 : une notice sans page française garde toutes ses pages', () => {
+  const pages = [{ page: 1, texte: ANGLAIS.repeat(5) }, { page: 2, texte: ANGLAIS.repeat(5) }];
+  const p = decouperDocument({ titre: 'User manual', pages });
+  assert.equal(compact(p.map((x) => x.contenu).join('')), compact(pages.map((x) => x.texte).join('')));
 });

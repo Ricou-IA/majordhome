@@ -118,13 +118,64 @@ const OUTILS_FRANCAIS = new Set((
   'est sont être pas ne n dans pour sur sous avec par ou se s son sa ses leur leurs votre vos'
 ).split(/\s+/));
 
-/** Mots-outils anglais, allemands, italiens et espagnols, sans ceux qui s'écrivent aussi en français. */
+/**
+ * Mots-outils anglais, allemands, italiens, espagnols, portugais, néerlandais, suédois, tchèques et polonais, sans ceux
+ * qui s'écrivent aussi en français. Écartés aussi, parce qu'une page française les produit : « je », « te », « no »
+ * (numéro), « os », « er » (de « 1er »), « av » (avenue), « pro », « na ».
+ */
 const OUTILS_ETRANGERS = new Set((
   'the and of to in is are for with on be this that it as by or from not your you at an if do does can should must ' +
   'der die das und ist nicht mit für von zu den dem ein eine einen auf sich im bei oder auch wird werden sie ' +
   'lo gli di del della delle dei che è e per con non sono nel nella alla dal questo ' +
-  'el los las y para es al su sus una por con lo'
+  'el los las y para es al su sus una por con lo como más este esta debe puede cuando ' +
+  'um uma do da dos das em não ao pelo pela ' +
+  'het een van op dat niet met voor zijn aan wordt worden bij ook naar uit moet deze ' +
+  'och att det som är på för med till inte om har eller ska vid från ' +
+  'že při jako nebo aby jsou být není musí ' +
+  'się nie jest jak przez oraz dla może należy'
 ).split(/\s+/).filter((m) => !OUTILS_FRANCAIS.has(m)));
+
+/**
+ * Mots-outils PROPRES au français : sans ceux qu'une langue voisine écrit aussi (« de, en » néerlandais et espagnol,
+ * « la, le, il, un, se » italien et espagnol, « a, que » espagnol et portugais, « on » anglais…). Une page néerlandaise
+ * compte autant de « de » qu'une page française ; elle n'a presque aucun « les, et, pour, dans, est ».
+ */
+const OUTILS_FRANCAIS_PROPRES = new Set([...OUTILS_FRANCAIS]
+  .filter((m) => !['le', 'la', 'un', 'de', 'en', 'a', 'il', 'que', 'se', 'ne', 'on', 'son', 'sa', 's'].includes(m)));
+
+/** Lettres de l'alphabet français (minuscules) : tout autre lettre latine signale une autre langue. */
+const LETTRE_FRANCAISE = /[a-zàâæçéèêëîïôœùûüÿ]/;
+const LATINE = /\p{Script=Latin}/u;
+/** Signes latins d'une page française technique : diamètre, ordinaux (« nº », « 1ª »). */
+const LATINES_ADMISES = new Set(['ø', 'ª', 'º']);
+
+/**
+ * Part, parmi les lettres d'un texte, des lettres latines absentes du français (á í ó ú ñ ã å ä ö č ř š ž ł ß…). Les
+ * autres écritures (grec Δ λ Ω, cyrillique) ne comptent pas : une page française en cite. Mesuré le 2026-12-20 sur
+ * 824 pages françaises (guides de l'éditeur, notices Invicta et autres marques) : 1,1 % au plus, accents mal décodés
+ * des polices décalées compris ; pages espagnoles, suédoises, tchèques des notices Palazzetti : 4,3 à 9 %.
+ * @param {string} texte
+ * @returns {number} entre 0 et 1 ; 0 sans lettre
+ */
+export function partLettresEtrangeres(texte) {
+  let lettres = 0;
+  let etrangeres = 0;
+  for (const c of String(texte ?? '')) {
+    if (!LETTRE.test(c)) continue;
+    lettres += 1;
+    const m = c.toLowerCase();
+    if (LATINE.test(c) && !LETTRE_FRANCAISE.test(m) && !LATINES_ADMISES.has(m)) etrangeres += 1;
+  }
+  return lettres ? etrangeres / lettres : 0;
+}
+
+/** Part de lettres étrangères au-delà de laquelle une page est d'une autre langue (si le français n'y domine pas). */
+export const PART_LETTRES_ETRANGERES_MIN = 0.02;
+/** Part de mots-outils français à partir de laquelle une page compte comme française, lettres étrangères ou non. */
+export const PART_OUTILS_FRANCAIS_PAGE = 0.25;
+/** Mots-outils étrangers : au moins tant de fois les mots-outils propres au français, et au moins cette part des mots. */
+export const RAPPORT_OUTILS_ETRANGERS = 3;
+export const PART_OUTILS_ETRANGERS_MIN = 0.08;
 
 /** Part des mots d'un texte présents dans un ensemble. @param {string} texte @param {Set<string>} ensemble */
 function partDans(texte, ensemble) {
@@ -136,14 +187,44 @@ function partDans(texte, ensemble) {
 }
 
 /**
- * La page est-elle écrite dans une AUTRE langue que le français ? Détection positive : texte d'une langue écrite
- * normale (`texteNaturel`) ET plus de mots-outils anglais, allemands, italiens ou espagnols que de mots-outils français.
- * Un tableau de désignations françaises en minuscules (« joint de porte », « vis de réglage ») n'est donc pas étranger.
+ * La page est-elle écrite dans une AUTRE langue que le français ? Détection positive, sur un texte d'une langue écrite
+ * normale (`texteNaturel`), par l'un de deux signaux :
+ * - l'alphabet : au moins `PART_LETTRES_ETRANGERES_MIN` de lettres absentes du français, sans que les mots-outils
+ *   français atteignent `PART_OUTILS_FRANCAIS_PAGE` (espagnol, portugais, suédois, tchèque, polonais, allemand…) ;
+ * - les mots-outils : au moins `RAPPORT_OUTILS_ETRANGERS` fois plus de mots-outils étrangers que de mots-outils
+ *   propres au français, et au moins `PART_OUTILS_ETRANGERS_MIN` des mots (anglais, italien, néerlandais, qui
+ *   s'écrivent sans lettre étrangère).
+ * Mesures du 2026-12-20 (alerte « Disk IO », bibliothèque des modèles en français seulement, Eric) : l'ancienne règle
+ * (« plus de mots-outils étrangers que français ») ne voyait AUCUNE page espagnole, suédoise ou tchèque des notices
+ * Palazzetti (l'espagnol partage « de, la, que, en, se ») et prenait pour étrangère la page d'un DTA français montrant
+ * une plaque signalétique multilingue (rapport 2,4 aux mots propres). Règle nouvelle : 0 page française écartée sur
+ * 824, pages ES / SV / CS écartées.
+ * Une page de désignations françaises en minuscules (« joint de porte ») n'est pas étrangère ; une page réellement
+ * mélangée où le français pèse (couverture trilingue, légende commune) est gardée.
  * @param {string} page
  * @returns {boolean}
  */
 export function pageEtrangere(page) {
-  return texteNaturel(page) && partDans(page, OUTILS_ETRANGERS) > partDans(page, OUTILS_FRANCAIS);
+  if (!texteNaturel(page)) return false;
+  const francais = partDans(page, OUTILS_FRANCAIS);
+  if (partLettresEtrangeres(page) >= PART_LETTRES_ETRANGERES_MIN && francais < PART_OUTILS_FRANCAIS_PAGE) return true;
+  const etrangers = partDans(page, OUTILS_ETRANGERS);
+  return etrangers >= PART_OUTILS_ETRANGERS_MIN
+    && etrangers >= RAPPORT_OUTILS_ETRANGERS * partDans(page, OUTILS_FRANCAIS_PROPRES);
+}
+
+/**
+ * Pages à garder pour la bibliothèque, qui est en français (Eric, 2026-12-20 : « les autres langues c'est inutile ») :
+ * les pages étrangères (`pageEtrangere`) sont retirées dès que le document a au moins une page française (texte
+ * naturel et non étranger). Un document sans aucune page française reste entier : rien ne le remplacerait.
+ * @template {{ texte: string }} P
+ * @param {P[]} pages
+ * @returns {P[]}
+ */
+export function pagesFrancaises(pages) {
+  const etrangeres = pages.map((p) => pageEtrangere(p.texte));
+  const uneFrancaise = pages.some((p, i) => !etrangeres[i] && texteNaturel(p.texte));
+  return uneFrancaise ? pages.filter((_, i) => !etrangeres[i]) : pages;
 }
 
 /** Forme d'une ligne pour la comparer d'une page à l'autre : les nombres d'une ligne de texte ne comptent pas (numéro de

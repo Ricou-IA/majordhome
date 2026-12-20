@@ -3,9 +3,12 @@
 // vérifié de `document_textes` est découpé par page, puis par paragraphes, en ouvrant une section aux titres.
 // Invariant testé : le contenu des passages, mis bout à bout, est le texte des pages moins le bruit structurel (en-têtes
 // et pieds répétés, numéros de page — version 2, voir « Bruit structurel »), moins, en version 3, les mentions de la
-// source, les pages de sommaire et les sections de références (voir « Version 3 ») ; rien d'autre n'est perdu ni réécrit
-// (seuls les blancs entre deux morceaux changent). Changer une règle = incrémenter DECOUPAGE.version.
+// source, les pages de sommaire et les sections de références (voir « Version 3 »), moins, en version 4, les pages en
+// langue étrangère d'un document qui a des pages françaises (`pagesFrancaises`, la bibliothèque est en français) ;
+// rien d'autre n'est perdu ni réécrit (seuls les blancs entre deux morceaux changent). Changer une règle = incrémenter
+// DECOUPAGE.version.
 import { DECOUPAGE } from './reglages.js';
+import { pagesFrancaises } from '../ia/lisibilite.js';
 
 /** Taille au plus d'un morceau non tableau : un reste sous le minimum + un morceau tient toujours dans le maximum. */
 const MORCEAU_MAX = DECOUPAGE.cible_max - DECOUPAGE.minimum - 2;
@@ -316,9 +319,9 @@ const enTete = (titre, entete, debut, fin, chemin) =>
  */
 export function decouperDocument(document, options = {}) {
   const titreDoc = String(document?.titre ?? '').trim() || 'sans titre';
-  const propres = sansMentions((Array.isArray(document?.pages) ? document.pages : [])
+  const propres = sansMentions(pagesFrancaises((Array.isArray(document?.pages) ? document.pages : [])
     .filter((p) => p && Number.isInteger(p.page) && typeof p.texte === 'string' && p.texte.trim())
-    .map((p) => ({ page: p.page, texte: p.texte.replace(/\r\n?/g, '\n') })), options?.mentions)
+    .map((p) => ({ page: p.page, texte: p.texte.replace(/\r\n?/g, '\n') }))), options?.mentions)
     .filter((p) => p.texte.trim());
   const { pages: sansSom, entrees } = sansSommaire(propres);
   const { pages, entetes } = sansBruit(sansSom);
