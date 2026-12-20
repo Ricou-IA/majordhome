@@ -5,6 +5,7 @@
 //
 // Une étape par appel, dans cet ordre ; chacune vérifie ce dont elle dépend et s'arrête au premier écart :
 //   node scripts/documents/alleger-index.mjs --etape bilan          --marque PALAZZETTI   (lecture seule, par défaut)
+//   node scripts/documents/alleger-index.mjs --etape essai-tache                           (tâche pg_cron unique à blanc)
 //   node scripts/documents/alleger-index.mjs --etape index-retirer                         (DROP des deux index HNSW)
 //   node scripts/documents/alleger-index.mjs --etape retirer        --marque PALAZZETTI [--lot 10]
 //   node scripts/documents/alleger-index.mjs --etape compacter                             (CLUSTER des tables de vecteurs)
@@ -25,7 +26,7 @@ const marque = arg('--marque');
 const lot = Number(arg('--lot') ?? 10);
 const fichierEnv = arg('--env') ?? '.env.local';
 
-const ETAPES = ['bilan', 'index-retirer', 'retirer', 'compacter', 'index-refaire'];
+const ETAPES = ['bilan', 'essai-tache', 'index-retirer', 'retirer', 'compacter', 'index-refaire'];
 if (!ETAPES.includes(etape)) { console.error(`--etape : ${ETAPES.join(' | ')}`); process.exit(2); }
 if (['bilan', 'retirer'].includes(etape) && !/^[A-Za-z0-9 _-]{2,40}$/.test(marque ?? '')) {
   console.error('--marque : nom de marque (lettres, chiffres, espace, tiret)'); process.exit(2);
@@ -136,6 +137,14 @@ async function bilan() {
   console.table(await tailles());
 }
 
+// ── essai-tache : la tâche pg_cron unique sur « SELECT 1 », avant de lui confier les étapes longues ──────────────
+async function essaiTache() {
+  await tacheUnique('rag-alleger-essai', 'SELECT 1', 5);
+  const [reste] = await sql(`SELECT count(*)::int AS n FROM cron.job WHERE jobname LIKE 'rag-alleger-%'`);
+  if (reste.n) arreter(`${reste.n} tâche(s) rag-alleger-* encore programmée(s)`);
+  console.log('Tâche unique : programmée, exécutée une fois, retirée.');
+}
+
 // ── index-retirer : DROP des deux index HNSW (les définitions sont dans ce script) ───────────────────────────────
 async function indexRetirer() {
   await verifierCalme();
@@ -211,5 +220,5 @@ async function indexRefaire() {
 }
 
 const debut = Date.now();
-await ({ bilan, 'index-retirer': indexRetirer, retirer, compacter, 'index-refaire': indexRefaire })[etape]();
+await ({ bilan, 'essai-tache': essaiTache, 'index-retirer': indexRetirer, retirer, compacter, 'index-refaire': indexRefaire })[etape]();
 console.log(`(${etape} : ${secondes(debut)} s)`);

@@ -50,9 +50,13 @@ De jour :
    et `ia-notice` (« Demander à la notice » lit le PDF par `choisirMethode`). `documents-rechercher` et
    `documents-repondre` ne lisent de `reglages.js` que le modèle de vecteurs, inchangé : rien à redéployer.
 
+Fait le 2026-12-20 vers 11 h 30 : étapes 1 et 2 (edges `documents-ingestion` v25, `ia-notice` v22, qui embarquent aussi
+`8ac85dae`, transcription à 16 000 jetons) ; `--etape essai-tache` réussi (tâche 37 exécutée une fois, retirée).
+
 De nuit (usage mesuré : 3 personnes de Mayer, en journée ; la recherche sera lente ou en erreur pendant la fenêtre) :
 
-3. `node scripts/documents/alleger-index.mjs --etape bilan --marque PALAZZETTI` — chiffres de départ.
+3. `node scripts/documents/alleger-index.mjs --etape bilan --marque PALAZZETTI` — chiffres de départ
+   (`--etape essai-tache` d'abord sur une base où la tâche unique n'a jamais servi).
 4. `--etape index-retirer` — supprime les deux index HNSW (sinon chaque suppression les ferait nettoyer, très cher).
 5. `--etape retirer --marque PALAZZETTI` — environ 494 documents par lots de 10 ; s'arrête sur deux lots de plus de
    60 s ; rejouable.
