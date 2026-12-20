@@ -67,6 +67,23 @@ De nuit (usage mesuré : 3 personnes de Mayer, en journée ; la recherche sera l
    135 Mo), une recherche réelle (`node scripts/documents/essai-question.mjs "<question>"`) sur une notice Invicta et
    sur une règle, aucune tâche `rag-alleger-*` restée dans `cron.job`.
 
+**Exécuté le 2026-12-20 entre 11 h 45 et 12 h 05 (Eric : « Libère maintenant », dimanche, aucun usage humain du
+jour)** : index retirés (1 s) ; 493 documents retirés, 25 233 passages, 50 lots de 10, 10,4 s au plus ; compactage
+28 s + 13 s (tâches pg_cron 38, 39) ; index refaits 15 s + 56 s (tâches 40, 41), valides, définitions identiques ;
+aucune tâche `rag-alleger-*` restée.
+
+| Objet | Avant | Après |
+|---|---|---|
+| Base | 3 292 Mo | 1 595 Mo |
+| `rag_question_vecteurs` (avec index) | 1 778 Mo | 573 Mo |
+| index des questions | 827 Mo | 277 Mo |
+| `rag_vecteurs` (avec index) | 721 Mo | 230 Mo |
+| index des passages | 348 Mo | 112 Mo |
+
+Recherches réelles : « hauteur minimale du conduit de fumée au-dessus du faîtage » → NF EN 15287-2 tableau D.2 et
+15287-1 tableau D.1 (3,4 s) ; « comment nettoyer la vitre du poêle Invicta Datura » → Notice DATURA p. 42 (1,8 s).
+`rag_passages` (177 Mo, 64 % de lignes mortes) n'est pas compacté : l'autovacuum rend la place réutilisable.
+
 La reprise du cron `documents-ingestion` (en pause depuis le 2026-12-20) reste une décision d'Eric.
 
 ## Après
