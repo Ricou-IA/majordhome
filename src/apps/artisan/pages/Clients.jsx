@@ -49,20 +49,33 @@ const STAT_CARD_LABELS = {
   publics: 'Aucun client du secteur public',
 };
 
-const EtatVideClients = ({ hasFilters, onClearFilters, onAddClient, activeStatCard }) => {
+const EtatVideClients = ({ hasFilters, onClearFilters, onAddClient, onImport, activeStatCard }) => {
   // Message contextuel selon la carte stat active
   const statCardLabel = activeStatCard ? STAT_CARD_LABELS[activeStatCard] : null;
   if (statCardLabel) return <EmptyState icon={Users} message={statCardLabel} />;
 
+  if (hasFilters) {
+    return (
+      <EmptyState
+        icon={Users}
+        message="Aucun client trouvé"
+        detail="Essayez de modifier vos critères de recherche ou de supprimer les filtres."
+        secondaryAction={{ label: 'Effacer les filtres', icon: X, onClick: onClearFilters }}
+        action={onAddClient ? { label: 'Nouveau client', icon: Plus, onClick: onAddClient } : undefined}
+      />
+    );
+  }
+
+  // Base vide : la reprise du fichier de l'ancien logiciel passe avant la saisie une par une.
   return (
     <EmptyState
       icon={Users}
-      message={hasFilters ? 'Aucun client trouvé' : 'Aucun client'}
-      detail={hasFilters
-        ? 'Essayez de modifier vos critères de recherche ou de supprimer les filtres.'
+      message="Aucun client"
+      detail={onImport
+        ? 'Importez le fichier de votre ancien logiciel, ou ajoutez vos clients un par un.'
         : onAddClient ? 'Commencez par ajouter votre premier client.' : undefined}
-      secondaryAction={hasFilters ? { label: 'Effacer les filtres', icon: X, onClick: onClearFilters } : undefined}
-      action={onAddClient ? { label: 'Ajouter un client', icon: Plus, onClick: onAddClient } : undefined}
+      secondaryAction={onImport ? { label: 'Importer', icon: Upload, onClick: onImport } : undefined}
+      action={onAddClient ? { label: 'Nouveau client', icon: Plus, onClick: onAddClient } : undefined}
     />
   );
 };
@@ -390,6 +403,7 @@ export function Clients() {
             hasFilters={hasActiveFilters}
             onClearFilters={handleClearFilters}
             onAddClient={canCreateClient ? handleAddClient : undefined}
+            onImport={isOrgAdmin ? () => navigate('/clients/import') : undefined}
             activeStatCard={activeStatCard}
           />
         )}
