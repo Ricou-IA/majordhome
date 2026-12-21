@@ -4,12 +4,13 @@ import { AlertCircle, Eye, EyeOff, Loader2, MailCheck } from 'lucide-react';
 import { useAuth } from '@contexts/AuthContext';
 import { MOT_DE_PASSE_MIN, issueInscription, metadonneesInscription, validerInscription } from '@lib/inscription';
 import { useRenvoiConfirmation } from './inscription/useRenvoiConfirmation';
+import CadreConnexion from './public/CadreConnexion';
 
 // =============================================================================
 // PAGE « CRÉER MON COMPTE » — un gérant ouvre lui-même son entreprise.
 // Rien n'est créé en base ici : le compte attend la confirmation de l'adresse, puis l'entreprise
 // naît à la première session (AuthContext → inscription_finaliser). Règles : src/lib/inscription.js.
-// Même coque que la page de connexion.
+// Même cadre que la page de connexion.
 // =============================================================================
 
 const CHAMP = 'w-full h-12 px-4 border rounded-lg text-base md:text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors';
@@ -27,37 +28,24 @@ function Champ({ id, label, erreur, aide, children }) {
   );
 }
 
-function Coque({ children }) {
-  return (
-    <div className="min-h-[100dvh] flex items-center justify-center bg-secondary-100 px-0 py-0 md:px-4 md:py-12">
-      <div className="w-full min-h-[100dvh] md:min-h-0 max-w-4xl bg-white md:rounded-2xl md:shadow-xl overflow-hidden flex flex-col md:flex-row">
-        <div className="hidden md:flex md:w-1/2 bg-secondary-50 flex-col items-center justify-center p-12 text-center">
-          <p className="text-4xl font-bold tracking-tight text-secondary-900 mb-6">Arpet</p>
-          <p className="text-lg font-semibold text-secondary-700">Clients, planning, devis, chantiers :</p>
-          <p className="text-lg font-semibold text-primary-600">toute l&apos;entreprise au même endroit</p>
-        </div>
-        <div className="md:w-1/2 flex-1 px-6 py-8 md:p-12 flex flex-col justify-center pb-[max(2rem,env(safe-area-inset-bottom))]">
-          <p className="md:hidden text-3xl font-bold tracking-tight text-secondary-900 mb-8 self-center">Arpet</p>
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function AttenteConfirmation({ email, onModifier }) {
   const { renvoyer, enCours, attente, message, erreur } = useRenvoiConfirmation(email);
   return (
-    <Coque>
-      <div className="w-12 h-12 rounded-full bg-primary-50 flex items-center justify-center mb-4">
-        <MailCheck className="w-6 h-6 text-primary-600" aria-hidden="true" />
-      </div>
-      <h1 className="text-2xl font-bold text-secondary-900 mb-2">Vérifiez votre boîte e-mail</h1>
-      <p className="text-secondary-600">
-        Nous avons envoyé un lien à <span className="font-medium text-secondary-900 break-all">{email}</span>.
-        Cliquez dessus pour ouvrir votre espace.
-      </p>
-      <p className="mt-2 text-sm text-secondary-500">Rien reçu ? Regardez dans les indésirables.</p>
+    <CadreConnexion
+      icone={(
+        <div className="w-12 h-12 rounded-full bg-primary-50 flex items-center justify-center mb-4">
+          <MailCheck className="w-6 h-6 text-primary-600" aria-hidden="true" />
+        </div>
+      )}
+      titre={<>Vérifiez votre boîte <span className="whitespace-nowrap">e-mail</span></>}
+      sousTitre={(
+        <>
+          Nous avons envoyé un lien à <span className="font-medium text-secondary-900 break-all">{email}</span>.
+          Cliquez dessus pour ouvrir votre espace.
+        </>
+      )}
+    >
+      <p className="text-sm text-secondary-500">Rien reçu ? Regardez dans les indésirables.</p>
 
       <div className="mt-6 space-y-3">
         <button
@@ -77,7 +65,7 @@ function AttenteConfirmation({ email, onModifier }) {
           Modifier l&apos;adresse
         </button>
       </div>
-    </Coque>
+    </CadreConnexion>
   );
 }
 
@@ -126,12 +114,7 @@ export default function CreerMonCompte() {
   const decrit = (id, aide) => (erreurs[id] ? `${id}-erreur` : aide ? `${id}-aide` : undefined);
 
   return (
-    <Coque>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-secondary-900 mb-1 md:mb-2">Créer mon compte</h1>
-        <p className="text-secondary-500">Votre entreprise sur Arpet, en deux minutes.</p>
-      </div>
-
+    <CadreConnexion titre="Créer mon compte" sousTitre="Votre entreprise sur Arpet, en deux minutes.">
       <form onSubmit={envoyer} className="space-y-4" noValidate>
         <Champ id="entreprise" label="Nom de votre entreprise" erreur={erreurs.entreprise}>
           <input
@@ -197,6 +180,6 @@ export default function CreerMonCompte() {
         Déjà un compte ?{' '}
         <Link to="/login" className="text-primary-600 hover:text-primary-700 font-medium">Se connecter</Link>
       </p>
-    </Coque>
+    </CadreConnexion>
   );
 }

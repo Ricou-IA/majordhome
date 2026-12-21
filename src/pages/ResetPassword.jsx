@@ -2,8 +2,15 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@contexts/AuthContext';
 import { authService } from '@services/auth.service';
-import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, CheckCircle, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle, ArrowLeft } from 'lucide-react';
 import { logger } from '@lib/logger';
+import CadreConnexion from './public/CadreConnexion';
+
+// Mêmes champs et même bouton que la page de connexion.
+const CHAMP =
+  'w-full h-12 px-4 border border-secondary-300 rounded-lg text-base md:text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors';
+const BOUTON =
+  'w-full h-12 flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 disabled:bg-primary-400 text-white font-semibold px-6 rounded-lg transition-colors';
 
 // =============================================================================
 // PAGE RESET PASSWORD
@@ -142,86 +149,73 @@ export default function ResetPassword() {
 
   if (mode === 'request') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-secondary-100 px-4 py-12">
-        <div className="w-full max-w-md">
-          {/* Titre */}
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-secondary-900">
-              Mot de passe oublié
-            </h1>
-            <p className="text-secondary-600 mt-2">
-              Entrez votre email pour recevoir un lien de réinitialisation
-            </p>
+      <CadreConnexion
+        titre="Mot de passe oublié"
+        sousTitre="Entrez votre email pour recevoir un lien de réinitialisation."
+      >
+        {/* Messages */}
+        {error && (
+          <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-red-700">{error}</p>
+          </div>
+        )}
+
+        {success && (
+          <div role="status" className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg flex items-start gap-3">
+            <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-green-700">{success}</p>
+          </div>
+        )}
+
+        {/* Formulaire */}
+        <form onSubmit={handleRequestReset} className="space-y-5">
+          {/* Email */}
+          <div>
+            <label htmlFor="email" className="block text-sm font-medium text-secondary-700 mb-1">
+              Email
+            </label>
+            <div className="relative">
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                placeholder="vous@exemple.com"
+                className={CHAMP}
+                required
+                autoComplete="email"
+              />
+            </div>
           </div>
 
-          {/* Card */}
-          <div className="bg-white rounded-2xl shadow-xl p-8">
-            {/* Messages */}
-            {error && (
-              <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-                <p className="text-sm text-red-700">{error}</p>
-              </div>
+          {/* Bouton submit */}
+          <button
+            type="submit"
+            disabled={loading}
+            className={BOUTON}
+          >
+            {loading ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                Envoi en cours...
+              </>
+            ) : (
+              'Envoyer le lien'
             )}
+          </button>
+        </form>
 
-            {success && (
-              <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg flex items-start gap-3">
-                <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-                <p className="text-sm text-green-700">{success}</p>
-              </div>
-            )}
-
-            {/* Formulaire */}
-            <form onSubmit={handleRequestReset} className="space-y-5">
-              {/* Email */}
-              <div>
-                <label htmlFor="email" className="label">
-                  Email
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-secondary-400" />
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    placeholder="vous@exemple.com"
-                    className="input pl-10"
-                    required
-                    autoComplete="email"
-                  />
-                </div>
-              </div>
-
-              {/* Bouton submit */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="btn-primary w-full py-3"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    Envoi en cours...
-                  </>
-                ) : (
-                  'Envoyer le lien'
-                )}
-              </button>
-            </form>
-
-            {/* Retour connexion */}
-            <Link
-              to="/login"
-              className="mt-6 flex items-center justify-center gap-2 text-sm text-secondary-600 hover:text-secondary-800"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Retour à la connexion
-            </Link>
-          </div>
-        </div>
-      </div>
+        {/* Retour connexion */}
+        <Link
+          to="/login"
+          className="mt-6 flex items-center justify-center gap-2 text-sm text-secondary-600 hover:text-secondary-800"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Retour à la connexion
+        </Link>
+      </CadreConnexion>
     );
   }
 
@@ -230,129 +224,117 @@ export default function ResetPassword() {
   // ===========================================================================
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-secondary-100 px-4 py-12">
-      <div className="w-full max-w-md">
-        {/* Titre */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-secondary-900">
-            Nouveau mot de passe
-          </h1>
-          <p className="text-secondary-600 mt-2">
-            Choisissez un nouveau mot de passe sécurisé
-          </p>
+    <CadreConnexion
+      titre="Nouveau mot de passe"
+      sousTitre="Choisissez votre nouveau mot de passe."
+    >
+      {/* Messages */}
+      {error && (
+        <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+          <p className="text-sm text-red-700">{error}</p>
         </div>
+      )}
 
-        {/* Card */}
-        <div className="bg-white rounded-2xl shadow-xl p-8">
-          {/* Messages */}
-          {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-red-700">{error}</p>
-            </div>
-          )}
+      {success && (
+        <div role="status" className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg flex items-start gap-3">
+          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm text-green-700">{success}</p>
+            <p className="text-xs text-green-600 mt-1">
+              Redirection vers la connexion...
+            </p>
+          </div>
+        </div>
+      )}
 
-          {success && (
-            <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg flex items-start gap-3">
-              <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm text-green-700">{success}</p>
-                <p className="text-xs text-green-600 mt-1">
-                  Redirection vers la connexion...
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Formulaire */}
-          {!success && (
-            <form onSubmit={handleUpdatePassword} className="space-y-5">
-              {/* Nouveau mot de passe */}
-              <div>
-                <label htmlFor="password" className="label">
-                  Nouveau mot de passe
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-secondary-400" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    id="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    placeholder="••••••••"
-                    className="input pl-10 pr-10"
-                    required
-                    minLength={6}
-                    autoComplete="new-password"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary-400 hover:text-secondary-600"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="w-5 h-5" />
-                    ) : (
-                      <Eye className="w-5 h-5" />
-                    )}
-                  </button>
-                </div>
-                <p className="mt-1 text-xs text-secondary-500">
-                  Minimum 6 caractères
-                </p>
-              </div>
-
-              {/* Confirmer mot de passe */}
-              <div>
-                <label htmlFor="confirmPassword" className="label">
-                  Confirmer le mot de passe
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-secondary-400" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    id="confirmPassword"
-                    name="confirmPassword"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    placeholder="••••••••"
-                    className="input pl-10"
-                    required
-                    minLength={6}
-                    autoComplete="new-password"
-                  />
-                </div>
-              </div>
-
-              {/* Bouton submit */}
+      {/* Formulaire */}
+      {!success && (
+        <form onSubmit={handleUpdatePassword} className="space-y-5">
+          {/* Nouveau mot de passe */}
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-secondary-700 mb-1">
+              Nouveau mot de passe
+            </label>
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                id="password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                placeholder="••••••••"
+                className={`${CHAMP} pr-12`}
+                required
+                minLength={6}
+                autoComplete="new-password"
+              />
               <button
-                type="submit"
-                disabled={loading}
-                className="btn-primary w-full py-3"
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                aria-pressed={showPassword}
+                className="absolute right-0 top-0 h-12 w-12 flex items-center justify-center rounded-r-lg text-secondary-400 hover:text-secondary-600 transition-colors"
               >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    Mise à jour...
-                  </>
+                {showPassword ? (
+                  <EyeOff className="w-5 h-5" />
                 ) : (
-                  'Mettre à jour le mot de passe'
+                  <Eye className="w-5 h-5" />
                 )}
               </button>
-            </form>
-          )}
+            </div>
+            <p className="mt-1 text-xs text-secondary-500">
+              Minimum 6 caractères
+            </p>
+          </div>
 
-          {/* Retour connexion */}
-          <Link
-            to="/login"
-            className="mt-6 flex items-center justify-center gap-2 text-sm text-secondary-600 hover:text-secondary-800"
+          {/* Confirmer mot de passe */}
+          <div>
+            <label htmlFor="confirmPassword" className="block text-sm font-medium text-secondary-700 mb-1">
+              Confirmer le mot de passe
+            </label>
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                id="confirmPassword"
+                name="confirmPassword"
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                placeholder="••••••••"
+                className={CHAMP}
+                required
+                minLength={6}
+                autoComplete="new-password"
+              />
+            </div>
+          </div>
+
+          {/* Bouton submit */}
+          <button
+            type="submit"
+            disabled={loading}
+            className={BOUTON}
           >
-            <ArrowLeft className="w-4 h-4" />
-            Retour à la connexion
-          </Link>
-        </div>
-      </div>
-    </div>
+            {loading ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                Mise à jour...
+              </>
+            ) : (
+              'Mettre à jour le mot de passe'
+            )}
+          </button>
+        </form>
+      )}
+
+      {/* Retour connexion */}
+      <Link
+        to="/login"
+        className="mt-6 flex items-center justify-center gap-2 text-sm text-secondary-600 hover:text-secondary-800"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        Retour à la connexion
+      </Link>
+    </CadreConnexion>
   );
 }
