@@ -4,6 +4,11 @@ import { useAuth } from '@contexts/AuthContext';
 import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { logger } from '@lib/logger';
 import { useRenvoiConfirmation } from './inscription/useRenvoiConfirmation';
+import LogoArpet from './public/LogoArpet';
+
+// Papier quadrillé du site www.arpet.ai.
+const PAPIER_QUADRILLE =
+  'bg-[linear-gradient(to_right,rgba(28,25,21,0.075)_1px,transparent_1px),linear-gradient(to_bottom,rgba(28,25,21,0.075)_1px,transparent_1px)] bg-[length:2rem_2rem] bg-center';
 
 // =============================================================================
 // PAGE LOGIN — commune à toutes les entreprises : avant la connexion on ne sait
@@ -88,44 +93,28 @@ export default function Login() {
   return (
     // 100dvh : hauteur réelle du viewport mobile (barre d'adresse comprise), le
     // formulaire tient sur un écran sans défilement. Sur téléphone (< md) la
-    // carte devient la page elle-même : pas de panneau de marque, logo compact.
+    // carte devient la page elle-même : le panneau de marque devient un bandeau.
     <div className="min-h-[100dvh] flex items-center justify-center bg-secondary-100 px-0 py-0 md:px-4 md:py-12">
       <div className="w-full min-h-[100dvh] md:min-h-0 max-w-4xl bg-white md:rounded-2xl md:shadow-xl overflow-hidden flex flex-col md:flex-row">
 
         {/* Partie gauche — Branding (bureau et tablette) */}
-        <div className="relative hidden md:flex md:w-1/2 bg-secondary-50 flex-col items-center justify-center p-12 overflow-hidden">
-          <div
-            className="absolute inset-0 opacity-[0.04]"
-            style={{
-              backgroundImage: `
-                linear-gradient(rgba(0,0,0,0.3) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(0,0,0,0.3) 1px, transparent 1px)
-              `,
-              backgroundSize: '40px 40px',
-            }}
-          />
-          <div className="relative z-10 flex flex-col items-center text-center">
-            <p className="text-4xl font-bold tracking-tight text-secondary-900 mb-6">
-              Arpet
-            </p>
-            <p className="text-lg font-semibold text-secondary-700">
-              Clients, planning, devis, chantiers :
-            </p>
-            <p className="text-lg font-semibold text-primary-600">
-              toute l&apos;entreprise au même endroit
-            </p>
-          </div>
+        <div className={`hidden md:flex md:w-1/2 bg-secondary-50 flex-col items-center justify-center p-12 border-r border-secondary-200 ${PAPIER_QUADRILLE}`}>
+          <LogoArpet className="text-7xl" />
+          <p className="mt-48 text-center font-lora text-xl font-semibold leading-snug text-secondary-900">
+            Clients, planning, devis, chantiers :
+            <span className="block text-primary-600">toute l&apos;entreprise au même endroit</span>
+          </p>
         </div>
 
         {/* Partie droite — Formulaire */}
-        <div className="md:w-1/2 flex-1 px-6 py-8 md:p-12 flex flex-col justify-center pb-[max(2rem,env(safe-area-inset-bottom))]">
-          {/* Logo compact (téléphone uniquement) */}
-          <p className="md:hidden text-3xl font-bold tracking-tight text-secondary-900 mb-8 self-center">
-            Arpet
-          </p>
+        <div className="md:w-1/2 flex-1 px-6 py-8 md:p-12 flex flex-col md:justify-center pb-[max(2rem,env(safe-area-inset-bottom))]">
+          {/* Bandeau de marque (téléphone uniquement) */}
+          <div className={`md:hidden -mx-6 -mt-8 mb-8 flex justify-center border-b border-secondary-200 bg-secondary-50 pb-20 pt-8 ${PAPIER_QUADRILLE}`}>
+            <LogoArpet className="text-4xl" />
+          </div>
 
           <div className="mb-6 md:mb-8">
-            <h1 className="text-2xl font-bold text-secondary-900 mb-1 md:mb-2">
+            <h1 className="font-lora text-3xl font-semibold text-secondary-900 mb-1 md:mb-2">
               Bienvenue
             </h1>
             <p className="text-secondary-500">
