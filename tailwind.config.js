@@ -121,6 +121,8 @@ export default {
         fontFamily: {
           display: ['"Bricolage Grotesque Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
           sans: ['"Figtree Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          // Logo et titres des pages hors connexion, comme sur www.arpet.ai.
+          lora: ['"Lora Variable"', 'Georgia', 'serif'],
           mono: ['"Geist Mono"', 'ui-monospace', 'monospace'],
         },
         // Tailles nommées de la direction artistique ; xs, sm, base… ne sont pas redéfinies.
