@@ -10,7 +10,9 @@ const COMPLETE = {
   logo_url: 'https://exemple.fr/logo.png', from_email: 'contact@exemple.fr',
   territoire_centers: { siege: { label: 'Siège', lat: 43.9, lng: 1.9 } },
   devis: { familles: [{ key: 'vmc', actif: true }, { key: 'autre', actif: true }] },
+  modules: { entretiens: true }, // module payant, fermé sans drapeau : ouvert ici pour l'étape « Tarifs »
 };
+const ENTRETIENS = { modules: { entretiens: true } };
 const RIEN = { types_equipement: false, tarifs: false, equipe: false, clients: false };
 const TOUT = { types_equipement: true, tarifs: true, equipe: true, clients: true };
 const fait = (s, faits = RIEN) => Object.fromEntries(etapesDeDemarrage(s, faits).map((e) => [e.cle, e.fait]));
@@ -58,18 +60,18 @@ test('sans les faits de la base, leurs étapes sont inconnues et rien n’est di
 test('chaque fait de la base coche sa seule étape', () => {
   const paires = { types_equipement: 'equipements', tarifs: 'tarifs', equipe: 'equipe', clients: 'clients' };
   for (const [cleFait, cleEtape] of Object.entries(paires)) {
-    const r = fait({}, { ...RIEN, [cleFait]: true });
+    const r = fait(ENTRETIENS, { ...RIEN, [cleFait]: true });
     assert.deepEqual(Object.keys(r).filter((k) => r[k] === true), [cleEtape]);
   }
 });
 
 test('une valeur qui n’est pas un booléen est inconnue, jamais cochée', () => {
-  const r = fait({}, { types_equipement: 'true', tarifs: 1, equipe: null });
+  const r = fait(ENTRETIENS, { types_equipement: 'true', tarifs: 1, equipe: null });
   for (const cle of ['equipements', 'tarifs', 'equipe', 'clients']) assert.equal(r[cle], null, cle);
 });
 
 test('terminé seulement quand tout est fait', () => {
-  const s = { ...COMPLETE, modules: { communication: true } };
+  const s = { ...COMPLETE, modules: { communication: true, entretiens: true } };
   assert.equal(demarrageTermine(etapesDeDemarrage(s, TOUT)), true);
   assert.equal(demarrageTermine(etapesDeDemarrage(s, { ...TOUT, clients: false })), false);
   assert.equal(demarrageTermine(etapesDeDemarrage({ ...s, logo_url: '' }, TOUT)), false);
@@ -82,12 +84,12 @@ test('une étape dont l’écran est dans un module fermé n’est pas proposée
   assert.ok(!cles({ modules: { crm: false } }).includes('clients'));
   // Entreprise neuve : aucune clé modules, les défauts du catalogue s'appliquent.
   const neuve = cles({ statut_commercial: 'essai', essai_depuis: '2026-12-13' });
-  assert.deepEqual(neuve, ['identite', 'coordonnees', 'logo', 'activite', 'equipements', 'tarifs', 'siege', 'equipe', 'clients']);
+  assert.deepEqual(neuve, ['identite', 'coordonnees', 'logo', 'activite', 'equipements', 'siege', 'equipe', 'clients']);
 });
 
 test('chaque étape mène à un écran qui existe', () => {
   const routes = readFileSync(new URL('../src/apps/artisan/routes.jsx', import.meta.url), 'utf8');
-  const etapes = etapesDeDemarrage({ modules: { communication: true } }, RIEN);
+  const etapes = etapesDeDemarrage({ modules: { communication: true, entretiens: true } }, RIEN);
   const vers = Object.fromEntries(etapes.map((e) => [e.cle, e.vers]));
   assert.equal(vers.equipements, '/settings/activite');
   assert.equal(vers.tarifs, '/settings/pricing');
@@ -101,7 +103,7 @@ test('chaque étape mène à un écran qui existe', () => {
 });
 
 test('une étape courte s’ouvre dans une fenêtre, une grande reste une page', () => {
-  const etapes = etapesDeDemarrage({ modules: { communication: true } }, RIEN);
+  const etapes = etapesDeDemarrage({ modules: { communication: true, entretiens: true } }, RIEN);
   const fenetre = Object.fromEntries(etapes.map((e) => [e.cle, e.fenetre]));
   assert.deepEqual(fenetre, {
     identite: 'identite', coordonnees: 'coordonnees', logo: 'logo', activite: 'metiers', equipements: 'metiers',

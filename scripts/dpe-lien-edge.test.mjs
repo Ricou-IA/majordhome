@@ -1,7 +1,15 @@
 // node --test scripts/dpe-lien-edge.test.mjs — règles pures de l'edge function dpe-lien.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numeroValide, adresseDeRecherche, codeDepuisCorpus, resumeDossier, rapportCompletPossible, projeterCandidat, CODES } from '../supabase/functions/dpe-lien/regles.js';
+import { numeroValide, adresseDeRecherche, codeDepuisCorpus, resumeDossier, rapportCompletPossible, projeterCandidat, CODES, actionOuverte } from '../supabase/functions/dpe-lien/regles.js';
+
+test('actionOuverte : la donnée du DPE est dans l’offre de base, l’analyse complète suit le module', () => {
+  for (const action of ['rattacher', 'choisir', 'detacher', 'actualiser', 'verifier']) assert.equal(actionOuverte(action, null), true, action);
+  for (const action of ['ouvrir', 'envoyer']) {
+    assert.equal(actionOuverte(action, { dpe: true }), true, action);
+    for (const modules of [null, {}, { dpe: false }, { dpe: 'true' }]) assert.equal(actionOuverte(action, modules), false, action);
+  }
+});
 
 test('numeroValide : 13 alphanumériques oui, 12 non, espace non, non-chaîne non', () => {
   assert.equal(numeroValide('2662E2065219C'), true);

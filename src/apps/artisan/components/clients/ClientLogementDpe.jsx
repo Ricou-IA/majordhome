@@ -6,7 +6,7 @@
  * À l'ouverture, une seule décision (`actionALouverture`) : rattacher le DPE à l'adresse (automatique quand c'est
  * sûr, candidats sinon), relire la carte, ou rien. La carte est lue dans `client_dpe` : aucun appel au corpus à
  * l'ouverture suivante. Le numéro de référence est celui ENREGISTRÉ sur la fiche (`client.dpe_number`), jamais
- * une saisie en cours. Ne rend rien si le module `dpe` n'est pas ouvert.
+ * une saisie en cours. La donnée est dans l'offre de base ; l'analyse complète (lien, envoi) suit le module `dpe`.
  * ============================================================================
  */
 import { useEffect, useRef, useState } from 'react';
@@ -52,14 +52,14 @@ export function ClientLogementDpe({ client, formHousingType, formSurface, onAppl
   const orgId = organization?.id;
   const { settings } = useOrgSettings();
   const { can } = useCanAccess();
-  const actif = moduleActif(settings, 'dpe');
+  const analyseOuverte = moduleActif(settings, 'dpe');
   const peutModifier = can('clients', 'edit');
   const clientId = client?.id;
 
   const {
     ligne, ligneChargee, ligneErreur, acces, rattacher, choisir, detacher, actualiser, ouvrir, envoyer,
     enCours, isOpening, isSending,
-  } = useDpeLien({ orgId, clientId, actif });
+  } = useDpeLien({ orgId, clientId });
 
   const adresseFiche = adresseNormalisee(client);
   const numeroFiche = (client?.dpe_number || '').trim();
@@ -70,16 +70,16 @@ export function ClientLogementDpe({ client, formHousingType, formSurface, onAppl
   // Une même décision ne part qu'une fois par montage (pas de boucle si l'edge échoue).
   const dejaFait = useRef(new Set());
   useEffect(() => {
-    if (!actif || (decision !== 'rattacher' && decision !== 'actualiser') || enCours) return;
+    if ((decision !== 'rattacher' && decision !== 'actualiser') || enCours) return;
     const cle = `${decision}|${numeroFiche}|${adresseFiche}`;
     if (dejaFait.current.has(cle)) return;
     dejaFait.current.add(cle);
     (decision === 'rattacher' ? rattacher() : actualiser()).catch((e) => toast.error(messageErreurDpeLien(e)));
-  }, [actif, decision, numeroFiche, adresseFiche, enCours, rattacher, actualiser]);
+  }, [decision, numeroFiche, adresseFiche, enCours, rattacher, actualiser]);
 
   const [confirmerEnvoi, setConfirmerEnvoi] = useState(false);
 
-  if (!actif || !clientId || !orgId) return null;
+  if (!clientId || !orgId) return null;
 
   const geste = (fn, succes) => async (...args) => {
     try {
@@ -175,7 +175,7 @@ export function ClientLogementDpe({ client, formHousingType, formSurface, onAppl
               <button type="button" className={LIEN} disabled={enCours} onClick={geste(actualiser, 'Carte mise à jour')}>
                 <RefreshCw className={`inline w-3 h-3 mr-0.5 ${enCours ? 'animate-spin' : ''}`} />Mettre à jour
               </button>
-              {acces?.report_url && (
+              {analyseOuverte && acces?.report_url && (
                 <button type="button" className={LIEN} disabled={isOpening} onClick={geste(() => obtenirLien(true), "Lien de l'analyse régénéré")} title="À utiliser si le lien de l'analyse ne s'ouvre plus">
                   Régénérer le lien
                 </button>
@@ -188,7 +188,7 @@ export function ClientLogementDpe({ client, formHousingType, formSurface, onAppl
             L’adresse du client a changé depuis le rattachement de ce DPE : vérifiez qu’il s’agit toujours du bon logement.
           </p>
         )}
-        {ligne.rapport_complet === false && (
+        {analyseOuverte && ligne.rapport_complet === false && (
           <p className="text-xs text-secondary-500">{messageErreurDpeLien('sans_rapport_complet')}</p>
         )}
       </div>
@@ -201,7 +201,7 @@ export function ClientLogementDpe({ client, formHousingType, formSurface, onAppl
             <ClipboardCheck className="w-3.5 h-3.5" />Renseigner la fiche
           </button>
         )}
-        {ligne.rapport_complet === true && (peutModifier || acces?.report_url) && (
+        {analyseOuverte && ligne.rapport_complet === true && (peutModifier || acces?.report_url) && (
           <>
             <button type="button" className={BOUTON} onClick={copierLien} disabled={isOpening}>
               <Copy className="w-3.5 h-3.5" />Copier le lien
@@ -212,7 +212,7 @@ export function ClientLogementDpe({ client, formHousingType, formSurface, onAppl
             </button>
           </>
         )}
-        {envoi.visible && (
+        {analyseOuverte && envoi.visible && (
           <button type="button" className={BOUTON_PRINCIPAL} onClick={() => setConfirmerEnvoi(true)} disabled={!envoi.actif || isSending}
             title={envoi.raison || "Envoyer au client l'analyse complète en PDF"}>
             <Send className="w-3.5 h-3.5" />Envoyer au client
@@ -224,7 +224,7 @@ export function ClientLogementDpe({ client, formHousingType, formSurface, onAppl
       <div className="mt-4 space-y-2">
         <Titre>Le logement selon son DPE · MonsieurDPE</Titre>
         <DpeLogementCard record={record} entete={entete} actions={actions} onCreateEquipment={peutModifier ? onCreateEquipment : undefined} />
-        {envoi.visible && !envoi.actif && <p className="text-xs text-secondary-500">{envoi.raison}</p>}
+        {analyseOuverte && envoi.visible && !envoi.actif && <p className="text-xs text-secondary-500">{envoi.raison}</p>}
         <ConfirmDialog
           open={confirmerEnvoi}
           onOpenChange={setConfirmerEnvoi}

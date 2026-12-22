@@ -283,7 +283,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
         <div className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-6 py-5 space-y-5">
           <DevisEntete lead={lead} form={form} setField={setFieldSaisie} selectedFamily={selectedFamily} onSelectFamily={(f) => { marquerTouche(); handleSelectFamily(f); }}
             templates={templates} selectedTemplateId={selectedTemplateId} onSelectTemplate={(t) => { marquerTouche(); handleSelectTemplate(t); }}
-            erreurObjet={erreurObjet} onObjetQuitte={objetQuitte} familles={famillesActives(devisConfig).map((f) => f.label)} onImportOffre={() => setImportOffre(true)} />
+            erreurObjet={erreurObjet} onObjetQuitte={objetQuitte} familles={famillesActives(devisConfig).map((f) => f.label)} onImportOffre={moduleActif(settings, 'ia_service') ? () => setImportOffre(true) : null} />
           <div id="devis-lignes" className="scroll-mt-4">
             <DevisStepLines orgId={orgId} lines={lines} setLines={setLinesSaisie} leadId={lead?.id} family={selectedFamily} onMetreValidated={metres.valider}
               metrePrecedent={metres.metrePrecedent} metreActuel={metres.metreActuel} onRetirerMetre={metres.retirer} dossierMetre={metres.dossierMetre} devisConfig={devisConfig} importOffreOuvert={importOffre} onFermerImportOffre={() => setImportOffre(false)} articles={articles} panneau={panneau} />

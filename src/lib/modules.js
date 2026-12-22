@@ -134,17 +134,17 @@ export function tuilesParametrage() {
 
 /**
  * Modules ACTIVABLES par organisation (décision commerciale, depuis Baikal — jamais par
- * l'org_admin du client). `parDefaut` = état sans drapeau explicite : les modules historiques
- * sont ouverts par défaut (rien ne change pour une org existante), les nouveaux sont fermés.
+ * l'org_admin du client). `parDefaut` = état sans drapeau explicite : seul le CRM (l'offre de base) est ouvert,
+ * tout module payant est fermé tant qu'on ne l'a pas ouvert (Eric 2026-12-22 ; Mayer porte ses drapeaux).
  * `accueil` = écran d'entrée du module (accueil d'une org sans CRM). Le socle n'est pas activable.
  */
 export const CATALOGUE = [
   { key: 'crm', label: 'CRM artisan', description: 'Clients, planning, pipeline commercial, chantiers, territoire.', parDefaut: true, accueil: '/' },
-  { key: 'entretiens', label: 'Entretiens & Contrats', description: "Contrats d'entretien, certificats, tournées, tarification.", parDefaut: true, accueil: '/entretiens' },
+  { key: 'entretiens', label: 'Entretiens & Contrats', description: "Contrats d'entretien, certificats, tournées, tarification.", parDefaut: false, accueil: '/entretiens' },
   { key: 'communication', label: 'Communication', description: 'E-mails et SMS envoyés aux clients : mailing, e-mails automatiques, rappels.', parDefaut: false, accueil: null },
   { key: 'telephonie', label: 'Agent téléphonique', description: 'Assistante vocale des appels non répondus.', parDefaut: false, accueil: null },
-  { key: 'solaire', label: 'Solaire', description: 'Simulateur photovoltaïque et dossiers PV.', parDefaut: true, accueil: '/solaire' },
-  { key: 'thermique', label: 'Thermique', description: 'Études de déperditions et dimensionnement PAC.', parDefaut: true, accueil: '/thermique' },
+  { key: 'solaire', label: 'Solaire', description: 'Simulateur photovoltaïque et dossiers PV.', parDefaut: false, accueil: '/solaire' },
+  { key: 'thermique', label: 'Thermique', description: 'Études de déperditions et dimensionnement PAC.', parDefaut: false, accueil: '/thermique' },
   // Sortis du socle le 2026-11-21 (ouverture d'une 2e entité) : fermés par défaut, ouverts par Baikal
   // pour les organisations qui s'en servaient déjà. Ils s'appuient sur le CRM (pipeline, devis).
   { key: 'webshop', label: 'Webshop', description: 'Commandes de la boutique en ligne, catalogue produits, tournées de livraison.', parDefaut: false, accueil: null },
@@ -158,13 +158,13 @@ export const CATALOGUE = [
   { key: 'meta_ads', label: 'Meta Ads', description: 'Suivi du retour des campagnes publicitaires Meta.', parDefaut: false, accueil: null, sansReglage: true },
   { key: 'maintenance', label: 'Tâches récurrentes', description: "Tâches récurrentes par unité, borne d'atelier, traçabilité, e-mail du soir.", parDefaut: false, accueil: '/maintenance' },
   // Lien MonsieurDPE (fiche client) : rien à régler, donc pas de groupe de Paramètres (`sansReglage`).
-  { key: 'dpe', label: 'MonsieurDPE', description: 'DPE du client retrouvé depuis sa fiche et analyse complète du logement.', parDefaut: false, accueil: null, sansReglage: true },
+  { key: 'dpe', label: 'MonsieurDPE', description: 'Analyse complète du logement par MonsieurDPE, à ouvrir ou à envoyer au client.', parDefaut: false, accueil: null, sansReglage: true },
   // Socle IA : `ia` = palier de l'abonnement (plus de crédits, rien à régler : `sansReglage`) ; `ia_service` = TOUTE
   // l'IA en un module (Eric 2026-12-05) : notice, documentation, Assistant (exploration de la base), recherche web,
   // et la tuile « Utilisation de l'IA ». Les anciennes clés `assistant`, `exploration_base`, `questions_documents`
   // ne sont plus au catalogue : elles n'ouvrent plus rien, même si elles restent dans les réglages d'une entreprise.
   { key: 'ia', label: 'Version IA', description: "Palier de l'abonnement : beaucoup plus de crédits IA chaque mois.", parDefaut: false, accueil: null, sansReglage: true },
-  { key: 'ia_service', label: 'Intelligence artificielle', description: 'Questions aux notices et à la documentation, Assistant sur les données de l’entreprise, recherche de pièces sur le web.', parDefaut: false, accueil: null },
+  { key: 'ia_service', label: 'Intelligence artificielle', description: 'Questions aux notices et à la documentation, Assistant sur les données de l’entreprise, lecture des offres fournisseurs, recherche de pièces sur le web.', parDefaut: false, accueil: null },
 ];
 
 const PAR_CLE = new Map(CATALOGUE.map((m) => [m.key, m]));

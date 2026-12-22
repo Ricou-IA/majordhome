@@ -32,11 +32,10 @@ test('une entreprise neuve n’a que le CRM', () => {
   assert.doesNotThrow(() => modulesEffectifs(NEUVE));
 });
 
-test('la création ferme tout module ouvert par défaut au catalogue, sauf le CRM', () => {
-  // Un module ajouté au catalogue avec `parDefaut: true` doit être fermé dans la migration de création.
-  const aFermer = CATALOGUE.filter((m) => m.parDefaut && m.key !== 'crm').map((m) => m.key).sort();
-  assert.deepEqual(aFermer, Object.keys(NEUVE.modules).sort());
-  for (const cle of aFermer) assert.ok(MIGRATION.includes(`'${cle}', false`), cle);
+test('sans aucun drapeau comme à la création, seul le CRM est ouvert', () => {
+  // Le catalogue ferme tout module payant (Eric 2026-12-22) ; la migration de création les ferme aussi, explicitement.
+  assert.deepEqual(CATALOGUE.filter((m) => m.parDefaut).map((m) => m.key), ['crm']);
+  for (const cle of Object.keys(NEUVE.modules)) assert.ok(MIGRATION.includes(`'${cle}', false`), cle);
   assert.ok(!MIGRATION.includes("'crm', false"));
   assert.ok(MIGRATION.includes("'brand_name', v_nom"));
 });

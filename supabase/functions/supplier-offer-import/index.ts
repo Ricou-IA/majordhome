@@ -4,7 +4,7 @@
 // fournisseur (demande d'Eric, 2026-10-25 : « certains devis dépendent du dimensionnement fait par le fournisseur » ;
 // factures le 2026-11-24 : le prix net facturé est le prix d'achat réel ; un avoir est lu mais jamais écrit)
 // ============================================================================
-// verify_jwt:true + requireOrgMembership. Deux actions, rien n'est écrit sans validation humaine :
+// verify_jwt:true + requireOrgMembership + module Intelligence artificielle (`ia_service`). Deux actions, rien n'est écrit sans validation humaine :
 //   - extract : { org_id, pdf_base64, file_name? } — tout membre de l'org (création de devis). Claude lit le PDF
 //     (bloc document : texte ET image des pages, un scan passe aussi) avec un format de sortie STRICT
 //     (structured outputs, SCHEMA_OFFRE) ; la réponse est relue de façon tolérante et contrôlée (montants, total)
@@ -22,6 +22,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, getAdminClient, sanitizeError } from "../_shared/auth.ts";
+import { moduleActif } from "../_shared/modules.js";
 import {
   SCHEMA_OFFRE, construirePromptOffre, lireOffre, controlerOffre, lignesCatalogueDepuisOffre, versionOffre,
 } from "../_shared/catalogue/offreFournisseur.js";
@@ -55,7 +56,7 @@ Deno.serve(async (req) => {
   const action = body.action === "apply" ? "apply" : body.action === "extract" ? "extract" : "";
   if (!UUID.test(orgId) || !action) return jsonResponse({ error: "org_id et action (extract | apply) requis" }, 400, req);
 
-  const auth = await requireOrgMembership(req, { orgId });
+  const auth = await requireOrgMembership(req, { orgId, orgSettingsFilter: (settings) => moduleActif(settings, "ia_service") });
   if (!auth.ok) return auth.response;
 
   // apply écrit au catalogue : droit articles.edit (registre de permissions, surcharges de l'org comprises), garde positive.

@@ -64,7 +64,7 @@ test('catalogue : clés uniques, CRM en tête, chaque module activable a un grou
 test('moduleActif : drapeau booléen explicite, sinon défaut du catalogue ; socle toujours ouvert', () => {
   assert.equal(moduleActif({}, 'socle'), true);
   assert.equal(moduleActif(null, 'crm'), true);
-  assert.equal(moduleActif({}, 'solaire'), true, 'modules historiques ouverts par défaut (rien ne change pour Mayer)');
+  assert.deepEqual(CATALOGUE.filter((m) => moduleActif({}, m.key)).map((m) => m.key), ['crm'], 'sans drapeau, seule l’offre de base est ouverte');
   assert.equal(moduleActif({}, 'communication'), false);
   assert.equal(moduleActif({}, 'maintenance'), false);
   assert.equal(moduleActif({ modules: { communication: true } }, 'communication'), true);
@@ -86,7 +86,8 @@ test('ressourceOuverte : contrats et SAV suivent le module Entretiens, les autre
 
 test('modulesVisibles : un module fermé disparaît des Paramètres ; sans CRM seules les tuiles horsCrm du socle restent', () => {
   const cles = (s) => modulesVisibles(s, { isOrgAdmin: true }).map((m) => m.key);
-  assert.deepEqual(cles({}), ['socle', 'entretiens', 'solaire', 'thermique']);
+  assert.deepEqual(cles({}), ['socle']);
+  assert.deepEqual(cles({ modules: { entretiens: true, solaire: true, thermique: true } }), ['socle', 'entretiens', 'solaire', 'thermique']);
   assert.ok(cles({ modules: { maintenance: true } }).includes('maintenance'));
   assert.ok(!cles({ modules: { solaire: false } }).includes('solaire'));
   const s = { modules: { maintenance: true, crm: false, entretiens: false, solaire: false, thermique: false } };
@@ -106,7 +107,7 @@ test('modulesVisibles : le catalogue n’a plus de tuile (entrée « Catalogue �
 
 test('modulesEffectifs : état de chaque module du catalogue, défauts appliqués', () => {
   assert.deepEqual(modulesEffectifs({ modules: { maintenance: true, crm: false } }), {
-    crm: false, entretiens: true, communication: false, telephonie: false, solaire: true, thermique: true, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, ia: false, ia_service: false,
+    crm: false, entretiens: false, communication: false, telephonie: false, solaire: false, thermique: false, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, ia: false, ia_service: false,
   });
 });
 
@@ -120,8 +121,8 @@ test('validerModules : refuse objet vide, valeur non booléenne, clé hors catal
 });
 
 test('accueilSansCrm : premier module ouvert qui a un écran, sinon Paramètres', () => {
-  assert.equal(accueilSansCrm({ modules: { crm: false, maintenance: true } }), '/entretiens');
-  assert.equal(accueilSansCrm({ modules: { crm: false, entretiens: false, maintenance: true } }), '/solaire');
+  assert.equal(accueilSansCrm({ modules: { crm: false, entretiens: true, solaire: true, maintenance: true } }), '/entretiens');
+  assert.equal(accueilSansCrm({ modules: { crm: false, solaire: true, maintenance: true } }), '/solaire');
   assert.equal(accueilSansCrm({ modules: { crm: false, entretiens: false, solaire: false, thermique: false, maintenance: true } }), '/maintenance');
   assert.equal(accueilSansCrm({ modules: { crm: false, entretiens: false, solaire: false, thermique: false } }), '/settings');
 });

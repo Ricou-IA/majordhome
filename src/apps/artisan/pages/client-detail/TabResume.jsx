@@ -252,7 +252,7 @@ function Logement({ client, formHousingType, formSurface, onApplyDpe, onCreateEq
             ) : <Absent />}
           </Ligne>
         </dl>
-        {/* Logement MonsieurDPE : DPE rattaché, carte du logement, rapport au client. Rien si le module est fermé.
+        {/* Logement MonsieurDPE : DPE rattaché, carte du logement ; l'analyse complète suit le module MonsieurDPE.
             Monté ici seulement (plus dans le formulaire) : sa décision d'ouverture ne joue qu'une fois. */}
         <ClientLogementDpe
           client={client}

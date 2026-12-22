@@ -2,7 +2,7 @@
 // Specs : docs/superpowers/specs/2026-11-11-lien-monsieurdpe-fiche-client-design.md (infrastructure)
 //         docs/superpowers/specs/2026-11-12-logement-monsieurdpe-fiche-client-design.md (refonte)
 //
-// verify_jwt:true + requireOrgMembership + module `dpe` actif + user_can(clients, edit). Actions FERMÉES, aucun
+// verify_jwt:true + requireOrgMembership + user_can(clients, edit), et module `dpe` pour ouvrir / envoyer. Actions FERMÉES, aucun
 // relais générique : la route SQL libre du corpus (POST /requete) n'est jamais appelée ; l'adresse, le numéro et
 // l'e-mail du client sont relus EN BASE, jamais pris du corps de la requête.
 //
@@ -34,7 +34,7 @@ import { mapCorpusDossier, colonnesFiltrables, VERSION_CARTE } from "../_shared/
 import { adresseNormalisee } from "../_shared/dpeLien.js";
 import { DPE_RAPPORT_EMAIL_TEMPLATE_KEY } from "../_shared/dpeRapportEmailTemplate.js";
 import {
-  numeroValide, adresseDeRecherche, codeDepuisCorpus, resumeDossier, rapportCompletPossible, projeterCandidat,
+  actionOuverte, numeroValide, adresseDeRecherche, codeDepuisCorpus, resumeDossier, rapportCompletPossible, projeterCandidat,
   decisionRattachement, controleNumero, cleBatiment, cleBanAdeme,
 } from "./regles.js";
 
@@ -147,13 +147,13 @@ Deno.serve(async (req) => {
   const refus = (code: string) => jsonResponse({ data: null, error: code }, 200, req);
 
   try {
-    // Module de l'offre : ouvert par organisation (Baikal). Garde positive : tout sauf `true` ferme.
+    // La donnée du DPE est dans l'offre de base ; l'analyse complète demande le module `dpe` (regles.js::actionOuverte).
     const { data: org, error: errOrg } = await auth.supabase.schema("core").from("organizations")
       .select("name, settings").eq("id", orgId).maybeSingle();
     if (errOrg) return jsonResponse({ error: sanitizeError(errOrg, "lecture de l'organisation impossible") }, 500, req);
     const settings = ((org?.settings as Record<string, unknown> | null) ?? {}) as Record<string, unknown>;
     const modules = (settings.modules ?? {}) as Record<string, unknown>;
-    if (modules.dpe !== true) return refus("module_ferme");
+    if (!actionOuverte(action, modules)) return refus("module_ferme");
 
     // Client au jeton de l'utilisateur : la RLS protège toutes les lectures de la fiche.
     const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

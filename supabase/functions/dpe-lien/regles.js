@@ -13,6 +13,20 @@ export const CODES = Object.freeze([
   'numero_desynchronise',
 ]);
 
+/** Actions du rapport complet (lien partenaire, envoi au client) : module `dpe`. Le reste est la donnée du DPE, au Socle. */
+const ACTIONS_ANALYSE = new Set(['ouvrir', 'envoyer']);
+
+/**
+ * L'action est-elle ouverte à l'entreprise ? Retrouver, choisir et relire le DPE : toujours (offre de base, Eric
+ * 2026-12-22). Ouvrir ou envoyer l'analyse complète : module `dpe`, garde positive (tout sauf `true` ferme).
+ * @param {string} action
+ * @param {Record<string, unknown> | null | undefined} modules  `settings.modules`
+ * @returns {boolean}
+ */
+export function actionOuverte(action, modules) {
+  return !ACTIONS_ANALYSE.has(action) || modules?.dpe === true;
+}
+
 const FORME_NUMERO = /^[0-9A-Za-z]{13}$/;
 
 /**
