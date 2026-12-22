@@ -64,7 +64,7 @@ charge utile Pennylane acceptent déjà une ligne négative (essayé le 2026-12-
 - `coutTravauxTtc(lines, remiseGlobale): number`
 - `ligneAChiffrer(line): boolean`, exportée par `src/lib/devisAccord.js` et utilisée par `lignesAChiffrer`
 
-- [ ] **Step 1: Écrire `scripts/devis-aides.test.mjs`** avec ces données et assertions :
+- [x] **Step 1: Écrire `scripts/devis-aides.test.mjs`** avec ces données et assertions :
 
 ```js
 const titre = (designation) => ({ line_type: 'section_title', designation });
@@ -128,14 +128,14 @@ test('la prime n’est pas un article à créer et reste dans son chapitre au ch
 });
 ```
 
-- [ ] **Step 2: Compléter les tests existants**
+- [x] **Step 2: Compléter les tests existants**
   - `devis-accord` : `lignesAChiffrer([{ line_type: 'product', unit_price_ht: -3545 }])` vaut `false` ; avec en plus un produit à `0`, `null` ou `''`, `true`.
   - `pennylane-quote-payload` : la prime sort avec `raw_currency_unit_price: '-3545.00'` et `vat_rate: 'exempt'`, à la création comme au renvoi.
   - `devis-document-model` : PAC à 13 270,14 € HT à 5,5 % et prime de 3 545 € donnent la ligne `-3 545,00 €` et un Total TTC de `10 455,00 €`.
-- [ ] **Step 3: Lancer** `node --test scripts/devis-aides.test.mjs scripts/devis-accord.test.mjs`. Attendu : échec, module absent et prix négatif bloquant.
-- [ ] **Step 4: Implémenter.** Montants du texte : format français PDF-safe, espaces ordinaires et deux décimales. `devisConfig.js`, `devisOrdre.js` et `natures.js` importent `estLigneAide`. Dans `reclasserDansSections`, un chapitre qui contient une prime est gardé tel quel en fin de devis.
-- [ ] **Step 5: Lancer** `npm run sync:tournee-engine` puis les cinq fichiers de tests touchés et `scripts/devis-ordre.test.mjs`, `scripts/devis-config.test.mjs`. Attendu : tout passe ; `_shared/devisAccord.js` est la seule copie nouvelle à indexer.
-- [ ] **Step 6: Commit** `feat(devis): une prime CEE négative ne bloque plus le devis`
+- [x] **Step 3: Lancer** `node --test scripts/devis-aides.test.mjs scripts/devis-accord.test.mjs`. Attendu : échec, module absent et prix négatif bloquant.
+- [x] **Step 4: Implémenter.** Montants du texte : format français PDF-safe, espaces ordinaires et deux décimales. `devisConfig.js`, `devisOrdre.js` et `natures.js` importent `estLigneAide`. Dans `reclasserDansSections`, un chapitre qui contient une prime est gardé tel quel en fin de devis.
+- [x] **Step 5: Lancer** `npm run sync:tournee-engine` puis les cinq fichiers de tests touchés et `scripts/devis-ordre.test.mjs`, `scripts/devis-config.test.mjs`. Attendu : tout passe ; `_shared/devisAccord.js` est la seule copie nouvelle à indexer.
+- [x] **Step 6: Commit** `feat(devis): une prime CEE négative ne bloque plus le devis`
 
 ---
 
@@ -149,15 +149,22 @@ test('la prime n’est pas un article à créer et reste dans son chapitre au ch
 - Consumes: tâche 1.
 - Produces: `MontantAide({ line, onChange })` : saisie locale, montant positif affiché après un signe « − », `onChange(changerMontantAide(line, saisie))` à la sortie du champ.
 
-- [ ] **Step 1:** remplacer les trois tests locaux « à chiffrer » par `ligneAChiffrer`, et `changerTvaDevis` par `appliquerTva`.
-- [ ] **Step 2:** sur une ligne de prime, `DevisLineRow` affiche `MontantAide` à la place du prix ; quantité, remise et TVA sont désactivées ; « Créer l'article dans la base » n'est pas proposé.
-- [ ] **Step 3:** `lignesDuDevisType` part de `retirerLignesAide(lines)`.
-- [ ] **Step 4:** `DevisConditions`, sous la remise globale, si elle est > 0 et qu'une prime est posée : « La remise globale réduit aussi la prime CEE. Passez plutôt par une remise sur chaque ligne. »
-- [ ] **Step 5:** après une duplication, si le devis porte une prime : `toast.info('Prime CEE recopiée : recalculez-la avant l’envoi.')`.
-- [ ] **Step 6: Vérifier** `npm run lint` (0 avertissement) et `npx vite build` (succès).
-- [ ] **Step 7: Commit** `feat(devis): prime CEE lisible et modifiable dans la saisie`
+- [x] **Step 1:** remplacer les trois tests locaux « à chiffrer » par `ligneAChiffrer`, et `changerTvaDevis` par `appliquerTva`.
+- [x] **Step 2:** sur une ligne de prime, `DevisLineRow` affiche `MontantAide` à la place du prix ; quantité, remise et TVA sont désactivées ; « Créer l'article dans la base » n'est pas proposé.
+- [x] **Step 3:** `lignesDuDevisType` part de `retirerLignesAide(lines)`.
+- [x] **Step 4:** `DevisConditions`, sous la remise globale, si elle est > 0 et qu'une prime est posée : « La remise globale réduit aussi la prime CEE. Passez plutôt par une remise sur chaque ligne. »
+- [x] **Step 5:** après une duplication, si le devis porte une prime : `toast.info('Prime CEE recopiée : recalculez-la avant l’envoi.')`.
+- [x] **Step 6: Vérifier** `npm run lint` (0 avertissement) et `npx vite build` (succès).
+- [x] **Step 7: Commit** `feat(devis): prime CEE lisible et modifiable dans la saisie`
 
 ---
+
+### Relecture des tâches 1 et 2 (2026-12-22) : à reprendre avant la tâche 5
+
+- Import d'une offre : un accessoire peut se ranger sous la prime, dans « Aides » (`insererLignesOffre`).
+- Aperçu en modification : le total de la ligne garde l'ancien montant jusqu'à l'enregistrement (`total_ht` conservé).
+- Prime supérieure au HT des travaux : « --20,00 € » sur la remise du document, « — » dans les listes de devis.
+- Remise globale et net HT presque nul : TVA fausse (`computeQuoteTotals`, ratio) ; cas très rare.
 
 ### Task 3: Calcul par l'edge
 

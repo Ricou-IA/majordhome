@@ -86,3 +86,10 @@ test('prime supérieure au total HT des travaux : la TVA des travaux reste compt
   assert.equal(computeQuoteTotals([{ ...pac, unit_price_ht: 9000 }, { ...prime, unit_price_ht: -9000 }], 0).total_ttc, 495);
   assert.equal(computeQuoteTotals(ls, 10).total_tva, 445.5);
 });
+test('montant corrigé : un autre montant du texte qui finit pareil n’est pas touché', () => {
+  const l = { ...prime, unit_price_ht: -500, description: 'Prime de 500,00 €, plafond 1 500,00 €.' };
+  assert.equal(changerMontantAide(l, '600').description, 'Prime de 600,00 €, plafond 1 500,00 €.');
+});
+test('montant corrigé : un montant collé avec son symbole est lu', () => {
+  assert.equal(changerMontantAide(prime, '3 400,50 €').unit_price_ht, -3400.5);
+});

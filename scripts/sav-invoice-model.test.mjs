@@ -86,3 +86,31 @@ test('devis sans ligne : avertissement, facture refusée tant qu’elle est vide
   const m = modeleFactureSav(prep.base, prep.edits);
   assert.ok(m.errors.some((e) => e.code === 'aucune_ligne'));
 });
+
+test('devis avec prime CEE : la facture la déduit, sans compte « pièces » ; une autre ligne négative reste refusée', () => {
+  const prep = preparerFactureSav({
+    item: {},
+    quote: { subject: 'PAC' },
+    quoteLines: [
+      { line_type: 'product', designation: 'PAC', quantity: 1, unit_price_ht: 10000, tva_rate: 5.5 },
+      { line_type: 'product', designation: 'Prime CEE, fiche BAR-TH-171', reference: 'BAR-TH-171', quantity: 1, unit_price_ht: -3545, tva_rate: 0 },
+    ],
+    ledgerAccounts: { parts: '70709' },
+    today: '2026-12-22',
+  });
+  assert.equal(prep.edits[1].kind, 'aide');
+  assert.equal(prep.edits[1].ledgerAccountNumber, null);
+  assert.deepEqual(prep.base.warnings.map((w) => w.code), ['compte_aide']);
+
+  const m = modeleFactureSav(prep.base, prep.edits);
+  assert.deepEqual(m.errors, []);
+  assert.equal(m.totalTtc, 7005);
+  const ligne = toPennylaneInvoicePayload(m, { customerId: 9, draft: true, externalReference: 'x' }).invoice_lines[1];
+  assert.equal(Number(ligne.raw_currency_unit_price), -3545);
+  assert.equal(ligne.vat_rate, 'exempt');
+
+  const [pac, aide] = prep.edits;
+  for (const mauvais of [[{ ...pac, unitPriceHt: -1 }, aide], [pac, { ...aide, unitPriceHt: 3545 }], [pac, { ...aide, unitPriceHt: 'x' }]]) {
+    assert.ok(modeleFactureSav(prep.base, mauvais).errors.some((e) => e.code === 'ligne_invalide'));
+  }
+});

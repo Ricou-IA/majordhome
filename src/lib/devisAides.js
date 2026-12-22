@@ -81,10 +81,13 @@ export function poserLigneAide(lines, ligne) {
  * @returns {any}
  */
 export function changerMontantAide(line, saisie) {
-  const n = Math.round(Math.abs(Number(String(saisie ?? '').replace(/\s/g, '').replace(',', '.'))) * 100) / 100;
+  const n = Math.round(Math.abs(Number(String(saisie ?? '').replace(/[\s€]/g, '').replace(',', '.'))) * 100) / 100;
   if (!Number.isFinite(n) || n === 0) return line;
   const avant = fmtEur(Math.abs(Number(line.unit_price_ht)));
-  return { ...line, unit_price_ht: -n, description: String(line.description || '').replaceAll(avant, fmtEur(n)) };
+  // « 500,00 € » se lit aussi à la fin de « 1 500,00 € » : on ne remplace qu'un montant entier
+  const description = String(line.description || '')
+    .replaceAll(avant, (m, debut, texte) => (/\d\s?$/.test(texte.slice(0, debut)) ? m : fmtEur(n)));
+  return { ...line, unit_price_ht: -n, description };
 }
 
 /**

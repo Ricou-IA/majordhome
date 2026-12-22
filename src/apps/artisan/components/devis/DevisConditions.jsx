@@ -38,12 +38,13 @@ export default function DevisConditions({ form, setField, lines, devisConfig }) 
         </span>
         <span className="text-xs text-secondary-500">{resume}</span>
       </button>
+      {/* visible même bloc fermé : la remise peut venir d'un devis type */}
+      {remiseSurPrime && <p className="px-4 py-2 text-xs text-amber-700">La remise globale réduit aussi la prime CEE. Passez plutôt par une remise sur chaque ligne.</p>}
       {ouvert && (
         <div className="p-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Remise globale (%)">
               <TextInput value={form.globalDiscountPercent} onChange={(v) => setField('globalDiscountPercent', v)} type="number" min="0" max="100" step="0.5" placeholder="0" />
-              {remiseSurPrime && <p className="mt-1 text-xs text-amber-700">La remise globale réduit aussi la prime CEE. Passez plutôt par une remise sur chaque ligne.</p>}
             </FormField>
             <FormField label="Durée de validité (jours)">
               <TextInput value={form.validityDays} onChange={(v) => setField('validityDays', v)} type="number" min="1" placeholder={String(cfg.document.validite_jours)} />

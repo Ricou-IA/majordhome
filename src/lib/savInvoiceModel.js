@@ -11,6 +11,7 @@
  */
 
 import { applyLineEdits } from './entretienInvoiceModel.js';
+import { estLigneAide } from './devisAides.js';
 import { devisDeReference } from './savDevis.js';
 
 const DEFAULT_DEADLINE_DAYS = 30;
@@ -85,10 +86,11 @@ export function preparerFactureSav({ item, quote = null, quoteLines = [], ledger
     edits = (quoteLines || [])
       .filter((l) => l && l.line_type !== 'section_title')
       .map((l) => {
-        const estProduit = l.line_type === 'product';
+        const aide = estLigneAide(l);
+        const estProduit = l.line_type === 'product' && !aide;
         const compteLigne = l.ledger_account_pl_id ?? null;
         return ligneVierge({
-          kind: estProduit ? 'piece' : 'devis',
+          kind: aide ? 'aide' : estProduit ? 'piece' : 'devis',
           label: String(l.designation || '').trim(),
           description: [l.reference, l.description].map((v) => String(v || '').trim()).filter(Boolean).join(' · ') || null,
           quantity: Number(l.quantity) || 1,
@@ -123,7 +125,10 @@ export function preparerFactureSav({ item, quote = null, quoteLines = [], ledger
     ];
   }
 
-  if (edits.some((e) => e.kind !== 'piece' && e.ledgerAccountId == null)) {
+  if (edits.some((e) => e.kind === 'aide' && e.ledgerAccountId == null)) {
+    warnings.push({ code: 'compte_aide', message: 'Prime CEE : vérifiez son compte comptable dans Pennylane.' });
+  }
+  if (edits.some((e) => e.kind !== 'piece' && e.kind !== 'aide' && e.ledgerAccountId == null)) {
     warnings.push({ code: 'compte_defaut', message: 'Main d’œuvre : Pennylane appliquera son compte de vente par défaut (à vérifier sur le brouillon).' });
   }
 

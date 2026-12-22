@@ -593,7 +593,9 @@ export function applyLineEdits(model, edits, { catalog = [] } = {}) {
     const problems = [];
     if (!label) problems.push('libellé manquant');
     if (!(quantity > 0)) problems.push('quantité nulle');
-    if (!(unit >= 0)) problems.push('prix unitaire négatif');
+    // prime CEE reprise d'un devis (`kind: 'aide'`, savInvoiceModel) : seule ligne négative admise, et toujours négative
+    if (e.kind === 'aide') { if (!(unit < 0)) problems.push('la prime doit rester négative'); }
+    else if (!(unit >= 0)) problems.push('prix unitaire négatif');
     if (!(discountPercent >= 0 && discountPercent <= 100)) problems.push('remise hors 0–100 %');
     if (problems.length) errors.push({ code: 'ligne_invalide', message: `Ligne ${n} : ${problems.join(', ')}.` });
     const vatCode = VAT_CODES[vatPercent];
