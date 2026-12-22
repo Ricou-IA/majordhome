@@ -520,6 +520,8 @@ export default function ContractSign() {
           disabled={isSaving}
           isSaving={isSaving}
           existingSignature={signatureBase64}
+          nomLabel="Nom du client"
+          signatureLabel="Signature du client"
           disclaimerText="En signant, le client accepte les conditions du contrat d’entretien annuel ci-dessus et s’engage au règlement de la prestation selon les modalités convenues."
         />
       </div>

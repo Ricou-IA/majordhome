@@ -357,6 +357,7 @@ export default function PvReceptionSign() {
               onSignataireNomChange={setSigTechNom}
               existingSignature={sigTechBase64}
               isSaving={isSaving}
+              placeholder="Signez ici"
               disclaimerText="En signant, le technicien atteste que les travaux ont été réalisés conformément aux règles de l'art."
             />
           </div>
@@ -371,6 +372,8 @@ export default function PvReceptionSign() {
               onSignataireNomChange={setSigClientNom}
               existingSignature={sigClientBase64}
               isSaving={isSaving}
+              nomLabel="Nom du client"
+              signatureLabel="Signature du client"
               disclaimerText="En signant, le client reconnaît avoir réceptionné les travaux dans les conditions décrites ci-dessus."
             />
           </div>

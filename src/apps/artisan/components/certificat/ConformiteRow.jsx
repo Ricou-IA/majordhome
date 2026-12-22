@@ -14,7 +14,7 @@ const STATES = [
   { value: 'na',            label: 'N/A',            short: '—', bgActive: 'bg-secondary-600 text-white',  bgInactive: 'bg-secondary-50 text-secondary-600 border-secondary-200' },
 ];
 
-export function ConformiteRow({ label, value, onChange, observation, onObservationChange, numericField, numericValue, onNumericChange }) {
+export function ConformiteRow({ label, value, onChange, observation, onObservationChange }) {
   return (
     <div className="border border-secondary-200 rounded-lg p-3 space-y-2">
       <div className="flex items-center justify-between gap-3">
@@ -44,21 +44,6 @@ export function ConformiteRow({ label, value, onChange, observation, onObservati
           })}
         </div>
       </div>
-
-      {/* Champ numérique optionnel (ex: pression) */}
-      {numericField && (
-        <div className="flex items-center gap-2 pl-1">
-          <label className="text-xs text-secondary-500">{numericField.label} :</label>
-          <input
-            type="number"
-            step="0.1"
-            value={numericValue ?? ''}
-            onChange={(e) => onNumericChange?.(e.target.value ? parseFloat(e.target.value) : null)}
-            className="w-24 px-2 py-1 border border-secondary-300 rounded text-sm bg-white"
-            placeholder="—"
-          />
-        </div>
-      )}
 
       {/* Observation (si non conforme) */}
       {value === 'non_conforme' && (

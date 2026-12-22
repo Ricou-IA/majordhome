@@ -12,7 +12,7 @@ import { FormField, SelectInput } from '@apps/artisan/components/FormFields';
 import { SectionTitle } from '@apps/artisan/components/FormFields';
 import { AlertCircle, CheckCircle } from 'lucide-react';
 
-export function StepEquipementType({ formData, onChange, equipment, clientEquipments, referentiel }) {
+export function StepEquipementType({ formData, onChange, equipment, clientEquipments, clientEquipmentsError, referentiel }) {
   const hasEquipment = !!equipment;
   const categoryOptions = (referentiel?.categories || []).map((c) => ({ value: c.code, label: c.label }));
   const labelDe = (eq) => referentiel?.labelCategorie(eq?.category_id) || 'Équipement';
@@ -63,6 +63,11 @@ export function StepEquipementType({ formData, onChange, equipment, clientEquipm
       </FormField>
 
       {/* Recherche dans le parc client */}
+      {clientEquipmentsError && (
+        <p className="text-sm text-red-700">
+          Les appareils du client n&apos;ont pas pu être chargés : {clientEquipmentsError.message || 'erreur inconnue'}
+        </p>
+      )}
       {clientEquipments && clientEquipments.length > 0 && (
         <div className="space-y-2">
           <p className="text-sm font-medium text-secondary-700">Ou sélectionner dans le parc client :</p>

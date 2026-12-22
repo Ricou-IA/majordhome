@@ -38,8 +38,8 @@ export function StepFGaz({ formData, onChange }) {
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2">
         <AlertCircle className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
         <p className="text-xs text-blue-800">
-          <strong>Règlement EU 517/2014</strong> — Contrôle d&apos;étanchéité obligatoire
-          pour les équipements contenant ≥ 5 tonnes équivalent CO₂ de gaz fluorés.
+          <strong>Règlement (UE) 2024/573</strong> — Contrôle d&apos;étanchéité obligatoire
+          pour les équipements contenant ≥ 5 tonnes équivalent CO₂ de gaz fluorés (≥ 1 kg pour les HFO).
           Les opérations doivent être consignées au carnet de l&apos;équipement.
         </p>
       </div>

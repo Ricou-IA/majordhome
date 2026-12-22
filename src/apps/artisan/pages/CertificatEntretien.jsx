@@ -22,6 +22,7 @@ import { ArrowLeft, Loader2, AlertCircle, FileText, Download, Pencil } from 'luc
 import { useAuth } from '@/contexts/AuthContext';
 import { useIntervention } from '@hooks/useInterventions';
 import { useCertificat } from '@hooks/useCertificats';
+import { useClientEquipments } from '@hooks/useClients';
 import { useCertificatEntretienMutations } from '@hooks/useCertificatEntretien';
 import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
 import { useOrgSettings } from '@hooks/useOrgSettings';
@@ -33,31 +34,6 @@ import { EquipmentModelDocuments } from '../components/interventions/EquipmentMo
 import { supabase } from '@/lib/supabaseClient';
 import { logger } from '@/lib/logger';
 import { useState, useEffect, useRef } from 'react';
-
-// ============================================================================
-// HOOK : Charger les équipements du client (pour StepEquipementType)
-// ============================================================================
-
-function useClientEquipments(clientId) {
-  const [equipments, setEquipments] = useState([]);
-
-  useEffect(() => {
-    if (!clientId) return;
-
-    async function load() {
-      const { data } = await supabase
-        .from('majordhome_equipments')
-        .select('*')
-        .eq('client_id', clientId)
-        .order('created_at', { ascending: false });
-      setEquipments(data || []);
-    }
-
-    load();
-  }, [clientId]);
-
-  return equipments;
-}
 
 // ============================================================================
 // HOOK : Chercher le technicien assigné via le RDV planning
@@ -126,7 +102,7 @@ export default function CertificatEntretien() {
   const { certificat, isLoading: loadingCertificat, refetch: refetchCertificat } = useCertificat(interventionId);
 
   // Charger équipements du client (pour le sélecteur)
-  const clientEquipments = useClientEquipments(client?.id);
+  const { equipments: clientEquipments, error: clientEquipmentsError } = useClientEquipments(client?.id);
 
   // Chercher le technicien assigné via le RDV planning
   const assignedTechnician = useAssignedTechnician(client?.id, intervention?.scheduled_date);
@@ -365,6 +341,7 @@ export default function CertificatEntretien() {
         equipment={equipment}
         contract={contract}
         clientEquipments={clientEquipments}
+        clientEquipmentsError={clientEquipmentsError}
         existingCertificat={certificat}
         correction={enCorrection}
         orgId={orgId}

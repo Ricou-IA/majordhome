@@ -233,4 +233,5 @@ scripts/demande-demo.test.mjs
 scripts/date-visite.test.mjs
 scripts/aides-calcul-edge.test.mjs
 scripts/aides-demande.test.mjs
+scripts/certificat-controles.test.mjs
 scripts/devis-prime-bords.test.mjs

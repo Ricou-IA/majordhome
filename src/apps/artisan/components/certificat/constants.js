@@ -38,16 +38,19 @@ export function sectionsPourProfil(profil) {
 // CONTRÔLES SÉCURITÉ
 // ============================================================================
 
+// `hasNumericField` = une mesure, sans boutons de conformité : le verdict est la ligne suivante
+// (« Pression conforme »). Les certificats d'avant le 2026-12-22 peuvent porter « conforme » ou
+// « na » dans la case d'une mesure, au lieu d'un nombre.
 export const CONTROLES_SECURITE_ITEMS = [
   { key: 'dispositifs_securite',    label: 'Dispositifs de sécurité' },
   { key: 'analyse_combustion',      label: 'Analyse de combustion' },
   { key: 'etancheite_circuit',      label: 'Étanchéité du circuit' },
-  { key: 'pression_circuit_bar',    label: 'Pression du circuit', hasNumericField: true, numericLabel: 'Pression (bar)', numericKey: 'pression_circuit_bar' },
+  { key: 'pression_circuit_bar',    label: 'Pression du circuit', hasNumericField: true, numericLabel: 'Pression (bar)' },
   { key: 'pression_conforme',       label: 'Pression conforme' },
   { key: 'alimentation_electrique', label: 'Alimentation électrique' },
   { key: 'regulation_thermostat',   label: 'Régulation / thermostat' },
   { key: 'vannes_robinets',         label: 'Vannes et robinets' },
-  { key: 'vase_expansion_bar',      label: 'Vase d\'expansion', hasNumericField: true, numericLabel: 'Pression vase (bar)', numericKey: 'vase_expansion_bar' },
+  { key: 'vase_expansion_bar',      label: 'Vase d\'expansion', hasNumericField: true, numericLabel: 'Pression vase (bar)' },
   { key: 'vase_expansion_conforme', label: 'Vase d\'expansion conforme' },
   { key: 'bruleur_allumeur',        label: 'Brûleur / allumeur' },
 ];

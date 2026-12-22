@@ -92,6 +92,7 @@ export function CertificatWizard({
   equipment,
   contract,
   clientEquipments,
+  clientEquipmentsError,
   existingCertificat,
   orgId,
   userId,
@@ -652,6 +653,7 @@ export function CertificatWizard({
             client={client}
             equipment={equipment}
             clientEquipments={clientEquipments}
+            clientEquipmentsError={clientEquipmentsError}
             technicians={teamMembers}
             canSelectTechnician={canSelectTechnician}
             photoPlaqueUrl={photoPlaqueUrl}
