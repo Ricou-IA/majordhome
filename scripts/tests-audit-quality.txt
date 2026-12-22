@@ -99,6 +99,7 @@ scripts/catalogue/prix-publics.test.mjs
 scripts/postgrest-utils.test.mjs
 scripts/pennylane-quote-payload.test.mjs
 scripts/devis-calculs.test.mjs
+scripts/devis-aides.test.mjs
 scripts/devis-ordre.test.mjs
 scripts/devis-annexes.test.mjs
 scripts/devis-caracteristiques.test.mjs

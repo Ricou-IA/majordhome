@@ -294,3 +294,14 @@ test('kit_label vide ou absent : le chapitre reste détaillé', () => {
   assert.equal(m.tableau.chapitres[0].lignes.length, 2);
   assert.equal(m.tableau.chapitres[0].prix_masques, true);
 });
+
+test('prime CEE : la ligne sort en négatif et le Total TTC la déduit', () => {
+  const ls = [
+    { line_type: 'product', designation: 'PAC', quantity: 1, unit_price_ht: 13270.14, tva_rate: 5.5 },
+    { line_type: 'section_title', designation: 'Aides' },
+    { line_type: 'product', designation: 'Prime CEE, fiche BAR-TH-171', reference: 'BAR-TH-171', quantity: 1, unit_price_ht: -3545, tva_rate: 0 },
+  ];
+  const m = buildDevisDocumentModel({ quote: {}, lines: ls, totals: computeQuoteTotals(ls, 0), company: {} });
+  assert.equal(m.tableau.chapitres.at(-1).lignes[0].total, '-3 545,00 €');
+  assert.equal(m.totaux.lignes.at(-1).valeur, '10 455,00 €');
+});

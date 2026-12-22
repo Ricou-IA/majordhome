@@ -1,6 +1,7 @@
 // src/lib/catalogue/natures.js
 // Natures d'un article Arpet (catalog_items.product_kind, CHECK de la migration 20261027_1) — elles décident du
-// chapitre de devis où l'article est proposé (décisions d'Eric, 2026-10-25). Module PUR (aucun import).
+// chapitre de devis où l'article est proposé (décisions d'Eric, 2026-10-25). Module PUR.
+import { estLigneAide } from '../devisAides.js';
 
 /** Natures qu'on choisit en créant un article (consumable n'existe que pour les lignes fournisseur importées). */
 export const NATURES_ARTICLE = Object.freeze([
@@ -52,14 +53,14 @@ export function articleDepuisLigne(ligne, typeChapitre, categorie) {
 }
 
 /**
- * Index des lignes du devis à proposer en article : libres ou de main d'œuvre, nommées, sans article.
+ * Index des lignes du devis à proposer en article : libres ou de main d'œuvre, nommées, sans article (hors prime CEE).
  * @param {Array<{ line_type: string, is_freeform?: boolean, designation?: string, catalog_item_id?: string | null }>} lines
  * @returns {number[]}
  */
 export function lignesSansArticle(lines) {
   return (lines || []).reduce((acc, l, i) => {
     const libre = l.is_freeform || l.line_type === 'labor';
-    if (l.line_type !== 'section_title' && libre && !l.catalog_item_id && String(l.designation || '').trim()) acc.push(i);
+    if (l.line_type !== 'section_title' && libre && !l.catalog_item_id && !estLigneAide(l) && String(l.designation || '').trim()) acc.push(i);
     return acc;
   }, []);
 }

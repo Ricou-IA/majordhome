@@ -1,7 +1,9 @@
 // src/lib/devisOrdre.js
-// Réordonner un devis par glisser-déposer — module PUR (aucun import), testé (scripts/devis-ordre.test.mjs).
+// Réordonner un devis par glisser-déposer — module PUR, testé (scripts/devis-ordre.test.mjs).
 // Le devis est une liste PLATE (titre de chapitre suivi de ses lignes) : on la découpe en blocs, on déplace, on
 // ré-aplatit. Demande d'Eric (2026-10-25) : déplacer les chapitres et les lignes à la souris plutôt qu'avec + / −.
+
+import { estLigneAide } from './devisAides.js';
 
 /**
  * Découpe en blocs : { titre, lignes }. Les lignes avant le premier chapitre forment un bloc sans titre (titre null).
@@ -77,7 +79,7 @@ const SECOURS_TYPE = Object.freeze({
  * se changeait plus — la confirmation supprimait tout). Les chapitres de la nouvelle installation remplacent les
  * anciens ; les lignes de chaque ancien chapitre vont dans le chapitre de même titre, sinon le premier du même type
  * (puis d'un type de secours), dans leur ordre. Un ancien chapitre sans place est gardé tel quel en fin de devis ;
- * un ancien chapitre vide disparaît ; les lignes avant le premier chapitre restent en tête.
+ * un ancien chapitre vide disparaît ; un chapitre qui porte la prime CEE reste entier, en fin de devis ; les lignes avant le premier chapitre restent en tête.
  * @param {object[]} lines devis actuel (liste plate)
  * @param {object[]} sections titres de chapitre de la nouvelle installation (line_type 'section_title')
  * @param {{ typeAvant: (titre: string) => string, typeApres: (titre: string) => string }} types
@@ -91,6 +93,7 @@ export function reclasserDansSections(lines, sections, { typeAvant, typeApres })
   const gardes = [];
   for (const b of anciens) {
     if (!b.titre || !b.lignes.length) continue;
+    if (b.lignes.some(estLigneAide)) { gardes.push(b); continue; }
     let cible = nouveaux.find((n) => cle(n.titre.designation) === cle(b.titre.designation)) || null;
     const type = typeAvant(b.titre.designation);
     for (const t of SECOURS_TYPE[type] || [type]) {

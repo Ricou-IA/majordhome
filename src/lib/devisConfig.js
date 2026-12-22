@@ -1,5 +1,5 @@
 // src/lib/devisConfig.js
-// Paramétrage des devis par org — module PUR (aucun import). Valeurs org : core.organizations.settings.devis
+// Paramétrage des devis par org — module PUR. Valeurs org : core.organizations.settings.devis
 // (Settings → Socle → Devis). ⚠ org_update_settings merge niveau 1 → toujours sauver l'objet `devis` COMPLET.
 // Spec : docs/superpowers/specs/2026-10-06-parametrage-devis-modele-document-design.md.
 //
@@ -10,6 +10,8 @@
 //     d'un module, pas le type (`outilDeFamille`) — sinon elle recréerait « Climatisation » à la main ;
 //   - types LIBRES : ajoutés par l'entreprise, sans outil, pour le simple suivi.
 // Une entreprise sans réglage part du catalogue avec le seul type « Autre » actif (plus les 13 types de Mayer).
+
+import { estLigneAide } from './devisAides.js';
 
 export const DEFAULT_CONDITIONS = `- Devis valable pour la durée indiquée ci-dessus.
 - Acompte de 30% à la commande, solde à la réception des travaux.
@@ -128,7 +130,7 @@ export function typeChapitreDeduit(titre) {
   if (/securite|materiel|cablage|coffret|raccord/.test(t)) return 'stock';
   if (/fumisterie/.test(t)) return 'fumisterie';
   if (/option|accessoire/.test(t)) return 'option';
-  if (/^\s*autre\b|prestation/.test(t)) return 'libre';
+  if (/^\s*(autre|aides)\b|prestation/.test(t)) return 'libre';
   return 'equipement';
 }
 
@@ -346,14 +348,14 @@ export function tauxTvaLigne(v) {
 }
 
 /**
- * Taux le plus fréquent parmi les lignes chiffrées (titres de chapitre exclus), sinon null.
+ * Taux le plus fréquent parmi les lignes chiffrées (titres de chapitre et prime CEE exclus), sinon null.
  * @param {Array<{ line_type?: string, tva_rate?: unknown }>} lines
  * @returns {number | null}
  */
 export function tvaDesLignes(lines) {
   const compte = new Map();
   for (const l of lines || []) {
-    if (l.line_type === 'section_title') continue;
+    if (l.line_type === 'section_title' || estLigneAide(l)) continue;
     const t = Number(l.tva_rate);
     if (TAUX_TVA.includes(t)) compte.set(t, (compte.get(t) || 0) + 1);
   }

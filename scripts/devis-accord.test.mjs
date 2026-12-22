@@ -194,6 +194,10 @@ test('lignes à chiffrer : seul un produit à 0 € bloque', () => {
   assert.equal(lignesAChiffrer([{ line_type: 'labor', unit_price_ht: 0 }, { line_type: 'section_title' }]), false);
   assert.equal(lignesAChiffrer([{ line_type: 'product', unit_price_ht: '0' }]), true);
   assert.equal(lignesAChiffrer(null), false);
+  // une ligne négative (prime CEE) est chiffrée ; elle ne cache pas une autre ligne sans prix
+  const prime = { line_type: 'product', unit_price_ht: -3545 };
+  assert.equal(lignesAChiffrer([prime]), false);
+  for (const vide of [0, null, '']) assert.equal(lignesAChiffrer([prime, { line_type: 'product', unit_price_ht: vide }]), true);
 });
 
 test('chaque code a un message, un code inconnu a le repli', () => {

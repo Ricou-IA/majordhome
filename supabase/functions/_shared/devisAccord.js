@@ -320,12 +320,21 @@ export function etatAccord({ accord, photoCourante } = {}) {
 }
 
 /**
+ * Une ligne produit sans prix. Un prix négatif (prime CEE) est un prix : seuls 0, vide ou illisible restent à chiffrer.
+ * @param {{ line_type?: string, unit_price_ht?: number | string | null } | null | undefined} line
+ * @returns {boolean}
+ */
+export function ligneAChiffrer(line) {
+  return line?.line_type === 'product' && !Number(line.unit_price_ht);
+}
+
+/**
  * Une ligne produit à 0 € bloque l'envoi (main d'œuvre et titres ne bloquent jamais).
  * @param {Array<{ line_type?: string, unit_price_ht?: number | string | null }> | null | undefined} lines
  * @returns {boolean}
  */
 export function lignesAChiffrer(lines) {
-  return (lines || []).some((l) => l.line_type === 'product' && !(Number(l.unit_price_ht) > 0));
+  return (lines || []).some(ligneAChiffrer);
 }
 
 /**

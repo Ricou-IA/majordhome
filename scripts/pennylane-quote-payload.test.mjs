@@ -206,3 +206,13 @@ test('chapitre en kit : une ligne au libellé du kit, total du chapitre, aucune 
   assert.equal(payload.invoice_lines.create[1].label, 'Kit Conduit PTR30+ LAQ / Ø 80');
   assert.equal(payload.invoice_lines.create[1].description, undefined);
 });
+
+test('prime CEE : ligne négative exonérée de TVA, à la création comme au renvoi', () => {
+  const prime = { line_type: 'product', designation: 'Prime CEE, fiche BAR-TH-171', quantity: 1, unit_price_ht: -3545, tva_rate: 0 };
+  const creation = buildPennylaneQuotePayload(quote, [prime], 42, NOW).invoice_lines[0];
+  const renvoi = buildPennylaneQuoteUpdatePayload(quote, [prime], 42, { lineIds: [], sections: [] }, NOW).payload.invoice_lines.create[0];
+  for (const l of [creation, renvoi]) {
+    assert.equal(l.raw_currency_unit_price, '-3545.00');
+    assert.equal(l.vat_rate, 'exempt');
+  }
+});
