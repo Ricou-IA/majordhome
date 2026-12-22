@@ -1,6 +1,6 @@
 /**
  * EnregistrerDevisType.jsx — formulaire « Enregistrer en devis type », seule définition de ce qu'un devis type garde
- * d'un devis (lignes sans identifiants, remise globale). Monté par la fiche d'un devis (menu « … ») et par la fenêtre
+ * d'un devis (lignes sans identifiants ni prime CEE, remise globale). Monté par la fiche d'un devis (menu « … ») et par la fenêtre
  * « Nouveau devis » (Eric 2026-12-04 : ouvert aux commerciaux, sans avoir à créer le devis d'abord). En base, tout
  * membre de l'organisation écrit `quote_templates`.
  */
@@ -10,11 +10,12 @@ import { BookmarkPlus, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ListeChoix } from '@/components/ui/liste-choix';
 import { devisService } from '@services/devis.service';
+import { retirerLignesAide } from '@/lib/devisAides.js';
 import { logger } from '@lib/logger';
 
-/** Lignes d'un devis telles qu'un devis type les garde : sans identifiant de ligne ni de devis. */
+/** Lignes d'un devis telles qu'un devis type les garde : sans identifiant de ligne ni de devis, sans la prime du client. */
 function lignesDuDevisType(lines) {
-  return (lines || []).map((l) => ({
+  return retirerLignesAide(lines).map((l) => ({
     line_type: l.line_type,
     // l'article Arpet et la marque suivent le devis type (sans eux, un devis né du modèle n'est plus relié)
     catalog_item_id: l.catalog_item_id || null,

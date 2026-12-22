@@ -36,6 +36,7 @@ import { useCatalogItemOffers, useCatalogItemMutations } from '@hooks/useCatalog
 import { catalogItemKeys } from '@hooks/cacheKeys';
 import { catalogItemsService } from '@services/catalogItems.service';
 import { deplacerLigne, deplacerChapitre, ajouterAuChapitre, rangDuChapitre, indexDuChapitre } from '@/lib/devisOrdre.js';
+import { appliquerTva } from '@/lib/devisAides.js';
 import { VUE_APERCU, VUE_BIBLIOTHEQUE } from './usePanneauBibliotheque';
 import { articleDepuisLigne, lignesSansArticle } from '@/lib/catalogue/natures.js';
 import { insererLignesOffre } from '@/lib/catalogue/offreRapprochement.js';
@@ -88,7 +89,7 @@ export default function DevisStepLines({ orgId, lines, setLines, leadId, family,
   const changerTvaDevis = useCallback((valeur) => {
     const t = Number(valeur);
     setTvaChoisie(t);
-    setLines((prev) => prev.map((l) => (l.line_type === 'section_title' ? l : { ...l, tva_rate: t })));
+    setLines((prev) => appliquerTva(prev, t));
   }, [setLines]);
 
   // Offres des articles posés (marques des articles de stock)

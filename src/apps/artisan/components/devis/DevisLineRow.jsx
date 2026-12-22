@@ -9,6 +9,7 @@
  * Description libre imprimée sous la ligne ; pour une ligne reliée à un article, coche « Caractéristiques » (nombre de
  * lignes fournies par le parent) : les lignes de texte sont figées à l'enregistrement du devis (CreateDevisModal).
  * Crayon « Éditer l'article » (parent : `onEditerArticle`) : ouvre la fiche de l'article, la ligne se réaligne à la fermeture.
+ * Prime CEE (devisAides.js) : seuls son texte et son montant se modifient ; quantité, remise et TVA sont bloquées.
  * ============================================================================
  */
 
@@ -16,9 +17,12 @@ import { useState } from 'react';
 import { useAfficherMarges } from '@hooks/useAfficherMarges';
 import { TVA_RATES, computeLineTotals } from '@services/devis.service';
 import { formatEuro } from '@/lib/utils';
+import { ligneAChiffrer } from '@/lib/devisAccord.js';
+import { estLigneAide } from '@/lib/devisAides.js';
 import { GripVertical, Trash2, BookmarkPlus, Loader2, AlignLeft, Pencil } from 'lucide-react';
 import { MenuActions } from '@/components/ui/menu-actions';
 import { StatusPill } from '@/components/ui/status-pill';
+import MontantAide from './aides/MontantAide';
 
 /**
  * @param {{ line: object, index: number, onUpdate: Function, onRemove: Function, poignee?: object,
@@ -30,6 +34,7 @@ export default function DevisLineRow({ line, index, onUpdate, onRemove, poignee,
   const [descriptionOuverte, setDescriptionOuverte] = useState(false);
   const setLineField = (field, value) => onUpdate(index, { ...line, [field]: value });
   const lineTotals = computeLineTotals(line);
+  const aide = estLigneAide(line);
   const editable = line.is_freeform || line.line_type === 'labor';
   const choixMarque = marques.length >= 2 && onMarque;
   const afficherDescription = descriptionOuverte || !!line.description;
@@ -95,30 +100,34 @@ export default function DevisLineRow({ line, index, onUpdate, onRemove, poignee,
         )}
       </div>
       {/* Pièce sans prix (métré, offre importée) : dit sur la ligne ; le devis ne part pas dans Pennylane tant qu'elle est à 0 €. */}
-      {line.line_type === 'product' && !(Number(line.unit_price_ht) > 0) && <StatusPill tone="attente" taille="compacte" className="shrink-0">À chiffrer</StatusPill>}
+      {ligneAChiffrer(line) && <StatusPill tone="attente" taille="compacte" className="shrink-0">À chiffrer</StatusPill>}
       {/* Qté */}
       <input
         type="number"
         value={line.quantity}
         onChange={(e) => setLineField('quantity', e.target.value)}
+        disabled={aide}
         min="0"
         step="1"
         className="w-10 px-1 py-1 border border-secondary-200 rounded text-xs text-center flex-shrink-0 bg-secondary-50"
       />
       {/* P.U. HT */}
-      <input
-        type="number"
-        value={line.unit_price_ht}
-        onChange={(e) => setLineField('unit_price_ht', e.target.value)}
-        min="0"
-        step="0.01"
-        className="w-16 px-1 py-1 border border-secondary-200 rounded text-xs text-right flex-shrink-0 bg-secondary-50"
-      />
+      {aide ? <MontantAide line={line} onChange={(l) => onUpdate(index, l)} /> : (
+        <input
+          type="number"
+          value={line.unit_price_ht}
+          onChange={(e) => setLineField('unit_price_ht', e.target.value)}
+          min="0"
+          step="0.01"
+          className="w-16 px-1 py-1 border border-secondary-200 rounded text-xs text-right flex-shrink-0 bg-secondary-50"
+        />
+      )}
       {/* Remise de ligne (%) */}
       <input
         type="number"
         value={line.discount_percent ?? ''}
         onChange={(e) => setLineField('discount_percent', e.target.value)}
+        disabled={aide}
         min="0"
         max="100"
         step="1"
@@ -130,6 +139,7 @@ export default function DevisLineRow({ line, index, onUpdate, onRemove, poignee,
       <select
         value={line.tva_rate}
         onChange={(e) => setLineField('tva_rate', e.target.value)}
+        disabled={aide}
         className="w-14 px-0.5 py-1 border border-secondary-200 rounded text-xs text-center flex-shrink-0 bg-secondary-50"
       >
         {TVA_RATES.map((t) => (
@@ -148,7 +158,7 @@ export default function DevisLineRow({ line, index, onUpdate, onRemove, poignee,
           actions={[
             !afficherDescription && { label: 'Ajouter une description', icon: AlignLeft, onClick: () => setDescriptionOuverte(true) },
             onEditerArticle && { label: 'Modifier l’article', icon: Pencil, onClick: onEditerArticle },
-            onCreerArticle && { label: creationEnCours ? 'Création de l’article…' : 'Créer l’article dans la base', icon: creationEnCours ? Loader2 : BookmarkPlus, disabled: creationEnCours, onClick: onCreerArticle },
+            onCreerArticle && !aide && { label: creationEnCours ? 'Création de l’article…' : 'Créer l’article dans la base', icon: creationEnCours ? Loader2 : BookmarkPlus, disabled: creationEnCours, onClick: onCreerArticle },
             { separateur: true },
             { label: 'Supprimer la ligne', icon: Trash2, danger: true, onClick: () => onRemove(index) },
           ]}

@@ -12,6 +12,7 @@ import { FormField, TextInput, TextArea } from '../../components/FormFields';
 import DevisTvaSummary from './DevisTvaSummary';
 import { InfoTip } from '@components/ui/info-tip';
 import { buildDevisConfig } from '@/lib/devisConfig.js';
+import { estLigneAide } from '@/lib/devisAides.js';
 
 /** @param {{ devisConfig?: object }} p  devisConfig = buildDevisConfig(settings) : conditions et validité par défaut de l'org */
 export default function DevisConditions({ form, setField, lines, devisConfig }) {
@@ -19,6 +20,7 @@ export default function DevisConditions({ form, setField, lines, devisConfig }) 
   const cfg = devisConfig || buildDevisConfig(null);
   const DEFAULT_CONDITIONS = cfg.document.conditions;
   const totals = computeQuoteTotals(lines, form.globalDiscountPercent);
+  const remiseSurPrime = Number(form.globalDiscountPercent) > 0 && lines.some(estLigneAide);
   const resume = [
     `remise ${form.globalDiscountPercent || 0} %`,
     `validité ${form.validityDays || cfg.document.validite_jours} j`,
@@ -41,6 +43,7 @@ export default function DevisConditions({ form, setField, lines, devisConfig }) 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Remise globale (%)">
               <TextInput value={form.globalDiscountPercent} onChange={(v) => setField('globalDiscountPercent', v)} type="number" min="0" max="100" step="0.5" placeholder="0" />
+              {remiseSurPrime && <p className="mt-1 text-xs text-amber-700">La remise globale réduit aussi la prime CEE. Passez plutôt par une remise sur chaque ligne.</p>}
             </FormField>
             <FormField label="Durée de validité (jours)">
               <TextInput value={form.validityDays} onChange={(v) => setField('validityDays', v)} type="number" min="1" placeholder={String(cfg.document.validite_jours)} />

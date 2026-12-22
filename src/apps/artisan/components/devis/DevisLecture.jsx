@@ -5,6 +5,7 @@
 import { User, MapPin, Phone, Mail } from 'lucide-react';
 import { formatEuro, formatDateFR } from '@/lib/utils';
 import { kitDe } from '@/lib/devisKit.js';
+import { ligneAChiffrer } from '@/lib/devisAccord.js';
 import DevisTvaSummary from './DevisTvaSummary';
 
 /**
@@ -72,7 +73,7 @@ export function DevisLecture({ quote, lines, totals }) {
           // la ligne appartient au dernier chapitre rencontré avant elle
           const chapitre = [...lines.slice(0, i)].reverse().find((l) => l.line_type === 'section_title');
           const prixMasques = chapitre?.hide_prices === true && !kitDe(chapitre);
-          const aChiffrer = line.line_type === 'product' && !(Number(line.unit_price_ht) > 0);
+          const aChiffrer = ligneAChiffrer(line);
           return (
             <div key={line.id} className="flex items-center justify-between py-1.5 px-2 text-sm border-b border-secondary-100">
               <div className="flex-1 min-w-0">

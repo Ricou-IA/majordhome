@@ -77,7 +77,7 @@ export { computeLineTotals, computeQuoteTotals, margeFournitures, remiseLigne };
 export const UNPRICED_LINES_MESSAGE = 'Des lignes produit sont encore à 0 € : chiffrez-les avant l’envoi dans Pennylane';
 
 /**
- * Lignes produit non chiffrées (prix unitaire ≤ 0). Seul le PRIX compte : le marqueur
+ * Lignes produit non chiffrées (prix unitaire à 0 €). Seul le PRIX compte : le marqueur
  * « À CHIFFRER » posé par le métré dans la description reste informatif (la description
  * n'est pas éditable dans le devis — une ligne chiffrée à la main doit pouvoir partir).
  * Main d'œuvre et titres de section ne bloquent jamais.

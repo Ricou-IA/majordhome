@@ -34,7 +34,8 @@ import { MenuActions } from '@/components/ui/menu-actions';
 import BoutonFicheChantier, { MentionPlanPennylane, MentionMoteurAnterieur } from './metre/BoutonFicheChantier';
 import { useDevisAccord } from '@hooks/useDevisAccord';
 import { useCanAccess } from '@hooks/usePermissions';
-import { etatAccord, photoDuDevis } from '@/lib/devisAccord';
+import { etatAccord, ligneAChiffrer, photoDuDevis } from '@/lib/devisAccord';
+import { estLigneAide } from '@/lib/devisAides.js';
 import { buildDevisDocumentModel } from '@/lib/devisDocumentModel.js';
 import { buildCompanyInfo } from '@/lib/orgBranding';
 import { invoicingSettings } from '@/lib/invoiceDocumentModel.js';
@@ -87,7 +88,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
   const unpriced = hasUnpricedLines(lines);
   // lignes produit à 0 € : bloquent l'envoi Pennylane, à montrer en clair (le motif n'était que dans l'infobulle,
   // et un chapitre à prix masqués cachait le 0 € — « Support mural de départ », 2026-10-27)
-  const lignesAChiffrer = (lines || []).filter((l) => l.line_type === 'product' && !(Number(l.unit_price_ht) > 0));
+  const lignesAChiffrer = (lines || []).filter(ligneAChiffrer);
   const isBrouillon = quote.status === 'brouillon';
   const isEnvoye = quote.status === 'envoye';
   // un devis de lead sans fiche client part quand même : la fiche est créée depuis le lead à l'envoi (useDevisMutations)
@@ -214,6 +215,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
     try {
       await duplicateQuote(quoteId, orgId);
       toast.success('Devis dupliqué');
+      if ((lines || []).some(estLigneAide)) toast.info('Prime CEE recopiée : recalculez-la avant l’envoi.');
       onClose();
     } catch (err) {
       toast.error(err?.message || 'Erreur');
