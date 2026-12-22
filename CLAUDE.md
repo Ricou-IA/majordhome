@@ -137,6 +137,7 @@ Détail : `docs/regles/conventions-code.md` (services, hooks, edges, utilitaires
 - Climatisation (dimensionnement) → `docs/regles/climatisation.md`
 - Devis envoyé au client et accord en ligne → `docs/regles/devis-accord-en-ligne.md`
 - Modules de l'offre, activation par entreprise, pages de réglages → `docs/regles/modules-offre.md`
+- Abonnement à Arpet, fin du mois offert, accès fermé → `docs/regles/abonnement.md`
 - Devis : familles, chapitres, modèle de document, lignes → `docs/regles/devis-parametrage.md`
 - Référentiel des équipements, compétences des techniciens → `docs/regles/referentiel-equipements.md`
 - Tarification (zones, tarifs, remises) → `docs/regles/tarification.md`

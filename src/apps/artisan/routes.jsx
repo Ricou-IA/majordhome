@@ -45,6 +45,7 @@ const CommunicationSettings = lazy(() => import('./pages/settings/CommunicationS
 const TelephonieSettings = lazy(() => import('./pages/settings/TelephonieSettings'));
 const PennylaneSettings = lazy(() => import('./pages/settings/PennylaneSettings'));
 const PlanComptableSettings = lazy(() => import('./pages/settings/PlanComptableSettings'));
+const AbonnementSettings = lazy(() => import('./pages/settings/AbonnementSettings'));
 const IaSettings = lazy(() => import('./pages/settings/IaSettings'));
 
 // Certificat
@@ -589,6 +590,16 @@ export const artisanRoutes = [
       <SuspenseWrapper>
         <RouteGuard resource="settings">
           <PennylaneSettings />
+        </RouteGuard>
+      </SuspenseWrapper>
+    ),
+  },
+  {
+    path: 'settings/abonnement',
+    element: (
+      <SuspenseWrapper>
+        <RouteGuard resource="settings">
+          <AbonnementSettings />
         </RouteGuard>
       </SuspenseWrapper>
     ),

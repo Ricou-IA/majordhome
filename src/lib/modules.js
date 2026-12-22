@@ -32,6 +32,7 @@ export const MODULES = [
       { key: 'pennylane', title: 'Pennylane', description: 'Lien Pennylane, mentions et coordonnées bancaires (IBAN, BIC)', icon: 'Receipt', href: '/settings/pennylane', adminOnly: true },
       { key: 'plan-comptable', title: 'Plan comptable', description: 'Les comptes de vente Pennylane utilisables dans Arpet', icon: 'BookOpen', href: '/settings/plan-comptable', adminOnly: true, si: 'pennylane' },
       { key: 'devis', title: 'Devis', description: 'Chapitres par type de projet, mentions et affichage du document', icon: 'FileSignature', href: '/settings/devis', adminOnly: true },
+      { key: 'abonnement', title: 'Abonnement', description: 'Votre abonnement à Arpet, moyen de paiement et factures', icon: 'CreditCard', href: '/settings/abonnement', adminOnly: true, horsCrm: true, si: 'abonnement' },
     ],
   },
   {
@@ -250,7 +251,7 @@ export function accueilSansCrm(settings) {
 const ROUTES_PAR_MODULE = {
   socle: [
     'settings', 'settings/team', 'settings/permissions', 'settings/organization', 'settings/suppliers',
-    'settings/activite', 'settings/equipements', 'settings/pennylane', 'settings/plan-comptable', 'settings/devis', 'settings/projets', 'profile',
+    'settings/activite', 'settings/equipements', 'settings/pennylane', 'settings/plan-comptable', 'settings/devis', 'settings/projets', 'settings/abonnement', 'profile',
   ],
   entretiens: [
     'contrats', 'entretiens', 'sav', 'certificat/:interventionId', 'clients/:clientId/contrat/signer',
@@ -297,22 +298,24 @@ export function moduleDeRoute(chemin) {
 const CONDITIONS_TUILE = {
   // Le plan comptable ne sert qu'à une organisation reliée à Pennylane (lien posé dans la tuile Facturation).
   pennylane: (settings) => settings?.pennylane?.enabled === true,
+  // Dit par l'appelant : l'abonnement en ligne est en service et concerne l'entreprise (useAbonnement).
+  abonnement: (_settings, ctx) => ctx.abonnement === true,
 };
 
-function tuileVisible(t, { isOrgAdmin, can }, settings) {
-  if (t.si && CONDITIONS_TUILE[t.si]?.(settings) !== true) return false;
+function tuileVisible(t, { isOrgAdmin, can, abonnement }, settings) {
+  if (t.si && CONDITIONS_TUILE[t.si]?.(settings, { abonnement }) !== true) return false;
   if (isOrgAdmin) return true;
   if (t.acces) return typeof can === 'function' && can(t.acces.resource, t.acces.action) === true;
   return !t.adminOnly;
 }
 
-export function modulesVisibles(settings, { isOrgAdmin, can }) {
+export function modulesVisibles(settings, { isOrgAdmin, can, abonnement }) {
   const crm = crmActif(settings);
   return MODULES
     .filter((m) => moduleActif(settings, m.key))
     .map((m) => ({
       ...m,
-      tiles: m.tiles.filter((t) => tuileVisible(t, { isOrgAdmin, can }, settings) && (crm || m.key !== 'socle' || t.horsCrm)),
+      tiles: m.tiles.filter((t) => tuileVisible(t, { isOrgAdmin, can, abonnement }, settings) && (crm || m.key !== 'socle' || t.horsCrm)),
     }))
     .filter((m) => m.tiles.length > 0);
 }

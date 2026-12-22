@@ -566,3 +566,53 @@ Deno.test("erreur : le paramètre en cause (param) est rendu, null s'il est abse
   assert(!r2.ok);
   assertEquals(r2.param, null);
 });
+
+// ── Abonnement à Arpet ──
+
+Deno.test("lirePrix : un seul prix actif, sinon null", async () => {
+  const prix = { id: "price_1", unit_amount: 4900, currency: "eur", recurring: { interval: "month", interval_count: 1 }, metadata: { taux_tva: "txr_1" } };
+  const un = fauxFetch(200, { data: [prix] });
+  assertEquals(await creerStripe({ cleRestreinte: CLE, fetchImpl: un.fetchImpl }).lirePrix("arpet_socle_mensuel"), {
+    ok: true,
+    data: { id: "price_1", montantCentimes: 4900, devise: "eur", intervalle: "month", nombre: 1, tauxTva: "txr_1" },
+  });
+  entetesGet(un.appels[0]);
+  for (const data of [[], [prix, prix], [{ ...prix, unit_amount: null }]]) {
+    const { fetchImpl } = fauxFetch(200, { data });
+    assertEquals(await creerStripe({ cleRestreinte: CLE, fetchImpl }).lirePrix("x"), { ok: true, data: null });
+  }
+});
+
+Deno.test("creerSessionAbonnement : jours offerts gardés, TVA, aucun moyen de paiement listé", async () => {
+  const { appels, fetchImpl } = fauxFetch(200, { url: "https://checkout.stripe.com/c/1" });
+  const s = creerStripe({ cleRestreinte: CLE, fetchImpl });
+  const p = {
+    customerId: "cus_1", prixId: "price_1", tauxTva: "txr_1", finEssai: 1800000000 as number | null,
+    successUrl: "https://a.fr/ok", cancelUrl: "https://a.fr/non", metadata: { org_id: ORG }, idempotencyKey: "k1",
+  };
+  assertEquals(await s.creerSessionAbonnement(p), { ok: true, data: { url: "https://checkout.stripe.com/c/1" } });
+  await s.creerSessionAbonnement({ ...p, finEssai: null });
+  entetesPost(appels[0], "k1");
+  const c = new URLSearchParams(appels[0].body);
+  assertEquals(c.get("mode"), "subscription");
+  assertEquals(c.get("subscription_data[trial_end]"), "1800000000");
+  assertEquals(c.get("line_items[0][tax_rates][0]"), "txr_1");
+  assertEquals(c.get("subscription_data[metadata][org_id]"), ORG);
+  assert(!appels[0].body.includes("payment_method_types"));
+  assert(!appels[1].body.includes("trial_end"));
+});
+
+Deno.test("lireAbonnement : période portée par les lignes, résiliation programmée", async () => {
+  const base = { id: "sub_1", status: "active", customer: "cus_1", items: { data: [{ current_period_end: 1800000000 }] } };
+  const lire = (corps: unknown) => creerStripe({ cleRestreinte: CLE, fetchImpl: fauxFetch(200, corps).fetchImpl }).lireAbonnement("sub_1");
+  assertEquals(await lire(base), {
+    ok: true,
+    data: { id: "sub_1", statut: "active", customerId: "cus_1", periodeFin: "2027-01-15T08:00:00.000Z", resiliationPrevue: false },
+  });
+  const arret = await lire({ ...base, cancel_at: 1800003600 });
+  assert(arret.ok && arret.data.resiliationPrevue && arret.data.periodeFin === "2027-01-15T09:00:00.000Z");
+  const fin = await lire({ ...base, cancel_at_period_end: true });
+  assert(fin.ok && fin.data.resiliationPrevue);
+  const sans = await lire({ ...base, customer: null });
+  assert(!sans.ok && sans.code === "reponse_invalide");
+});

@@ -186,6 +186,18 @@ verify_jwt = false
 [functions.stripe-mensualisation-webhook]
 verify_jwt = false
 
+# Abonnement d'une entreprise à Arpet (compte Stripe d'Arpet) : administrateur connecté.
+[functions.abonnement]
+verify_jwt = true
+
+# Webhook Stripe de l'abonnement à Arpet : pas de JWT, signature Stripe-Signature vérifiée (MDH_ABO_STRIPE_WEBHOOK_SECRET).
+[functions.abonnement-webhook]
+verify_jwt = false
+
+# Rappels de fin de mois offert et de paiement refusé : pg_cron, secret partagé.
+[functions.abonnement-rappels]
+verify_jwt = false
+
 [functions.auto-rdv-cron]
 verify_jwt = false
 

@@ -4,6 +4,9 @@ import { ChargementApp } from '@/components/ui/chargement-app';
 import CompteIndisponible from '@/components/CompteIndisponible';
 import PreparationEspace from '@/components/PreparationEspace';
 import InscriptionRefusee from '@/components/InscriptionRefusee';
+import AccesFerme from '@/components/AccesFerme';
+import { useAbonnement } from '@hooks/useAbonnement';
+import { accesFerme } from '@/lib/abonnement';
 
 // =============================================================================
 // PROTECTED ROUTE
@@ -35,6 +38,7 @@ export default function ProtectedRoute({
     chargementEchoue,
     inscription,
   } = useAuth();
+  const { etat: abonnement } = useAbonnement({ actif: requireOrganization && !isClient });
 
   // ===========================================================================
   // LOADING STATE
@@ -101,6 +105,11 @@ export default function ProtectedRoute({
         replace
       />
     );
+  }
+
+  // Mois offert terminé, paiement refusé, résiliation : la base ferme l'accès. État inconnu ⇒ ouvert.
+  if (requireOrganization && accesFerme(abonnement)) {
+    return <AccesFerme etat={abonnement} />;
   }
 
   // ===========================================================================

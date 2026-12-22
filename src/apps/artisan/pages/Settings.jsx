@@ -6,6 +6,8 @@ import { modulesVisibles } from '@/lib/modules';
 import { filtrerReglages } from '@/lib/rechercheReglages';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useCanAccess } from '@hooks/usePermissions';
+import { useAbonnement } from '@hooks/useAbonnement';
+import { abonnementConcerne } from '@/lib/abonnement';
 import DemarrageCard from './settings/DemarrageCard';
 import { PageHeader } from '@/components/ui/page-header';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -18,6 +20,7 @@ import {
   Wrench,
   Truck,
   Calculator,
+  CreditCard,
   Route,
   CalendarClock,
   Mail,
@@ -44,18 +47,19 @@ import {
 // Le registre est un module pur : il nomme ses icônes, la page les résout.
 // ⚠️ Toute icône citée dans modules.js doit être listée ici, sinon la tuile
 // affiche un « ? » (HelpCircle) — vécu sur Facturation Pennylane, 2026-09-21.
-const ICONS = { Building2, Users, Shield, Wrench, Truck, Calculator, Route, CalendarClock, Mail, MessageSquare, Sun, Thermometer, Receipt, BookOpen, ClipboardCheck, Flame, Phone, Snowflake, FileSignature, ShoppingCart, Layers, Sparkles };
+const ICONS = { Building2, Users, Shield, Wrench, Truck, Calculator, Route, CalendarClock, Mail, MessageSquare, Sun, Thermometer, Receipt, BookOpen, ClipboardCheck, Flame, Phone, Snowflake, FileSignature, ShoppingCart, Layers, Sparkles, CreditCard };
 
 export default function Settings() {
   const { organization, effectiveRole, orgRole, isOrgAdmin } = useAuth();
   const { settings } = useOrgSettings();
   const { can } = useCanAccess();
+  const { etat } = useAbonnement();
 
   // Socle en tête, puis les modules ; un module sans tuile visible pour ce rôle
   // n'affiche pas son en-tête. Modules opt-in (Maintenance) seulement s'ils sont
   // activés ; une org sans CRM ne voit que les tuiles `horsCrm`. Une tuile `acces`
   // (champ `acces` de modules.js) s'ouvre au rôle qui a ce droit.
-  const tousLesGroupes = modulesVisibles(settings, { isOrgAdmin, can });
+  const tousLesGroupes = modulesVisibles(settings, { isOrgAdmin, can, abonnement: etat?.en_service === true && abonnementConcerne(etat) });
   // Retrouver un réglage par son nom (brief UX P2-01) : filtre titres, descriptions et modules.
   const [recherche, setRecherche] = useState('');
   const groupes = filtrerReglages(tousLesGroupes, recherche);

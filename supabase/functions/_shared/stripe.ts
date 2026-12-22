@@ -372,10 +372,142 @@ export function creerStripe(opts: { cleRestreinte: string; fetchImpl?: typeof fe
         },
       );
     },
+
+    // ── Abonnement à Arpet (compte Stripe d'Arpet, jamais celui d'une entreprise cliente) ──
+
+    /** Le prix actif de cette clé. Absent ou en double ⇒ data null : on ne vend pas au hasard. */
+    lirePrix(lookupKey: string): Promise<StripeResultat<PrixStripe | null>> {
+      return executer(
+        "GET",
+        `/v1/prices?lookup_keys%5B0%5D=${id(lookupKey)}&active=true&limit=2`,
+        undefined,
+        undefined,
+        (r) => (Array.isArray(r.data) ? { liste: r.data as Json[] } : null),
+      ).then((rep) => {
+        if (!rep.ok) return rep;
+        const p = rep.data.liste.length === 1 ? rep.data.liste[0] : null;
+        return {
+          ok: true as const,
+          data: p && texte(p.id) && Number.isSafeInteger(p.unit_amount)
+            ? {
+              id: p.id as string,
+              montantCentimes: p.unit_amount as number,
+              devise: texte(p.currency),
+              intervalle: texte(p.recurring?.interval),
+              nombre: Number(p.recurring?.interval_count),
+              tauxTva: texte(p.metadata?.taux_tva),
+            }
+            : null,
+        };
+      });
+    },
+
+    lireTauxTva(tauxId: string): Promise<StripeResultat<{ pourcent: number; inclus: boolean; actif: boolean }>> {
+      return executer(
+        "GET",
+        `/v1/tax_rates/${id(tauxId)}`,
+        undefined,
+        undefined,
+        (r) =>
+          typeof r.percentage === "number" && typeof r.inclusive === "boolean"
+            ? { pourcent: r.percentage as number, inclus: r.inclusive as boolean, actif: r.active === true }
+            : null,
+      );
+    },
+
+    /** Statuts de tous les abonnements du client, terminés compris. */
+    listerStatutsAbonnements(customerId: string): Promise<StripeResultat<{ statuts: string[] }>> {
+      return executer(
+        "GET",
+        `/v1/subscriptions?customer=${id(customerId)}&status=all&limit=100`,
+        undefined,
+        undefined,
+        (r) => (Array.isArray(r.data) ? { statuts: r.data.map((a: Json) => String(a?.status ?? "")) } : null),
+      );
+    },
+
+    /**
+     * Page de paiement d'un abonnement. Moyens de paiement : ceux du compte Stripe (carte, prélèvement SEPA), jamais
+     * listés ici. finEssai (secondes Unix) : premier paiement à cette date ; null ⇒ tout de suite.
+     */
+    creerSessionAbonnement(p: {
+      customerId: string;
+      prixId: string;
+      tauxTva: string;
+      finEssai: number | null;
+      successUrl: string;
+      cancelUrl: string;
+      metadata: Record<string, string>;
+      idempotencyKey: string;
+    }): Promise<StripeResultat<{ url: string }>> {
+      return executer(
+        "POST",
+        "/v1/checkout/sessions",
+        {
+          mode: "subscription",
+          customer: p.customerId,
+          customer_update: { name: "auto", address: "auto" },
+          billing_address_collection: "required",
+          tax_id_collection: { enabled: true },
+          line_items: [{ price: p.prixId, quantity: 1, tax_rates: [p.tauxTva] }],
+          subscription_data: { metadata: p.metadata, trial_end: p.finEssai },
+          branding_settings: { display_name: "Arpet" },
+          success_url: p.successUrl,
+          cancel_url: p.cancelUrl,
+          locale: "fr",
+          metadata: p.metadata,
+        },
+        p.idempotencyKey,
+        (r) => (urlStripeSure(r.url) ? { url: r.url as string } : null),
+      );
+    },
+
+    creerSessionPortail(p: { customerId: string; returnUrl: string; idempotencyKey: string }): Promise<StripeResultat<{ url: string }>> {
+      return executer(
+        "POST",
+        "/v1/billing_portal/sessions",
+        { customer: p.customerId, return_url: p.returnUrl, locale: "fr" },
+        p.idempotencyKey,
+        (r) => (urlStripeSure(r.url) ? { url: r.url as string } : null),
+      );
+    },
+
+    /** periodeFin : fin de la période payée (ou offerte), ou date d'arrêt si une résiliation est programmée. */
+    lireAbonnement(abonnementId: string): Promise<
+      StripeResultat<{ id: string; statut: string; customerId: string; periodeFin: string | null; resiliationPrevue: boolean }>
+    > {
+      return executer("GET", `/v1/subscriptions/${id(abonnementId)}`, undefined, undefined, (r) => {
+        const customerId = idLie(r.customer);
+        if (!texte(r.id) || !texte(r.status) || !customerId) return null;
+        // Depuis l'API 2025, la période est portée par les lignes de l'abonnement.
+        const fins = (Array.isArray(r.items?.data) ? r.items.data : [])
+          .map((l: Json) => l?.current_period_end)
+          .filter((n: unknown) => Number.isSafeInteger(n)) as number[];
+        const arret = Number.isSafeInteger(r.cancel_at) ? (r.cancel_at as number) : null;
+        const fin = arret ?? (fins.length ? Math.max(...fins) : null);
+        return {
+          id: r.id as string,
+          statut: r.status as string,
+          customerId,
+          periodeFin: fin === null ? null : new Date(fin * 1000).toISOString(),
+          resiliationPrevue: r.cancel_at_period_end === true || arret !== null,
+        };
+      });
+    },
   };
 }
 
 export type StripeClient = ReturnType<typeof creerStripe>;
+
+export interface PrixStripe {
+  id: string;
+  montantCentimes: number;
+  devise: string | null;
+  intervalle: string | null;
+  nombre: number;
+  /** Identifiant du taux de TVA (txr_…), rangé dans les métadonnées du prix. */
+  tauxTva: string | null;
+}
 
 /**
  * Client de l'organisation. null si settings.stripe.mode n'est ni test ni live, si payment_method_configuration ne

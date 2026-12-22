@@ -526,6 +526,13 @@ export const demarrageKeys = {
   etat: (orgId) => [...demarrageKeys.all(orgId), 'etat'],
 };
 
+// --- Abonnement de l'entreprise à Arpet ---
+export const abonnementKeys = {
+  all: (orgId) => ['abonnement', orgId],
+  etat: (orgId) => [...abonnementKeys.all(orgId), 'etat'],
+  prix: (orgId) => [...abonnementKeys.all(orgId), 'prix'],
+};
+
 // --- Appels sortants (campagnes) ---
 export const callAttemptKeys = {
   all: (orgId) => ['call-attempts', orgId],
