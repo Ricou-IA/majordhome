@@ -17,6 +17,16 @@ const nomDuLead = (lead) => {
 };
 
 /**
+ * Lignes telles qu'elles sont saisies : le modèle de document préfère le total enregistré, qui garderait l'ancien
+ * montant dans l'aperçu tant que le devis modifié n'est pas enregistré.
+ * @param {Array<Record<string, any>>} lines
+ * @returns {Array<Record<string, any>>}
+ */
+export function lignesApercu(lines) {
+  return (lines || []).map((l) => ({ ...l, total_ht: null }));
+}
+
+/**
  * @param {{ lead?: object, form: object, quote?: object|null, aujourdhui?: Date }} p
  *   `quote` = devis modifié (garde son numéro, sa date et son client) ; absent pour un nouveau devis.
  */

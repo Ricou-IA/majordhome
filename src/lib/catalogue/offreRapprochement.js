@@ -7,6 +7,7 @@
 
 import { comparerReferences, scorerCandidat } from './suggestions.js';
 import { calculerModelKey } from './modelKey.js';
+import { estLigneAide } from '../devisAides.js';
 import { referenceLigne, uniteDepuisOffre, nombreFr } from './offreFournisseur.js';
 
 const cle = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -203,7 +204,8 @@ export function ligneDevisDepuisOffre(ligne, { article = null, produit = null, f
 /**
  * Insère des lignes dans les chapitres du devis selon leur nature : premier chapitre du type voulu (sinon du type de
  * secours), après sa dernière ligne, dans l'ordre de l'offre. Sans chapitre acceptable, un chapitre `titreSecours`
- * est ajouté en fin de devis pour ces lignes. Les lignes existantes ne bougent pas.
+ * est ajouté en fin de devis pour ces lignes. Le chapitre de la prime CEE ne reçoit rien et reste le dernier. Les
+ * lignes existantes ne bougent pas.
  * @param {Array<Record<string, any>>} lines lignes du devis (titres de chapitre compris)
  * @param {Array<{ line: Record<string, any>, nature: string }>} nouvelles
  * @param {{ typeDe: (titre: string) => string, titreSecours: string }} opts
@@ -211,14 +213,17 @@ export function ligneDevisDepuisOffre(ligne, { article = null, produit = null, f
  */
 export function insererLignesOffre(lines, nouvelles, { typeDe, titreSecours }) {
   const sections = [];
-  (lines || []).forEach((l, i) => { if (l.line_type === 'section_title') sections.push({ index: i, type: typeDe(l.designation) }); });
+  (lines || []).forEach((l, i) => {
+    if (l.line_type === 'section_title') sections.push({ index: i, type: typeDe(l.designation) });
+    else if (estLigneAide(l) && sections.length) sections.at(-1).prime = true;
+  });
   const parSection = new Map(); // index du titre → lignes
   const orphelines = [];
   for (const { line, nature } of nouvelles || []) {
     const voulu = TYPE_PAR_NATURE[nature] || 'option';
     let cible = null;
     for (const t of SECOURS[voulu] || [voulu]) {
-      cible = sections.find((s) => s.type === t) || null;
+      cible = sections.find((s) => s.type === t && !s.prime) || null;
       if (cible) break;
     }
     if (!cible) { orphelines.push(line); continue; }
@@ -233,7 +238,8 @@ export function insererLignesOffre(lines, nouvelles, { typeDe, titreSecours }) {
     result.splice(fin, 0, ...parSection.get(idx));
   }
   if (orphelines.length) {
-    result.push({ line_type: 'section_title', designation: titreSecours, quantity: 0, unit_price_ht: 0, tva_rate: 0 }, ...orphelines);
+    const prime = result.indexOf(lines?.[sections.find((s) => s.prime)?.index]);
+    result.splice(prime < 0 ? result.length : prime, 0, { line_type: 'section_title', designation: titreSecours, quantity: 0, unit_price_ht: 0, tva_rate: 0 }, ...orphelines);
   }
   return result;
 }

@@ -60,11 +60,13 @@ export function computeQuoteTotals(lines, globalDiscountPercent = 0) {
   // Somme par taux de TVA
   const tvaBreakdown = {};
   let subtotalHt = 0;
+  let ligneNegative = false;
 
   for (const line of lines) {
     if (line.line_type === 'section_title') continue;
     const { total_ht, total_tva } = computeLineTotals(line);
     subtotalHt += total_ht;
+    if (total_ht < 0) ligneNegative = true;
 
     const rate = parseFloat(line.tva_rate) || 0;
     if (!tvaBreakdown[rate]) {
@@ -79,8 +81,8 @@ export function computeQuoteTotals(lines, globalDiscountPercent = 0) {
   const totalHtAfterDiscount = Math.round((subtotalHt - discountAmount) * 100) / 100;
 
   // Appliquer la remise proportionnellement sur chaque tranche TVA
-  // (une prime CEE peut ramener le sous-total HT à zéro ou en dessous : la TVA des travaux reste due)
-  const ratio = subtotalHt > 0 ? totalHtAfterDiscount / subtotalHt : 1 - discount / 100;
+  // (une prime CEE peut ramener le sous-total HT près de zéro ou en dessous : la TVA des travaux reste due, au taux exact)
+  const ratio = subtotalHt > 0 && !ligneNegative ? totalHtAfterDiscount / subtotalHt : 1 - discount / 100;
   let totalTva = 0;
   const tvaDetails = Object.values(tvaBreakdown).map((t) => {
     const adjustedBase = Math.round(t.base_ht * ratio * 100) / 100;

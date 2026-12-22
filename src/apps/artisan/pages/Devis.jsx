@@ -40,7 +40,7 @@ const COLONNES = [
     ),
   },
   { cle: 'objet', titre: 'Objet', rendu: (d) => <span className="line-clamp-2 text-secondary-700">{d.subject || 'Sans objet'}</span> },
-  { cle: 'montant', titre: 'Montant HT', alignement: 'droite', rendu: (d) => (Number(d.total_ht) > 0 ? formatEuro(d.total_ht) : '—') },
+  { cle: 'montant', titre: 'Montant HT', alignement: 'droite', rendu: (d) => (Number(d.total_ht) ? formatEuro(d.total_ht) : '—') },
   {
     cle: 'statut', titre: 'Statut', rendu: (d) => {
       const s = statutDevis(d.status);

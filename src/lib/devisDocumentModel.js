@@ -137,7 +137,7 @@ export function buildDevisDocumentModel({ quote, lines, totals, company, config,
 
   const t = totals || {};
   const totaux = [{ libelle: 'Sous-total HT', valeur: fmtEur(t.subtotal_ht), gras: false }];
-  if (remise > 0) totaux.push({ libelle: `Remise (${String(remise).replace('.', ',')} %)`, valeur: `-${fmtEur(t.discount_amount)}`, gras: false });
+  if (remise > 0) totaux.push({ libelle: `Remise (${String(remise).replace('.', ',')} %)`, valeur: fmtEur(-t.discount_amount), gras: false });
   totaux.push({ libelle: 'Total HT', valeur: fmtEur(t.total_ht), gras: true });
   for (const v of t.tva_breakdown || []) totaux.push({ libelle: `TVA ${fmtTaux(v.rate)}`, valeur: fmtEur(v.tva_amount), gras: false });
   totaux.push({ libelle: 'Total TTC', valeur: fmtEur(t.total_ttc), gras: true });

@@ -35,7 +35,7 @@ import { useCanAccess } from '@hooks/usePermissions';
 import { moduleActif } from '@/lib/modules.js';
 import ApercuDevis from '@/apps/artisan/pages/settings/devis/ApercuDevis';
 import { buildDevisDocumentModel } from '@/lib/devisDocumentModel.js';
-import { quoteApercu } from '@/lib/devisApercu.js';
+import { lignesApercu, quoteApercu } from '@/lib/devisApercu.js';
 import { buildCompanyInfo } from '@/lib/orgBranding';
 import { invoicingSettings } from '@/lib/invoiceDocumentModel.js';
 import { CalqueModal } from '@/components/ui/calque-modal';
@@ -116,7 +116,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   const panneau = usePanneauBibliotheque();
   const modeleApercu = useMemo(() => buildDevisDocumentModel({
     quote: quoteApercu({ lead, form, quote: edition ? devisAModifier.quote : null }),
-    lines, totals, company: buildCompanyInfo(settings), config: devisConfig, invoicing: invoicingSettings(settings),
+    lines: lignesApercu(lines), totals, company: buildCompanyInfo(settings), config: devisConfig, invoicing: invoicingSettings(settings),
   }), [lead, form, edition, devisAModifier, lines, totals, settings, devisConfig]); // prix d'achat et marge masqués par défaut, affichables par l'administrateur
 
   // Caractéristiques des articles posés : lues à l'enregistrement pour être FIGÉES sur les lignes cochées

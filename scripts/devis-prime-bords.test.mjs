@@ -1,0 +1,47 @@
+// node --test scripts/devis-prime-bords.test.mjs — cas limites d'un devis qui porte une prime CEE.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { computeQuoteTotals } from '../src/lib/devisCalculs.js';
+import { buildDevisDocumentModel } from '../src/lib/devisDocumentModel.js';
+import { lignesApercu } from '../src/lib/devisApercu.js';
+import { insererLignesOffre } from '../src/lib/catalogue/offreRapprochement.js';
+import { typeChapitreDeduit } from '../src/lib/devisConfig.js';
+
+const titre = (designation) => ({ line_type: 'section_title', designation });
+const travaux = (prix, extra = {}) => ({ line_type: 'product', designation: 'PAC', quantity: 1, unit_price_ht: prix, tva_rate: 5.5, ...extra });
+const prime = (montant, extra = {}) => ({ line_type: 'product', designation: 'Prime CEE', reference: 'BAR-TH-171', quantity: 1, unit_price_ht: -montant, tva_rate: 0, ...extra });
+
+test('import d’offre : rien ne se range sous la prime, un chapitre ajouté passe avant elle', () => {
+  const lines = [titre('Équipement'), travaux(1000), titre('Aides'), prime(200)];
+  const opts = { typeDe: typeChapitreDeduit, titreSecours: 'Autres fournitures' };
+  const nouvelle = { line_type: 'product', designation: 'Vanne', quantity: 1, unit_price_ht: 30, tva_rate: 5.5 };
+  // seul le chapitre de la prime est « libre » : la ligne libre n’y va pas, elle a son propre chapitre
+  for (const nature of ['main', 'accessory', 'consumable', 'stock', 'main_oeuvre']) {
+    const r = insererLignesOffre(lines, [{ line: nouvelle, nature }], opts);
+    assert.deepEqual(r.slice(-2), lines.slice(-2), nature);
+    assert.equal(r.filter((l) => l === nouvelle).length, 1, nature);
+  }
+  const sansChapitre = insererLignesOffre([titre('Aides'), prime(200)], [{ line: nouvelle, nature: 'accessoire' }], opts);
+  assert.deepEqual(sansChapitre.map((l) => l.designation), ['Autres fournitures', 'Vanne', 'Aides', 'Prime CEE']);
+});
+
+test('aperçu pendant la saisie : le total d’une ligne suit le prix saisi, pas le total enregistré', () => {
+  const lines = [travaux(1000, { total_ht: 900 }), titre('Aides'), prime(300, { total_ht: -200 })];
+  const apercu = lignesApercu(lines);
+  const m = buildDevisDocumentModel({ quote: {}, lines: apercu, totals: computeQuoteTotals(lines, 0), company: {} });
+  assert.equal(m.tableau.chapitres.at(-1).lignes[0].total, '-300,00 €');
+  assert.equal(lines[0].total_ht, 900, 'les lignes du devis ne sont pas modifiées');
+});
+
+test('prime supérieure au HT, remise globale : un seul signe sur la remise', () => {
+  const lines = [travaux(100), titre('Aides'), prime(300)];
+  const m = buildDevisDocumentModel({ quote: { global_discount_percent: 10 }, lines, totals: computeQuoteTotals(lines, 10), company: {} });
+  assert.equal(m.totaux.lignes.find((l) => /^Remise/.test(l.libelle)).valeur, '20,00 €');
+  const normal = buildDevisDocumentModel({ quote: { global_discount_percent: 10 }, lines: [travaux(100)], totals: computeQuoteTotals([travaux(100)], 10), company: {} });
+  assert.equal(normal.totaux.lignes.find((l) => /^Remise/.test(l.libelle)).valeur, '-10,00 €');
+});
+
+test('net HT presque nul et remise globale : la TVA des travaux garde la remise', () => {
+  const t = computeQuoteTotals([travaux(10000), prime(9999.97)], 10);
+  assert.equal(t.total_tva, 495);
+});

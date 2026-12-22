@@ -58,7 +58,7 @@ function DevisArpet({ clientId }) {
               >
                 <span className="w-28 shrink-0 text-sm font-medium text-secondary-900">{q.quote_number || '—'}</span>
                 <span className="min-w-0 flex-1 truncate text-sm text-secondary-700">{q.subject || 'Sans objet'}</span>
-                <span className="shrink-0 text-sm tabular-nums text-secondary-900">{Number(q.total_ht) > 0 ? formatEuro(q.total_ht) : '—'}</span>
+                <span className="shrink-0 text-sm tabular-nums text-secondary-900">{Number(q.total_ht) ? formatEuro(q.total_ht) : '—'}</span>
                 <StatusPill tone={s.ton} taille="compacte">{s.label}</StatusPill>
                 <span className="hidden w-24 shrink-0 text-right text-xs text-secondary-500 sm:block">{formatDateShortFR(q.created_at)}</span>
               </button>
