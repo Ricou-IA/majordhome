@@ -126,7 +126,11 @@ export function dateDeCarte({ columnKey, lead, card = null }) {
 }
 
 /** Colonnes où il n'y a plus rien à relancer : le compteur de jours n'y alerte pas. */
-export const COLONNES_TERMINEES = ['gagne', 'perdu'];
+const COLONNES_TERMINEES = ['gagne', 'perdu'];
+
+/** Le compteur change de couleur AU-DELÀ de ces jours. Un devis se décide en semaines (Eric, 2026-12-22). */
+const SEUILS_JOURS = { attente: 3, alerte: 7 };
+const SEUILS_JOURS_PAR_COLONNE = { devis_envoye: { attente: 15, alerte: 30 } };
 
 /**
  * Depuis quand la carte est dans sa colonne (compteur « N j » de la carte), `null` si inconnu.
@@ -142,4 +146,17 @@ export function entreeDansColonne({ columnKey, lead, card = null }) {
   if (!lead) return null;
   if (COLONNES_TERMINEES.includes(columnKey)) return dateDeCarte({ columnKey, lead, card }).date;
   return lead.status_changed_at || null;
+}
+
+/**
+ * Couleur du compteur de jours : `'alerte'`, `'attente'`, ou `null` (neutre).
+ * @param {{ columnKey: string, jours: number|null }} p
+ * @returns {'alerte'|'attente'|null}
+ */
+export function alerteCompteur({ columnKey, jours }) {
+  if (jours == null || COLONNES_TERMINEES.includes(columnKey)) return null;
+  const seuils = SEUILS_JOURS_PAR_COLONNE[columnKey] || SEUILS_JOURS;
+  if (jours > seuils.alerte) return 'alerte';
+  if (jours > seuils.attente) return 'attente';
+  return null;
 }

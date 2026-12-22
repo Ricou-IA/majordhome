@@ -1,7 +1,7 @@
 // Tests du module pur src/lib/leadCardDate.js — `node --test scripts/lead-card-date.test.mjs`
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateDeCarte, entreeDansColonne, plusRecente } from '../src/lib/leadCardDate.js';
+import { alerteCompteur, dateDeCarte, entreeDansColonne, plusRecente } from '../src/lib/leadCardDate.js';
 
 const lead = (extra = {}) => ({
   id: 'l1',
@@ -185,4 +185,15 @@ test('Compteur de jours, Gagné / Perdu par Pennylane : la date de la colonne, p
     card: { column_key: 'gagne', devis_count: 1 },
   }), '2026-11-12');
   assert.equal(entreeDansColonne({ columnKey: 'gagne', lead: null }), null);
+});
+
+test('Couleur du compteur : 30 jours pour Devis envoyé, 7 ailleurs, jamais en Gagné / Perdu', () => {
+  const ton = (columnKey, jours) => alerteCompteur({ columnKey, jours });
+  assert.deepEqual([0, 15, 16, 30, 31].map((j) => ton('devis_envoye', j)), [null, null, 'attente', 'attente', 'alerte']);
+  for (const colonne of ['nouveau', 'contacte', 'rdv_planifie', undefined]) {
+    assert.deepEqual([0, 3, 4, 7, 8].map((j) => ton(colonne, j)), [null, null, 'attente', 'attente', 'alerte']);
+  }
+  assert.equal(ton('gagne', 400), null);
+  assert.equal(ton('perdu', 400), null);
+  assert.equal(ton('devis_envoye', null), null);
 });

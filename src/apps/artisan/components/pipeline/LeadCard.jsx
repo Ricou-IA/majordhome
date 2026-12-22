@@ -15,7 +15,7 @@ import { Phone, Calendar, Clock, PhoneCall, FileText, Trophy, XCircle, Hourglass
 import { formatEuroCeil } from '@/lib/utils';
 import { useLinkedPennylaneQuotes, usePrefetchLinkedPennylaneQuotes } from '@hooks/usePennylane';
 import { usePennylaneEnabled } from '@hooks/useOrgSettings';
-import { COLONNES_TERMINEES, dateDeCarte, entreeDansColonne } from '@/lib/leadCardDate';
+import { alerteCompteur, dateDeCarte, entreeDansColonne } from '@/lib/leadCardDate';
 import { estHorsZone } from '@/lib/territoire-config';
 import { Avatar } from '@/components/ui/avatar';
 import { Tag } from '@/components/ui/tag';
@@ -81,15 +81,8 @@ const STATUS_LABEL_TO_COLUMN_KEY = {
   'Perdu': 'perdu',
 };
 
-/**
- * Couleur du compteur de jours selon le délai. Gagné / Perdu : jamais d'alerte.
- */
-function getDaysColor(days, columnKey) {
-  if (days == null || COLONNES_TERMINEES.includes(columnKey)) return 'text-secondary-400';
-  if (days > 7) return 'text-st-alerte';
-  if (days > 3) return 'text-st-attente';
-  return 'text-secondary-400';
-}
+// Couleur du compteur de jours : les seuils par colonne sont dans leadCardDate.js
+const COULEUR_COMPTEUR = { alerte: 'text-st-alerte', attente: 'text-st-attente' };
 
 /**
  * Labels sources raccourcis pour le kanban
@@ -189,6 +182,8 @@ export function LeadCard({ lead, onClick, commercialsMap, onMoveToLongTerm, card
   const effectiveColumnKey = columnKey || card?.column_key || STATUS_LABEL_TO_COLUMN_KEY[lead.statuses?.label];
   const ctx = dateDeCarte({ columnKey: effectiveColumnKey, lead, card });
   const joursDansColonne = daysSince(entreeDansColonne({ columnKey: effectiveColumnKey, lead, card }));
+  const couleurCompteur = COULEUR_COMPTEUR[alerteCompteur({ columnKey: effectiveColumnKey, jours: joursDansColonne })]
+    || 'text-secondary-400';
   const showAmber = ctx.aReplanifier;
   const shortDate = formatShortDate(ctx.date);
   const CtxIcon = COLUMN_ICONS[effectiveColumnKey] || Calendar;
@@ -291,7 +286,7 @@ export function LeadCard({ lead, onClick, commercialsMap, onMoveToLongTerm, card
             </span>
           )}
           {joursDansColonne !== null && (
-            <span className={`shrink-0 text-xs flex items-center gap-0.5 ${getDaysColor(joursDansColonne, effectiveColumnKey)}`}>
+            <span className={`shrink-0 text-xs flex items-center gap-0.5 ${couleurCompteur}`}>
               <Clock className="h-3 w-3" />
               {joursDansColonne}j
             </span>
