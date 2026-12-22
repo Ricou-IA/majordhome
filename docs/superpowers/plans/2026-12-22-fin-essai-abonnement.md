@@ -70,7 +70,7 @@ Fichiers : `abonnement-rappels/{index,traiter,textes}.ts` (+ test), `supabase/mi
 
 ## Mise en service (après, avec Eric)
 
-1. Migration 1, edges `abonnement`, `abonnement-webhook`, `abonnement-rappels`, puis le site : rien de visible.
+1. (Fait le 2026-12-22) Migrations 1 et 2, edges `abonnement`, `abonnement-webhook`, `abonnement-rappels`, puis le site : rien de visible.
 2. Compte Stripe Arpet : produit, prix `arpet_socle_mensuel`, taux de TVA, portail, « un seul abonnement par client », relances, webhook ; Eric saisit les deux secrets.
 3. Vrai abonnement sur une entreprise d'essai, payé puis remboursé ; retirer sa ligne si la clé de test a servi.
-4. Migration 2 (tâche quotidienne), puis `en_service_le = current_date`.
+4. Mettre en service : `UPDATE majordhome.abonnement_reglages SET en_service_le = (now() AT TIME ZONE 'Europe/Paris')::date;`.

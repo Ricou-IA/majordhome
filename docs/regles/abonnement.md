@@ -26,4 +26,4 @@ Prolonger un mois offert : `SELECT public.abonnement_prolonger('<org core>', '20
 - Le compte Stripe doit activer « un seul abonnement par client », les relances SEPA et le portail (carte, factures, résiliation en fin de période).
 
 ## État
-Écrit et essayé en local le 2026-12-22. **Rien n'est en production** : ni migration, ni edge, ni secret.
+**En production depuis le 2026-12-22, dormant** : migrations 1 et 2, les trois edges et la tâche `abonnement-rappels` (7 h UTC). `en_service_le` est vide : aucun accès ne se ferme, aucun rappel ne part. Aucun secret Stripe n'est posé, aucun paiement réel n'a été essayé. Suite : « Mise en service » du plan `docs/superpowers/plans/2026-12-22-fin-essai-abonnement.md`.
