@@ -23,6 +23,7 @@ Vérifié le 2026-12-22 :
   Saisir : le nom et le texte fourni par le délégataire, avec `[Montant]`, `[Fiche]` et `[Date]` à leur place. Enregistrer, recharger la page.
   Attendu : le nom et le texte sont toujours là.
   Vérification : `settings.devis.cee.delegataires` de l'organisation, et les autres réglages du devis inchangés.
+  _Partiel, 2026-12-22_ : texte présent après rechargement (capture d'Eric) et en base. Types de devis inchangés (empreinte identique, au repère interne `catalogue` près), autres réglages aux valeurs par défaut. Reste R1 : texte à recoller propre.
 
 - [ ] **C2. Calcul d'une pompe à chaleur, cas témoin.**
   Où : un devis d'essai de type pompe à chaleur, avec des lignes pour 15 000 € TTC environ, puis « Calculer les aides ».
@@ -54,3 +55,7 @@ Vérifié le 2026-12-22 :
   Saisir : envoyer le devis d'essai à Pennylane.
   Attendu : la prime est une ligne négative à 0 %, le total est égal à celui d'Arpet au centime.
   Vérification : le devis relu dans Pennylane.
+
+## Anomalies
+
+- [!] 2026-12-22 **R1. Texte collé depuis un PDF : lettres perdues et lignes coupées.** Trois mots abîmés (« ff » et « tt » devenus des caractères privés U+E007 et U+E009, illisibles dans le PDF du devis) et retours à la ligne au milieu des phrases. Vient de la police du PDF source, pas d'Arpet, mais rien ne le signale à l'écran. Contournement : texte propre fourni à Eric. Correctif proposé, non fait : avertir quand un texte contient un caractère illisible, et rejoindre les lignes coupées au collage.
