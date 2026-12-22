@@ -64,3 +64,4 @@ Vérifié le 2026-12-22 :
 ## Remarques
 
 - 2026-12-22 **A1. « Il n'y a pas calculer les aides ».** Le bouton est caché tant que les travaux sont à 0 €, sans rien expliquer. Proposé, non fait : bouton toujours visible, grisé, avec « Chiffrez d'abord les travaux ».
+- 2026-12-22 **A2. Etas : basse ou haute température (Eric).** Fiches BAR-TH-171 et 172 vA91-6, § 3 : la température ne change pas le montant, mais elle dit quel Etas lire (35 °C pour plancher, plafond, mur chauffant ou ventilo-convecteurs en chauffage seul ; 55 °C pour tout le reste, y compris radiateurs « basse température », solution mixte ou eau chaude) et relève le minimum à 126 % en basse température (111 % sinon). Le moteur demande l'Etas sans préciser lequel et ne connaît pas le seuil de 126 % : une PAC basse température entre 111 et 126 % recevrait une prime à tort. Proposé, non fait : la question dans le moteur, commun à MonsieurDPE, au site Mayer et à Arpet.
