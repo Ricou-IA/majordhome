@@ -227,3 +227,4 @@ scripts/import-articles/normaliser.test.mjs
 scripts/import-articles/valeurs.test.mjs
 scripts/zone-tarifaire.test.mjs
 scripts/run-tests.test.mjs
+scripts/demande-demo.test.mjs

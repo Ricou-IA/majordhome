@@ -170,6 +170,10 @@ verify_jwt = false
 [functions.devis-accord]
 verify_jwt = false
 
+# Formulaire de démonstration de la vitrine www.arpet.ai : visiteur sans compte, destinataire fixe (contact@arpet.ai), aucune base.
+[functions.demande-demo]
+verify_jwt = false
+
 # Mensualisation de l'entretien (prélèvements Stripe) : page publique (jeton HMAC), lien d'adhésion du bureau gardé dans le code.
 [functions.mensualisation]
 verify_jwt = false
