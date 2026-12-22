@@ -90,7 +90,7 @@ export default function ReglagesDevisPanel({ form, onChange, onFamilles, ouverts
           <div className="font-medium">{company?.name}</div>
           {[company?.address, [company?.postalCode, company?.city].filter(Boolean).join(' '), company?.phone, company?.email, company?.siret ? `SIRET ${company.siret}` : null, company?.tvaIntra ? `TVA ${company.tvaIntra}` : null].filter(Boolean).map((l) => <div key={l}>{l}</div>)}
         </div>
-        <p className="text-xs text-secondary-500">Nom, coordonnées et logo se modifient dans <Link to="/settings/organization" className="text-primary-700 underline">Organisation</Link>{moduleActif(settings, 'communication') && <>, les deux couleurs dans <Link to="/settings/communication?tab=habillage" className="text-primary-700 underline">Habillage des e-mails</Link></>}.</p>
+        <p className="text-xs text-secondary-500">Nom, coordonnées, logo et couleurs se modifient dans <Link to="/settings/organization" className="text-primary-700 underline">Organisation</Link>.</p>
       </Accordeon>
 
       <Accordeon k="contenu" label="Contenu du document" icon={FileText} ouvert={ouverts.contenu} onToggle={() => onToggle('contenu')}>

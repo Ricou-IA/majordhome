@@ -36,7 +36,7 @@ function MiniatureTaille({ hauteur }) {
 }
 
 export default function EnteteGroupe({ form, settings, erreurs, suggestions, champ }) {
-  const couleurBandeau = couleurPourSelecteur(form.couleurBandeau, DEFAUTS_MARQUE.bandeau);
+  const couleurBandeau = couleurPourSelecteur(settings?.secondary_color, DEFAUTS_MARQUE.bandeau);
   const centre = form.logo.position === 'centre';
   const logo = logoAffiche(settings);
   const etatLogo = ligneLogo(settings);

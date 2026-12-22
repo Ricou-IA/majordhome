@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   formulaireInitial, situationHabillage, erreursFormulaire, estModifie, patchAEnregistrer,
   reglagesApresEnregistrement, piedDisponible, lisibiliteBoutons, logoAffiche, bandeauVisible,
-  couleurPourSelecteur, TEXTE_EXEMPLE, OBJET_EXEMPLE,
+  couleurPourSelecteur, erreurCouleur, couleurEcrite, TEXTE_EXEMPLE, OBJET_EXEMPLE,
 } from '../src/lib/mailHabillageEcran.js';
 import { habillerMail, valeursDeMarque, DEFAUTS_MARQUE } from '../src/lib/mailHabillage.js';
 import { contraste } from '../src/lib/pagePublique.js';
@@ -19,18 +19,18 @@ const MAYER = {
   email_skeleton_html: ANCIEN, rge_certifications: ['QualiPAC'], website_url: 'https://mayer.fr',
 };
 
-test('formulaire initial : rien de réglé ⇒ défaut, couleurs vides (= par défaut)', () => {
+test('formulaire initial : rien de réglé ⇒ défaut', () => {
   assert.deepEqual(formulaireInitial({}), {
-    entete: 'logo', phrase: '', couleurBandeau: '', couleurBoutons: '',
+    entete: 'logo', phrase: '',
     logo: { position: 'gauche', taille: 'moyen' }, boutonBandeau: { libelle: '', adresse: '' },
     pied: { ...PIED_VIDE }, blocs: [],
   });
   assert.deepEqual(formulaireInitial(null), formulaireInitial({}));
 });
 
-test('formulaire initial : ancien habillage sans choix ⇒ bandeau, coordonnées, site, valeurs de marque reprises', () => {
+test('formulaire initial : ancien habillage sans choix ⇒ bandeau, phrase, coordonnées, site repris', () => {
   assert.deepEqual(formulaireInitial(MAYER), {
-    entete: 'logo_bandeau', phrase: 'Chauffage', couleurBandeau: '#1e3a8a', couleurBoutons: '#f97316',
+    entete: 'logo_bandeau', phrase: 'Chauffage',
     logo: { position: 'gauche', taille: 'moyen' }, boutonBandeau: { libelle: '', adresse: '' },
     pied: { ...PIED_VIDE, site: true }, blocs: [],
   });
@@ -48,43 +48,46 @@ test('situation : les quatre cas', () => {
   assert.equal(situationHabillage({ ...MAYER, email_habillage: null }).remplacementAConfirmer, true);
 });
 
-test('rien changé ⇒ pas modifié ; une couleur changée ⇒ modifié ; espaces ignorés', () => {
+test('rien changé ⇒ pas modifié ; un choix changé ⇒ modifié ; espaces ignorés', () => {
   const init = formulaireInitial(MAYER);
   assert.equal(estModifie(init, init), false);
   assert.equal(estModifie({ ...init, phrase: ' Chauffage ' }, init), false);
-  assert.equal(estModifie({ ...init, couleurBoutons: '#c2410c' }, init), true);
   assert.equal(estModifie({ ...init, pied: { ...init.pied, site: false } }, init), true);
 });
 
 test('couleurs : vide accepté, mal formée refusée avec sa raison', () => {
-  assert.deepEqual(erreursFormulaire(formulaireInitial({})), {});
-  const e = erreursFormulaire({ ...formulaireInitial({}), entete: 'logo_bandeau', couleurBoutons: 'orange', couleurBandeau: '#12' });
-  assert.ok(e.couleurBoutons && e.couleurBandeau);
-  assert.deepEqual(erreursFormulaire({ ...formulaireInitial({}), couleurBoutons: '#abc' }), {});
-  assert.throws(() => patchAEnregistrer({ ...formulaireInitial({}), couleurBoutons: 'red;}' }));
+  for (const ok of ['', '  ', null, undefined, '#abc', ' #C2410C ']) assert.equal(erreurCouleur(ok), null, String(ok));
+  for (const ko of ['orange', '#12', 'red;}', 'c2410c']) {
+    assert.match(erreurCouleur(ko), /Couleur illisible/, ko);
+    assert.equal(couleurEcrite(ko), null, ko);
+  }
+  // Écrite en minuscules ; vide = null, lu comme « par défaut » par la règle de l'envoi.
+  assert.equal(couleurEcrite(' #C2410C '), '#c2410c');
+  assert.equal(couleurEcrite(''), null);
+  const v = valeursDeMarque({ accent_color: couleurEcrite(''), secondary_color: couleurEcrite('') });
+  assert.equal(v['{{ACCENT_COLOR}}'], DEFAUTS_MARQUE.accent);
+  assert.equal(v['{{SECONDARY_COLOR}}'], DEFAUTS_MARQUE.bandeau);
 });
 
-test('enregistrement : exactement les quatre clés, habillage entier, vide = null (donc défaut)', () => {
-  const patch = patchAEnregistrer({ ...formulaireInitial({}), phrase: '  ', couleurBoutons: ' #C2410C ' });
-  assert.deepEqual(Object.keys(patch).sort(), ['accent_color', 'email_habillage', 'email_tagline', 'secondary_color']);
+test('enregistrement : exactement les deux clés, habillage entier, jamais les couleurs', () => {
+  const patch = patchAEnregistrer({ ...formulaireInitial({}), phrase: '  ' });
+  assert.deepEqual(Object.keys(patch).sort(), ['email_habillage', 'email_tagline']);
   assert.deepEqual(patch.email_habillage, {
     entete: 'logo', logo: { position: 'gauche', taille: 'moyen' }, bouton_bandeau: null, pied: { ...PIED_VIDE }, blocs: [],
   });
-  assert.equal(patch.accent_color, '#c2410c'); // écrite en minuscules (correctif d)
-  assert.equal(patch.secondary_color, null);
   assert.equal(patch.email_tagline, null);
-  // null est lu comme « par défaut » par la règle de l'envoi.
-  const v = valeursDeMarque({ ...patch });
-  assert.equal(v['{{SECONDARY_COLOR}}'], DEFAUTS_MARQUE.bandeau);
-  assert.equal(v['{{EMAIL_TAGLINE}}'], '');
-  assert.ok(!('email_skeleton_html' in patch));
+  assert.equal(valeursDeMarque({ ...patch })['{{EMAIL_TAGLINE}}'], '');
 });
 
 test('aperçu = envoi : les réglages après enregistrement donnent le même habillage que l\'envoi', () => {
-  const form = { ...formulaireInitial(MAYER), couleurBoutons: '#c2410c' };
+  const form = { ...formulaireInitial(MAYER), phrase: 'Autre' };
   const apres = reglagesApresEnregistrement(MAYER, form);
   const enBase = { ...MAYER, ...patchAEnregistrer(form) };
   assert.equal(habillerMail(apres, TEXTE_EXEMPLE), habillerMail(enBase, TEXTE_EXEMPLE));
+  // Les couleurs réglées dans Organisation → Identité restent celles des e-mails.
+  assert.equal(apres.accent_color, '#f97316');
+  assert.equal(apres.secondary_color, '#1e3a8a');
+  assert.match(habillerMail(apres, TEXTE_EXEMPLE), /#1e3a8a/);
   // L'ancien habillage n'est plus celui qui part, mais il est conservé.
   assert.equal(apres.email_skeleton_html, ANCIEN);
   assert.ok(!habillerMail(apres, 'x').includes('{{SECONDARY_COLOR}}'));
@@ -155,9 +158,10 @@ test('ancien habillage sans choix : l\'habillage proposé s\'adopte tel quel', (
   assert.equal(peutEnregistrer(init, init, MAYER), true);
   assert.equal(raisonFermeture(init, init, MAYER), null);
   assert.equal(libelleEnregistrer(MAYER), 'Adopter cet habillage');
-  // Couleur mal formée : jamais.
-  assert.equal(peutEnregistrer({ ...init, couleurBoutons: 'orange' }, init, MAYER), false);
-  assert.ok(raisonFermeture({ ...init, couleurBoutons: 'orange' }, init, MAYER));
+  // Saisie refusée : jamais.
+  const refusee = { ...init, boutonBandeau: { libelle: 'RDV', adresse: '' } };
+  assert.equal(peutEnregistrer(refusee, init, MAYER), false);
+  assert.ok(raisonFermeture(refusee, init, MAYER));
 });
 
 test('choix enregistré : « Enregistrer » fermé sans changement, ouvert avec', () => {
@@ -174,7 +178,9 @@ test('choix enregistré : « Enregistrer » fermé sans changement, ouvert avec'
 test('empreinte : ne bouge pas pour un réglage sans rapport, bouge pour l\'habillage', () => {
   const e = empreinteHabillage(MAYER);
   assert.equal(empreinteHabillage({ ...MAYER, from_email: 'autre@x.fr', reply_to: 'b@x.fr' }), e);
-  for (const [cle, val] of [['email_habillage', { entete: 'logo' }], ['accent_color', '#000000'], ['secondary_color', '#111111'],
+  // Une couleur changée dans Identité ne touche pas à une saisie en cours : l'écran ne l'écrit pas.
+  assert.equal(empreinteHabillage({ ...MAYER, accent_color: '#000000', secondary_color: '#111111' }), e);
+  for (const [cle, val] of [['email_habillage', { entete: 'logo' }],
     ['email_tagline', 'Autre'], ['email_skeleton_html', '<p>{{EMAIL_BODY}}</p>'], ['logo_url', 'https://x/y.png']]) {
     assert.notEqual(empreinteHabillage({ ...MAYER, [cle]: val }), e, cle);
   }
@@ -191,16 +197,6 @@ test('pastilles : boutons lisibles en blanc, bandeau de la même famille, noms f
   PASTILLES_BOUTONS.forEach((p, i) => assert.ok(contraste(PASTILLES_BANDEAU[i].couleur, '#ffffff') >= contraste(p.couleur, '#ffffff'), p.nom));
 });
 
-test('« Logo seul » : la couleur du bandeau n\'est pas utilisée, son erreur ne bloque rien et rien de faux n\'est écrit', () => {
-  const form = { ...formulaireInitial(MAYER), entete: 'logo', couleurBandeau: 'orange' };
-  assert.deepEqual(erreursFormulaire(form), {});
-  assert.equal(patchAEnregistrer(form, MAYER).secondary_color, '#1e3a8a');
-  assert.equal(patchAEnregistrer(form, {}).secondary_color, null);
-  assert.equal(reglagesApresEnregistrement(MAYER, form).secondary_color, '#1e3a8a');
-  // Avec bandeau, l'erreur reste.
-  assert.ok(erreursFormulaire({ ...form, entete: 'logo_bandeau' }).couleurBandeau);
-});
-
 test('ancien habillage sans emplacement du texte : traité partout comme « pas d\'ancien habillage »', () => {
   const r = { email_skeleton_html: '<p>sans emplacement</p>' };
   assert.deepEqual(formulaireInitial(r), formulaireInitial({}));
@@ -208,20 +204,13 @@ test('ancien habillage sans emplacement du texte : traité partout comme « pas 
   assert.equal(libelleEnregistrer(r), 'Enregistrer');
 });
 
-test('couleurs : comparées sans tenir compte des majuscules, écrites en minuscules', () => {
-  const r = { ...MAYER, accent_color: '#1E4D8C', email_habillage: { entete: 'logo', pied: {} } };
-  const init = formulaireInitial(r);
-  assert.equal(estModifie({ ...init, couleurBoutons: '#1e4d8c' }, init), false);
-  assert.equal(patchAEnregistrer({ ...init, phrase: 'x' }, r).accent_color, '#1e4d8c');
-});
-
 test('aperçu : « Voir l\'habillage actuel » montre les réglages en base, sinon ceux après enregistrement', () => {
-  const form = { ...formulaireInitial(MAYER), couleurBoutons: '#000000' };
+  const form = { ...formulaireInitial(MAYER), phrase: 'Autre' };
   assert.equal(reglagesDeLApercu(MAYER, form, true), MAYER);
-  assert.equal(reglagesDeLApercu(MAYER, form, false).accent_color, '#000000');
+  assert.equal(reglagesDeLApercu(MAYER, form, false).email_tagline, 'Autre');
   // Hors ancien habillage, la bascule n'a pas de sens : réglages après enregistrement.
   const r = { ...MAYER, email_habillage: { entete: 'logo', pied: {} } };
-  assert.equal(reglagesDeLApercu(r, form, true).accent_color, '#000000');
+  assert.equal(reglagesDeLApercu(r, form, true).email_tagline, 'Autre');
 });
 
 test('ligne du logo : absent, non sûr, ou rien à dire', () => {
@@ -306,13 +295,11 @@ test('bouton : texte ET adresse, ou ni l’un ni l’autre ; longueurs', () => {
   assert.ok(erreursFormulaire({ ...base, pied: { ...base.pied, texte: 'x'.repeat(301) } })['pied.texte']);
 });
 
-test('couleur du bandeau : sert aussi au pied de page sur sa couleur, alors elle se vérifie', () => {
-  const f = { ...formulaireInitial({}), entete: 'logo', couleurBandeau: 'orange' };
+test('couleur du bandeau : sert avec le bandeau, et au pied de page sur sa couleur', () => {
+  const f = { ...formulaireInitial({}), entete: 'logo' };
   assert.equal(couleurBandeauUtilisee(f), false);
-  assert.deepEqual(erreursFormulaire(f), {});
-  const surBandeau = { ...f, pied: { ...f.pied, fond: 'bandeau' } };
-  assert.equal(couleurBandeauUtilisee(surBandeau), true);
-  assert.ok(erreursFormulaire(surBandeau).couleurBandeau);
+  assert.equal(couleurBandeauUtilisee({ ...f, entete: 'logo_bandeau' }), true);
+  assert.equal(couleurBandeauUtilisee({ ...f, pied: { ...f.pied, fond: 'bandeau' } }), true);
 });
 
 test('« Logo seul » : le bouton du bandeau ne sert pas, son erreur ne bloque rien, l’enregistré est gardé', () => {

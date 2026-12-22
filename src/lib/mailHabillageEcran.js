@@ -5,12 +5,15 @@
 // testé `scripts/mail-habillage-ecran.test.mjs`. NON copié pour Deno : l'écran seul
 // s'en sert ; la règle de l'envoi reste `habillerMail` (`mailHabillage.js`).
 //
-// Le formulaire : { entete, phrase, couleurBandeau, couleurBoutons, logo, boutonBandeau, pied, blocs }
-// (spec 2026-11-22-reglages-emails-chapitres-habillage-enrichi-design.md § 3). Une couleur
-// vide veut dire « la couleur par défaut » et s'enregistre `null` (lu comme absent par
-// `valeursDeMarque`). L'écran n'écrit QUE `email_habillage`, `accent_color`,
-// `secondary_color`, `email_tagline` — jamais `email_skeleton_html` (l'ancien habillage
-// reste en base, on peut y revenir).
+// Le formulaire : { entete, phrase, logo, boutonBandeau, pied, blocs }
+// (spec 2026-11-22-reglages-emails-chapitres-habillage-enrichi-design.md § 3). L'écran n'écrit QUE
+// `email_habillage` et `email_tagline` — jamais `email_skeleton_html` (l'ancien habillage
+// reste en base, on peut y revenir), ni les deux couleurs de l'entreprise.
+//
+// Les deux couleurs (`accent_color`, `secondary_color`) se saisissent dans Organisation → Identité, à côté du
+// logo (2026-12-22) : elles servent aussi au devis, que toute entreprise a. Leurs règles restent ici
+// (`erreurCouleur`, `couleurEcrite`, pastilles, lisibilité). Vide = « la couleur par défaut », enregistrée
+// `null` (lu comme absent par `valeursDeMarque`).
 // ============================================================================
 import {
   adresseSure, choixDepuisReglages, couleurValide, lireHabillage, valeursDeMarque, BLOCS_MAX, BORNES_HABILLAGE,
@@ -30,7 +33,7 @@ export { BLOCS_MAX, BORNES_HABILLAGE, RESEAUX };
  *   fond: 'clair' | 'bandeau', reseaux: { facebook: string, instagram: string, avis_google: string, linkedin: string },
  * }} PiedSaisi
  * @typedef {{
- *   entete: 'logo' | 'logo_bandeau', phrase: string, couleurBandeau: string, couleurBoutons: string,
+ *   entete: 'logo' | 'logo_bandeau', phrase: string,
  *   logo: { position: 'gauche' | 'centre', taille: 'petit' | 'moyen' | 'grand' }, boutonBandeau: BoutonSaisi,
  *   pied: PiedSaisi, blocs: BlocSaisi[],
  * }} FormulaireHabillage
@@ -115,7 +118,7 @@ const blocEstVide = (b) => !texte(b?.titre) && !texte(b?.texte) && !texte(b?.bou
 
 /**
  * Le formulaire tel que l'écran l'ouvre : le choix enregistré, sinon un équivalent de l'ancien
- * habillage, sinon le défaut (`choixDepuisReglages`) ; phrase et couleurs telles qu'enregistrées.
+ * habillage, sinon le défaut (`choixDepuisReglages`) ; phrase telle qu'enregistrée.
  * @param {Record<string, any> | null | undefined} reglages
  * @returns {FormulaireHabillage}
  */
@@ -127,8 +130,6 @@ export function formulaireInitial(reglages) {
   return {
     entete: choix.entete,
     phrase: texte(s.email_tagline),
-    couleurBandeau: texte(s.secondary_color),
-    couleurBoutons: texte(s.accent_color),
     logo: { ...choix.logo },
     boutonBandeau: boutonSaisi(choix.bouton_bandeau),
     pied: { ...choix.pied, reseaux: { ...choix.pied.reseaux } },
@@ -162,6 +163,25 @@ export function situationHabillage(reglages) {
  */
 export function couleurBandeauUtilisee(form) {
   return form.entete === 'logo_bandeau' || form.pied?.fond === 'bandeau';
+}
+
+/**
+ * Pourquoi une couleur saisie est refusée, ou `null` si elle est vide (couleur par défaut) ou bien formée.
+ * @param {unknown} valeur
+ * @returns {string | null}
+ */
+export function erreurCouleur(valeur) {
+  const c = texte(valeur);
+  return c && !COULEUR_RE.test(c) ? 'Couleur illisible : écrivez-la sous la forme #1e3a8a, ou choisissez-la dans la palette.' : null;
+}
+
+/**
+ * La couleur à enregistrer : en minuscules (comme le sélecteur natif), `null` si elle est vide ou mal formée.
+ * @param {unknown} valeur
+ * @returns {string | null}
+ */
+export function couleurEcrite(valeur) {
+  return erreurCouleur(valeur) ? null : texte(valeur).toLowerCase() || null;
 }
 
 /**
@@ -203,21 +223,15 @@ function verdictBouton(bouton) {
 }
 
 /**
- * Chaque champ refusé, avec son verdict. Clés : `couleurBandeau`, `couleurBoutons`, `boutonBandeau`,
- * `reseaux.<réseau>`, `pied.horaires`, `pied.texte`, `bloc.<n>.titre` / `.texte` / `.bouton`.
+ * Chaque champ refusé, avec son verdict. Clés : `boutonBandeau`, `reseaux.<réseau>`,
+ * `pied.horaires`, `pied.texte`, `bloc.<n>.titre` / `.texte` / `.bouton`.
  * @param {FormulaireHabillage} form
  * @returns {Record<string, { message: string, suggestion?: string }>}
  */
 function verdictsFormulaire(form) {
   /** @type {Record<string, { message: string, suggestion?: string }>} */
   const v = {};
-  for (const cle of /** @type {const} */ (['couleurBandeau', 'couleurBoutons'])) {
-    // Ni bandeau ni pied sur sa couleur : la couleur du bandeau ne sert pas, son erreur ne bloque rien (`couleurBandeauEcrite`).
-    if (cle === 'couleurBandeau' && !couleurBandeauUtilisee(form)) continue;
-    const c = texte(form[cle]);
-    if (c && !COULEUR_RE.test(c)) v[cle] = { message: 'Couleur illisible : écrivez-la sous la forme #1e3a8a, ou choisissez-la dans la palette.' };
-  }
-  // « Logo seul » : le bouton du bandeau ne sert pas non plus (`boutonBandeauEcrit`).
+  // « Logo seul » : le bouton du bandeau ne sert pas, son erreur ne bloque rien (`boutonBandeauEcrit`).
   const bouton = form.entete === 'logo_bandeau' ? verdictBouton(form.boutonBandeau) : null;
   if (bouton) v.boutonBandeau = bouton;
   for (const r of RESEAUX) {
@@ -240,8 +254,8 @@ function verdictsFormulaire(form) {
 }
 
 /**
- * Champs refusés, avec leur raison (clés de `verdictsFormulaire`). Une couleur vide est acceptée (couleur par
- * défaut), une adresse vide aussi (l'élément n'est pas affiché).
+ * Champs refusés, avec leur raison (clés de `verdictsFormulaire`). Une adresse vide est acceptée
+ * (l'élément n'est pas affiché).
  * @param {FormulaireHabillage} form
  * @returns {Record<string, string>}
  */
@@ -259,14 +273,8 @@ export function suggestionsFormulaire(form) {
     .filter(([, v]) => v.suggestion).map(([cle, v]) => [cle, /** @type {string} */ (v.suggestion)]));
 }
 
-/** Les erreurs portent-elles sur une couleur ? @param {Record<string, string>} erreurs */
-const erreurDeCouleur = (erreurs) => !!(erreurs.couleurBandeau || erreurs.couleurBoutons);
-
-/** Couleur comparée et écrite en minuscules (le sélecteur natif rend des minuscules). @param {unknown} v */
-const couleurNormalisee = (v) => texte(v).toLowerCase();
-
 /**
- * Forme comparée et enregistrée du formulaire (espaces retirés, couleurs en minuscules, blocs vides écartés).
+ * Forme comparée et enregistrée du formulaire (espaces retirés, blocs vides écartés).
  * @param {FormulaireHabillage} form
  */
 function normaliserFormulaire(form) {
@@ -275,8 +283,6 @@ function normaliserFormulaire(form) {
   return {
     entete: form.entete === 'logo_bandeau' ? 'logo_bandeau' : 'logo',
     phrase: texte(form.phrase),
-    couleurBandeau: couleurNormalisee(form.couleurBandeau),
-    couleurBoutons: couleurNormalisee(form.couleurBoutons),
     logo: {
       position: form.logo?.position === 'centre' ? 'centre' : 'gauche',
       taille: taille === 'petit' || taille === 'grand' ? taille : 'moyen',
@@ -307,16 +313,15 @@ export function estModifie(form, initial) {
 }
 
 /**
- * Ce que l'écran enregistre : exactement quatre clés, `email_habillage` entier (fusion de niveau 1).
- * Lève sur une couleur mal formée : elle n'arrive jamais jusqu'à l'enregistrement.
+ * Ce que l'écran enregistre : exactement deux clés, `email_habillage` entier (fusion de niveau 1) ; les couleurs
+ * de l'entreprise n'en sont pas. Lève sur une saisie refusée : elle n'arrive jamais jusqu'à l'enregistrement.
  * @param {FormulaireHabillage} form
- * @param {Record<string, any> | null} [reglages] réglages en base (couleur du bandeau gardée avec « Logo seul »)
- * @returns {{ email_habillage: Record<string, any>, accent_color: string | null, secondary_color: string | null, email_tagline: string | null }}
+ * @param {Record<string, any> | null} [reglages] réglages en base (bouton du bandeau gardé avec « Logo seul »)
+ * @returns {{ email_habillage: Record<string, any>, email_tagline: string | null }}
  */
 export function patchAEnregistrer(form, reglages = null) {
-  const erreurs = erreursFormulaire(form);
-  if (Object.keys(erreurs).length) throw new Error(erreurDeCouleur(erreurs) ? 'couleur_mal_formee' : 'saisie_invalide');
-  return quatreCles(normaliserFormulaire(form), reglages);
+  if (Object.keys(erreursFormulaire(form)).length) throw new Error('saisie_invalide');
+  return deuxCles(normaliserFormulaire(form), reglages);
 }
 
 /** Bouton écrit : `null` quand il manque son texte ou son adresse. @param {BoutonSaisi} b */
@@ -333,20 +338,8 @@ function boutonBandeauEcrit(f, reglages) {
   return lireHabillage(reglages)?.bouton_bandeau ?? null;
 }
 
-/**
- * Couleur du bandeau à écrire : la saisie si elle est bien formée ; avec « Logo seul » et une saisie mal formée
- * (la couleur ne sert pas, son erreur est ignorée), la dernière valeur enregistrée valide — jamais la saisie.
- * @param {ReturnType<typeof normaliserFormulaire>} f
- * @param {Record<string, any> | null | undefined} reglages
- * @returns {string | null}
- */
-function couleurBandeauEcrite(f, reglages) {
-  if (!f.couleurBandeau || COULEUR_RE.test(f.couleurBandeau)) return f.couleurBandeau || null;
-  return couleurNormalisee(couleurValide(reglages?.secondary_color, '')) || null;
-}
-
 /** @param {ReturnType<typeof normaliserFormulaire>} f @param {Record<string, any> | null | undefined} reglages */
-function quatreCles(f, reglages) {
+function deuxCles(f, reglages) {
   return {
     email_habillage: {
       entete: f.entete,
@@ -355,14 +348,12 @@ function quatreCles(f, reglages) {
       pied: f.pied,
       blocs: f.blocs.map((b) => ({ titre: b.titre, texte: b.texte, bouton: boutonEcrit(b.bouton), ou: b.ou })),
     },
-    accent_color: f.couleurBoutons || null,
-    secondary_color: couleurBandeauEcrite(f, reglages),
     email_tagline: f.phrase || null,
   };
 }
 
 /**
- * Peut-on enregistrer ? Couleurs valides, et un changement — ou une entreprise à l'ancien habillage sans choix :
+ * Peut-on enregistrer ? Une saisie valide, et un changement — ou une entreprise à l'ancien habillage sans choix :
  * enregistrer tel quel remplace alors l'habillage de tous ses e-mails, c'est un vrai changement.
  * @param {FormulaireHabillage} form
  * @param {FormulaireHabillage} initial
@@ -382,9 +373,7 @@ export function peutEnregistrer(form, initial, reglages) {
  * @returns {string | null}
  */
 export function raisonFermeture(form, initial, reglages) {
-  const erreurs = erreursFormulaire(form);
-  if (erreurDeCouleur(erreurs)) return 'Corrigez la couleur avant d’enregistrer.';
-  if (Object.keys(erreurs).length) return 'Corrigez les champs signalés avant d’enregistrer.';
+  if (Object.keys(erreursFormulaire(form)).length) return 'Corrigez les champs signalés avant d’enregistrer.';
   return peutEnregistrer(form, initial, reglages) ? null : 'Aucune modification.';
 }
 
@@ -397,8 +386,8 @@ export function libelleEnregistrer(reglages) {
   return situationHabillage(reglages).remplacementAConfirmer ? 'Adopter cet habillage' : 'Enregistrer';
 }
 
-/** Réglages dont dépend l'écran (formulaire, situation, logo). */
-const CLES_HABILLAGE = ['email_habillage', 'accent_color', 'secondary_color', 'email_tagline', 'email_skeleton_html', 'logo_url'];
+/** Réglages dont dépend l'écran (formulaire, situation, logo). Les couleurs n'en sont pas : il ne les écrit pas. */
+const CLES_HABILLAGE = ['email_habillage', 'email_tagline', 'email_skeleton_html', 'logo_url'];
 
 /**
  * Empreinte des réglages dont dépend l'écran : elle ne change que si l'habillage enregistré change (un autre
@@ -412,14 +401,13 @@ export function empreinteHabillage(reglages) {
 }
 
 /**
- * Les réglages tels qu'ils seront une fois l'écran enregistré — ce que l'aperçu habille.
- * Une couleur mal formée en cours de saisie est rendue comme à l'envoi : couleur par défaut.
+ * Les réglages tels qu'ils seront une fois l'écran enregistré — ce que l'aperçu habille (couleurs de l'entreprise comprises).
  * @param {Record<string, any> | null | undefined} reglages
  * @param {FormulaireHabillage} form
  * @returns {Record<string, any>}
  */
 export function reglagesApresEnregistrement(reglages, form) {
-  return { ...(reglages ?? {}), ...quatreCles(normaliserFormulaire(form), reglages) };
+  return { ...(reglages ?? {}), ...deuxCles(normaliserFormulaire(form), reglages) };
 }
 
 /**

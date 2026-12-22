@@ -3,7 +3,8 @@
  * ============================================================================
  * Présentation seule (aucune règle) : groupe titré, champ de texte avec sa
  * raison et sa suggestion d'adresse, bouton (texte + adresse), choix visuels,
- * interrupteur, champ de couleur. Les règles sont dans `src/lib/mailHabillageEcran.js`.
+ * interrupteur, champ de couleur et son avertissement de lisibilité (tous deux servent aussi à
+ * Organisation → Identité, où se règlent les couleurs). Les règles sont dans `src/lib/mailHabillageEcran.js`.
  * ============================================================================
  */
 import { couleurPourSelecteur } from '@/lib/mailHabillageEcran';
@@ -136,6 +137,21 @@ export function Interrupteur({ actif, onClick, disabled, libelle }) {
     >
       <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${actif ? 'translate-x-5' : 'translate-x-0.5'}`} />
     </button>
+  );
+}
+
+/** Le texte blanc se lit mal sur la couleur : on le dit et, là où elle se règle, on propose la même teinte plus foncée. */
+export function AvertissementLisibilite({ texte, suggestion, onSuggestion }) {
+  return (
+    <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+      <p>{texte}</p>
+      {suggestion && onSuggestion && (
+        <button type="button" onClick={() => onSuggestion(suggestion)} className="mt-1 inline-flex items-center gap-2 font-medium hover:underline">
+          <span className="inline-block h-4 w-4 rounded-sm border border-amber-300" style={{ background: suggestion }} aria-hidden="true" />
+          Prendre une teinte plus foncée ({suggestion})
+        </button>
+      )}
+    </div>
   );
 }
 

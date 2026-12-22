@@ -1,4 +1,4 @@
-// Settings → Organisation → Identité : nom, mentions légales, signataire.
+// Settings → Organisation → Identité : nom, mentions légales, logo, couleurs, signataire.
 // Les qualifications et les documents de l'entreprise ont leur onglet (DocumentsTab).
 // Règles (champs, formats, contrôles) : src/lib/organisation/identite.js. Raison sociale, SIRET et forme
 // juridique viennent de l'annuaire des entreprises, la TVA se calcule du SIRET (Eric 2026-11-21, comme
@@ -14,6 +14,8 @@ import { appliquerEntreprise, identiteEnregistree } from '@/lib/organisation/ann
 import { appliquerImmatriculation } from '@/lib/organisation/bodacc';
 import { lireImmatriculationBodacc } from '@/lib/organisation/bodaccClient';
 import { useLiaisonHesiasun } from '@hooks/useLiaisonHesiasun';
+import { couleurEcrite, erreurCouleur } from '@/lib/mailHabillageEcran';
+import CouleursEntreprise from './components/CouleursEntreprise';
 import EntrepriseSearch from './components/EntrepriseSearch';
 import LogoUpload from './components/LogoUpload';
 import SignatureUpload from './components/SignatureUpload';
@@ -21,7 +23,7 @@ import { useSettingsForm } from './components/useSettingsForm';
 import { Field, INPUT_CLASS, SaveBar, SettingsLoading, SettingsSection, SettingsSurface } from './components/layout';
 
 // Signataire : mandats du dossier PV (mairie + Enedis) et attestations d'entretien
-const FIELDS = [...CLES_IDENTITE, 'signatory_signature_path'];
+const FIELDS = [...CLES_IDENTITE, 'signatory_signature_path', 'accent_color', 'secondary_color'];
 const VERROUILLE = 'bg-secondary-50 text-secondary-700 cursor-default';
 const sirenDuSiret = (siret) => String(siret ?? '').replace(/\D/g, '').slice(0, 9);
 
@@ -40,7 +42,7 @@ function pickIdentityFields(settings) {
  */
 export default function IdentityTab({ onEnregistre, onModifie } = {}) {
   const { organization } = useAuth();
-  const { form, setForm, initial, setInitial, isDirty, save, isSaving, isLoading } = useSettingsForm(pickIdentityFields);
+  const { form, setForm, initial, setInitial, isDirty, settings, save, isSaving, isLoading } = useSettingsForm(pickIdentityFields);
 
   // Fenêtre hôte : elle demande confirmation avant de fermer sur une saisie non enregistrée.
   useEffect(() => { onModifie?.(isDirty); }, [isDirty, onModifie]);
@@ -66,7 +68,14 @@ export default function IdentityTab({ onEnregistre, onModifie } = {}) {
   // La TVA suit le SIRET dès qu'il est complet ; sans SIRET complet elle reste ce qui est enregistré.
   const tvaCalculee = formatTva(tvaDepuisSiret(form.siret));
   const tva = tvaCalculee || form.tva_intra;
-  const errors = useMemo(() => validerSaisie({ ...form, tva_intra: tva }, CLES_IDENTITE), [form, tva]);
+  const errors = useMemo(() => {
+    const e = validerSaisie({ ...form, tva_intra: tva }, CLES_IDENTITE);
+    for (const cle of ['accent_color', 'secondary_color']) {
+      const refus = erreurCouleur(form[cle]);
+      if (refus) e[cle] = refus;
+    }
+    return e;
+  }, [form, tva]);
   const isValid = Object.keys(errors).length === 0;
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -105,10 +114,13 @@ export default function IdentityTab({ onEnregistre, onModifie } = {}) {
       toast.error('Corrigez les erreurs avant d’enregistrer.');
       return;
     }
-    const identite = { ...form, tva_intra: tva };
+    const accent = couleurEcrite(form.accent_color);
+    const seconde = couleurEcrite(form.secondary_color);
+    const identite = { ...form, tva_intra: tva, accent_color: accent ?? '', secondary_color: seconde ?? '' };
     try {
       // L'adresse du siège trouvée dans l'annuaire part avec l'identité (onglet Coordonnées).
-      await save({ ...identite, ...(annuaire?.siege || {}) });
+      // Une couleur vide s'enregistre `null` : la couleur par défaut.
+      await save({ ...identite, accent_color: accent, secondary_color: seconde, ...(annuaire?.siege || {}) });
       toast.success(annuaire?.siege ? 'Identité et adresse du siège enregistrées' : 'Identité enregistrée');
       setInitial(identite);
       setForm(identite);
@@ -269,6 +281,10 @@ export default function IdentityTab({ onEnregistre, onModifie } = {}) {
 
         <SettingsSection title="Logo" description="En tête de vos devis, contrats, certificats et procès-verbaux, dans vos e-mails et sur les pages ouvertes à vos clients. Enregistré dès l’envoi.">
           <LogoUpload orgId={organization?.id} onChange={envoyerApresEnregistrement} />
+        </SettingsSection>
+
+        <SettingsSection title="Couleurs" description="Reprises sur vos devis, vos documents, vos e-mails et les pages ouvertes à vos clients." optional>
+          <CouleursEntreprise form={form} erreurs={errors} settings={settings} onChange={set} />
         </SettingsSection>
 
         <SettingsSection

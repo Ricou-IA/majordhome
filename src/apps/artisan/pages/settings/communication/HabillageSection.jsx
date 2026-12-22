@@ -2,7 +2,7 @@
  * HabillageSection.jsx — « Habillage des e-mails » (Réglages → E-mails & SMS)
  * ============================================================================
  * La forme de tous les e-mails de l'entreprise, réglée une fois : en-tête (logo,
- * bandeau, sa phrase et son bouton), couleurs, pied de page (coordonnées, horaires,
+ * bandeau, sa phrase et son bouton), pied de page (coordonnées, horaires,
  * réseaux, fond) et jusqu'à deux blocs fixes. Les choix à gauche (`habillage/`), le
  * vrai résultat à droite (`ApercuMail`, même habillage que l'envoi, sur les réglages
  * tels qu'ils seront une fois enregistrés), en campagne ou en e-mail automatique.
@@ -11,8 +11,8 @@
  *
  * Toutes les règles sont dans `src/lib/mailHabillageEcran.js` (formulaire initial,
  * ce qui est enregistré, modification, validité, blocs, pied disponible) ; ici on
- * assemble. Enregistre `email_habillage` (entier), `accent_color`, `secondary_color`,
- * `email_tagline` — jamais l'ancien habillage, qu'on peut toujours retrouver.
+ * assemble. Enregistre `email_habillage` (entier) et `email_tagline` — jamais l'ancien
+ * habillage, qu'on peut toujours retrouver, ni les couleurs, réglées dans Organisation → Identité.
  * ============================================================================
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -178,14 +178,14 @@ export default function HabillageSection() {
 
       <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
-          <CouleursGroupe form={form} erreurs={erreurs} champ={champ} />
+          <CouleursGroupe form={form} settings={settings} />
           <EnteteGroupe form={form} settings={settings} erreurs={erreurs} suggestions={suggestions} champ={champ} />
           <PiedGroupe
             form={form}
             disponible={pied}
             erreurs={erreurs}
             suggestions={suggestions}
-            couleurBandeau={couleurPourSelecteur(form.couleurBandeau, DEFAUTS_MARQUE.bandeau)}
+            couleurBandeau={couleurPourSelecteur(settings?.secondary_color, DEFAUTS_MARQUE.bandeau)}
             setPied={setPied}
           />
           <BlocsGroupe form={form} erreurs={erreurs} suggestions={suggestions} setForm={setForm} />
@@ -252,7 +252,7 @@ export default function HabillageSection() {
         open={dialogue === 'revenir'}
         onOpenChange={(o) => { if (!o) setDialogue(null); }}
         title="Revenir à l’ancien habillage ?"
-        description="Vos e-mails reprennent l’habillage d’avant. Les couleurs et la phrase du bandeau réglées ici restent enregistrées : l’ancien habillage peut s’en servir. Vos choix d’en-tête, de pied de page et vos blocs fixes ne sont pas gardés."
+        description="Vos e-mails reprennent l’habillage d’avant. La phrase du bandeau reste enregistrée : l’ancien habillage peut s’en servir. Vos choix d’en-tête, de pied de page et vos blocs fixes ne sont pas gardés."
         confirmLabel="Revenir à l’ancien habillage"
         cancelLabel="Garder le nouvel habillage"
         variant="default"
