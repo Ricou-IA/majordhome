@@ -31,6 +31,7 @@ import { CertificatWizard } from '../components/certificat/CertificatWizard';
 import { estAllege } from '@/lib/certificatConformeModel';
 import { EquipmentModelDocuments } from '../components/interventions/EquipmentModelDocuments';
 import { supabase } from '@/lib/supabaseClient';
+import { logger } from '@/lib/logger';
 import { useState, useEffect, useRef } from 'react';
 
 // ============================================================================
@@ -147,24 +148,31 @@ export default function CertificatEntretien() {
     loadContract();
   }, [intervention?.contract_id]);
 
-  // Si enfant (parent_id set) et pas de scheduled_date → récupérer la date du parent
-  const [parentDate, setParentDate] = useState(null);
+  // Une ligne d'équipement (parent_id posé) n'a pas de date : celle du rendez-vous est sur la carte.
+  const parentId = intervention?.scheduled_date ? null : (intervention?.parent_id || null);
+  const [parentDate, setParentDate] = useState({ id: null, date: null });
   useEffect(() => {
-    if (!intervention?.parent_id || intervention?.scheduled_date) return;
+    if (!parentId) return;
+    let actif = true;
     async function loadParentDate() {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('majordhome_interventions')
         .select('scheduled_date')
-        .eq('id', intervention.parent_id)
-        .single();
-      if (data?.scheduled_date) setParentDate(data.scheduled_date);
+        .eq('id', parentId)
+        .maybeSingle();
+      if (error) logger.error('[CertificatEntretien] date du rendez-vous illisible:', error);
+      if (actif) setParentDate({ id: parentId, date: data?.scheduled_date || null });
     }
     loadParentDate();
-  }, [intervention?.parent_id, intervention?.scheduled_date]);
+    return () => { actif = false; };
+  }, [parentId]);
+  // Le wizard ne lit la date qu'à son montage : un nouveau certificat attend qu'elle soit connue,
+  // sinon il garderait la date du jour. En cas d'échec il s'ouvre quand même, à la date du jour.
+  const dateEnAttente = !certificat && !!parentId && parentDate.id !== parentId;
 
   // Intervention enrichie avec la date du parent si nécessaire
   const enrichedIntervention = intervention
-    ? { ...intervention, scheduled_date: intervention.scheduled_date || parentDate }
+    ? { ...intervention, scheduled_date: intervention.scheduled_date || parentDate.date }
     : intervention;
 
   // Regénérer une URL signée fraîche quand le certificat a un pdf_storage_path
@@ -212,7 +220,7 @@ export default function CertificatEntretien() {
       .catch((err) => setConformeEchec(err?.message || 'erreur inconnue'));
   }, [conformeAGenerer, contextePret, conformeEchec]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const isLoading = loadingIntervention || loadingCertificat;
+  const isLoading = loadingIntervention || loadingCertificat || dateEnAttente;
 
   // ── Loading ──
   if (isLoading) {

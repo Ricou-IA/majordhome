@@ -22,7 +22,7 @@ import { fetchAllPages } from '@/lib/postgrestUtils';
 import { buildRappelRdvVars } from '@/lib/smsCampaigns';
 import { compterProgrammation } from '@/lib/entretienVisitStatus';
 import { minutesVersHeure as minutesVersHHMM, minutesDepuisMinuit } from '@/lib/tournee/arrets.js';
-import { aujourdhuiIso } from '@/lib/datesFr';
+import { visitDateBornee } from '@/lib/dateVisite';
 
 const STATUTS_CLOS = ['cancelled', 'completed', 'no_show'];
 
@@ -194,20 +194,6 @@ async function maybeCompleteParent(parentId, { visitDate } = {}) {
 
   const { error } = await savService.completeParentEntretien(parentId, parentRow.org_id, undefined, { visitDate });
   return { error: error || null };
-}
-
-/**
- * Date de visite acceptable par la base : le garde-fou `maintenance_visits` refuse une date
- * future (migration 20260928_1). La date du certificat prime ; sans elle, la date du RDV,
- * bornée à aujourd'hui.
- * @param {string|null|undefined} d
- * @returns {string} YYYY-MM-DD
- */
-function visitDateBornee(d) {
-  const today = aujourdhuiIso();
-  if (!d) return today;
-  const iso = String(d).slice(0, 10);
-  return iso > today ? today : iso;
 }
 
 /**
