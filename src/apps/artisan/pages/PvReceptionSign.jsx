@@ -63,7 +63,7 @@ export default function PvReceptionSign() {
   const { chantierId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user, organization } = useAuth();
+  const { user, profile, organization } = useAuth();
   const orgId = organization?.id;
   const { settings } = useOrgSettings();
   const company = useMemo(() => buildCompanyInfo(settings), [settings]);
@@ -94,12 +94,11 @@ export default function PvReceptionSign() {
     }
   }, [chantier, sigClientNom]);
 
+  // Ce nom s'imprime sur le PV remis au client : jamais l'e-mail à défaut, le champ reste vide.
+  const nomTechnicien = profile?.full_name || user?.user_metadata?.full_name || '';
   useEffect(() => {
-    if (user && !sigTechNom) {
-      const name = user.user_metadata?.full_name || user.email || '';
-      if (name) setSigTechNom(name);
-    }
-  }, [user, sigTechNom]);
+    if (nomTechnicien && !sigTechNom) setSigTechNom(nomTechnicien);
+  }, [nomTechnicien, sigTechNom]);
 
   // -- Infos chantier --
   const clientName = useMemo(() => {
