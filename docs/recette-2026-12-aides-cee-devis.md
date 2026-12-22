@@ -1,0 +1,50 @@
+# Recette — prime CEE dans le devis
+
+- Adresse : https://majordhome.vercel.app
+- Compte : celui d'Eric (administrateur de Mayer). Aucun compte de test.
+- Légende : `[x]` validé, `[!]` anomalie, `[-]` non testable ou écarté (avec la raison).
+- Un test à la fois ; chaque point est coché après le retour d'Eric et la lecture en base.
+- Le revenu d'un vrai client n'est jamais enregistré : ne pas l'écrire dans ce fichier.
+
+## Déjà fait
+
+_À remplir après la mise en service._
+
+## Tests
+
+- [ ] **C1. Le texte du délégataire.**
+  Où : Paramètres → Devis → « Prime CEE » → « Ajouter un délégataire ».
+  Saisir : le nom et le texte fourni par le délégataire, avec `[Montant]`, `[Fiche]` et `[Date]` à leur place. Enregistrer, recharger la page.
+  Attendu : le nom et le texte sont toujours là.
+  Vérification : `settings.devis.cee.delegataires` de l'organisation, et les autres réglages du devis inchangés.
+
+- [ ] **C2. Calcul d'une pompe à chaleur, cas témoin.**
+  Où : un devis d'essai de type pompe à chaleur, avec des lignes pour 15 000 € TTC environ, puis « Calculer les aides ».
+  Saisir : pompe à chaleur air/eau, performance de 140 % ou plus, Gaillac, maison, 110 m², construite il y a plus de 15 ans, chaudière individuelle fioul, résidence principale, 3 personnes, revenu 32 000 € (ménage fictif, classé modeste).
+  Attendu : 8 227,20 €, Coup de pouce compris, avec la fiche, la date du barème et les conditions. MaPrimeRénov' affiche son motif.
+  Vérification : même demande envoyée au moteur, même montant.
+
+- [ ] **C3. La prime dans le devis et le PDF.**
+  Saisir : « Ajouter au devis », enregistrer, ouvrir le PDF.
+  Attendu : un chapitre « Aides » en fin de devis, une ligne négative à 0 % de TVA, le texte du délégataire rempli. Le total TTC baisse exactement du montant de la prime, la TVA des travaux ne change pas.
+  Vérification : `majordhome_quote_lines` du devis (référence `BAR-…`, montant négatif, TVA 0) et totaux recalculés.
+
+- [ ] **C4. Montant corrigé, puis recalcul.**
+  Saisir : changer le montant sur la ligne, puis « Recalculer les aides » et ajouter de nouveau.
+  Attendu : le montant écrit dans le texte suit la correction ; après recalcul, toujours une seule prime.
+  Vérification : une seule ligne `BAR-…` en base.
+
+- [ ] **C5. Devis de poêle.**
+  Où : un devis d'essai de type poêle à granulés.
+  Attendu : seuls les travaux du poêle et de l'insert sont proposés ; montant ou motif égal à celui du moteur.
+  Vérification : même demande envoyée au moteur.
+
+- [ ] **C6. Accord en ligne.**
+  Saisir : envoyer le devis d'essai à l'adresse d'Eric, l'ouvrir par le lien et l'accepter.
+  Attendu : la page du client montre la prime et le même total que le PDF.
+  Vérification : `quote_accords` du devis, total figé égal au total du devis.
+
+- [ ] **C7. Pennylane.**
+  Saisir : envoyer le devis d'essai à Pennylane.
+  Attendu : la prime est une ligne négative à 0 %, le total est égal à celui d'Arpet au centime.
+  Vérification : le devis relu dans Pennylane.

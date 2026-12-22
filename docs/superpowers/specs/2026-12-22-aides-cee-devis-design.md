@@ -1,7 +1,7 @@
 # Aides CEE dans le devis Arpet
 
 Date : 2026-12-22. Présentation choisie par Eric : la prime CEE est une **ligne négative** du devis.
-Statut : validée par Eric le 2026-12-22 (« Oui, fais le plan »).
+Statut : validée par Eric le 2026-12-22 (« Oui, fais le plan »), construite, mise en service sur son accord le même jour. Recette : `docs/recette-2026-12-aides-cee-devis.md`.
 
 ## Pourquoi
 

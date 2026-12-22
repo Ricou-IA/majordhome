@@ -247,8 +247,8 @@ Codes d'erreur : `module_ferme`, `droit_requis`, `demande_invalide`, `commune_in
 - Modify: `docs/regles/devis-parametrage.md`, `docs/regles/modules-offre.md`, la conception (statut)
 - Create: `docs/recette-2026-12-aides-cee-devis.md`
 
-- [ ] **Step 1: Fiches de règles** : reconnaissance de la ligne, écrivain unique `poserLigneAide`, une seule prime par devis, `devis.cee` toujours réenregistré, revenus jamais gardés, prix du CEE fixé par le moteur.
-- [ ] **Step 2: Écrire la recette**, puis commit `docs(aides): règles et recette`.
-- [ ] **Step 3: Demander une fois l'accord d'Eric** pour toute la mise en service : pousser `main` ; poser les deux secrets, dont Eric saisit lui-même la valeur ; déployer `aides-calcul`, `devis-accord` et `baikal-admin` ; ouvrir le module pour Mayer depuis Baikal.
+- [x] **Step 1: Fiches de règles** : reconnaissance de la ligne, écrivain unique `poserLigneAide`, une seule prime par devis, `devis.cee` toujours réenregistré, revenus jamais gardés, prix du CEE fixé par le moteur.
+- [x] **Step 2: Écrire la recette**, puis commit `docs(aides): règles et recette`.
+- [x] **Step 3: Demander une fois l'accord d'Eric** pour toute la mise en service : pousser `main` ; poser les deux secrets, dont Eric saisit lui-même la valeur ; déployer `aides-calcul`, `devis-accord` et `baikal-admin` ; ouvrir le module pour Mayer depuis Baikal.
 - [ ] **Step 4: Contrôler** le déploiement Vercel, puis que `aides-calcul` répond 401 sans jeton.
-- [ ] **Step 5: Recette avec Eric** : un devis PAC et un devis poêle, du calcul au PDF, à l'accord en ligne et à Pennylane. Témoin : maison de 110 m² à Gaillac, 3 personnes, 32 000 €, chaudière fioul remplacée, PAC air/eau à 140 % ou plus : 8 227,20 €. Comparer les autres montants au moteur, et vérifier que le total Pennylane égale celui d'Arpet au centime.
+- [ ] **Step 5: Recette avec Eric** : un devis PAC et un devis poêle, du calcul au PDF, à l'accord en ligne et à Pennylane. Témoin : maison de 110 m² à Gaillac, 3 personnes, revenu 32 000 €, chaudière fioul remplacée, PAC air/eau à 140 % ou plus : 8 227,20 €. Comparer les autres montants au moteur, et vérifier que le total Pennylane égale celui d'Arpet au centime.
