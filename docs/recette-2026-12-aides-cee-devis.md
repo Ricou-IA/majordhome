@@ -32,10 +32,11 @@ Vérifié le 2026-12-22 :
   Vérification : même demande envoyée au moteur, même montant.
   _Validé_ : Eric, « Oui, 8 227,20 € », montant du témoin du moteur (685 600 kWh cumac × 12 €/MWh). Remarque A1.
 
-- [ ] **C3. La prime dans le devis et le PDF.**
+- [x] 2026-12-22 **C3. La prime dans le devis et le PDF.**
   Saisir : « Ajouter au devis », enregistrer, ouvrir le PDF.
   Attendu : un chapitre « Aides » en fin de devis, une ligne négative à 0 % de TVA, le texte du délégataire rempli. Le total TTC baisse exactement du montant de la prime, la TVA des travaux ne change pas.
   Vérification : `majordhome_quote_lines` du devis (référence `BAR-…`, montant négatif, TVA 0) et totaux recalculés.
+  _Validé_ : capture du PDF par Eric. DEV-2026-0144 relu en base : 5 772,80 € HT, TVA 770,00 €, 6 542,80 € TTC ; prime −8 227,20 € à 0 %, référence BAR-TH-171, texte terminé par « 8 227,20 € ». Remarques A3 et A4.
 
 - [ ] **C4. Montant corrigé, puis recalcul.**
   Saisir : changer le montant sur la ligne, puis « Recalculer les aides » et ajouter de nouveau.
@@ -65,3 +66,5 @@ Vérifié le 2026-12-22 :
 
 - 2026-12-22 **A1. « Il n'y a pas calculer les aides ».** Le bouton est caché tant que les travaux sont à 0 €, sans rien expliquer. Proposé, non fait : bouton toujours visible, grisé, avec « Chiffrez d'abord les travaux ».
 - 2026-12-22 **A2. Etas : basse ou haute température (Eric).** Fiches BAR-TH-171 et 172 vA91-6, § 3 : la température ne change pas le montant, mais elle dit quel Etas lire (35 °C pour plancher, plafond, mur chauffant ou ventilo-convecteurs en chauffage seul ; 55 °C pour tout le reste, y compris radiateurs « basse température », solution mixte ou eau chaude) et relève le minimum à 126 % en basse température (111 % sinon). Le moteur demande l'Etas sans préciser lequel et ne connaît pas le seuil de 126 % : une PAC basse température entre 111 et 126 % recevrait une prime à tort. Proposé, non fait : la question dans le moteur, commun à MonsieurDPE, au site Mayer et à Arpet.
+- 2026-12-22 **A3. Texte du délégataire « long et peu lisible », en gris clair (Eric).** Corrigé : la description court aussi sous « Réf. », en gris foncé et un peu plus grande, dans le PDF et l'aperçu. À revoir par Eric après mise en ligne.
+- 2026-12-22 **A4. Devis « un peu ternes » (Eric).** Direction artistique du devis à travailler à part, sur maquettes.

@@ -30,11 +30,12 @@ const s = StyleSheet.create({
   subjectText: { fontSize: 10, fontWeight: 'bold' },
   paragraphe: { fontSize: 9, lineHeight: 1.5, color: '#374151', marginBottom: 10 },
   tableHeader: { flexDirection: 'row', color: '#fff', padding: '6 8', borderRadius: 2, fontSize: 8, fontWeight: 'bold' },
-  tableRow: { flexDirection: 'row', padding: '5 8', borderBottomWidth: 0.5, borderBottomColor: '#e5e7eb', fontSize: 9 },
+  tableRow: { padding: '5 8', borderBottomWidth: 0.5, borderBottomColor: '#e5e7eb', fontSize: 9 },
+  cells: { flexDirection: 'row' },
   tableRowAlt: { backgroundColor: '#fafafa' },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', padding: '6 8', backgroundColor: '#f3f4f6', fontSize: 9, fontWeight: 'bold', textTransform: 'uppercase', color: '#6b7280', letterSpacing: 0.5 },
-  lineDescription: { fontSize: 7.5, color: '#6b7280', marginTop: 1 },
-  lineSpec: { fontSize: 7, color: '#6b7280', marginTop: 0.5 },
+  lineDescription: { fontSize: 8, lineHeight: 1.35, color: '#374151', marginTop: 2 },
+  lineSpec: { fontSize: 7.5, color: '#374151', marginTop: 0.5 },
   colDesignation: { flex: 4 },
   colRef: { flex: 1.5 },
   colQty: { flex: 1, textAlign: 'center' },
@@ -67,6 +68,9 @@ const s = StyleSheet.create({
 function DevisDocument({ model: m }) {
   const accent = m.emetteur.couleur;
   const col = m.tableau.colonnes;
+  // La description court sous « Désignation » ET « Réf. » : mêmes parts que les colonnes (4, 1.5, puis le reste).
+  const partDescription = 4 + (col.reference ? 1.5 : 0);
+  const partReste = 1 + (col.prix_unitaire ? 1.5 : 0) + (col.remise ? 1 : 0) + (col.tva ? 1 : 0) + 1.5;
   return (
     <Document>
       <Page size="A4" style={s.page}>
@@ -125,17 +129,24 @@ function DevisDocument({ model: m }) {
             ) : null}
             {c.lignes.map((l, i) => (
               <View key={i} style={[s.tableRow, i % 2 === 1 && s.tableRowAlt]}>
-                <View style={s.colDesignation}>
-                  <Text style={{ fontWeight: 'bold' }}>{l.designation}</Text>
-                  {l.description ? <Text style={s.lineDescription}>{l.description}</Text> : null}
-                  {l.caracteristiques.map((c, k) => <Text key={k} style={s.lineSpec}>{c}</Text>)}
+                <View style={s.cells}>
+                  <Text style={[s.colDesignation, { fontWeight: 'bold' }]}>{l.designation}</Text>
+                  {col.reference ? <Text style={s.colRef}>{l.reference}</Text> : null}
+                  <Text style={s.colQty}>{l.quantite}</Text>
+                  {col.prix_unitaire ? <Text style={s.colPU}>{l.prix_unitaire}</Text> : null}
+                  {col.remise ? <Text style={s.colRemise}>{l.remise}</Text> : null}
+                  {col.tva ? <Text style={s.colTVA}>{l.tva}</Text> : null}
+                  <Text style={s.colTotal}>{l.total}</Text>
                 </View>
-                {col.reference ? <Text style={s.colRef}>{l.reference}</Text> : null}
-                <Text style={s.colQty}>{l.quantite}</Text>
-                {col.prix_unitaire ? <Text style={s.colPU}>{l.prix_unitaire}</Text> : null}
-                {col.remise ? <Text style={s.colRemise}>{l.remise}</Text> : null}
-                {col.tva ? <Text style={s.colTVA}>{l.tva}</Text> : null}
-                <Text style={s.colTotal}>{l.total}</Text>
+                {l.description || l.caracteristiques.length ? (
+                  <View style={s.cells}>
+                    <View style={{ flex: partDescription }}>
+                      {l.description ? <Text style={s.lineDescription}>{l.description}</Text> : null}
+                      {l.caracteristiques.map((c, k) => <Text key={k} style={s.lineSpec}>{c}</Text>)}
+                    </View>
+                    <View style={{ flex: partReste }} />
+                  </View>
+                ) : null}
               </View>
             ))}
           </View>

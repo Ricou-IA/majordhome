@@ -29,6 +29,9 @@ export default function ApercuDevis({ model: m, zoneActive, onZoneClick, lecture
   if (!m) return null;
   const accent = m.emetteur.couleur;
   const col = m.tableau.colonnes;
+  // Comme dans le PDF : la description court sous « Désignation » et « Réf. ».
+  const partDescription = 4 + (col.reference ? 1.5 : 0);
+  const partReste = 1 + (col.prix_unitaire ? 1.5 : 0) + (col.remise ? 1 : 0) + (col.tva ? 1 : 0) + 1.5;
   const props = (id, extra = '') => ({ id, active: !lecture && zoneActive === id, onClick: onZoneClick, className: extra, lecture });
 
   return (
@@ -98,14 +101,25 @@ export default function ApercuDevis({ model: m, zoneActive, onZoneClick, lecture
               </div>
             )}
             {c.lignes.map((l, i) => (
-              <div key={i} className={`flex px-2 py-1.5 border-b border-secondary-100 ${i % 2 === 1 ? 'bg-secondary-50/60' : ''}`}>
-                <div className="flex-[4]"><div className="font-semibold">{l.designation}</div>{l.description && <div className="text-[9px] text-secondary-500">{l.description}</div>}{l.caracteristiques.map((c, k) => <div key={k} className="text-[9px] text-secondary-500">{c}</div>)}</div>
-                {col.reference && <div className="flex-[1.5]">{l.reference}</div>}
-                <div className="flex-1 text-center">{l.quantite}</div>
-                {col.prix_unitaire && <div className="flex-[1.5] text-right">{l.prix_unitaire}</div>}
-                {col.remise && <div className="flex-1 text-right">{l.remise}</div>}
-                {col.tva && <div className="flex-1 text-center">{l.tva}</div>}
-                <div className="flex-[1.5] text-right">{l.total}</div>
+              <div key={i} className={`px-2 py-1.5 border-b border-secondary-100 ${i % 2 === 1 ? 'bg-secondary-50/60' : ''}`}>
+                <div className="flex">
+                  <div className="flex-[4] font-semibold">{l.designation}</div>
+                  {col.reference && <div className="flex-[1.5]">{l.reference}</div>}
+                  <div className="flex-1 text-center">{l.quantite}</div>
+                  {col.prix_unitaire && <div className="flex-[1.5] text-right">{l.prix_unitaire}</div>}
+                  {col.remise && <div className="flex-1 text-right">{l.remise}</div>}
+                  {col.tva && <div className="flex-1 text-center">{l.tva}</div>}
+                  <div className="flex-[1.5] text-right">{l.total}</div>
+                </div>
+                {(l.description || l.caracteristiques.length > 0) && (
+                  <div className="flex text-[9px] text-secondary-700">
+                    <div style={{ flex: partDescription }}>
+                      {l.description && <div className="whitespace-pre-line">{l.description}</div>}
+                      {l.caracteristiques.map((c, k) => <div key={k}>{c}</div>)}
+                    </div>
+                    <div style={{ flex: partReste }} />
+                  </div>
+                )}
               </div>
             ))}
           </div>
