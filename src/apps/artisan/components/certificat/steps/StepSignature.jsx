@@ -100,6 +100,7 @@ export function StepSignature({
           onSignataireNomChange={setSignataireNom}
           isSaving={isSigning}
           existingSignature={null}
+          placeholder="Signez ici"
           disabled={false}
         />
       )}
