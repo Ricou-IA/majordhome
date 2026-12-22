@@ -1,6 +1,6 @@
 # Recette — prime CEE dans le devis
 
-- Adresse : https://majordhome.vercel.app
+- Adresse : https://app.arpet.ai — commit déployé `6af28a36`.
 - Compte : celui d'Eric (administrateur de Mayer). Aucun compte de test.
 - Légende : `[x]` validé, `[!]` anomalie, `[-]` non testable ou écarté (avec la raison).
 - Un test à la fois ; chaque point est coché après le retour d'Eric et la lecture en base.
@@ -8,7 +8,13 @@
 
 ## Déjà fait
 
-_À remplir après la mise en service._
+Vérifié le 2026-12-22 :
+
+- Site en production sur `6af28a36`, qui contient tout le code des aides.
+- Edges `aides-calcul` (première version) et `baikal-admin` déployées, contenu relu identique au dépôt ; 401 sans session. `devis-accord` portait déjà la règle de la prime, non redéployée.
+- Tests, lint et build passés sur le contenu de `main`. Aucun essai sur un vrai devis.
+- Secrets `MDH_AIDES_URL` et `MDH_AIDES_SECRET` posés par Eric, empreintes conformes au serveur du moteur.
+- Module `aides` ouvert pour Mayer seulement, par `org_set_modules` (journalisé) ; ses autres modules inchangés.
 
 ## Tests
 
