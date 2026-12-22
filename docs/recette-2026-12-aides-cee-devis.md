@@ -25,11 +25,12 @@ Vérifié le 2026-12-22 :
   Vérification : `settings.devis.cee.delegataires` de l'organisation, et les autres réglages du devis inchangés.
   _Validé_ : Eric a recollé le texte propre, relu en base (aucun caractère illisible, étiquette `[Montant]` présente). Types de devis inchangés (empreinte identique, au repère interne `catalogue` près), autres réglages aux valeurs par défaut.
 
-- [ ] **C2. Calcul d'une pompe à chaleur, cas témoin.**
+- [x] 2026-12-22 **C2. Calcul d'une pompe à chaleur, cas témoin.**
   Où : un devis d'essai de type pompe à chaleur, avec des lignes pour 15 000 € TTC environ, puis « Calculer les aides ».
   Saisir : pompe à chaleur air/eau, performance de 140 % ou plus, Gaillac, maison, 110 m², construite il y a plus de 15 ans, chaudière individuelle fioul, résidence principale, 3 personnes, revenu 32 000 € (ménage fictif, classé modeste).
   Attendu : 8 227,20 €, Coup de pouce compris, avec la fiche, la date du barème et les conditions. MaPrimeRénov' affiche son motif.
   Vérification : même demande envoyée au moteur, même montant.
+  _Validé_ : Eric, « Oui, 8 227,20 € », montant du témoin du moteur (685 600 kWh cumac × 12 €/MWh). Remarque A1.
 
 - [ ] **C3. La prime dans le devis et le PDF.**
   Saisir : « Ajouter au devis », enregistrer, ouvrir le PDF.
@@ -59,3 +60,7 @@ Vérifié le 2026-12-22 :
 ## Anomalies
 
 - [!] 2026-12-22 **R1. Texte collé depuis un PDF : lettres perdues et lignes coupées.** Trois mots abîmés (« ff » et « tt » devenus des caractères privés U+E007 et U+E009, illisibles dans le PDF du devis) et retours à la ligne au milieu des phrases. Vient de la police du PDF source, pas d'Arpet, mais rien ne le signale à l'écran. Contournement : texte propre fourni à Eric. Correctif proposé, non fait : avertir quand un texte contient un caractère illisible, et rejoindre les lignes coupées au collage.
+
+## Remarques
+
+- 2026-12-22 **A1. « Il n'y a pas calculer les aides ».** Le bouton est caché tant que les travaux sont à 0 €, sans rien expliquer. Proposé, non fait : bouton toujours visible, grisé, avec « Chiffrez d'abord les travaux ».
