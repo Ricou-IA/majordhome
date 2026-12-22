@@ -18,12 +18,12 @@ Vérifié le 2026-12-22 :
 
 ## Tests
 
-- [ ] **C1. Le texte du délégataire.**
+- [x] 2026-12-22 **C1. Le texte du délégataire.**
   Où : Paramètres → Devis → « Prime CEE » → « Ajouter un délégataire ».
   Saisir : le nom et le texte fourni par le délégataire, avec `[Montant]`, `[Fiche]` et `[Date]` à leur place. Enregistrer, recharger la page.
   Attendu : le nom et le texte sont toujours là.
   Vérification : `settings.devis.cee.delegataires` de l'organisation, et les autres réglages du devis inchangés.
-  _Partiel, 2026-12-22_ : texte présent après rechargement (capture d'Eric) et en base. Types de devis inchangés (empreinte identique, au repère interne `catalogue` près), autres réglages aux valeurs par défaut. Reste R1 : texte à recoller propre.
+  _Validé_ : Eric a recollé le texte propre, relu en base (aucun caractère illisible, étiquette `[Montant]` présente). Types de devis inchangés (empreinte identique, au repère interne `catalogue` près), autres réglages aux valeurs par défaut.
 
 - [ ] **C2. Calcul d'une pompe à chaleur, cas témoin.**
   Où : un devis d'essai de type pompe à chaleur, avec des lignes pour 15 000 € TTC environ, puis « Calculer les aides ».
