@@ -1,5 +1,5 @@
 /**
- * useKanbanCards.js — Majord'home Artisan
+ * useKanbanCards.js — Arpet
  * ============================================================================
  * Hook React Query pour la vue majordhome_kanban_cards.
  * Retourne toutes les cartes (1 lead peut produire 1-2 cartes).

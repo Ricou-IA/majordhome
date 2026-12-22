@@ -1,9 +1,9 @@
 // src/apps/artisan/pages/settings/PennylaneSettings.jsx
 // Settings → Socle → Facturation (/settings/pennylane) : deux onglets.
-//  - Émission : ce que Majord'home met sur les factures qu'il émet (préfixe, IBAN,
+//  - Émission : ce qu'Arpet met sur les factures qu'il émet (préfixe, IBAN,
 //    mentions) — hub de facturation phase 1 (spec 2026-09-22).
 //  - Pennylane : activation de l'intégration, mode de création des factures
-//    d'entretien (brouillon / finalisée / émise par Majord'home), comptes de vente.
+//    d'entretien (brouillon / finalisée / émise par Arpet), comptes de vente.
 import { useState } from 'react';
 import { FileText, Receipt } from 'lucide-react';
 import SettingsPage from './SettingsPage';

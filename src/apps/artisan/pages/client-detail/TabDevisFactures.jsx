@@ -1,7 +1,7 @@
 /**
  * TabDevisFactures.jsx — onglet « Devis et factures » de la fiche client (refonte UI
  * phase 3, tâche 6 ; brief UX P1-21 le 2026-11-24).
- * - Les devis faits dans Majord'home pour ce client s'affichent toujours (useDevisByClient),
+ * - Les devis faits dans Arpet pour ce client s'affichent toujours (useDevisByClient),
  *   qu'il ait ou non une fiche Pennylane, à qui a le droit de voir les devis ; un clic les ouvre (DevisModal).
  * - Devis et factures Pennylane (`TabDevisPL`, `TabFacturesPL`) seulement si le client a un
  *   code comptable Pennylane ; sinon une phrase courte : « Pas encore de fiche dans Pennylane ».
@@ -28,8 +28,8 @@ const Section = ({ title, children }) => (
   </Card>
 );
 
-/** Devis faits dans Majord'home pour ce client. */
-function DevisMajordhome({ clientId }) {
+/** Devis faits dans Arpet pour ce client. */
+function DevisArpet({ clientId }) {
   const { quotes, isLoading, error } = useDevisByClient(clientId);
   const [ouvert, setOuvert] = useState(null);
 
@@ -85,7 +85,7 @@ export function TabDevisFactures({ client, clientId, orgId }) {
   const { can } = useCanAccess();
   return (
     <div className="space-y-6">
-      {can('devis', 'view') && <Section title="Devis Arpet"><DevisMajordhome clientId={clientId} /></Section>}
+      {can('devis', 'view') && <Section title="Devis Arpet"><DevisArpet clientId={clientId} /></Section>}
       {aUneFichePennylane ? (
         <>
           <Section title="Devis Pennylane"><TabDevisPL clientId={clientId} orgId={orgId} /></Section>

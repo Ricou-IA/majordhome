@@ -13,7 +13,7 @@ import { ETATS_SUIVI, etatPublic, MISE_EN_PLACE, statutDuRefus } from "./gardes.
 // deno-lint-ignore no-explicit-any
 export type Json = any;
 
-export const APP_URL = (Deno.env.get("MDH_APP_URL") || "https://majordhome.vercel.app").replace(/\/+$/, "");
+export const APP_URL = (Deno.env.get("MDH_APP_URL") || "https://app.arpet.ai").replace(/\/+$/, "");
 export const jeton = creerJeton("mens", [Deno.env.get("MDH_MENSUALISATION_SECRET")]);
 export const tropDeRequetes = creerLimite(40);
 

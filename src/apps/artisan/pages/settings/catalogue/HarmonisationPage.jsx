@@ -1,7 +1,7 @@
 // src/apps/artisan/pages/settings/catalogue/HarmonisationPage.jsx
 // Settings → Fournisseurs → Harmoniser les bases (niveau org, org_admin) : compteurs, « Normaliser les modèles (IA) »
 // sur toutes les lignes sans clé, « Proposer les fusions », file des propositions (Proposées / Fusionnées / Refusées,
-// « Tout fusionner »), fusion manuelle par recherche. Spec articles Majord'home § 5.6.
+// « Tout fusionner »), fusion manuelle par recherche. Spec articles Arpet § 5.6.
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Sparkles, GitMerge, Loader2, Search } from 'lucide-react';

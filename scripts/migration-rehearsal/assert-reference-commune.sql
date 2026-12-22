@@ -1,5 +1,5 @@
 -- assert-reference-commune.sql — vérifie 20261207_1_reference_commune.sql.
--- RLS, droits, lecture par un membre Majord'home / un inconnu, chargement idempotent, normaliseur, rattachement
+-- RLS, droits, lecture par un membre Arpet / un inconnu, chargement idempotent, normaliseur, rattachement
 -- des equipment_models relevés. Fixtures supprimées en fin de bloc.
 DO $$
 DECLARE
@@ -131,7 +131,7 @@ BEGIN
     IF SQLERRM <> 'marque_modifiee' THEN RAISE EXCEPTION '(9) mauvais message : %', SQLERRM; END IF;
   END;
 
-  -- (7) lecture : membre actif d'une org Majord'home voit ; inconnu voit 0
+  -- (7) lecture : membre actif d'une org Arpet voit ; inconnu voit 0
   SELECT om.user_id INTO v_membre FROM core.organization_members om
     JOIN majordhome.organizations mo ON mo.core_org_id = om.org_id
     WHERE om.status = 'active' LIMIT 1;

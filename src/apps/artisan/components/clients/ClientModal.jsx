@@ -1,5 +1,5 @@
 /**
- * ClientModal.jsx - Majord'home Artisan
+ * ClientModal.jsx - Arpet
  * ============================================================================
  * Modale fiche client complète avec système de verrouillage.
  * Onglets : Informations / Équipements / Historique

@@ -1,5 +1,5 @@
 /**
- * ChantierCard.jsx - Majord'home Artisan
+ * ChantierCard.jsx - Arpet
  * ============================================================================
  * Carte chantier pour le Kanban chantiers. Hauteur FIXE : chaque ligne est
  * toujours rendue (vide s'il n'y a rien à dire), les cartes sont donc identiques

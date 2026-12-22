@@ -1,5 +1,5 @@
 /**
- * devisAccord.service.js - Majord'home Artisan
+ * devisAccord.service.js - Arpet
  * ============================================================================
  * Envoi d'un devis au client et accord en ligne (edge `devis-accord`, table
  * `majordhome.quote_accords`). Le bureau envoie le devis, copie le lien ou note un accord

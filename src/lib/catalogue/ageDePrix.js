@@ -1,6 +1,6 @@
 // src/lib/catalogue/ageDePrix.js
 // Âge et fraîcheur d'un prix d'achat fournisseur (supplier_products.purchase_price_at) — module PUR, testé
-// (scripts/catalogue/age-de-prix.test.mjs). Spec articles Majord'home § 9 : l'âge du prix est INDICATIF (fiche
+// (scripts/catalogue/age-de-prix.test.mjs). Spec articles Arpet § 9 : l'âge du prix est INDICATIF (fiche
 // article, à vérifier avant commande) ; il ne décide de rien au devis, dont la marge prend le prix d'achat le plus
 // bas en base. « Frais » = moins de 30 jours.
 

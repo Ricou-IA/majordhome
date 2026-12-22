@@ -1,5 +1,5 @@
 /**
- * equipmentIcons.js - Majord'home Artisan
+ * equipmentIcons.js - Arpet
  * ============================================================================
  * Module PUR (aucun import React/Supabase) : classement des équipements client
  * en « kinds » visuels pour l'identité entretien (cartes contrats, Programmation,

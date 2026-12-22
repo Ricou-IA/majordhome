@@ -1,5 +1,5 @@
 /**
- * SlotDraftList.jsx - Majord'home Artisan
+ * SlotDraftList.jsx - Arpet
  * ============================================================================
  * Liste des "créneaux à planifier" en construction.
  * Permet d'EMPILER plusieurs créneaux sans fermer la modale (= fix du bug

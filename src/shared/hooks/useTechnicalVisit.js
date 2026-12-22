@@ -1,5 +1,5 @@
 /**
- * useTechnicalVisit.js - Majord'home Artisan
+ * useTechnicalVisit.js - Arpet
  * ============================================================================
  * Hook React Query pour la Fiche Technique Terrain.
  * Pattern identique à useLeads.js / useChantiers.js

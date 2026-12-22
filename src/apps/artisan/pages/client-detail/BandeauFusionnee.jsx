@@ -1,5 +1,5 @@
 /**
- * BandeauFusionnee.jsx - Majord'home Artisan
+ * BandeauFusionnee.jsx - Arpet
  * ============================================================================
  * Bandeau d'une fiche absorbée par une fusion : il remplace « Ce client est archivé ».
  * Pas de « Désarchiver » : la base refuse de rouvrir une fiche fusionnée.

@@ -1,5 +1,5 @@
 /**
- * ChantierPvReserves.jsx - Majord'home Artisan
+ * ChantierPvReserves.jsx - Arpet
  * ============================================================================
  * Suite d'un PV signé EN LIGNE avec réserves : le bureau répond (ce que l'entreprise va faire,
  * date d'engagement), puis demande au client de constater que les réserves sont levées.

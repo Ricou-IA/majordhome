@@ -1,7 +1,7 @@
 /**
  * Devis.jsx — page /devis (menu « Devis »)
  * ============================================================================
- * Les devis faits dans Majord'home, tous statuts : recherche, pastilles de statut, ouverture
+ * Les devis faits dans Arpet, tous statuts : recherche, pastilles de statut, ouverture
  * dans l'application (DevisModal : aperçu, statut, PDF, « Modifier » d'un brouillon).
  * « Nouveau devis » = fiche client courte puis éditeur (NouveauDevisRapideModal), aussi
  * ouvert par le menu « Créer » (`?nouveau=1`).

@@ -8,7 +8,7 @@
 import { rayonsDePieces } from "../_shared/catalogue/woocommercePieces.js";
 
 const PAGE = 100;
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Majordhome-catalogue/1.0";
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Arpet-catalogue/1.0";
 
 export type CodeErreurWoo = "acces_bloque" | "connexion_refusee" | "releve_incomplet" | "site_absent" | "site_non_https" | "site_invalide" | "site_redirige";
 
@@ -133,7 +133,7 @@ export async function releverCatalogueWoocommerce(siteUrl: string, jar: Map<stri
 // On ne contourne jamais une protection anti-robot : une page HTML, un 401 ou un 403 = `acces_bloque`, on s'arrête.
 // ---------------------------------------------------------------------------------------------------------------
 
-const UA_PUBLIC = "Majordhome-catalogue/1.0 (+Majord'home; releve de pieces detachees avec l'accord du marchand)";
+const UA_PUBLIC = "Arpet-catalogue/1.0 (+Arpet; releve de pieces detachees avec l'accord du marchand)";
 /** Pause entre deux pages (politesse envers le marchand). */
 export const PAUSE_PAGES_MS = 400;
 /** Borne dure du nombre de pages par ressource (produits, catégories) : au-delà, erreur, jamais un relevé tronqué. */

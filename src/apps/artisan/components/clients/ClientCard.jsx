@@ -1,5 +1,5 @@
 /**
- * ClientCard.jsx - Majord'home Artisan
+ * ClientCard.jsx - Arpet
  * ============================================================================
  * Carte compacte affichant un client dans la liste.
  * Format fixe 4 lignes : Nom/Contrat, Adresse, Téléphone, Email

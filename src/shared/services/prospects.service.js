@@ -1,5 +1,5 @@
 /**
- * prospects.service.js — Majord'home Prospection
+ * prospects.service.js — Arpet Prospection
  * ============================================================================
  * Service CRUD pour les prospects (Cédants + Commercial).
  * Lecture ET écriture via les vues publiques majordhome_prospects /

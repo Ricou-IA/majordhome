@@ -1,5 +1,5 @@
 /**
- * SchedulingTransitionModal.jsx - Majord'home Artisan
+ * SchedulingTransitionModal.jsx - Arpet
  * ============================================================================
  * Planifier une carte entretien / SAV au glisser-déposer vers « Planifié » (kanban) ou
  * depuis la fiche contrat. Depuis le 2026-11-11 : la fenêtre unique « Nouveau RDV »

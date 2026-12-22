@@ -1,5 +1,5 @@
 /**
- * metiers.service.js — Majord'home Artisan
+ * metiers.service.js — Arpet
  * ============================================================================
  * Usages d'un type de projet (Paramètres → Mon activité) : un type porté par des
  * leads ne se supprime pas, il se décoche (la fiche du lead n'aurait plus que sa clé).

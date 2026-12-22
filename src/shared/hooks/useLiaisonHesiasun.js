@@ -1,5 +1,5 @@
 // src/shared/hooks/useLiaisonHesiasun.js
-// Liaison Majord'home → HésiaSun : état lu dans les réglages de l'organisation (settings.hesiasun, écrit par
+// Liaison Arpet → HésiaSun : état lu dans les réglages de l'organisation (settings.hesiasun, écrit par
 // l'edge seulement), gestes par l'edge `hesiasun-identite`. Règles : @/lib/organisation/liaisonHesiasun.
 import { useCallback, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -29,7 +29,7 @@ export function useLiaisonHesiasun() {
 
   /**
    * À appeler après un enregistrement réussi de l'identité ou des coordonnées : envoie à HésiaSun si la liaison
-   * est ouverte. L'enregistrement dans Majord'home n'échoue jamais à cause de HésiaSun : un refus se dit.
+   * est ouverte. L'enregistrement dans Arpet n'échoue jamais à cause de HésiaSun : un refus se dit.
    */
   const pousserAsync = pousser.mutateAsync;
   const ouverte = etat?.ouverte === true;

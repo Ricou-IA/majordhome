@@ -1,5 +1,5 @@
 /**
- * RepereCarte.jsx - Majord'home Artisan
+ * RepereCarte.jsx - Arpet
  * ============================================================================
  * Pastilles de repère d'une carte de Kanban (après-vente d'un chantier réceptionné,
  * suites d'un entretien réalisé) : une seule apparence pour les deux tableaux.

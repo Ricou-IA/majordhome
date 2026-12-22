@@ -1,5 +1,5 @@
 /**
- * kanban.service.js — Majord'home Artisan
+ * kanban.service.js — Arpet
  * ============================================================================
  * Accès à la vue public.majordhome_kanban_cards (Phase 1 pipeline multi-devis).
  * Spec : docs/superpowers/specs/2026-05-25-pipeline-multidevis-design.md

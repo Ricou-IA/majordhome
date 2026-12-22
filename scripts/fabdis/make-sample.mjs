@@ -165,7 +165,7 @@ async function main() {
   mkdirSync(dirname(outPath), { recursive: true });
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Majord\'home — jeu d\'essai FAB-DIS';
+  workbook.creator = 'Arpet — jeu d\'essai FAB-DIS';
   workbook.created = new Date('2026-08-12T00:00:00Z');
 
   addSheet(workbook, 'B01_COMMERCE', B01);

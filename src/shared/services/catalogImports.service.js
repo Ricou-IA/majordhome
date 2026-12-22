@@ -1,5 +1,5 @@
 /**
- * catalogImports.service.js - Majord'home Artisan
+ * catalogImports.service.js - Arpet
  * ============================================================================
  * Import d'une base d'articles depuis un fichier : lecture des imports, des articles
  * et lignes fournisseur existants, écriture par lots, retrait. Les écritures passent

@@ -1,5 +1,5 @@
 /**
- * chantiers.service.js - Majord'home Artisan
+ * chantiers.service.js - Arpet
  * ============================================================================
  * Un chantier = une commande à exécuter (table majordhome.chantiers).
  * Lectures : vue majordhome_chantiers (id = chantier). Écritures : vue miroir

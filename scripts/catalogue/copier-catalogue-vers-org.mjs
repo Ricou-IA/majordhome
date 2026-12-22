@@ -1,6 +1,6 @@
 // ============================================================================
 // Copie le catalogue d'un ou plusieurs fournisseurs d'une organisation vers une autre :
-// fiche fournisseur, lignes fournisseur, articles Majord'home, appareils du fabricant
+// fiche fournisseur, lignes fournisseur, articles Arpet, appareils du fabricant
 // (equipment_models), leur nomenclature (equipment_model_parts), leurs documents relevés
 // (equipment_documents) et les fichiers Storage qu'ils citent (copie côté serveur).
 //

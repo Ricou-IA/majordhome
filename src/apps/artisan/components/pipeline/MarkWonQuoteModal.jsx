@@ -1,5 +1,5 @@
 /**
- * MarkWonQuoteModal.jsx — Majord'home Artisan (pipeline)
+ * MarkWonQuoteModal.jsx — Arpet (pipeline)
  * ============================================================================
  * Pivot "Gagné" du bridge Pipeline ↔ Pennylane (spec §9).
  *

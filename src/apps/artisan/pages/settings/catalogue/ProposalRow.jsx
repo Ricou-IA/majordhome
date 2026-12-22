@@ -1,5 +1,5 @@
 // src/apps/artisan/pages/settings/catalogue/ProposalRow.jsx
-// Une proposition de fusion : deux articles Majord'home côte à côte (libellé, marque, catégorie, offres, meilleur prix
+// Une proposition de fusion : deux articles Arpet côte à côte (libellé, marque, catégorie, offres, meilleur prix
 // d'achat), l'écart de prix, le motif ; « Fusionner » (survivant = le plus ancien) / « garder l'autre » / « Refuser ».
 import { Loader2, GitMerge, XCircle } from 'lucide-react';
 import { formatEuro } from '@/lib/utils';

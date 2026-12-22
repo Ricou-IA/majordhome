@@ -131,7 +131,7 @@ export function construireContexteClient(parties) {
     sections.push(lignes);
   }
 
-  // Devis Majord'home : en-tête puis lignes, hors titres de chapitre.
+  // Devis Arpet : en-tête puis lignes, hors titres de chapitre.
   const natifs = lignesDe(p.devisNatifs)
     .map((d) => filtrer(d, COLONNES_CONTEXTE.devisNatifs))
     .sort((a, b) => (propre(a.created_at) < propre(b.created_at) ? 1 : propre(a.created_at) > propre(b.created_at) ? -1 : 0));

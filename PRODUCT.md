@@ -13,7 +13,7 @@ product
 
 ## Product Purpose
 
-Majord'home est l'outil métier d'un artisan CVC : CRM, planning, pipeline commercial piloté par Pennylane, contrats d'entretien et tournées, outil terrain, carte territoire. Il remplace des tableurs et de la mémoire orale. Succès = l'équipe retrouve l'information en un geste, ne ressaisit rien, et aucun RDV ni facture ne tombe dans un trou.
+Arpet est l'outil métier d'un artisan CVC : CRM, planning, pipeline commercial piloté par Pennylane, contrats d'entretien et tournées, outil terrain, carte territoire. Il remplace des tableurs et de la mémoire orale. Succès = l'équipe retrouve l'information en un geste, ne ressaisit rien, et aucun RDV ni facture ne tombe dans un trou.
 
 Un écran = une tâche en cours. Le logiciel doit disparaître derrière le travail.
 

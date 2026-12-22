@@ -1,5 +1,5 @@
 /**
- * usePlanningCharge.js - Majord'home Artisan
+ * usePlanningCharge.js - Arpet
  * ============================================================================
  * Charge du Planning, en un seul endroit : état des journées (moteur de
  * tournées), lignes par technicien et par jour, CA HT programmé et son cumul.

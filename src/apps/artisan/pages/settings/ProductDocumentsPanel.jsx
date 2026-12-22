@@ -1,5 +1,5 @@
 /**
- * ProductDocumentsPanel.jsx - Majord'home Artisan
+ * ProductDocumentsPanel.jsx - Arpet
  * ============================================================================
  * Slide-over pour gérer les documents (manuels, fiches techniques) d'un produit.
  * Upload, liste avec téléchargement, suppression.

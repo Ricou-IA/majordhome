@@ -113,7 +113,7 @@ Deno.test("parseWooPublicProductsBody / Categories : 403, 401 et page HTML = acc
   assertEquals(assertThrows(() => parseWooPublicProductsBody(200, JSON_CT, '{"code":"x"}', "1", "1"), WooError).code, "releve_incomplet");
 });
 
-Deno.test("lireBoutiquePublique : sans cookie ni connexion, User-Agent qui nomme Majord'home, catégories ET produits paginés, 400 ms entre deux pages", async () => {
+Deno.test("lireBoutiquePublique : sans cookie ni connexion, User-Agent qui nomme Arpet, catégories ET produits paginés, 400 ms entre deux pages", async () => {
   const produits = Array.from({ length: 5 }, (_, i) => fiche(i + 1));
   const { fetchFn, requetes } = faux({ produits, parPageProduits: 2, parPageCategories: 2 });
   const pauses: number[] = [];
@@ -129,7 +129,7 @@ Deno.test("lireBoutiquePublique : sans cookie ni connexion, User-Agent qui nomme
   assertEquals(pauses, [400, 400, 400, 400]);
   for (const r of requetes) {
     assert(!Object.keys(r.headers).some((k) => k.toLowerCase() === "cookie"), "aucun cookie");
-    assertMatch(r.headers["User-Agent"], /Majordhome/);
+    assertMatch(r.headers["User-Agent"], /Arpet/);
     assert(r.url.startsWith(`${SITE}/wp-json/wc/store/v1/products`), r.url);
   }
   // les produits ne sont demandés que pour les rayons de pièces (10 et son sous-rayon 11), jamais pour « Conduits » (9)

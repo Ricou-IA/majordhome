@@ -1,5 +1,5 @@
 /**
- * devisListe.js — règles de la page Devis (liste des devis faits dans Majord'home, module pur).
+ * devisListe.js — règles de la page Devis (liste des devis faits dans Arpet, module pur).
  * ============================================================================
  * La page lit TOUS les devis de l'entreprise (lecture paginée en entier, jamais un plafond
  * silencieux), puis filtre ici : statut ET recherche se cumulent, les compteurs des pastilles
@@ -10,7 +10,7 @@
  * ============================================================================
  */
 
-/** Statuts d'un devis Majord'home, dans l'ordre de son cycle (valeurs de `quotes.status`). */
+/** Statuts d'un devis Arpet, dans l'ordre de son cycle (valeurs de `quotes.status`). */
 export const STATUTS_DEVIS = Object.freeze([
   { value: 'brouillon', label: 'Brouillon', ton: 'neutre' },
   { value: 'envoye', label: 'Envoyé', ton: 'info' },

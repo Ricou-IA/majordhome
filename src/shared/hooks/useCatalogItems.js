@@ -1,5 +1,5 @@
 /**
- * useCatalogItems.js — Articles Majord'home (base du devis) et harmonisation
+ * useCatalogItems.js — Articles Arpet (base du devis) et harmonisation
  * ============================================================================
  * Contrat unique des mutations : `mutateAsync` résout avec la donnée et REJETTE sur refus (unwrapResult) —
  * l'appelant fait try/catch + toast. Toute mutation invalide la famille `catalogItemKeys.all(orgId)` ET la

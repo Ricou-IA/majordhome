@@ -1,5 +1,5 @@
 /**
- * PropositionRow.jsx - Majord'home Artisan
+ * PropositionRow.jsx - Arpet
  * ============================================================================
  * Une ligne candidat dans RemplirJourneePanel : case à cocher + nom, ville,
  * durée, détour, heure de passage prévue (classement initial, trajets

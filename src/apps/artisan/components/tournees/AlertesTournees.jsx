@@ -1,5 +1,5 @@
 /**
- * AlertesTournees.jsx - Majord'home Artisan
+ * AlertesTournees.jsx - Arpet
  * ============================================================================
  * Les quatre filets du module Tournées (spec §3.7 et §10), affichés dans le
  * Dashboard des entretiens depuis la suppression de l'onglet Tournées (spec

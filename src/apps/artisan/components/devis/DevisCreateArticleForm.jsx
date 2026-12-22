@@ -1,5 +1,5 @@
 /**
- * DevisCreateArticleForm.jsx — Créer un article Majord'home sans quitter le devis (org_admin)
+ * DevisCreateArticleForm.jsx — Créer un article Arpet sans quitter le devis (org_admin)
  * ============================================================================
  * Décision d'Eric (2026-10-25) : « les articles devraient pouvoir être créés depuis les devis ». L'article créé reste
  * dans la base pour les devis suivants ; la nature et la catégorie sont pré-remplies d'après le chapitre.

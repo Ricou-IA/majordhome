@@ -1,5 +1,5 @@
 /**
- * suppliers.service.js - Majord'home Artisan
+ * suppliers.service.js - Arpet
  * ============================================================================
  * Service de gestion des fournisseurs et catalogue produits.
  *
@@ -660,11 +660,11 @@ export const suppliersService = {
         .single();
 
       if (error) throw error;
-      // Une ligne saisie à la main doit être proposable au devis : son article Majord'home est créé dans la foulée
+      // Une ligne saisie à la main doit être proposable au devis : son article Arpet est créé dans la foulée
       // (les relevés le font via l'upsert ; ici il n'y a pas de relevé). Une ligne sans prix n'en reçoit pas (spec § 9).
       if (data?.id && Number(data.purchase_price_ht) > 0) {
         const { error: errItem } = await supabase.rpc('catalog_item_create_for_product', { p_product_id: data.id });
-        if (errItem) logger.warn('[suppliersService] createProduct : article Majord\'home non créé (bouton « Créer l\'article » du drawer) :', errItem.message);
+        if (errItem) logger.warn('[suppliersService] createProduct : article Arpet non créé (bouton « Créer l\'article » du drawer) :', errItem.message);
       }
       return { data, error: null };
     } catch (error) {
@@ -676,7 +676,7 @@ export const suppliersService = {
   /**
    * Import d'un tarif fichier, un lot (≤ 500 lignes préparées par `preparerTarif`, src/lib/catalogue/tarifFichier.js).
    * RPC `supplier_tarif_import_lot` : droit articles.create, org dérivée du fournisseur, écrivain unique
-   * `supplier_catalog_upsert` (crée les articles Majord'home). Rend le résultat de l'écrivain (`articles.crees`…).
+   * `supplier_catalog_upsert` (crée les articles Arpet). Rend le résultat de l'écrivain (`articles.crees`…).
    */
   async importTarifLot(supplierId, importId, lignes) {
     try {

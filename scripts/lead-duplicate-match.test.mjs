@@ -124,7 +124,7 @@ test('matchLeadDuplicates — probe null ou candidats invalides → []', () => {
 });
 
 // ============================================================================
-// Axe client (2026-09-16) — client Majord'home déjà ponté (Pennylane)
+// Axe client (2026-09-16) — client Arpet déjà ponté (Pennylane)
 // ============================================================================
 
 test('buildDuplicateProbe — clientId seul suffit à sonder', () => {

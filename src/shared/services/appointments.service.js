@@ -1,5 +1,5 @@
 /**
- * appointments.service.js - Majord'home Artisan
+ * appointments.service.js - Arpet
  * ============================================================================
  * Service de gestion du planning et des rendez-vous.
  *

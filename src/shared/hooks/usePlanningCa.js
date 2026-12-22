@@ -1,5 +1,5 @@
 /**
- * usePlanningCa.js - Majord'home Artisan
+ * usePlanningCa.js - Arpet
  * ============================================================================
  * CA HT programmé du Planning : un chiffre par jour et la part de chaque
  * technicien (règles : src/lib/planningCa.js). Rien n'est stocké — la requête

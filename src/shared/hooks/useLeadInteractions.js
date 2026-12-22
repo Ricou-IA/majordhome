@@ -1,5 +1,5 @@
 /**
- * useLeadInteractions.js - Majord'home Artisan
+ * useLeadInteractions.js - Arpet
  * ============================================================================
  * Hooks React Query pour la timeline d'interactions MT-LT et le suivi
  * des projets long-terme.

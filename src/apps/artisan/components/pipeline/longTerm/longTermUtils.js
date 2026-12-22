@@ -1,5 +1,5 @@
 /**
- * longTermUtils.js - Majord'home Artisan
+ * longTermUtils.js - Arpet
  * ============================================================================
  * Utilitaires pour le module Suivi MT-LT.
  * ============================================================================

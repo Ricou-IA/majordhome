@@ -31,7 +31,7 @@ BEGIN
   v_proche := ('[0.95,0.05,' || array_to_string(array_fill(0, ARRAY[1534]), ',') || ']')::public.vector;
   v_moins_proche := ('[0.8,0.2,' || array_to_string(array_fill(0, ARRAY[1534]), ',') || ']')::public.vector;
 
-  -- une autre entreprise DE MAJORD'HOME (core.organizations porte aussi les organisations d'autres applications,
+  -- une autre entreprise DE ARPET (core.organizations porte aussi les organisations d'autres applications,
   -- dont les membres ne lisent pas la couche commune) ; choix stable
   SELECT mo.core_org_id INTO v_autre FROM majordhome.organizations mo WHERE mo.core_org_id <> v_mayer
     AND EXISTS (SELECT 1 FROM core.organization_members om WHERE om.org_id = mo.core_org_id AND om.status = 'active'

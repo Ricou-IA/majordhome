@@ -1,5 +1,5 @@
 /**
- * pennylane.service.js — Majord'home Artisan
+ * pennylane.service.js — Arpet
  * ============================================================================
  * Service d'intégration Pennylane V2.
  * Toutes les requêtes passent par l'Edge Function pennylane-proxy
@@ -138,7 +138,7 @@ async function getSyncRecord(orgId, entityType, localId) {
 }
 
 /**
- * Client Majord'home déjà ponté à un customer Pennylane (mapping posé par le
+ * Client Arpet déjà ponté à un customer Pennylane (mapping posé par le
  * cron pennylane-sync-cron ou la sync client MDH→PL). null si aucun pont.
  * Sert au filet anti-doublon de l'explorateur : un devis PL dont le customer est
  * déjà ponté a très probablement une carte active sur ce client.
@@ -318,7 +318,7 @@ function buildPennylaneQuote(quote, lines, pennylaneCustomerId) {
  * Pousse un devis vers Pennylane.
  * Sync le client au passage si nécessaire.
  *
- * @param {Object} quote — devis Majordhome
+ * @param {Object} quote — devis Arpet
  * @param {Array} lines — lignes du devis (ordonnées par sort_order)
  * @param {Object} client — client lié au devis
  * @param {string} orgId — org_id core

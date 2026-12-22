@@ -7,7 +7,7 @@
  * commentaire, emplacements) et lien d'itinéraire. Puis un bon de livraison par
  * commande (signatures client / chauffeur) — même document que celui que le site
  * envoie au transporteur (lib/boutique/livraison/FeuilleDeRoutePdf.tsx), au gabarit
- * Majord'home (`@lib/pdfShared`).
+ * Arpet (`@lib/pdfShared`).
  *
  * Aucun calcul ici : tout vient de `buildRouteSheet` (src/lib/webshop/tournees.js).
  * ⚠️ Helvetica / WinAnsi : pas de flèches ni de glyphes hors cp1252 (« • × – · — » OK).

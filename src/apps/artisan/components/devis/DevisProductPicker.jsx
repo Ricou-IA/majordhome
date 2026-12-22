@@ -1,5 +1,5 @@
 /**
- * DevisProductPicker.jsx — Ajouter des articles Majord'home à un chapitre de devis
+ * DevisProductPicker.jsx — Ajouter des articles Arpet à un chapitre de devis
  * ============================================================================
  * Le type du chapitre décide de ce qui est proposé (décisions d'Eric, 2026-10-25) :
  *   Équipement / Option : articles « équipement » ou « accessoire » des catégories de la famille (filtre modifiable) ;

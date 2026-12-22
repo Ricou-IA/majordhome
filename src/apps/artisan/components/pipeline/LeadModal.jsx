@@ -1,5 +1,5 @@
 /**
- * LeadModal.jsx - Majord'home Artisan
+ * LeadModal.jsx - Arpet
  * ============================================================================
  * Slide-over droite pour créer ou éditer un lead.
  * Sections : Contact, Pipeline, Notes + Historique replié ; « Action suivante » au-dessus du pied

@@ -1,4 +1,4 @@
-// useJourneePose.js - Majord'home Artisan
+// useJourneePose.js - Arpet
 // ============================================================================
 // Logique métier de RemplirJourneePanel : sélection des candidats, aperçu
 // local en direct, calcul des trajets RÉELS au moment de la pose, chaînage

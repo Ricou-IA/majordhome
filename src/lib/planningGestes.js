@@ -1,5 +1,5 @@
 /**
- * planningGestes.js - Majord'home Artisan
+ * planningGestes.js - Arpet
  * ============================================================================
  * Ce que les gestes du calendrier veulent dire, en données : la plage qu'une vue
  * annonce, le créneau d'un clic dans le vide, le déplacement d'un RDV glissé ou

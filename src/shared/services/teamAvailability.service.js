@@ -1,5 +1,5 @@
 /**
- * teamAvailability.service.js - Majord'home Artisan
+ * teamAvailability.service.js - Arpet
  * ============================================================================
  * Horaires de travail d'un membre (majordhome.team_members.default_availability),
  * lus par le moteur de tournées, scheduleConflicts.js et le planning.

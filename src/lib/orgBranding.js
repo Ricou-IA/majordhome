@@ -15,8 +15,8 @@ import { resolveRgeCertifications } from './companyDocuments.js';
 // portal_url est une constante app (singleton) tant qu'on n'a pas de sous-domaines par org :
 // jamais lue depuis les réglages de l'organisation, jamais `window.location.origin` (l'adresse
 // doit être la même quel que soit le domaine par lequel on arrive). Elle se règle par
-// `VITE_APP_URL` (Vercel) ; sans variable, l'adresse historique.
-const ADRESSE_PAR_DEFAUT = 'https://majordhome.vercel.app';
+// `VITE_APP_URL` (Vercel) ; sans variable, l'adresse de production.
+const ADRESSE_PAR_DEFAUT = 'https://app.arpet.ai';
 
 /**
  * Adresse de l'application, sans barre finale. Valeur vide ou absente ⇒ adresse par défaut.

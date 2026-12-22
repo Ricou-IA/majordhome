@@ -1,5 +1,5 @@
 /**
- * Planning.jsx - Majord'home Artisan
+ * Planning.jsx - Arpet
  * ============================================================================
  * Page planning avec calendrier FullCalendar interactif.
  * Vues : semaine, jour, mois. Drag & drop + resize.

@@ -1,5 +1,5 @@
 /**
- * DetachChantierDialog.jsx — Majord'home Artisan
+ * DetachChantierDialog.jsx — Arpet
  * ============================================================================
  * « Détacher en chantier distinct » : des devis (+ jours d'installation, + commande)
  * quittent ce chantier pour une nouvelle carte du même lead. Aperçu par le module pur

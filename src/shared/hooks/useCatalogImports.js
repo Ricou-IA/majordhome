@@ -1,5 +1,5 @@
 /**
- * useCatalogImports.js - Majord'home Artisan
+ * useCatalogImports.js - Arpet
  * ============================================================================
  * Hooks de l'import d'articles depuis un fichier : liste des imports, fournisseurs,
  * articles et lignes fournisseur existants (détection des doublons), aperçu et

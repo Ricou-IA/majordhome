@@ -60,7 +60,7 @@ export function FournisseursDuFichier({ fournisseurs, enCours, onCreation }) {
   );
 }
 
-/** Une ligne par valeur distincte du fichier, et la valeur de Majord'home qu'elle devient. */
+/** Une ligne par valeur distincte du fichier, et la valeur d'Arpet qu'elle devient. */
 export function ValeursAInterpreter({ valeurs, enCours, onValeur }) {
   const champs = CHAMPS_A_INTERPRETER.filter((c) => valeurs[c]?.distinctes.length > 0);
   if (champs.length === 0) return null;

@@ -1,5 +1,5 @@
 /**
- * pricing.service.js - Majord'home Artisan
+ * pricing.service.js - Arpet
  * ============================================================================
  * Service pour le moteur de tarification.
  *

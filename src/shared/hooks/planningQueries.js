@@ -1,5 +1,5 @@
 /**
- * planningQueries.js - Majord'home Artisan
+ * planningQueries.js - Arpet
  * ============================================================================
  * Requêtes du Planning pour une plage de dates, en UN endroit : clé de cache,
  * lecture et fraîcheur. Les hooks qui les affichent (useAppointments,

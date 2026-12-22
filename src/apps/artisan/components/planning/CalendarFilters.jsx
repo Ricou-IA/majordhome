@@ -1,5 +1,5 @@
 /**
- * CalendarFilters.jsx - Majord'home Artisan
+ * CalendarFilters.jsx - Arpet
  * ============================================================================
  * Filtres du Planning, en entonnoir : nature → personnes → types de RDV.
  * Les règles (qui peut porter quoi, purge des choix devenus impossibles) sont

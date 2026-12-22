@@ -1,5 +1,5 @@
 /**
- * useCertificats.js - Majord'home Artisan
+ * useCertificats.js - Arpet
  * ============================================================================
  * Hooks TanStack React Query v5 pour les certificats d'entretien.
  *

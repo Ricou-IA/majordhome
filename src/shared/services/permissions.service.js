@@ -1,5 +1,5 @@
 /**
- * permissions.service.js - Majord'home Artisan
+ * permissions.service.js - Arpet
  * ============================================================================
  * Service CRUD pour la gestion des permissions (role_permissions table)
  * et des membres de l'organisation.

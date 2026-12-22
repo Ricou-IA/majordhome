@@ -1,5 +1,5 @@
 // supabase/functions/_shared/pennylaneIdentity.js
-// Synchro BIDIRECTIONNELLE de l'identité client Majord'home ⇄ Pennylane — règles PURES.
+// Synchro BIDIRECTIONNELLE de l'identité client Arpet ⇄ Pennylane — règles PURES.
 // Aucun import (Deno, Supabase, réseau) : testé par `node --test scripts/pennylane-identity.test.mjs`
 // et importé tel quel par les edges (`pennylane-customer-push`, `pennylane-sync-quote-status`).
 //

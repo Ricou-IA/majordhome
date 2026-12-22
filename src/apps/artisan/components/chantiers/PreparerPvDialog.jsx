@@ -1,5 +1,5 @@
 /**
- * PreparerPvDialog.jsx - Majord'home Artisan
+ * PreparerPvDialog.jsx - Arpet
  * ============================================================================
  * « Préparer le PV de réception » : avant d'envoyer le lien au client, le bureau répond,
  * point par point, à la déclaration de l'entreprise (faits techniques que le client ne peut

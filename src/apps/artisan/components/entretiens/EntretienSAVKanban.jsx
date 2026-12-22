@@ -1,5 +1,5 @@
 /**
- * EntretienSAVKanban.jsx - Majord'home Artisan
+ * EntretienSAVKanban.jsx - Arpet
  * ============================================================================
  * Kanban du SAV (`zone="sav"`, page /sav) ou des entretiens (`zone="entretien"`,
  * page /entretiens) : même composant, mêmes cartes, mêmes gestes — seules les

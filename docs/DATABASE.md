@@ -1,4 +1,4 @@
-# DATABASE.md - Schéma Supabase Majord'home
+# DATABASE.md - Schéma Supabase Arpet
 
 > **Dernière MàJ** : 2026-09-30 — Chantiers = entité `majordhome.chantiers` (colonnes chantier de `leads` legacy) ; précédemment 2026-03-10 Sprint 6 Chantiers (colonnes leads, vues, intervention_technicians)
 > Ce fichier documente toutes les tables du schéma `majordhome` et les tables clés de `core`.
@@ -507,7 +507,7 @@ Seed initial : 9 campagnes (mail_a à mail_i_newsletter) appliqué le 2026-04-19
 
 ---
 
-## Migrations appliquées (Majord'home)
+## Migrations appliquées (Arpet)
 
 | Version | Nom | Date |
 |---------|-----|------|

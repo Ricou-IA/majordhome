@@ -41,7 +41,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     }),
   },
   global: {
-    headers: { 'x-app-name': 'majordhome-artisan' },
+    headers: { 'x-app-name': 'arpet-artisan' },
   },
 });
 

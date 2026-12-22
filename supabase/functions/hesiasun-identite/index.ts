@@ -1,4 +1,4 @@
-// hesiasun-identite — liaison Majord'home → HésiaSun : l'identité de l'entreprise, saisie une fois ici.
+// hesiasun-identite — liaison Arpet → HésiaSun : l'identité de l'entreprise, saisie une fois ici.
 // Spec : docs/superpowers/specs/2026-11-21-identite-entreprise-saisie-unique-hesiasun-design.md (lot 3)
 //
 // verify_jwt:true + requireOrgMembership (org_admin de l'organisation demandée). Actions FERMÉES :

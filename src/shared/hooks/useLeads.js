@@ -1,5 +1,5 @@
 /**
- * useLeads.js - Majord'home Artisan
+ * useLeads.js - Arpet
  * ============================================================================
  * Hooks React Query pour la gestion des leads du pipeline commercial.
  *

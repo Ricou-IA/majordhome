@@ -133,7 +133,7 @@ export function ProductCatalog({ supplier, orgId, onBack, onEditSupplier }) {
         return;
       }
 
-      // Écrivain unique (supplier_tarif_import_lot → supplier_catalog_upsert) : les articles Majord'home sont créés,
+      // Écrivain unique (supplier_tarif_import_lot → supplier_catalog_upsert) : les articles Arpet sont créés,
       // seule voie qui rend le tarif visible dans les devis. Rien n'est désactivé tant que tous les lots ne sont pas passés.
       const prep = preparerTarif(rows);
       if (prep.lignes.length === 0) {

@@ -9,7 +9,7 @@
 //      d'achat, clé modèle de l'adaptateur) + tarif_public, taux_remise effectif (achat / public) et prix de vente par
 //      défaut = prix public — la RPC ne pose ce dernier que sur une ligne encore à 0 ; specs.canonical.prix_public
 //      garde le relevé (prix, date, page, conditionnement) ;
-//   2. le prix de vente des ARTICLES Majord'home de ces lignes encore à 0 = prix public (le devis lit l'article) ;
+//   2. le prix de vente des ARTICLES Arpet de ces lignes encore à 0 = prix public (le devis lit l'article) ;
 //      un prix déjà saisi n'est jamais remplacé ;
 //   3. une ligne dont le prix public est INFÉRIEUR à son prix d'achat est écartée (unité différente probable) et
 //      listée par le SELECT final, avec les compteurs.
@@ -74,7 +74,7 @@ ${valeurs};
   v_res := public.supplier_catalog_upsert(v_org, v_sup, ${lit(version)}, v_rows,
              jsonb_build_object('desactiver_absents', false, 'source', 'prix_publics'));
 
-  -- 2. articles Majord'home encore sans prix de vente : prix public (le devis lit l'article)
+  -- 2. articles Arpet encore sans prix de vente : prix public (le devis lit l'article)
   UPDATE majordhome.catalog_items i
      SET selling_price_ht = round(t.prix, 2), updated_at = now()
     FROM majordhome.supplier_products p

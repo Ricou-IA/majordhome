@@ -1,5 +1,5 @@
 /**
- * PermissionGate.jsx - Majord'home Artisan
+ * PermissionGate.jsx - Arpet
  * ============================================================================
  * Composant déclaratif pour le rendu conditionnel basé sur les permissions.
  *

@@ -29,8 +29,8 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
 // chargés plus bas. Aucune valeur d'une entreprise par défaut : sans adresse d'expédition,
 // l'invitation est refusée (`no_from_email`) avant toute création de compte.
 // Adresse de l'application : secret MDH_APP_URL (comme auto-rdv, auto-rdv-cron, chantier-pv),
-// sinon l'adresse historique.
-const DEFAULT_PORTAL_URL = (Deno.env.get("MDH_APP_URL") || "https://majordhome.vercel.app").replace(/\/+$/, "");
+// sinon l'adresse de production.
+const DEFAULT_PORTAL_URL = (Deno.env.get("MDH_APP_URL") || "https://app.arpet.ai").replace(/\/+$/, "");
 const DEFAULT_BRAND_NAME = "Votre entreprise";
 
 const corsHeaders = {

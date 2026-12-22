@@ -1,5 +1,5 @@
 /**
- * usePlanningFenetreRdv.js - Majord'home Artisan
+ * usePlanningFenetreRdv.js - Arpet
  * ============================================================================
  * Fenêtre de RDV du Planning (EventModal) : ouverte en création sur un créneau,
  * ou en édition sur un RDV ; enregistrer, supprimer, annuler. Chaque geste dit

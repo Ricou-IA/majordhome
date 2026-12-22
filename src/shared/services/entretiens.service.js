@@ -1,5 +1,5 @@
 /**
- * entretiens.service.js - Majord'home Artisan
+ * entretiens.service.js - Arpet
  * ============================================================================
  * Service de gestion de la page Entretiens :
  * liste contrats enrichis (client info), stats dashboard, vue secteurs, visites.

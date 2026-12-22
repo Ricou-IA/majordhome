@@ -1,5 +1,5 @@
 /**
- * mensualisation.service.js — Majord'home Artisan
+ * mensualisation.service.js — Arpet
  * ============================================================================
  * Paiement de l'entretien en plusieurs fois (prélèvement SEPA mensuel, Stripe).
  * Côté bureau : obtenir le lien d'adhésion signé d'un contrat (edge `mensualisation`,

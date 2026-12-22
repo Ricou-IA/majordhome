@@ -11,7 +11,7 @@
 //     par le module pur _shared/catalogue/offreFournisseur.js (copie de src/lib/catalogue). N'écrit RIEN.
 //   - apply : { org_id, supplier_id, offre: { type, numero, date }, lignes } — droit articles.edit (RPC user_can). Lignes validées à l'écran →
 //     public.supplier_catalog_upsert (écrivain unique, service_role) avec p_meta.desactiver_absents = false (une
-//     offre ne liste que quelques articles) : références nouvelles créées (article Majord'home posé par
+//     offre ne liste que quelques articles) : références nouvelles créées (article Arpet posé par
 //     catalog_items_ensure), prix d'achat des existantes mis à jour, champs humains jamais touchés. Répond les
 //     lignes fournisseur obtenues (id, référence, article) pour que l'écran rattache ou pose les lignes du devis.
 // Consommation de chaque lecture journalisée (console) et renvoyée à l'écran.

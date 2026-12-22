@@ -1,5 +1,5 @@
 /**
- * usePermissions.js - Majord'home Artisan
+ * usePermissions.js - Arpet
  * ============================================================================
  * Hooks React Query pour le système de permissions.
  *

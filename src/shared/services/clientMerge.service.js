@@ -1,5 +1,5 @@
 /**
- * clientMerge.service.js - Majord'home Artisan
+ * clientMerge.service.js - Arpet
  * ============================================================================
  * Fusion de deux fiches client. Tout se décide en base (migration 20261204_3) :
  * `client_merge_preview` montre exactement ce que `client_merge` fera (mêmes fonctions

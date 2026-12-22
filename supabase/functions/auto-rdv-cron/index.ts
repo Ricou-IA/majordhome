@@ -37,7 +37,7 @@ import { contratsAInviter, etapeRelance } from "../_shared/tournee/invitations.j
 
 const MDH_CRON_SECRET = Deno.env.get("MDH_CRON_SECRET") || "";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
-const APP_URL = (Deno.env.get("MDH_APP_URL") || "https://majordhome.vercel.app").replace(/\/+$/, "");
+const APP_URL = (Deno.env.get("MDH_APP_URL") || "https://app.arpet.ai").replace(/\/+$/, "");
 const SMS_CAMPAIGN = "auto_rdv_relance";
 const LOT_IN = 100; // taille max d'un filtre `in` PostgREST (longueur d'URL)
 const MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];

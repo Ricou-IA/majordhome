@@ -1,5 +1,5 @@
 /**
- * SAVDevisSection.jsx - Majord'home Artisan
+ * SAVDevisSection.jsx - Arpet
  * ============================================================================
  * Section devis dans la modale SAV.
  * En tête (children) : les devis créés depuis la fiche et fléchés vers la carte (SAVLinkedQuotes).

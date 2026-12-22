@@ -1,5 +1,5 @@
 /**
- * ClientsImport.jsx - Majord'home Artisan
+ * ClientsImport.jsx - Arpet
  * ============================================================================
  * Import des clients d'un autre logiciel, en quatre étapes : fichier,
  * correspondance des colonnes, aperçu (doublons, lignes écartées), résultat.

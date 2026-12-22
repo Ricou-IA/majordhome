@@ -4,7 +4,7 @@
  * - Drop zone drag&drop + input file
  * - Preview avec bouton supprimer
  * - Gère aussi les image_url externes (scrapées) avec badge "Image externe"
- * - Ligne sans photo propre : montre celle de son article Majord'home (même règle que la vignette de la liste,
+ * - Ligne sans photo propre : montre celle de son article Arpet (même règle que la vignette de la liste,
  *   photoDeLigne) en le disant ; déposer une image ici en donne une à CETTE ligne seulement.
  * ============================================================================
  */

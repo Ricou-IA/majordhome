@@ -1,5 +1,5 @@
 /**
- * EnTeteFicheClient.jsx - Majord'home Artisan
+ * EnTeteFicheClient.jsx - Arpet
  * ============================================================================
  * En-tête de résumé de la fiche client (refonte UI phase 3, tâche 5) : fil
  * d'Ariane, avatar, nom, repères (contrat actif, catégorie, propriétaire /

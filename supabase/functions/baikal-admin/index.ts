@@ -1,6 +1,6 @@
 // supabase/functions/baikal-admin/index.ts
 // ============================================================================
-// baikal-admin — canal d'administration de Majord'home par Baikal (console d'admin)
+// baikal-admin — canal d'administration d'Arpet par Baikal (console d'admin)
 // ============================================================================
 // Contrat : docs/superpowers/specs/2026-09-26-baikal-admin-modules-majordhome-design.md § 4.
 // verify_jwt:false : Baikal envoie l'anon key PUBLIQUE (gateway) ; l'autorisation réelle

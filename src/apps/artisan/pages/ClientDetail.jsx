@@ -1,5 +1,5 @@
 /**
- * ClientDetail.jsx - Majord'home Artisan
+ * ClientDetail.jsx - Arpet
  * ============================================================================
  * Page fiche client détaillée accessible via /clients/:id
  * Onglets (src/lib/ficheClientOnglets.js) : Résumé | Contrat | Équipements |

@@ -4,7 +4,7 @@
 # « Pièces détachées » (rayon 182), branches chaudières, poêles et chauffe-eaux. Sanitaire, piscine et spa exclus.
 #
 # Accord du marchand : acquis (Eric, 2026-11-14). Politesse : GET uniquement, une page par seconde, en-tête qui nomme
-# Majord'home, robots.txt respecté (rayons autorisés ; `?n=` et `?orderby=` interdits, jamais utilisés).
+# Arpet, robots.txt respecté (rayons autorisés ; `?n=` et `?orderby=` interdits, jamais utilisés).
 # Arrêt après trois échecs de suite (code ≠ 200 ou page de vérification anti-robot) : on ne contourne rien.
 #
 # Usage (environ 45 minutes pour ~580 pages) :
@@ -23,7 +23,7 @@ import sys
 import time
 
 BASE = 'https://www.esc-grossiste.fr/boutique/'
-UA = "Majordhome-catalogue/1.0 (+Majord'home; releve de pieces detachees avec l'accord du marchand)"
+UA = "Arpet-catalogue/1.0 (+Arpet; releve de pieces detachees avec l'accord du marchand)"
 RACINE = ('182-piece-detachees', 'Pièces détachées')
 EXCLUS = ['448', '2803', '3120']  # sanitaire, piscine, spa
 PAUSE_S = 1.0

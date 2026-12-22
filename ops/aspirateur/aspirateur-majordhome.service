@@ -1,7 +1,7 @@
 # Unité systemd UTILISATEUR (utilisateur « aspirateur », jamais « hermes » ni « root ») : service de l'aspirateur de
 # sites fournisseurs. Installation : README.md. Emplacement : ~/.config/systemd/user/aspirateur-majordhome.service
 [Unit]
-Description=Aspirateur de sites fournisseurs (Majordhome)
+Description=Aspirateur de sites fournisseurs (Arpet)
 After=network-online.target
 
 [Service]

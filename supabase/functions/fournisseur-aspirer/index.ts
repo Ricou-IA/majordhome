@@ -207,7 +207,7 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      // 2. Article Majord'home de chaque référence (créé s'il manque : ligne sans prix, que l'écrivain ne rattache pas).
+      // 2. Article Arpet de chaque référence (créé s'il manque : ligne sans prix, que l'écrivain ne rattache pas).
       const { data: lignes } = await user.from("majordhome_supplier_products").select("id, reference, catalog_item_id")
         .eq("org_id", orgId).eq("supplier_id", supplierId).in("reference", references);
       const article = new Map<string, string>();

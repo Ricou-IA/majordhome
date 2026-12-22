@@ -1,7 +1,7 @@
 // scripts/modules.test.mjs — registre des modules (src/lib/modules.js)
 // node --test scripts/modules.test.mjs
 //
-// Le registre porte le découpage COMMERCIAL de Majord'home (socle + modules
+// Le registre porte le découpage COMMERCIAL d'Arpet (socle + modules
 // vendables) ; la page Paramètres l'affiche tel quel. Ce test garantit ce qui
 // ne se voit pas à l'écran : pas de doublon, et surtout aucune tuile vers une
 // route absente de routes.jsx (trois tuiles 404 ont vécu des mois, 2026-09-12).

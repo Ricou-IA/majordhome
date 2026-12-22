@@ -1,5 +1,5 @@
 // ============================================================================
-// _shared/mail.ts — Helper e-mail Resend pour les edge functions Majord'home
+// _shared/mail.ts — Helper e-mail Resend pour les edge functions Arpet
 // ============================================================================
 //
 // Sans dépendance à `mailing-send` (celle-ci reste inchangée, cf. spec

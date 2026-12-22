@@ -1,7 +1,7 @@
 // supabase/functions/pennylane-invoice-import/index.ts
 // ============================================================================
 // Hub de facturation — phase 2 : importe dans Pennylane une facture ÉMISE par
-// Majord'home (spec 2026-09-22, § Flux étape 3). Journal de ventes principal :
+// Arpet (spec 2026-09-22, § Flux étape 3). Journal de ventes principal :
 // aucun déplacement d'écriture (refusé par l'API, phase 0).
 //   1. facture + lignes (client admin, filtre org) ; déjà importée ⇒ already
 //   2. client Pennylane = mapping pennylane_sync type client (jamais du payload)

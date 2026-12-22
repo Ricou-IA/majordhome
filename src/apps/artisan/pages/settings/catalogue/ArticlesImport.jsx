@@ -1,5 +1,5 @@
 /**
- * ArticlesImport.jsx - Majord'home Artisan
+ * ArticlesImport.jsx - Arpet
  * ============================================================================
  * Import d'une base d'articles depuis un fichier (ancien logiciel, tarif) :
  * fichier, colonnes, aperçu (fournisseurs, valeurs, doublons), envoi, résultat.

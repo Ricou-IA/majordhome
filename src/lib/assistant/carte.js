@@ -22,7 +22,7 @@ const MORCEAUX_SENSIBLES = new Set(['par', 'by', 'work', 'auteur', 'author']);
 const NOMS_SENSIBLES = new Set(['next_action']);
 // Vues du socle qui nomment les autres entreprises de la plateforme.
 const VUES_ECARTEES = new Set(['organizations', 'majordhome_organizations', 'apps', 'admin_users_stats']);
-// Vues en « _all » qui ne sont pas des doublons : les devis de toutes origines (Majord'home et Pennylane).
+// Vues en « _all » qui ne sont pas des doublons : les devis de toutes origines (Arpet et Pennylane).
 const VUES_ALL_RETENUES = new Set(['majordhome_quotes_all', 'majordhome_quote_lines_all']);
 // Noms de classement que les racines ci-dessus attrapent à tort.
 const NOMS_DE_CLASSEMENT = new Set(['source_name', 'status_name', 'type_name', 'category_name']);

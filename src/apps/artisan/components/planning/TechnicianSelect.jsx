@@ -1,5 +1,5 @@
 /**
- * TechnicianSelect.jsx - Majord'home Artisan
+ * TechnicianSelect.jsx - Arpet
  * ============================================================================
  * Sélecteur multi-techniciens réutilisable.
  * Utilisé par EventModal (planning) et SchedulingPanel (pipeline leads).

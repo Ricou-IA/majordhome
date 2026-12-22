@@ -1,5 +1,5 @@
 /**
- * LeadKanban.jsx - Majord'home Artisan
+ * LeadKanban.jsx - Arpet
  * ============================================================================
  * Vue kanban des leads par statut avec drag & drop.
  * Utilise le composant générique KanbanBoard.

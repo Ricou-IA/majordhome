@@ -1,5 +1,5 @@
 /**
- * ChantierKanban.jsx - Majord'home Artisan
+ * ChantierKanban.jsx - Arpet
  * ============================================================================
  * Board kanban pour le suivi des chantiers.
  * Utilise le composant générique KanbanBoard.

@@ -3,7 +3,7 @@
  * ============================================================================
  * God-mode org_admin (même posture que la corbeille rouge de la fiche lead).
  * La carte OUVERTE est le survivant ; l'admin choisit la carte à absorber parmi
- * les doublons probables (même client Majord'home, téléphone, email, nom+prénom
+ * les doublons probables (même client Arpet, téléphone, email, nom+prénom
  * — filet partagé findPotentialDuplicates), voit ce qui sera transféré, confirme.
  *
  * Tout se passe côté DB (RPC lead_merge, 2026-09-16) : re-parentage complet,

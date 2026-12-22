@@ -1,5 +1,5 @@
 /**
- * useMetaAds.js - Majord'home Artisan
+ * useMetaAds.js - Arpet
  * ============================================================================
  * Hooks React Query pour le dashboard Meta Ads (V1 read-only).
  * ============================================================================

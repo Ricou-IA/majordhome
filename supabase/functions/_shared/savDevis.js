@@ -34,7 +34,7 @@ export function montantDevisSav(item) {
 
 /**
  * Le statut de devis se note-t-il à la main sur la carte ? Seulement quand aucun devis
- * Majord'home n'y est fléché (devis fait hors de l'outil, dans Pennylane par exemple). Dès
+ * Arpet n'y est fléché (devis fait hors de l'outil, dans Pennylane par exemple). Dès
  * qu'un devis fléché existe, SON statut fait foi : sinon la carte disait « Devis envoyé » avec
  * un devis encore en brouillon (recette 2026-12-12, D9).
  * @param {{ sav_quotes?: Array<object> | null } | null | undefined} item

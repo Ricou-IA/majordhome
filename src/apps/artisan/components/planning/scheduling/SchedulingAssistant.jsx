@@ -1,5 +1,5 @@
 /**
- * SchedulingAssistant.jsx - Majord'home Artisan
+ * SchedulingAssistant.jsx - Arpet
  * ============================================================================
  * Assistant de planification multi-créneaux conscient de la dispo PAR PERSONNE.
  * Remplace SchedulingPanel : "jour d'abord" + colonnes par membre + empilage

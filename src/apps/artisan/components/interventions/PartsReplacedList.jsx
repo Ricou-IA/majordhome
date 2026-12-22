@@ -1,5 +1,5 @@
 /**
- * PartsReplacedList.jsx - Majord'home Artisan
+ * PartsReplacedList.jsx - Arpet
  * ============================================================================
  * Liste dynamique de pièces remplacées (nom, référence, quantité).
  * Add/remove rows, compatible React Hook Form (useFieldArray).

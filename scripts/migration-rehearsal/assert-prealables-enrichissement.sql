@@ -952,7 +952,7 @@ BEGIN
     END IF;
     IF NOT has_function_privilege('service_role', f, 'EXECUTE') THEN RAISE EXCEPTION '(16) % fermée à service_role', f; END IF;
   END LOOP;
-  -- authenticated lit les nouvelles tables (RLS : membre d'une entreprise de Majord'home), un inconnu n'y lit rien
+  -- authenticated lit les nouvelles tables (RLS : membre d'une entreprise d'Arpet), un inconnu n'y lit rien
   PERFORM set_config('request.jwt.claim.sub', v_membre::text, true);
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_membre, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;

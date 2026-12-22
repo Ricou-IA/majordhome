@@ -1,5 +1,5 @@
 /**
- * PanneauModifierClient.jsx - Majord'home Artisan
+ * PanneauModifierClient.jsx - Arpet
  * ============================================================================
  * Modification de la fiche client dans un panneau latéral (refonte UI phase 3,
  * tâche 7) : le formulaire complet (`TabInfo`, inchangé) s'ouvre par-dessus la

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * migrate-n8n-refs.mjs — repointe les workflows N8N de Majord'home vers le
+ * migrate-n8n-refs.mjs — repointe les workflows N8N d'Arpet vers le
  * nouveau projet Supabase.
  * ============================================================================
  *
@@ -34,7 +34,7 @@ const NEW_REF = 'ejqqqwudmizqisdkxohw';
 const OLD_ANON =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kc3BjeGdhZmNxeGp6cmFyc3FmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM1ODcwNzUsImV4cCI6MjA3OTE2MzA3NX0.DKCg_EwasSi_SNto8D3rC5H7FaShuUra8cGQ6g9Q58g';
 
-// Workflows Majord'home, releves le 2026-08-10. Liste volontairement explicite.
+// Workflows Arpet, releves le 2026-08-10. Liste volontairement explicite.
 const WORKFLOWS = [
   ['byye2XAO6rmIpJKa', 'Mayer - Contact Lead'],
   ['0F1PCH1VN8UVj8bu', 'Mayer - Slack Interactions'],

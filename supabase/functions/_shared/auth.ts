@@ -1,5 +1,5 @@
 // ============================================================================
-// _shared/auth.ts — Helper d'auth standard pour les edge functions Majord'home
+// _shared/auth.ts — Helper d'auth standard pour les edge functions Arpet
 // ============================================================================
 //
 // Pose la convention multi-tenant pour toute edge function `verify_jwt:true`

@@ -1,5 +1,5 @@
 /**
- * appointmentActivation.service.js - Majord'home Artisan
+ * appointmentActivation.service.js - Arpet
  * ============================================================================
  * Bloc A — Geste d'« activation » de prise de RDV.
  *

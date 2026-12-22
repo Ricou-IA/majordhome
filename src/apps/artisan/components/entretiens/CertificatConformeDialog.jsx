@@ -1,5 +1,5 @@
 /**
- * CertificatConformeDialog.jsx — Majord'home Artisan
+ * CertificatConformeDialog.jsx — Arpet
  * ============================================================================
  * Confirmation du certificat « Conforme » allégé, posé par le bureau quand le
  * technicien n'a pas rempli le certificat sur place

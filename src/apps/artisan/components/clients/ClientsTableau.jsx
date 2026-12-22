@@ -1,5 +1,5 @@
 /**
- * ClientsTableau.jsx - Majord'home Artisan
+ * ClientsTableau.jsx - Arpet
  * ============================================================================
  * Liste des clients : tableau triable à partir de `md` (tablette rendue en 1 024 px
  * comprise), cartes `ClientCard` sur téléphone. Triables : Client et Créé le. Pied commun : « 25 sur 3 612 » et

@@ -157,7 +157,7 @@ export default function ProductDetailDrawer({ productId, supplierId, orgId, onCl
   const isAccessory = form.productKind === 'accessory';
   const isConsumable = form.productKind === 'consumable';
   const supportsSpecs = supportsEnrichment(form.category) && !isAccessory && !isConsumable;
-  // Champs humains (libellé, marque, catégorie, gamme, prix de vente) : portés par l'article Majord'home dès que la
+  // Champs humains (libellé, marque, catégorie, gamme, prix de vente) : portés par l'article Arpet dès que la
   // ligne y est rattachée — ils se corrigent sur la fiche article, plus ici (spec articles § 5.6 / § 9).
   const verrouArticle = !!product?.catalog_item_id;
   // Photo affichée = même règle que la vignette de la liste (photoDeLigne) : celle de la ligne, sinon celle de son
@@ -389,7 +389,7 @@ export default function ProductDetailDrawer({ productId, supplierId, orgId, onCl
                 </p>
               </section>
 
-              {/* Article Majord'home auquel cette ligne fournisseur est rattachée */}
+              {/* Article Arpet auquel cette ligne fournisseur est rattachée */}
               <ProductArticleBlock product={product} orgId={orgId} />
             </TabsContent>
 

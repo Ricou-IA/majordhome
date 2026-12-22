@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { withErrorHandling } from '@/lib/serviceHelpers';
 
 /**
- * Liaison Majord'home → HésiaSun (identité de l'entreprise saisie une fois) — appels à l'edge `hesiasun-identite`.
+ * Liaison Arpet → HésiaSun (identité de l'entreprise saisie une fois) — appels à l'edge `hesiasun-identite`.
  * L'edge répond 200 `{ data, error, champs? }` où `error` est un CODE, traduit par `messageLiaison`
  * (@/lib/organisation/liaisonHesiasun). L'erreur rendue porte ce code dans `message` et, s'il y en a,
  * les champs refusés dans `champs`.

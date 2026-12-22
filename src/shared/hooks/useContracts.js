@@ -1,5 +1,5 @@
 /**
- * useContracts.js - Majord'home Artisan
+ * useContracts.js - Arpet
  * ============================================================================
  * Hooks React pour la gestion des contrats d'entretien.
  *

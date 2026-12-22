@@ -1,5 +1,5 @@
 // src/lib/pennylaneQuotePayload.js
-// Corps du POST /quotes de l'API Pennylane v2 depuis un devis Majord'home — module PUR (aucun import), testé
+// Corps du POST /quotes de l'API Pennylane v2 depuis un devis Arpet — module PUR (aucun import), testé
 // (scripts/pennylane-quote-payload.test.mjs). Le schéma Pennylane est STRICT (additionalProperties: false partout) :
 // une propriété en trop refuse le devis entier (incident 2026-10-25 : sections envoyées en { label }).
 //   - section : { title, rank } — rank entier unique, de 1 en 1 ; une ligne s'y range par section_rank = rank
@@ -14,10 +14,10 @@
 // Un chapitre en kit (kit_label sur son titre, Eric 2026-12-14) part de la même façon, au libellé du KIT et SANS la
 // liste des articles : le client ne doit lire que le kit.
 
-/** Taux de TVA Majord'home → code Pennylane. */
+/** Taux de TVA Arpet → code Pennylane. */
 export const TVA_MAPPING = Object.freeze({ 20: 'FR_200', 10: 'FR_100', 5.5: 'FR_55', 0: 'exempt' });
 
-/** Unité Majord'home → unité Pennylane. */
+/** Unité Arpet → unité Pennylane. */
 export const UNIT_MAPPING = Object.freeze({ 'pièce': 'piece', h: 'hour', forfait: 'flat_rate', ml: 'meter', 'm²': 'square_meter' });
 
 const montant = (v) => String((Number(v) || 0).toFixed(2));

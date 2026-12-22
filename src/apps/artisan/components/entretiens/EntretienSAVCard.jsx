@@ -1,5 +1,5 @@
 /**
- * EntretienSAVCard.jsx - Majord'home Artisan
+ * EntretienSAVCard.jsx - Arpet
  * ============================================================================
  * Carte individuelle pour le kanban Entretien & SAV.
  * Bandeau gauche coloré par type (bleu entretien / orange SAV) ; pastilles en tons st-*.
@@ -131,9 +131,9 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
   // Anomalies relevées sur les certificats (racine + enfants), agrégées par la vue — la
   // source reste le certificat (spec 2026-10-10). Visibles sans ouvrir la fiche.
   const anomalies = anomaliesDeCarte(item);
-  // Push MDH → Pennylane (spec 2026-09-21), org avec PL activé. Mode hub : Majord'home émet
+  // Push MDH → Pennylane (spec 2026-09-21), org avec PL activé. Mode hub : Arpet émet
   // lui-même (entretiens seulement). SAV (Eric 2026-11-25) : fenêtre de facturation qui reprend
-  // le devis Majord'home de la carte, sinon des lignes à saisir — Pennylane seulement.
+  // le devis Arpet de la carte, sinon des lignes à saisir — Pennylane seulement.
   const canPushInvoice = (type === 'entretien' && (pennylaneEnabled || isHubMode))
     || (type === 'sav' && pennylaneEnabled && !isHubMode);
   // Envoi de la facture par e-mail (module Communication, spec 2026-09-23) : renvoi depuis
@@ -231,7 +231,7 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
 
   const handleFacture = async () => {
     if (item.invoice_id) {
-      // Mode hub : `invoice_id` pointe une facture Majord'home archivée ; mode Pennylane : id PL, rien à ouvrir.
+      // Mode hub : `invoice_id` pointe une facture Arpet archivée ; mode Pennylane : id PL, rien à ouvrir.
       if (!isHubMode) return;
       const { data: url, error } = await invoicesService.getPdfUrl(orgId, item.invoice_id);
       if (error) toast.error(error.message || 'PDF non archivé');

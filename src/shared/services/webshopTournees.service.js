@@ -1,5 +1,5 @@
 /**
- * webshopTournees.service.js - Majord'home Artisan
+ * webshopTournees.service.js - Arpet
  * ============================================================================
  * Tournées de livraison palettes de la boutique (onglet Webshop → Tournées).
  *

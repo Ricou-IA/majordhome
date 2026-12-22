@@ -1,7 +1,7 @@
 // src/apps/artisan/components/devis/NouveauDevisRapideModal.jsx
 // « Nouveau devis » depuis le Kanban (demande d'Eric, 2026-10-25 : raccourcir le process). Deux temps :
 //   1. le client : recherche d'un client existant (même recherche que la fiche lead : useLeadClientLinking +
-//      SectionClientLinking, Majord'home et Pennylane) — le lead naît alors rattaché à sa fiche ; sinon fiche courte
+//      SectionClientLinking, Arpet et Pennylane) — le lead naît alors rattaché à sa fiche ; sinon fiche courte
 //      (nom, contact, adresse — leadRapide.js) avec le contrôle de doublon de CLIENTS en direct (useDuplicateCheck +
 //      DuplicateClientPanel, les mêmes que l'assistant de contrat). Commercial, source, projet. Puis filet
 //      anti-doublon de LEADS (leadsService.findPotentialDuplicates) → faire le devis sur la carte existante, ou

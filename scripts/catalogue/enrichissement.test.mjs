@@ -1,5 +1,5 @@
 // scripts/catalogue/enrichissement.test.mjs
-// Enrichissement web d'un article Majord'home (src/lib/catalogue/enrichissement.js) — module PUR, copié pour l'edge
+// Enrichissement web d'un article Arpet (src/lib/catalogue/enrichissement.js) — module PUR, copié pour l'edge
 // catalog-item-enrich. Décision d'Eric (2026-10-25) : « l'enrichissement IA WEB doit se faire sur l'article pour
 // pouvoir récupérer les photos etc ».
 // Run : node --test scripts/catalogue/enrichissement.test.mjs

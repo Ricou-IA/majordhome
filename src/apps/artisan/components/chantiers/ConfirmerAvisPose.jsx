@@ -1,5 +1,5 @@
 /**
- * ConfirmerAvisPose.jsx - Majord'home Artisan
+ * ConfirmerAvisPose.jsx - Arpet
  * Confirmation avant le SMS de demande d'avis après une pose (Eric 2026-12-12) :
  * même fenêtre que sur la carte d'un entretien ou d'un SAV. Carte du board et fiche du chantier.
  */

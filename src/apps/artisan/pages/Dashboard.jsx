@@ -1,5 +1,5 @@
 /**
- * Dashboard.jsx - Majord'home Artisan
+ * Dashboard.jsx - Arpet
  * ============================================================================
  * Page d'accueil : la journée (RDV du jour ou du prochain jour qui en a), quelques
  * repères chiffrés, ce qui attend d'être traité, et — pour l'administrateur, en bas

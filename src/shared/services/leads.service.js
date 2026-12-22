@@ -1,5 +1,5 @@
 /**
- * leads.service.js - Majord'home Artisan
+ * leads.service.js - Arpet
  * ============================================================================
  * Service de gestion des leads du pipeline commercial.
  *
@@ -983,7 +983,7 @@ export const leadsService = {
       // P0.26 : chaque terme interpolé dans .or() passe par escapePostgrestSearchTerm.
       const orClauses = [];
       if (probe.clientKey) {
-        // Axe client (2026-09-16) : leads déjà rattachés au même client Majord'home.
+        // Axe client (2026-09-16) : leads déjà rattachés au même client Arpet.
         const term = escapePostgrestSearchTerm(probe.clientKey);
         if (term) orClauses.push(`client_id.eq.${term}`);
       }

@@ -1,5 +1,5 @@
 // src/apps/artisan/pages/settings/catalogue/ArticleOffersTable.jsx
-// Offres d'un article Majord'home = ses lignes fournisseur (vue majordhome_catalog_item_offers) : fournisseur,
+// Offres d'un article Arpet = ses lignes fournisseur (vue majordhome_catalog_item_offers) : fournisseur,
 // référence, prix d'achat, âge du prix (frais < 30 j), stock relevé, origine du lien, « Détacher » (org_admin).
 import { Unlink, Loader2 } from 'lucide-react';
 import { formatEuro } from '@/lib/utils';

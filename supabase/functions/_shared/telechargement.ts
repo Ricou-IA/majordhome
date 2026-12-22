@@ -82,7 +82,7 @@ export async function telecharger(url: string, max: number, echeance: number, ap
     try {
       const rep = await fetch(courante, {
         redirect: "manual", signal: ctrl.signal,
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; Majordhome/1.0; +https://majordhome.vercel.app)", Accept: "*/*" },
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; Arpet/1.0; +https://app.arpet.ai)", Accept: "*/*" },
       });
       if (rep.status >= 300 && rep.status < 400) {
         const loc = rep.headers.get("location");

@@ -1,5 +1,5 @@
 /**
- * PlannedOrderFields.jsx - Majord'home Artisan
+ * PlannedOrderFields.jsx - Arpet
  * ============================================================================
  * Saisie de la commande « personnes × jours » d'une installation (chantier) ou
  * d'un SAV (intervention), en tête de la planification. Deux champs numériques

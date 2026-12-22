@@ -1,5 +1,5 @@
 /**
- * useClientImports.js - Majord'home Artisan
+ * useClientImports.js - Arpet
  * ============================================================================
  * Hooks de l'import des clients d'un autre logiciel : liste des imports, clients
  * existants (détection des doublons), aperçu et exécution du retrait, envoi des

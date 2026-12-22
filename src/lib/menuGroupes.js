@@ -1,5 +1,5 @@
 /**
- * menuGroupes.js - Majord'home
+ * menuGroupes.js - Arpet
  * ============================================================================
  * Rangement du menu latéral en groupes repliables. Module PUR (aucun import
  * React / Supabase / alias), testé par scripts/menu-groupes.test.mjs —

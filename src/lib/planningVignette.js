@@ -1,5 +1,5 @@
 /**
- * planningVignette.js - Majord'home Artisan
+ * planningVignette.js - Arpet
  * ============================================================================
  * Gabarit d'affichage d'un RDV dans le calendrier, choisi selon la PLACE dont le
  * bloc dispose (sa durée) : un SAV de 30 min n'a qu'une ligne, une installation

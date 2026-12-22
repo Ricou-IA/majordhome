@@ -1,5 +1,5 @@
 /**
- * QuoteModal.jsx - Majord'home Artisan
+ * QuoteModal.jsx - Arpet
  * ============================================================================
  * Qualifie l'envoi d'un devis : montant HT et date d'envoi. Servie par le pipeline
  * et par le kanban des SAV (`clientName`). Montée à l'ouverture seulement : chaque

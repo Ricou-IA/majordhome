@@ -1,5 +1,5 @@
 /**
- * clients.service.js - Majord'home Artisan
+ * clients.service.js - Arpet
  * ============================================================================
  * Service de gestion des clients.
  *

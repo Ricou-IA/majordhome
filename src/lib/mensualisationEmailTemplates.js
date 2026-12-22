@@ -69,7 +69,7 @@ export const DEFAULT_MENSUALISATION_INCIDENT_EMAIL = Object.freeze({
     '{{A_VERIFIER}}',
     '{{NOUVEAUX}}',
     '{{OUVERTS}}',
-    '<p>Ouvrez la fiche du client dans Majord’home pour voir le détail.</p>',
+    '<p>Ouvrez la fiche du client dans Arpet pour voir le détail.</p>',
     '<p>{{BRAND_NAME}}</p>',
   ].join(''),
   is_transactional: true,

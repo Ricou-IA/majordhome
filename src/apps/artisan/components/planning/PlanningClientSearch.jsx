@@ -1,5 +1,5 @@
 /**
- * PlanningClientSearch.jsx - Majord'home Artisan
+ * PlanningClientSearch.jsx - Arpet
  * ============================================================================
  * Recherche d'un client inscrit depuis le planning (nom, prénom, téléphone,
  * ville — multi-mots) → liste de TOUS ses RDV, passés et à venir. Un clic sur

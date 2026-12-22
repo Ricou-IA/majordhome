@@ -51,9 +51,9 @@ test('aucune adresse de l’entreprise : refus, jamais un envoi dont la réponse
 });
 
 test('adresse de réponse seule : elle sert de contact et de réponse', () => {
-  const r = resoudreExpediteur({ reply_to: 'bureau@cimaj.fr' }, { plateforme: `Majordhome <${PLATEFORME}>` });
+  const r = resoudreExpediteur({ reply_to: 'bureau@cimaj.fr' }, { plateforme: `Arpet <${PLATEFORME}>` });
   assert.equal(r.replyTo, 'bureau@cimaj.fr');
-  assert.equal(r.from, `Majordhome <${PLATEFORME}>`, 'sans nom d’entreprise, le nom de la plateforme');
+  assert.equal(r.from, `Arpet <${PLATEFORME}>`, 'sans nom d’entreprise, le nom de la plateforme');
 });
 
 test('un statut « vérifié » ne vaut que pour le domaine de l’adresse d’envoi', () => {

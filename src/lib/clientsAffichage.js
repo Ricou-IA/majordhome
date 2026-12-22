@@ -1,5 +1,5 @@
 /**
- * clientsAffichage.js - Majord'home
+ * clientsAffichage.js - Arpet
  * ============================================================================
  * Règles d'affichage de la liste et de la fiche des clients (refonte UI, phase 3).
  * Module PUR (aucun import React / Supabase / alias), testé par

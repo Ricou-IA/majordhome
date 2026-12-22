@@ -4,7 +4,7 @@
 //
 // Depuis le 2026-12-08 (Cimaj : 20 988 lignes Viessmann invisibles dans les devis), l'import passe par
 // l'écrivain unique (`supplier_tarif_import_lot` → `supplier_catalog_upsert`), qui crée les articles
-// Majord'home. Ce module prépare les lignes, découpe les lots, enchaîne l'envoi et traduit les refus.
+// Arpet. Ce module prépare les lignes, découpe les lots, enchaîne l'envoi et traduit les refus.
 // Règle : rien n'est avalé — toute ligne écartée est comptée et dite.
 
 /** Taille d'un lot : un lot de première importation (création des articles) doit tenir sous les 8 s de PostgREST. */
@@ -36,7 +36,7 @@ export function normaliserTexte(str) {
 }
 
 /**
- * Catégorie Majord'home d'une valeur de la colonne « Catégorie ».
+ * Catégorie Arpet d'une valeur de la colonne « Catégorie ».
  * @returns {{ categorie: string|null, reconnue: boolean }} vide ⇒ { null, true } ; inconnue ⇒ { null, false }
  */
 export function categorieDuTarif(brut) {

@@ -5,7 +5,7 @@
  * créées, prix d'achat des existantes mis à jour — avec un écran de validation avant écriture. Écriture par l'écrivain
  * unique supplier_catalog_upsert (étendu aux devis et factures le 2026-11-24 ; un avoir est lu mais bloqué) (edge supplier-offer-import, apply, desactiver_absents = false : les articles absents
  * de l'offre ne bougent pas ; libellé, prix de vente et nature d'une ligne existante non plus). Une ligne créée reçoit
- * son article Majord'home de la base (rattachement franc ou création) ; l'admin peut la rattacher à un article choisi
+ * son article Arpet de la base (rattachement franc ou création) ; l'admin peut la rattacher à un article choisi
  * parmi les suggestions (catalog_item_attach, après l'écriture). Un prix connu plus récent que l'offre est décoché.
  * ============================================================================
  */

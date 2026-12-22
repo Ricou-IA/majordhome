@@ -6,7 +6,7 @@
 // 2026-10-24-catalogue-photovoltaique-connexion-generique-design.md (§ 4 : périmètre complet, mapping par slug,
 // gamme = sous-catégorie la plus précise, photo, clé modèle). Bundles exclus, relevé incomplet refusé.
 import { calculerModelKey } from './modelKey.js';
-import { categorieMajordhome, DEFAUTS_MAPPING, CLE_SANS_CATEGORIE } from './mapping.js';
+import { categorieArpet, DEFAUTS_MAPPING, CLE_SANS_CATEGORIE } from './mapping.js';
 
 const RE_KWH = /(\d+(?:[.,]\d+)?)\s*kwh/i;
 const SLUGS_PRINCIPAUX = /^(panneaux-solaires|onduleur-central|micro-onduleur|onduleurs-micro-onduleurs|borne-de-recharge|batteries-ac|batteries-dc)$/;
@@ -164,7 +164,7 @@ export function articlesDepuisReleveWoocommerce(releve, { version, mapping = nul
     const p = prixHt(item);
     if (p == null || p <= 0 || !item.sku) { exclus.sans_prix += 1; continue; }
     if (item.is_purchasable === false) { exclus.non_achetable += 1; continue; }
-    const categorie = categorieMajordhome(s, mapping, defauts);
+    const categorie = categorieArpet(s, mapping, defauts);
     if (!categorie) { exclus.par_mapping += 1; continue; }
     if (vus.has(item.sku)) throw new Error(`reference_en_double: ${item.sku}`);
     vus.add(item.sku);

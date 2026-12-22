@@ -1,5 +1,5 @@
 /**
- * ChoixFicheAAbsorber.jsx - Majord'home Artisan
+ * ChoixFicheAAbsorber.jsx - Arpet
  * ============================================================================
  * Premier temps de la fusion : choisir la fiche à absorber dans la fiche ouverte.
  * Deux blocs : les doublons probables (téléphones, e-mail, nom), avec ce que chacun

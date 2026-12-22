@@ -1,5 +1,5 @@
 /**
- * planningCa.service.js - Majord'home Artisan
+ * planningCa.service.js - Arpet
  * ============================================================================
  * Données du CA HT programmé du Planning, pour une plage de dates : les
  * affaires qui y ont un RDV (chantiers des installations, interventions des

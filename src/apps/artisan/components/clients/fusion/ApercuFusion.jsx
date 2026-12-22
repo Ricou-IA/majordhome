@@ -1,5 +1,5 @@
 /**
- * ApercuFusion.jsx - Majord'home Artisan
+ * ApercuFusion.jsx - Arpet
  * ============================================================================
  * Second temps de la fusion : ce que la base fera, lu dans `client_merge_preview`.
  * Refus, champs des deux fiches côte à côte avec leur sort en toutes lettres, ce qui

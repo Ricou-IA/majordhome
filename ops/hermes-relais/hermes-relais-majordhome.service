@@ -1,7 +1,7 @@
 # Unité systemd UTILISATEUR (utilisateur « hermes ») : relais à forme fixe devant l'API d'Hermes.
 # Installation : voir README.md. Emplacement : ~/.config/systemd/user/hermes-relais-majordhome.service
 [Unit]
-Description=Relais à forme fixe devant l'API Hermes (Majordhome)
+Description=Relais à forme fixe devant l'API Hermes (Arpet)
 After=hermes-gateway-majordhome.service
 
 [Service]

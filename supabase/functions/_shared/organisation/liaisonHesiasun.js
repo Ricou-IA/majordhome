@@ -1,7 +1,7 @@
 // ⚠️ COPIE GÉNÉRÉE par scripts/sync-tournee-engine.mjs depuis src/lib/organisation/liaisonHesiasun.js — ne pas éditer.
 // src/lib/organisation/liaisonHesiasun.js
 // ============================================================================
-// Liaison Majord'home → HésiaSun : l'identité de l'entreprise est saisie une fois, ici, et envoyée à
+// Liaison Arpet → HésiaSun : l'identité de l'entreprise est saisie une fois, ici, et envoyée à
 // HésiaSun (`PUT /api/v1/organization`). Module PUR (seul import : ./identite.js), testé par
 // scripts/organisation-liaison-hesiasun.test.mjs, copié pour Deno par `npm run sync:tournee-engine`
 // (_shared/organisation/) : l'edge `hesiasun-identite` et l'écran appliquent les mêmes règles.
@@ -61,7 +61,7 @@ const libelle = (cle) => CHAMPS_IDENTITE.find((c) => c.cle === cle)?.libelle || 
  * @property {string} liaison_id
  * @property {string} relie_le
  * @property {string} entreprise          nom de l'entreprise côté HésiaSun
- * @property {boolean} ouverte            le premier envoi a été accepté (Majord'home est la source)
+ * @property {boolean} ouverte            le premier envoi a été accepté (Arpet est la source)
  * @property {string|null} dernier_envoi_le
  * @property {string|null} erreur         code du dernier échec
  * @property {Record<string,string>|null} erreur_champs
@@ -190,7 +190,7 @@ export function aRejouer(etat, maintenantMs) {
 
 /**
  * Comparaison champ par champ des deux identités (forme d'envoi), pour le choix au moment de relier.
- * @param {Record<string, unknown>} settings        réglages Majord'home
+ * @param {Record<string, unknown>} settings        réglages Arpet
  * @param {Record<string, string>} identiteHesiasun identité rendue par HésiaSun
  * @returns {{ lignes: { cle: string, libelle: string, ici: string, labas: string, different: boolean }[], iciVide: boolean, labasVide: boolean, identiques: boolean }}
  */
@@ -213,7 +213,7 @@ export function comparerIdentites(settings, identiteHesiasun) {
 }
 
 /**
- * Identité reçue de HésiaSun, dans la forme que Majord'home enregistre (SIRET, TVA, téléphone par groupes).
+ * Identité reçue de HésiaSun, dans la forme qu'Arpet enregistre (SIRET, TVA, téléphone par groupes).
  * @param {Record<string, string>} identiteHesiasun
  * @returns {Record<string, string>}
  */
@@ -243,7 +243,7 @@ export function cheminLogo(orgId, ext, horodatage) {
 }
 
 /**
- * Chemin, dans le compartiment, d'un logo hébergé par Majord'home pour CETTE organisation ; null pour toute
+ * Chemin, dans le compartiment, d'un logo hébergé par Arpet pour CETTE organisation ; null pour toute
  * autre adresse (site de l'entreprise, autre organisation, autre compartiment). C'est la seule adresse que
  * l'edge accepte de relire : elle ne va jamais chercher une image à une adresse arbitraire.
  * @param {unknown} logoUrl

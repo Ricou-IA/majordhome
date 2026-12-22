@@ -531,7 +531,7 @@ BEGIN
   SET LOCAL ROLE postgres;
   DELETE FROM majordhome.interventions WHERE id = x;
 
-  -- facture émise par Majord'home : figée, elle ne change pas de client (un brouillon, lui, suit)
+  -- facture émise par Arpet : figée, elle ne change pas de client (un brouillon, lui, suit)
   INSERT INTO majordhome.invoices (org_id, client_id, status, number, issued_at, invoice_date)
   VALUES (v_a, a, 'issued', 'ZZ-FUSION-1', now(), current_date) RETURNING id INTO x;
   SET LOCAL ROLE authenticated;

@@ -1,5 +1,5 @@
 /**
- * GroupChantiersDialog.jsx — Majord'home Artisan
+ * GroupChantiersDialog.jsx — Arpet
  * ============================================================================
  * « Grouper avec… » : d'autres chantiers du MÊME lead rejoignent celui-ci (devis, RDV,
  * réceptions), puis disparaissent. Aperçu par chantierSplit.resumeGroupement ; la RPC

@@ -1,5 +1,5 @@
 /**
- * useChantiers.js - Majord'home Artisan
+ * useChantiers.js - Arpet
  * ============================================================================
  * Hooks React Query pour le Kanban chantiers (workflow post-vente).
  *

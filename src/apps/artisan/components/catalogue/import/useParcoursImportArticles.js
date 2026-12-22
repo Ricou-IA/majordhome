@@ -35,18 +35,18 @@ import {
   appliquerUniteCategorie,
 } from '@/lib/importArticles/envoi';
 
-/** Champs dont les valeurs du fichier se rapprochent de celles de Majord'home, à l'aperçu. */
+/** Champs dont les valeurs du fichier se rapprochent de celles d'Arpet, à l'aperçu. */
 export const CHAMPS_A_INTERPRETER = ['nature', 'categorie', 'unite'];
 
 const LIBELLE_UNITE = Object.fromEntries(PRODUCT_UNITS.map((u) => [u.value, u.label]));
-/** Valeurs de Majord'home proposées pour chaque champ interprété (sans les entrées « par défaut » de l'écran). */
+/** Valeurs d'Arpet proposées pour chaque champ interprété (sans les entrées « par défaut » de l'écran). */
 export const OPTIONS_VALEURS = {
   nature: NATURES_ARTICLE.map((n) => ({ value: n.value, label: n.label })),
   categorie: PRODUCT_CATEGORIES.map((c) => ({ value: c.value, label: c.label })),
   unite: UNITES_ARTICLE.map((u) => ({ value: u, label: LIBELLE_UNITE[u] || u })),
 };
 
-/** Valeurs distinctes d'un champ interprété, table brute → Majord'home et valeurs choisies à la main. */
+/** Valeurs distinctes d'un champ interprété, table brute → Arpet et valeurs choisies à la main. */
 function valeursDuChamp(champ, candidats, champsChoisis, choisies) {
   const distinctes = candidats && champsChoisis.has(champ) ? valeursDistinctes(candidats, champ) : [];
   const proposees = proposerValeurs(champ, distinctes, OPTIONS_VALEURS[champ]);

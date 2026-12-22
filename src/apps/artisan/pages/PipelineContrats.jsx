@@ -1,5 +1,5 @@
 /**
- * PipelineContrats.jsx - Majord'home Artisan
+ * PipelineContrats.jsx - Arpet
  * ============================================================================
  * Pipeline commercial des contrats d'entretien.
  * Kanban : En attente → Proposition envoyée → (Actif = sort du board)

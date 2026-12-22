@@ -1,5 +1,5 @@
 // src/lib/importArticles/valeurs.js
-// Valeurs du fichier à rapprocher de celles de Majord'home (nature, catégorie, unité) — module PUR
+// Valeurs du fichier à rapprocher de celles d'Arpet (nature, catégorie, unité) — module PUR
 // (imports relatifs seulement), testé par scripts/import-articles/valeurs.test.mjs.
 import { cleEntete } from '../importClients/champs.js';
 
@@ -25,7 +25,7 @@ const NATURES_SYNONYMES = {
   [NATURE_ECARTER]: ['ouvrage', 'ouvrages'],
 };
 
-/** Unités : forme du fichier (minuscules, sans accent ni point) → unité de Majord'home. */
+/** Unités : forme du fichier (minuscules, sans accent ni point) → unité d'Arpet. */
 const UNITES_SYNONYMES = {
   'pièce': ['u', 'un', 'unite', 'unites', 'pce', 'pcs', 'piece', 'pieces', 'pc'],
   ml: ['ml', 'm', 'metre', 'metres', 'mlin', 'metre lineaire'],
@@ -42,7 +42,7 @@ function cleUnite(texte) {
 const normaliserOptions = (options) => (options || []).map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
 
 /**
- * Valeur de Majord'home proposée pour chaque valeur distincte du fichier ('' = inconnue, à choisir).
+ * Valeur d'Arpet proposée pour chaque valeur distincte du fichier ('' = inconnue, à choisir).
  * Une proposition n'est faite que si elle figure dans `options` (sauf `NATURE_ECARTER` pour la nature).
  * @param {'nature' | 'categorie' | 'unite'} champ
  * @param {string[]} distinctes

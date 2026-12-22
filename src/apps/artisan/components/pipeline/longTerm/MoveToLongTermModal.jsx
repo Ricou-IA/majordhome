@@ -1,5 +1,5 @@
 /**
- * MoveToLongTermModal.jsx - Majord'home Artisan
+ * MoveToLongTermModal.jsx - Arpet
  * ============================================================================
  * Modale légère pour basculer un lead du funnel actif (Nouveau → Devis envoyé)
  * en Projet MT-LT.

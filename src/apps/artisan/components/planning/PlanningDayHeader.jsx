@@ -1,5 +1,5 @@
 /**
- * PlanningDayHeader.jsx - Majord'home Artisan
+ * PlanningDayHeader.jsx - Arpet
  * ============================================================================
  * En-tête d'un jour du Planning pour le pilotage (admin d'organisation et team
  * leader) : le jour, le CA HT programmé du jour, puis une ligne par technicien

@@ -1,5 +1,5 @@
 /**
- * stripeSecrets.service.js — Majord'home Artisan
+ * stripeSecrets.service.js — Arpet
  * ============================================================================
  * Secrets Stripe de l'organisation (clé restreinte, secret du webhook), rangés dans le
  * coffre (org_secret_*). Écriture seule : le service n'expose AUCUNE lecture de la valeur,

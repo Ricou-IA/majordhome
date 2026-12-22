@@ -1,5 +1,5 @@
 /**
- * PdfViewer.jsx - Majord'home Artisan
+ * PdfViewer.jsx - Arpet
  * ============================================================================
  * Viewer PDF intégré (iframe) depuis une URL Storage signée.
  * États loading, erreur, bouton télécharger.

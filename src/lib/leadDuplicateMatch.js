@@ -80,7 +80,7 @@ export function buildDuplicateProbe({ phone, email, firstName, lastName, clientI
   const phoneKey = normalizePhoneKey(phone);
   const emailKey = normalizeEmailKey(email);
   const nameKey = normalizeNameKey(firstName, lastName);
-  // 4ᵉ axe (2026-09-16) : le client Majord'home déjà connu (ex. client Pennylane
+  // 4ᵉ axe (2026-09-16) : le client Arpet déjà connu (ex. client Pennylane
   // ponté par pennylane_sync). Couvre le cas où le contact de la fiche diffère
   // de celui du lead — DURAND : 3 leads sur le même client_id.
   const clientKey = clientId ? String(clientId) : null;

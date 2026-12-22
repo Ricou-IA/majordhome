@@ -18,7 +18,7 @@
 -- Fixtures créées dans la transaction : marque d'essai « zzrc » (modèles Alpha et Beta, carte partagée), trois
 -- documents communs prêts avec passage et vecteur de 1 536 composantes, un appareil chez un vrai client de Mayer sans
 -- appareil, une fiche modèle de Mayer rattachée à Alpha. Vrais membres : un administrateur de Mayer et un
--- administrateur d'une autre organisation de Majord'home, chacun d'une seule organisation. Lectures bornées (LIMIT).
+-- administrateur d'une autre organisation d'Arpet, chacun d'une seule organisation. Lectures bornées (LIMIT).
 
 -- ── Ancien filtre d'appareil : le SELECT du bloc « IF v_filtre » de 20261201_2, recopié TEL QUEL (oracle de (d)) ──
 -- Les paramètres portent les noms de ceux de rag_rechercher : le texte est celui de la fonction, sans retouche.
@@ -130,7 +130,7 @@ BEGIN
   v_va := ('[1,0,' || array_to_string(array_fill(0, ARRAY[1534]), ',') || ']')::public.vector;
   v_vb := ('[0,1,' || array_to_string(array_fill(0, ARRAY[1534]), ',') || ']')::public.vector;
 
-  -- une autre organisation DE MAJORD'HOME qui a des clients ; membres d'UNE seule organisation
+  -- une autre organisation DE ARPET qui a des clients ; membres d'UNE seule organisation
   SELECT mo.core_org_id INTO v_org2 FROM majordhome.organizations mo
   WHERE mo.core_org_id <> v_mayer AND EXISTS (SELECT 1 FROM majordhome.clients c WHERE c.org_id = mo.core_org_id)
   ORDER BY mo.core_org_id LIMIT 1;

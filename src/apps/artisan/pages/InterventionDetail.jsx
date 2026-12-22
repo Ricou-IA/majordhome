@@ -1,5 +1,5 @@
 /**
- * InterventionDetail.jsx - Majord'home Artisan
+ * InterventionDetail.jsx - Arpet
  * ============================================================================
  * Page terrain tablette : fiche intervention complète.
  * 4 onglets : Résumé, Rapport, Photos, Signature & Envoi.

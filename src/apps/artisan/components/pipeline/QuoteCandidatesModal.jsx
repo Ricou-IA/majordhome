@@ -1,5 +1,5 @@
 /**
- * QuoteCandidatesModal.jsx — Majord'home Artisan (pipeline)
+ * QuoteCandidatesModal.jsx — Arpet (pipeline)
  * ============================================================================
  * Multi-attach de devis Pennylane à un lead au pivot "Devis envoyé".
  * Spec : docs/superpowers/specs/2026-05-23-pipeline-pennylane-bridge-design.md §9

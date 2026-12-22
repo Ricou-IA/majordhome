@@ -1,5 +1,5 @@
 /**
- * BlocRdvCard.jsx - Majord'home Artisan
+ * BlocRdvCard.jsx - Arpet
  * ============================================================================
  * Carte d'un rendez-vous, affichée au survol de son bloc sur la barre horaire.
  * Remplace l'infobulle native du navigateur, qui empilait tout sur une ligne

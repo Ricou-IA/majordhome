@@ -1,5 +1,5 @@
 /**
- * EventModal.jsx - Majord'home Artisan
+ * EventModal.jsx - Arpet
  * ============================================================================
  * Modale de création / édition de rendez-vous (appointments).
  * Utilisée par Planning.jsx pour le CRUD des événements calendrier.

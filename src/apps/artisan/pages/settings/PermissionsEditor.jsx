@@ -1,5 +1,5 @@
 /**
- * PermissionsEditor.jsx - Majord'home Artisan
+ * PermissionsEditor.jsx - Arpet
  * ============================================================================
  * Page d'édition de la matrice de permissions (org_admin uniquement).
  * Grille : lignes = resources × actions, colonnes = rôles standard éditables

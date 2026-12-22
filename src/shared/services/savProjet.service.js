@@ -37,7 +37,7 @@ export const savProjetService = {
   },
 
   /**
-   * Customers Pennylane pontés à un client Majord'home (mapping `pennylane_sync`, souvent
+   * Customers Pennylane pontés à un client Arpet (mapping `pennylane_sync`, souvent
    * absent pour un client créé directement dans Pennylane : l'appelant complète par le nom).
    * @param {{ orgId: string, clientId: string }} params
    * @returns {Promise<{ data: string[] | null, error: Error | null }>}

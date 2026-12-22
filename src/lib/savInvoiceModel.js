@@ -2,7 +2,7 @@
  * savInvoiceModel.js — facture d'une intervention SAV (module PUR, testé scripts/sav-invoice-model.test.mjs).
  *
  * Eric 2026-11-25 : le bouton « Facturé » d'une carte SAV ouvre la fenêtre de facturation. Elle
- * reprend le devis fait dans Majord'home (fléché vers la carte, `quotes.intervention_id`) s'il
+ * reprend le devis fait dans Arpet (fléché vers la carte, `quotes.intervention_id`) s'il
  * existe ; sinon elle part d'une ligne « Intervention SAV » et des pièces de la carte, à compléter.
  *
  * Même forme que la facture d'entretien (`entretienInvoiceModel.js`) : les montants sont
@@ -26,7 +26,7 @@ function addDaysIso(iso, days) {
 
 /**
  * Devis repris sur la facture : le plus récent accepté, sinon le devis de référence de la carte
- * (le plus récent non refusé). `null` = pas de devis Majord'home.
+ * (le plus récent non refusé). `null` = pas de devis Arpet.
  * @param {Array<{ id: string, status?: string, created_at?: string }> | null | undefined} quotes
  * @returns {object | null}
  */

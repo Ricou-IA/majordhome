@@ -5,7 +5,7 @@
 // copié tel quel dans HésiaSun (spec 2026-11-21-identite-entreprise-saisie-unique-hesiasun-design.md).
 //
 // Deux formes d'une même valeur :
-//   - la forme de SAISIE, celle que Majord'home enregistre et imprime (« 100 288 224 00015 ») ;
+//   - la forme de SAISIE, celle qu'Arpet enregistre et imprime (« 100 288 224 00015 ») ;
 //   - la forme d'ENVOI, sans espaces, celle qui voyage vers un autre produit.
 // ============================================================================
 
@@ -107,7 +107,7 @@ export function tvaDepuisSiret(siret) {
 }
 
 /**
- * Forme de saisie (celle que Majord'home enregistre) d'une valeur, quelle que soit sa forme d'origine.
+ * Forme de saisie (celle qu'Arpet enregistre) d'une valeur, quelle que soit sa forme d'origine.
  * @param {string} cle
  * @param {unknown} valeur
  * @returns {string}

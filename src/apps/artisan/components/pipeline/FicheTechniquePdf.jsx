@@ -1,5 +1,5 @@
 /**
- * FicheTechniquePdf.jsx - Majord'home Artisan
+ * FicheTechniquePdf.jsx - Arpet
  * ============================================================================
  * Template PDF pour la Fiche Technique Terrain.
  * Utilise @react-pdf/renderer (lazy import dans le consumer).

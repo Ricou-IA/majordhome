@@ -6,7 +6,7 @@
  * par défaut ABANDONNE au bout de 10 s : `getSession()` lève une erreur, la page
  * se croit déconnectée, et chaque requête vers la base attend puis échoue.
  *
- * Vécu le 2026-12-04 : un onglet de Majord'home gardait ce verrou sans jamais
+ * Vécu le 2026-12-04 : un onglet d'Arpet gardait ce verrou sans jamais
  * le rendre (opération restée en suspens, probablement pendant le redémarrage
  * de la base de 13 h 01 UTC). Toute nouvelle page du même navigateur restait
  * 10 s sur les blocs gris puis tombait sur la connexion, ou sur

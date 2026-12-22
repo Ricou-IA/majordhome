@@ -1,5 +1,5 @@
 /**
- * usePlanningImpression.js - Majord'home Artisan
+ * usePlanningImpression.js - Arpet
  * ============================================================================
  * Bouton « Imprimer » du Planning, pour UNE personne (un seul prénom dans le
  * filtre équipe) : feuille de route (interventions + itinéraire) en vue Jour,

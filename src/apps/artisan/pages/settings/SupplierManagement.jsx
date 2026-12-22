@@ -126,7 +126,7 @@ export default function SupplierManagement() {
         </button>
       </div>
 
-      {/* La base du devis : articles Majord'home (un par ligne fournisseur, fusionnés quand communs) */}
+      {/* La base du devis : articles Arpet (un par ligne fournisseur, fusionnés quand communs) */}
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Link to="/catalogue" className="text-primary-700 hover:underline">Voir le catalogue</Link>
         <Link to="/settings/suppliers/harmoniser" className="text-primary-700 hover:underline">Associer les catalogues</Link>

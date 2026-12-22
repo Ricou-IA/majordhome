@@ -1,5 +1,5 @@
 /**
- * ChantierModal.jsx - Majord'home Artisan
+ * ChantierModal.jsx - Arpet
  * ============================================================================
  * Modale orchestrateur pour un chantier.
  * Contient : infos client, commandes, intervention, notes, transitions.

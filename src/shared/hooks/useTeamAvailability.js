@@ -1,5 +1,5 @@
 /**
- * useTeamAvailability.js - Majord'home Artisan
+ * useTeamAvailability.js - Arpet
  * ============================================================================
  * Mutation des horaires de travail d'un membre (Settings → Équipe).
  * Contrat unique des mutations : mutateAsync résout avec la valeur STOCKÉE et

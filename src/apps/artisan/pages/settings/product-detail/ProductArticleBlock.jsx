@@ -1,5 +1,5 @@
 // src/apps/artisan/pages/settings/product-detail/ProductArticleBlock.jsx
-// Bloc « Article Majord'home » du drawer d'une ligne fournisseur : l'article auquel la ligne est rattachée, ses
+// Bloc « Article Arpet » du drawer d'une ligne fournisseur : l'article auquel la ligne est rattachée, ses
 // offres, le lien vers la fiche article (où se corrigent libellé, catégorie, prix de vente, photo) — et, pour une
 // ligne sans article (saisie à la main, variante, fournisseur sans relevé), le bouton qui le crée (articles.create).
 import { Link } from 'react-router-dom';

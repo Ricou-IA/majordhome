@@ -1,6 +1,6 @@
 // ⚠️ COPIE GÉNÉRÉE par scripts/sync-tournee-engine.mjs depuis src/lib/catalogue/enrichissement.js — ne pas éditer.
 // src/lib/catalogue/enrichissement.js
-// Enrichissement web d'un article Majord'home — module PUR (aucun import), copié pour l'edge catalog-item-enrich par
+// Enrichissement web d'un article Arpet — module PUR (aucun import), copié pour l'edge catalog-item-enrich par
 // `npm run sync:tournee-engine`. Décision d'Eric (2026-10-25) : « l'enrichissement IA WEB doit se faire sur l'article
 // pour pouvoir récupérer les photos etc ». Ici : le prompt, la lecture tolérante de la réponse de l'IA (rien n'est
 // cru sur parole : URL publiques seulement, caractéristiques du schéma de la catégorie, converties selon leur type),

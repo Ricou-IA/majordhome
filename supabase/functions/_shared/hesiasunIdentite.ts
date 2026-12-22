@@ -86,7 +86,7 @@ async function appelerHesiasunImage(chemin: string, cle: string, octets: Uint8Ar
 }
 
 /**
- * Aligne le logo de HésiaSun sur celui de Majord'home, après un envoi d'identité réussi. Le fichier est relu
+ * Aligne le logo de HésiaSun sur celui d'Arpet, après un envoi d'identité réussi. Le fichier est relu
  * dans NOTRE compartiment (chemin validé par gesteLogo → logoHeberge), jamais à une adresse reçue.
  * Rend les deux champs d'état à noter ; un échec de logo ne défait pas l'envoi de l'identité.
  */

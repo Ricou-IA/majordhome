@@ -1,6 +1,6 @@
 // src/lib/entretienInvoiceModel.js
 // ============================================================================
-// Modèle de facture d'un entretien (push Majord'home → Pennylane).
+// Modèle de facture d'un entretien (push Arpet → Pennylane).
 // Module PUR : aucun import React / Supabase. Testé par
 // scripts/entretien-invoice-model.test.mjs (inclus dans audit:quality).
 //

@@ -1,5 +1,5 @@
 /**
- * kanbanColonnes.js - Majord'home
+ * kanbanColonnes.js - Arpet
  * ============================================================================
  * Colonnes de Kanban repliables (Gagné et Perdu du pipeline des leads). Module
  * PUR (aucun import React / Supabase / alias), testé par

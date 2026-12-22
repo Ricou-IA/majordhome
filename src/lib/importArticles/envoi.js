@@ -133,7 +133,7 @@ export function resumeSansLigne(classees, choix, lignes) {
  * elle n'est plus comptée corrigée ; une valeur non reconnue ('') s'affiche « Non reconnue » (non sélectionnable).
  * Catégorie : '' = « Sans catégorie ».
  * @param {'nature'|'categorie'|'unite'} champ
- * @param {Array<{ value: string, label: string }>} options valeurs de Majord'home
+ * @param {Array<{ value: string, label: string }>} options valeurs d'Arpet
  * @returns {Array<{ value: string, label: string, disabled?: boolean }>}
  */
 export function optionsDuChamp(champ, options) {
@@ -148,7 +148,7 @@ export function optionsDuChamp(champ, options) {
 }
 
 /**
- * Table brute → valeur de Majord'home : choix de l'utilisateur, sinon proposition. `explicites` = valeurs choisies
+ * Table brute → valeur d'Arpet : choix de l'utilisateur, sinon proposition. `explicites` = valeurs choisies
  * à la main (une catégorie laissée vide exprès n'est pas « non reconnue »).
  * @param {string[]} distinctes
  * @param {Record<string, string>} proposees

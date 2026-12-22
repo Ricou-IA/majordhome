@@ -1,5 +1,5 @@
 /**
- * CertificatEntretien.jsx - Majord'home Artisan
+ * CertificatEntretien.jsx - Arpet
  * ============================================================================
  * Page route : /certificat/:interventionId
  *

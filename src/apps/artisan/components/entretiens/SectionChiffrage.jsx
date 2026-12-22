@@ -1,5 +1,5 @@
 /**
- * SectionChiffrage.jsx - Majord'home Artisan
+ * SectionChiffrage.jsx - Arpet
  * Une section repliable du bloc « Chiffrage » de la fiche SAV : numéro, titre, résumé d'une
  * ligne quand elle est repliée. Le contenu reste monté (saisie et mode atelier conservés).
  */

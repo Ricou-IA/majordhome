@@ -1,5 +1,5 @@
 /**
- * catalogItems.service.js — Articles Majord'home de l'org (base du devis) et matrice fournisseurs
+ * catalogItems.service.js — Articles Arpet de l'org (base du devis) et matrice fournisseurs
  * ============================================================================
  * Spec docs/superpowers/specs/2026-10-24-articles-majordhome-matrice-fournisseurs-design.md.
  * Lectures : vues `majordhome_catalog_items_list` (article + offres comptées), `majordhome_catalog_item_offers`

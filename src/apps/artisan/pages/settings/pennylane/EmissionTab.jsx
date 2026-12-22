@@ -1,6 +1,6 @@
 // src/apps/artisan/pages/settings/pennylane/EmissionTab.jsx
 // ============================================================================
-// Réglages `settings.invoicing` : ce que Majord'home met sur les factures qu'il
+// Réglages `settings.invoicing` : ce qu'Arpet met sur les factures qu'il
 // émet lui-même (mode « hub », spec 2026-09-22) — préfixe de numérotation,
 // coordonnées bancaires, conditions de paiement, pénalités, escompte.
 // `org_update_settings` merge le JSONB au niveau 1 → on renvoie TOUJOURS l'objet

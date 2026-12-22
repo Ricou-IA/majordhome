@@ -1,6 +1,6 @@
 // Bloc « HésiaSun » (Paramètres → Solaire → HésiaSun ; sorti de l'onglet Identité le 2026-12-14, il
 // compliquait la première étape d'une entreprise qui s'inscrit) : relier l'entreprise à son compte HésiaSun pour ne saisir son
-// identité qu'une fois (Majord'home est la source). Présentation et enchaînement des gestes ; les règles sont
+// identité qu'une fois (Arpet est la source). Présentation et enchaînement des gestes ; les règles sont
 // dans @/lib/organisation/liaisonHesiasun, les appels dans useLiaisonHesiasun.
 import { useState } from 'react';
 import { toast } from 'sonner';

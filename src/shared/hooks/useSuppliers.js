@@ -1,5 +1,5 @@
 /**
- * useSuppliers.js - Majord'home Artisan
+ * useSuppliers.js - Arpet
  * ============================================================================
  * Hooks React Query pour la gestion des fournisseurs et catalogue produits.
  *
@@ -108,7 +108,7 @@ export function useSupplierConnector(orgId, supplier) {
     staleTime: 60_000,
   });
 
-  // Un relevé ou une normalisation touche les lignes fournisseur ET les articles Majord'home (création, clés, offres).
+  // Un relevé ou une normalisation touche les lignes fournisseur ET les articles Arpet (création, clés, offres).
   const invalidateCatalogue = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: supplierKeys.list(orgId) });
     queryClient.invalidateQueries({ queryKey: supplierKeys.detail(orgId, supplierId) });

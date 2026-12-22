@@ -1,5 +1,5 @@
 /**
- * equipments.service.js - Majord'home Artisan
+ * equipments.service.js - Arpet
  * ============================================================================
  * Service de gestion des équipements clients.
  *

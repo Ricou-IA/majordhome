@@ -1,5 +1,5 @@
 /**
- * KanbanColonneRepliee.jsx - Majord'home Artisan
+ * KanbanColonneRepliee.jsx - Arpet
  * ============================================================================
  * Colonne de Kanban repliée (Gagné et Perdu du pipeline des leads) : une bande
  * de 72 px avec la pastille, le nombre de cartes, le titre et le montant, et un

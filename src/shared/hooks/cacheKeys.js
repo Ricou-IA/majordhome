@@ -329,7 +329,7 @@ export const supplierKeys = {
   productDocumentsByIds: (orgId, ids) => [...supplierKeys.all(orgId), 'product-documents-batch', ...(ids || [])],
 };
 
-// --- Articles Majord'home (base du devis, matrice fournisseurs, harmonisation) ---
+// --- Articles Arpet (base du devis, matrice fournisseurs, harmonisation) ---
 // Toute mutation d'article invalide aussi supplierKeys.all(orgId) (les lignes fournisseur changent d'article).
 /**
  * Bibliothèque des documents (RPC bibliotheque_lire) : documents partagés et de l'entreprise, liens, modèles.
@@ -437,7 +437,7 @@ export const pennylaneKeys = {
   // l'historique. Compteur KPI Dashboard ET page /devis partagent CETTE key —
   // deux sources divergeraient sur les filtres.
   quotesExplorer: (orgId) => [...pennylaneKeys.all(orgId), 'quotes-explorer'],
-  // Customers Pennylane pontés à un client Majord'home (devis de remplacement d'une carte SAV)
+  // Customers Pennylane pontés à un client Arpet (devis de remplacement d'une carte SAV)
   clientCustomers: (orgId, clientId) => [...pennylaneKeys.all(orgId), 'client-customers', clientId],
   quoteDismissals: (orgId) => [...pennylaneKeys.all(orgId), 'quote-dismissals'],
   // Fiches customer PL en double (écrites par le cron pennylane-sync-cron, lues par le tableau de bord admin)
@@ -448,7 +448,7 @@ export const pennylaneKeys = {
   customerSearch: (orgId, query) => [...pennylaneKeys.all(orgId), 'customer-search', query],
 };
 
-// Factures émises par Majord'home (hub de facturation, phase 1)
+// Factures émises par Arpet (hub de facturation, phase 1)
 export const invoiceKeys = {
   all: (orgId) => ['invoices', orgId],
   detail: (orgId, invoiceId) => [...invoiceKeys.all(orgId), 'detail', invoiceId],

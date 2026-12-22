@@ -1,5 +1,5 @@
 /**
- * PhotoDropZone.jsx - Majord'home Artisan
+ * PhotoDropZone.jsx - Arpet
  * ============================================================================
  * Zone de drag-and-drop pour upload de photos.
  * Adapté de PhotoCapture.jsx avec support multi-fichiers et drag-and-drop.

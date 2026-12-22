@@ -1,5 +1,5 @@
 /**
- * useInterventions.js - Majord'home Artisan
+ * useInterventions.js - Arpet
  * ============================================================================
  * Hooks React Query pour la gestion des interventions terrain (tablette).
  *

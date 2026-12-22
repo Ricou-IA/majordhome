@@ -5,7 +5,7 @@
  * devis jamais rattachés à un lead.
  * Accès org_admin uniquement (un devis PL ne porte pas de commercial).
  * Depuis le 2026-11-24, c'est l'onglet « Orphelins Pennylane » de la page Devis (pages/Devis.jsx,
- * `embarque` : sans titre de page). La page /devis liste d'abord les devis faits dans Majord'home.
+ * `embarque` : sans titre de page). La page /devis liste d'abord les devis faits dans Arpet.
  * ============================================================================
  */
 

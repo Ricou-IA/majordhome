@@ -1,5 +1,5 @@
 /**
- * usePlanningGestes.js - Majord'home Artisan
+ * usePlanningGestes.js - Arpet
  * ============================================================================
  * Gestes sur le calendrier du Planning (FullCalendar) :
  *   - clic dans le vide → fenêtre « Nouveau RDV » sur ce créneau ;

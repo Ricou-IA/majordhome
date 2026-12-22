@@ -2,7 +2,7 @@
  * FacturerSavDialog.jsx — facture Pennylane d'une intervention SAV, depuis le bouton « Facturé »
  * de sa carte (Eric 2026-11-25).
  *
- * Reprend le devis fait dans Majord'home (fléché vers la carte) s'il existe ; sinon part d'une
+ * Reprend le devis fait dans Arpet (fléché vers la carte) s'il existe ; sinon part d'une
  * ligne « Intervention SAV » et des pièces de la carte. Les lignes restent modifiables. Règles :
  * `preparerFactureSav` / `modeleFactureSav` (src/lib/savInvoiceModel.js) ; création et marquage
  * de la carte : `useCreateEntretienInvoice` (même voie que l'entretien, idempotente par carte).

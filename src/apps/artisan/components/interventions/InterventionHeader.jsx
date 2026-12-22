@@ -1,5 +1,5 @@
 /**
- * InterventionHeader.jsx - Majord'home Artisan
+ * InterventionHeader.jsx - Arpet
  * ============================================================================
  * Résumé lecture seule d'une intervention : client, équipement, type, date,
  * status badge, bouton "Commencer l'intervention".

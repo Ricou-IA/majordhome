@@ -1,5 +1,5 @@
 /**
- * chantierPv.service.js - Majord'home Artisan
+ * chantierPv.service.js - Arpet
  * ============================================================================
  * PV de réception signé en ligne (edge `chantier-pv`, table `majordhome.chantier_pv`).
  * Le bureau envoie le lien ou le copie ; il LIT l'enregistrement de la signature

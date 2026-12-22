@@ -1,5 +1,5 @@
 /**
- * useTournees.js - Majord'home Artisan
+ * useTournees.js - Arpet
  * ============================================================================
  * Hooks React Query pour l'optimisation de tournées d'entretien (proposer des
  * contrats dus à insérer dans une journée technicien déjà planifiée, par

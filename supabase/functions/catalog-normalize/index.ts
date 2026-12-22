@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Articles Majord'home : une clé posée par l'IA peut révéler un article commun → propositions de fusion
+    // Articles Arpet : une clé posée par l'IA peut révéler un article commun → propositions de fusion
     const { data: matches, error: errM } = await admin.rpc("catalog_item_proposals_propose", { p_org_id: orgId });
     if (errM) console.error("[catalog-normalize] catalog_item_proposals_propose", errM.message);
 

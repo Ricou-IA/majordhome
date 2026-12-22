@@ -1,5 +1,5 @@
 /**
- * PvReceptionSign.jsx - Majord'home Artisan
+ * PvReceptionSign.jsx - Arpet
  * ============================================================================
  * Page plein écran dédiée à la signature du PV de Réception sur tablette.
  * Flow : le technicien remplit les infos, le client + technicien signent

@@ -24,7 +24,7 @@ import { releverLignes } from "./lignes.ts";
 const PENNYLANE_BASE_URL = "https://app.pennylane.com/api/external/v2";
 
 // Statuts balayés. `denied` A ÉTÉ RÉINTÉGRÉ le 2026-08-11 : le refus n'est pas
-// une information morte, Majord'home la traite — c'est lui qui place la carte
+// une information morte, Arpet la traite — c'est lui qui place la carte
 // en Perdu (`majordhome_kanban_cards`). L'exclure avait trois conséquences :
 // l'explorateur de devis ne pouvait pas montrer les devis perdus ; le miroir
 // n'était qu'une copie partielle, donc inexploitable comme source de lecture ;

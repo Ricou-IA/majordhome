@@ -1,5 +1,5 @@
 /**
- * EntretienPartsSection.jsx - Majord'home Artisan
+ * EntretienPartsSection.jsx - Arpet
  * ============================================================================
  * Détail des pièces de rechange d'un entretien (agrégées sur les certificats
  * parent + enfants via `item.parts_detail`), avec total TTC et, pour les

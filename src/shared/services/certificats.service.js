@@ -1,5 +1,5 @@
 /**
- * certificats.service.js - Majord'home Artisan
+ * certificats.service.js - Arpet
  * ============================================================================
  * Service CRUD pour la table majordhome.certificats.
  * Gère les brouillons, la signature, l'upload PDF vers Storage.

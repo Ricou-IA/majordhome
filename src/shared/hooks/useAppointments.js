@@ -1,5 +1,5 @@
 /**
- * useAppointments.js - Majord'home Artisan
+ * useAppointments.js - Arpet
  * ============================================================================
  * Hooks React Query pour la gestion du planning et des rendez-vous.
  *

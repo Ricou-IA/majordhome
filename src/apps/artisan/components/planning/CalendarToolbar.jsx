@@ -1,5 +1,5 @@
 /**
- * CalendarToolbar.jsx - Majord'home Artisan
+ * CalendarToolbar.jsx - Arpet
  * ============================================================================
  * Barre du haut du Planning : navigation dans les dates, semaine, titre, CA HT
  * programmé de la période, recherche d'un client, choix de la vue, menu « … »

@@ -1,5 +1,5 @@
 /**
- * useGoogleCalendar.js — Majord'home Artisan
+ * useGoogleCalendar.js — Arpet
  * ============================================================================
  * Hooks React Query pour la connexion Google Calendar.
  * ============================================================================

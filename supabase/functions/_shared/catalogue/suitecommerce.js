@@ -7,7 +7,7 @@
 // 2026-10-24-catalogue-photovoltaique-connexion-generique-design.md (§ 4 : périmètre complet, mapping, photo,
 // clé modèle). Les kits (« sur devis », prix fictifs) sont toujours exclus ; un relevé incomplet est refusé.
 import { calculerModelKey } from './modelKey.js';
-import { categorieMajordhome, DEFAUTS_MAPPING, CLE_SANS_CATEGORIE } from './mapping.js';
+import { categorieArpet, DEFAUTS_MAPPING, CLE_SANS_CATEGORIE } from './mapping.js';
 
 /** Prix publics Tesla HT (capture tesla.com du 2026-10-24), par préfixe (7 premiers caractères) de référence fabricant. */
 export const PRIX_PUBLIC_TESLA_HT = Object.freeze({
@@ -234,7 +234,7 @@ export function articlesDepuisReleveSuitecommerce(releve, { version, mapping = n
     for (const c of (cles.length ? cles : [CLE_SANS_CATEGORIE])) vuesParCle.set(c, (vuesParCle.get(c) || 0) + 1);
     if (!Number.isFinite(Number(item.price))) { exclus.sans_prix += 1; continue; }
     if (item.ispurchasable === false) { exclus.non_achetable += 1; continue; }
-    let categorie = categorieMajordhome(cles, mapping, defauts);
+    let categorie = categorieArpet(cles, mapping, defauts);
     if (categorie === 'photovoltaique' && estTesla(item)) categorie = 'batterie';
     if (!categorie) { exclus.par_mapping += 1; continue; }
     if (vus.has(item.itemid)) throw new Error(`reference_en_double: ${item.itemid}`);

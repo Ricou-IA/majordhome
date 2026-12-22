@@ -1,4 +1,4 @@
-// tourneesPanelUtils.js - Majord'home Artisan
+// tourneesPanelUtils.js - Arpet
 // ============================================================================
 // Petits formatteurs de présentation partagés entre RemplirJourneePanel,
 // PropositionRow, useJourneePose et les cartes du tableau de bord. Aucune règle

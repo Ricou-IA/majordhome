@@ -1,5 +1,5 @@
 /**
- * AddInteractionModal.jsx - Majord'home Artisan
+ * AddInteractionModal.jsx - Arpet
  * ============================================================================
  * Modale rapide pour ajouter une interaction à un lead MT-LT.
  *

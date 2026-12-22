@@ -6,7 +6,7 @@
  * « Nouveau » et la RPC d'attache le pousse en « Devis envoyé » avec ses devis.
  *
  * Filet anti-doublon (2026-09-16) : AVANT de créer, on cherche un lead actif
- * partageant client Majord'home ponté, téléphone, email ou nom+prénom — même
+ * partageant client Arpet ponté, téléphone, email ou nom+prénom — même
  * filet que la fiche lead et le planning. S'il en existe, l'humain choisit :
  * « Rattacher à cette carte » (aucune création) ou « Créer quand même ».
  * Vécu : DURAND JULIEN — deux clics « Créer le lead » sur deux devis du même
@@ -88,7 +88,7 @@ function AttachToLead({ orgId, leadId, quotes, created, onDone }) {
  * @param {Object} props
  * @param {Object} [props.quote] un devis (ligne de l'explorateur)
  * @param {Array<Object>} [props.quotes] plusieurs devis du même client
- * @param {string} [props.clientId] client Majord'home déjà connu de l'appelant (fiche SAV) : prime
+ * @param {string} [props.clientId] client Arpet déjà connu de l'appelant (fiche SAV) : prime
  *   sur le pont Pennylane, souvent absent pour un client créé directement dans Pennylane
  * @param {() => void} props.onClose
  * @param {(leadId: string) => void} props.onCreated lead créé, ou carte existante choisie
@@ -150,7 +150,7 @@ export function CreateLeadFromQuoteModal({ quote = null, quotes = null, clientId
       ? pennylaneService.extractCustomerAddress(customer)
       : { address: null, postalCode: null, city: null };
 
-    // Client Majord'home déjà ponté à ce customer (axe le plus fiable du filet).
+    // Client Arpet déjà ponté à ce customer (axe le plus fiable du filet).
     const { data: clientId } = first.customer_id
       ? await pennylaneService.getClientIdForCustomer(orgId, first.customer_id)
       : { data: null };

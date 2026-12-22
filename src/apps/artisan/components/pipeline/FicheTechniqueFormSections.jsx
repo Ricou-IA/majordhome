@@ -1,5 +1,5 @@
 /**
- * FicheTechniqueFormSections.jsx - Majord'home Artisan
+ * FicheTechniqueFormSections.jsx - Arpet
  * ============================================================================
  * 5 sections du formulaire Fiche Technique Terrain.
  * Pattern identique à LeadFormSections.jsx — composants contrôlés.

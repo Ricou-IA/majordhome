@@ -1,5 +1,5 @@
 // src/lib/catalogue/natures.js
-// Natures d'un article Majord'home (catalog_items.product_kind, CHECK de la migration 20261027_1) — elles décident du
+// Natures d'un article Arpet (catalog_items.product_kind, CHECK de la migration 20261027_1) — elles décident du
 // chapitre de devis où l'article est proposé (décisions d'Eric, 2026-10-25). Module PUR (aucun import).
 
 /** Natures qu'on choisit en créant un article (consumable n'existe que pour les lignes fournisseur importées). */

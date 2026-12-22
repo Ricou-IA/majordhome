@@ -1,5 +1,5 @@
 /**
- * clientImports.service.js - Majord'home Artisan
+ * clientImports.service.js - Arpet
  * ============================================================================
  * Import des clients d'un autre logiciel : lecture des imports et des clients
  * existants, écriture par lots, retrait. Les écritures passent par les RPC

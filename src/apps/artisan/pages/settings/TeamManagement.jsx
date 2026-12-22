@@ -1,5 +1,5 @@
 /**
- * TeamManagement.jsx - Majord'home Artisan
+ * TeamManagement.jsx - Arpet
  * ============================================================================
  * Page « Administration utilisateurs » (org_admin uniquement) : onglet Membres
  * + onglet Droits d'accès et profils (`PermissionsEditor embedded`, ?tab=droits).

@@ -1,5 +1,5 @@
 /**
- * QuoteSubCard.jsx — Majord'home Artisan (pipeline)
+ * QuoteSubCard.jsx — Arpet (pipeline)
  * ============================================================================
  * Ligne devis dans le bloc expand d'une LeadCard.
  * Affichage compact 1-ligne : date · montant arrondi + lien PDF Pennylane.

@@ -1,5 +1,5 @@
 // src/lib/catalogue/suggestions.js
-// Suggestions de « Rattacher une ligne fournisseur » à un article Majord'home — module PUR, testé
+// Suggestions de « Rattacher une ligne fournisseur » à un article Arpet — module PUR, testé
 // (scripts/catalogue/suggestions.test.mjs). Décision d'Eric (2026-10-25) : « l'outil devrait proposer une ou des
 // correspondances ». On classe les lignes candidates par : même marque, référence fabricant identique ou à un suffixe
 // près (TRY32-1-SO / TRY32-1-SO-F), mots du libellé en commun, prix d'achat du même ordre. Chaque suggestion porte ses

@@ -1,5 +1,5 @@
 /**
- * planningCharge.js - Majord'home Artisan
+ * planningCharge.js - Arpet
  * ============================================================================
  * Lignes de charge du Planning : une ligne par technicien et par jour, sous
  * l'en-tête du jour (état de la journée, zone de travail, part du CA programmé).

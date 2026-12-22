@@ -1,6 +1,6 @@
 // supabase/functions/catalog-item-enrich/index.ts
 // ============================================================================
-// catalog-item-enrich — enrichissement web d'un article Majord'home (décision d'Eric, 2026-10-25 : « l'enrichissement
+// catalog-item-enrich — enrichissement web d'un article Arpet (décision d'Eric, 2026-10-25 : « l'enrichissement
 // IA WEB doit se faire sur l'article pour pouvoir récupérer les photos etc »)
 // ============================================================================
 // verify_jwt:true + requireOrgMembership + user_can(articles, edit). Deux actions, rien n'est écrit sans validation humaine :

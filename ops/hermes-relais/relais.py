@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Relais à forme fixe devant l'API d'Hermes (assistant pièces SAV de Majordhome).
+"""Relais à forme fixe devant l'API d'Hermes (assistant pièces SAV d'Arpet).
 
 Le relais est la seule chose joignable de l'extérieur. Il accepte exactement :
   - GET  /health            contrôle de vie, sans clé, sans appel amont ;

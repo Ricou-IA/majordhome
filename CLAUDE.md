@@ -1,9 +1,9 @@
-# CLAUDE.md - Arpet (dépôt « Majord'home »)
+# CLAUDE.md - Arpet
 
 > Ce fichier est chargé à chaque session : il ne garde que ce qui sert à toute tâche. Le détail vit dans **`docs/regles/`** (une fiche par sujet, index en bas, à lire avant d'y toucher), le schéma dans `docs/DATABASE.md`, l'historique dans git.
 
 ## Projet
-Logiciel métier en ligne pour les artisans du bâtiment (chauffage, climatisation, solaire) : clients, pipeline, devis, planning, chantiers, entretiens, SAV, tournées, territoire, e-mails, documentation technique et IA. Les textes visibles disent **Arpet** ; le code, la base et les adresses gardent `majordhome`, sans renommage.
+Logiciel métier en ligne pour les artisans du bâtiment (chauffage, climatisation, solaire) : clients, pipeline, devis, planning, chantiers, entretiens, SAV, tournées, territoire, e-mails, documentation technique et IA. **Le produit s'appelle Arpet, partout** : écrans, e-mails, commentaires, documents, noms nouveaux. « Majord'home » n'existe plus (Eric, 2026-12-22) : ne jamais le réécrire. `majordhome` ne subsiste que comme identifiant technique (schéma et vues de la base, `app_id`, `getMajordhomeOrgId`, clé de session, dossier du dépôt, ancienne adresse redirigée) : on l'emploie tel quel là où il existe, on ne crée rien de nouveau hors base avec ce nom.
 - Pilote : **Mayer Énergie** (Gaillac, 81). D'autres entreprises sont sur la même instance : aucune valeur propre à Mayer dans le code.
 - Cap : améliorer l'interface, puis commercialiser par modules (`docs/CADRE_UI_COMMERCIALISATION.md`).
 - `main` = production : un push déploie le site par Vercel. Migrations et edges se déploient à part ; une edge, un secret ou une migration en production se fait sur le oui d'Eric.
@@ -145,7 +145,7 @@ Détail : `docs/regles/conventions-code.md` (services, hooks, edges, utilitaires
 - GeoGrid (suivi SEO local) → `docs/regles/geogrid.md`
 - Search Console → `docs/regles/search-console.md`
 - Pennylane : devis, miroir local, lecture unique des devis, facture d'entretien → `docs/regles/pennylane.md`
-- Facturation émise par Majord'home (hub), avoir, envoi par e-mail → `docs/regles/facturation-hub.md`
+- Facturation émise par Arpet (hub), avoir, envoi par e-mail → `docs/regles/facturation-hub.md`
 - Dashboard du pipeline → `docs/regles/pipeline-dashboard.md`
 - Page d'accueil, menu, barre du bas, recherche globale, kanbans sur téléphone → `docs/regles/accueil-navigation.md`
 - Appels sortants → `docs/regles/appels-sortants.md`

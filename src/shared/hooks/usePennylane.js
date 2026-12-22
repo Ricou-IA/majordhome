@@ -1,5 +1,5 @@
 /**
- * usePennylane.js — Majord'home Artisan
+ * usePennylane.js — Arpet
  * ============================================================================
  * Hooks React Query pour l'intégration Pennylane.
  * - usePennylaneSync : état sync d'un devis + push

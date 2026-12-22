@@ -122,7 +122,7 @@ export const SectionClientLinking = ({
               </div>
               {showClientDropdown && (clientResults.length > 0 || pennylaneResults.length > 0) && (
                 <div className="absolute z-50 w-full mt-1 bg-white border border-secondary-200 rounded-lg shadow-lg max-h-72 overflow-y-auto">
-                  {/* Résultats Majord'home */}
+                  {/* Résultats Arpet */}
                   {clientResults.map((client) => (
                     <button
                       key={`mdh-${client.id}`}

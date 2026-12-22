@@ -1,5 +1,5 @@
 /**
- * permissions.js - Majord'home Artisan
+ * permissions.js - Arpet
  * ============================================================================
  * Système de permissions centralisé.
  * - computeEffectiveRole : calcule le rôle effectif depuis profile + membership

@@ -1,7 +1,7 @@
 // src/lib/invoiceDocumentModel.js
 // ============================================================================
 // Hub de facturation — modèle PUR (aucun import React / Supabase) de la facture
-// émise par Majord'home. Testé par scripts/invoice-document-model.test.mjs
+// émise par Arpet. Testé par scripts/invoice-document-model.test.mjs
 // (inclus dans audit:quality). Spec :
 // docs/superpowers/specs/2026-09-22-majordhome-hub-facturation-import-pennylane-design.md
 //

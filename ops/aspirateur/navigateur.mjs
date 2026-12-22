@@ -48,7 +48,7 @@ async function creer(navigateur, cfg, avecSession, proprietaire, horloge) {
   const masquer = (t) => masquerSecrets(t, cfg.secrets);
   const contexte = await navigateur.newContext({
     acceptDownloads: false, javaScriptEnabled: true, serviceWorkers: 'block',
-    userAgent: 'Majordhome-aspirateur (catalogue fournisseur, accord du fournisseur)',
+    userAgent: 'Arpet-aspirateur (catalogue fournisseur, accord du fournisseur)',
   });
   const etat = { pagesVues: 0, bloquees: 0, horsSite: false, robots: undefined };
   await contexte.routeWebSocket(/.*/, (ws) => { etat.bloquees += 1; ws.close({ code: 1008, reason: 'aspirateur' }).catch(() => null); });

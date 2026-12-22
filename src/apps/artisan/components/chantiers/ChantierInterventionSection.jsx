@@ -1,5 +1,5 @@
 /**
- * ChantierInterventionSection.jsx - Majord'home Artisan
+ * ChantierInterventionSection.jsx - Arpet
  * ============================================================================
  * Section installation dans la modale chantier.
  * Liste les jours d'installation (appointments `installation` liés au chantier)

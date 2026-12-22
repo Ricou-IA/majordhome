@@ -1,5 +1,5 @@
 /**
- * SignaturePad.jsx - Majord'home Artisan
+ * SignaturePad.jsx - Arpet
  * ============================================================================
  * Wrapper react-signature-canvas pour signature client sur tablette.
  * Export en PNG → upload Storage, champ nom signataire.

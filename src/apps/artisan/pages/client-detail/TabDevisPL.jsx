@@ -21,7 +21,7 @@ import { datePL, montantPL } from '@/lib/pennylaneAffichage';
 // STATUS CONFIG
 // =============================================================================
 
-// Mapping Pennylane → Majordhome : on simplifie pour le client
+// Mapping Pennylane → Arpet : on simplifie pour le client
 // pending/draft/expired → En attente | accepted/invoiced → Validé | denied/canceled → Refusé
 const STATUS_CONFIG = {
   pending: {

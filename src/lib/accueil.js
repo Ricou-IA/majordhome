@@ -1,5 +1,5 @@
 /**
- * accueil.js - Majord'home
+ * accueil.js - Arpet
  * ============================================================================
  * Règles de la page d'accueil : quelle plage de RDV lire, quelle journée montrer,
  * qui est sur un RDV, et ce qui attend d'être traité. Module PUR (aucun import

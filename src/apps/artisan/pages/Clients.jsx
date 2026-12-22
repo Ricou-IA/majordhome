@@ -1,5 +1,5 @@
 /**
- * Clients.jsx - Majord'home Artisan
+ * Clients.jsx - Arpet
  * ============================================================================
  * Page liste des clients avec recherche, filtres et pagination.
  * Navigation vers la fiche client détaillée au clic sur une ligne (ou une carte

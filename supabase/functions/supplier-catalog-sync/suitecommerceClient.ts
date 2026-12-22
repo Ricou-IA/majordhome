@@ -12,7 +12,7 @@
 const DEFAUT_SCA_PATH = "/sca-lux-2019-2";
 const DEFAUT_SITE_ID = "6376560";
 const PAGE = 100;
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Majordhome-catalogue/1.0";
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Arpet-catalogue/1.0";
 
 export type CodeErreurSuitecommerce = "acces_bloque" | "connexion_refusee" | "releve_incomplet" | "site_absent";
 

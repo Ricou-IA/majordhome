@@ -1,5 +1,5 @@
 /**
- * equipmentReferential.js - Majord'home Artisan
+ * equipmentReferential.js - Arpet
  * ============================================================================
  * Module PUR (aucun import React/Supabase) : index et libellés du référentiel
  * équipements d'une organisation — catégories (`majordhome_equipment_categories`)

@@ -1,5 +1,5 @@
 /**
- * FicheTechniqueConfig.js - Majord'home Artisan
+ * FicheTechniqueConfig.js - Arpet
  * ============================================================================
  * Constantes de configuration pour la Fiche Technique Terrain.
  * Pattern identique à LeadStatusConfig.js

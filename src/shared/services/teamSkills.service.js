@@ -1,5 +1,5 @@
 /**
- * teamSkills.service.js - Majord'home Artisan
+ * teamSkills.service.js - Arpet
  * ============================================================================
  * Compétences des techniciens, cochées comme des droits : 1 ligne de
  * majordhome.team_member_skills = « ce membre couvre ce type pour ce rôle ».

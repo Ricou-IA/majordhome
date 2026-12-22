@@ -94,7 +94,7 @@ BEGIN
          (v_mayer, 990000003, 'D-TEST-3', 'pending', current_date, 100, 120, 880000001, 'Natif lié par sync', now()),
          (v_mayer, 990000004, 'D-TEST-4', 'denied', current_date, 50, 60, 880000002, 'Pas encore relevé', now()),
          (v_mayer, 990000006, 'D-TEST-6', 'pending', current_date, 70, 84, 880000002, 'Lien sync orphelin', now());
-  -- devis Majord'home supprimé après envoi : sa ligne pennylane_sync reste (pas de clé étrangère)
+  -- devis Arpet supprimé après envoi : sa ligne pennylane_sync reste (pas de clé étrangère)
   INSERT INTO majordhome.pennylane_sync (org_id, entity_type, local_id, pennylane_id, sync_status)
   VALUES (v_mayer, 'quote', gen_random_uuid(), 990000006, 'synced');
   INSERT INTO majordhome.pennylane_sync (org_id, entity_type, local_id, pennylane_id, sync_status)

@@ -1,5 +1,5 @@
 /**
- * useColonnesRepliees.js - Majord'home
+ * useColonnesRepliees.js - Arpet
  * ============================================================================
  * État « replié / déplié » des colonnes repliables d'un Kanban, gardé par
  * utilisateur dans le navigateur (`cleColonnesRepliees(user.id)`). Les règles

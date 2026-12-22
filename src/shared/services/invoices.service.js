@@ -1,5 +1,5 @@
 /**
- * invoices.service.js — factures émises par Majord'home (hub de facturation, phase 1)
+ * invoices.service.js — factures émises par Arpet (hub de facturation, phase 1)
  * ============================================================================
  * Lecture via les vues `majordhome_invoices` / `majordhome_invoice_lines`
  * (security_invoker, RLS org) ; écriture UNIQUEMENT via les RPC

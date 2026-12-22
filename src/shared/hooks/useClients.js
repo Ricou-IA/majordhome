@@ -1,5 +1,5 @@
 /**
- * useClients.js - Majord'home Artisan
+ * useClients.js - Arpet
  * ============================================================================
  * Hooks React pour la gestion des clients.
  * Utilise TanStack React Query pour le cache, la pagination et les mutations.

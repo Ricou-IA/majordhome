@@ -1,5 +1,5 @@
 /**
- * useTeamSkills.js - Majord'home Artisan
+ * useTeamSkills.js - Arpet
  * ============================================================================
  * Compétences techniciens (type × rôle), cochées comme des droits dans
  * Settings → Équipe. Lecture par membres, écriture par remplacement atomique

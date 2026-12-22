@@ -103,7 +103,7 @@ const PENNYLANE_INVOICE_DEFAULTS = Object.freeze({ deadlineDays: 30, mode: 'draf
  * spec 2026-09-21). Source `settings.pennylane.invoice = { deadline_days, mode,
  * ledger_accounts: { by_category: { [categoryId]: ledgerAccountId }, parts },
  * templates: { by_category } }`, `mode` ∈ `draft` (brouillon à finaliser dans PL) |
- * `final` | `hub` (Majord'home émet). Défauts si absent.
+ * `final` | `hub` (Arpet émet). Défauts si absent.
  *
  * Comptes comptables (Eric, 2026-09-21) : la famille d'une ligne pour les stats
  * = son compte de vente Pennylane (706xxx), paramétré PAR CATÉGORIE d'équipement
@@ -125,7 +125,7 @@ export const PENNYLANE_CHART_CONTEXTS = Object.freeze([
 
 /**
  * Plan comptable de GESTION : le sous-ensemble des comptes de vente Pennylane que
- * Majord'home a le droit d'utiliser, PAR CONTEXTE. Pennylane est canonique (numéro ET
+ * Arpet a le droit d'utiliser, PAR CONTEXTE. Pennylane est canonique (numéro ET
  * libellé) : on coche, on ne renomme pas. Source unique de tous les sélecteurs de
  * compte. `settings.pennylane.chart = [{ number: '70601', contexts: ['contrat'] }]`
  * (entrée sans `contexts` = anciens réglages → tous les contextes).
@@ -154,7 +154,7 @@ export function pennylaneInvoiceSettings(settings) {
   const la = inv.ledger_accounts || {};
   return {
     deadlineDays: Number.isInteger(days) && days >= 0 ? days : PENNYLANE_INVOICE_DEFAULTS.deadlineDays,
-    // 'draft' | 'final' = Pennylane crée la facture ; 'hub' = Majord'home émet, numérote et
+    // 'draft' | 'final' = Pennylane crée la facture ; 'hub' = Arpet émet, numérote et
     // archive (phases 1 émission + 2 import Pennylane livrées, spec 2026-09-22).
     mode: inv.mode === 'final' || inv.mode === 'hub' ? inv.mode : PENNYLANE_INVOICE_DEFAULTS.mode,
     ledgerAccounts: {

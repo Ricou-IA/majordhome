@@ -1,7 +1,7 @@
 // ⚠️ COPIE GÉNÉRÉE par scripts/sync-tournee-engine.mjs depuis src/lib/modules.js — ne pas éditer.
 // src/lib/modules.js
 // ============================================================================
-// Découpage de Majord'home en MODULES — le découpage COMMERCIAL (décision Eric,
+// Découpage d'Arpet en MODULES — le découpage COMMERCIAL (décision Eric,
 // 2026-09-13) : un socle toujours inclus, puis des modules vendables. Module
 // PUR (aucun import React) : testé par `node --test scripts/modules.test.mjs`.
 //

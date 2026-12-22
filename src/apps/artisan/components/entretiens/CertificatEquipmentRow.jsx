@@ -1,5 +1,5 @@
 /**
- * CertificatEquipmentRow.jsx - Majord'home Artisan
+ * CertificatEquipmentRow.jsx - Arpet
  * ============================================================================
  * Ligne d'un équipement dans la modale de certificats multi-équipements.
  * Affiche le type, marque/modèle, statut (à faire / rempli / conforme / néant)

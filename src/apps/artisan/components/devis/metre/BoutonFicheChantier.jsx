@@ -43,7 +43,7 @@ export function MentionMoteurAnterieur({ orgId, quoteId }) {
   );
 }
 
-/** Le plan du conduit n'accompagne que le PDF Majord'home : l'API Pennylane n'a pas été essayée pour une pièce jointe de devis. */
+/** Le plan du conduit n'accompagne que le PDF Arpet : l'API Pennylane n'a pas été essayée pour une pièce jointe de devis. */
 export function MentionPlanPennylane({ orgId, quoteId }) {
   const { data: metre } = useFumMetreByQuote(orgId, quoteId);
   if (!metre) return null;

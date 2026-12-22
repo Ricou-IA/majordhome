@@ -14,7 +14,7 @@ import VoiceAccessGate from '../components/VoiceAccessGate';
  * qu'injecté globalement dans l'index.html de la SPA. Sinon le navigateur
  * proposerait d'installer « Mayer Voice » (start_url=/voice) depuis n'importe
  * quelle page de l'app principale, et l'utilisateur se retrouverait coincé sur
- * le gate voice en croyant ouvrir l'app Majord'home.
+ * le gate voice en croyant ouvrir l'app Arpet.
  */
 export default function VoiceLayout() {
   const { loading, initialized } = useAuth();

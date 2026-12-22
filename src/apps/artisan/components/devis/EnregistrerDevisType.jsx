@@ -16,7 +16,7 @@ import { logger } from '@lib/logger';
 function lignesDuDevisType(lines) {
   return (lines || []).map((l) => ({
     line_type: l.line_type,
-    // l'article Majord'home et la marque suivent le devis type (sans eux, un devis né du modèle n'est plus relié)
+    // l'article Arpet et la marque suivent le devis type (sans eux, un devis né du modèle n'est plus relié)
     catalog_item_id: l.catalog_item_id || null,
     brand: l.brand || null,
     supplier_product_id: l.supplier_product_id || null,

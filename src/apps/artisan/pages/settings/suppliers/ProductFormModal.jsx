@@ -34,7 +34,7 @@ export function ProductFormModal({ product, onClose, onSave, isSaving }) {
   const setField = useCallback((field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   }, []);
-  // Libellé, catégorie, gamme, prix de vente : portés par l'article Majord'home dès que la ligne y est rattachée
+  // Libellé, catégorie, gamme, prix de vente : portés par l'article Arpet dès que la ligne y est rattachée
   const verrouArticle = !!product?.catalog_item_id;
 
   const handleSubmit = (e) => {

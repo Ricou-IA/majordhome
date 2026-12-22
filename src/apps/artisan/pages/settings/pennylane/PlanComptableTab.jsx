@@ -1,7 +1,7 @@
 // src/apps/artisan/pages/settings/pennylane/PlanComptableTab.jsx
 // ============================================================================
 // Plan comptable de GESTION (Eric, 2026-09-21) : parmi les comptes de vente
-// (classe 7) lus dans Pennylane, ceux que Majord'home a le droit d'utiliser,
+// (classe 7) lus dans Pennylane, ceux qu'Arpet a le droit d'utiliser,
 // PAR CONTEXTE (une colonne par contexte : Contrat, Devis… — registre
 // `PENNYLANE_CHART_CONTEXTS`, le même plan sert à tous les types).
 // **Pennylane est canonique** : numéro et libellé viennent de Pennylane, on ne

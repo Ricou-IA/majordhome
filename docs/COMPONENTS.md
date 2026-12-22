@@ -1,4 +1,4 @@
-# COMPONENTS.md - Cartographie des composants Majord'home
+# COMPONENTS.md - Cartographie des composants Arpet
 
 > ⚠ **Périmé** : liste arrêtée au 2026-04-19, gardée pour mémoire. L'organisation actuelle est dans `CLAUDE.md` (Architecture), le détail dans `docs/regles/`.
 

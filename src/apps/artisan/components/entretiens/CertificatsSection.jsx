@@ -1,5 +1,5 @@
 /**
- * CertificatsSection.jsx - Majord'home Artisan
+ * CertificatsSection.jsx - Arpet
  * ============================================================================
  * Section certificats multi-équipements intégrée dans EntretienSAVModal.
  *

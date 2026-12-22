@@ -1,5 +1,5 @@
 /**
- * PhotoCapture.jsx - Majord'home Artisan
+ * PhotoCapture.jsx - Arpet
  * ============================================================================
  * Composant de capture photo pour tablette terrain.
  * Utilise input[type=file][capture=environment] pour ouvrir la caméra arrière.

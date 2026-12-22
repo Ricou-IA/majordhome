@@ -1,5 +1,5 @@
 /**
- * interventions.service.js - Majord'home Artisan
+ * interventions.service.js - Arpet
  * ============================================================================
  * Service de gestion des interventions terrain (tablette technicien).
  *

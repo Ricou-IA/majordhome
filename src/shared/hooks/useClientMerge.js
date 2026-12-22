@@ -1,5 +1,5 @@
 /**
- * useClientMerge.js - Majord'home Artisan
+ * useClientMerge.js - Arpet
  * ============================================================================
  * Fusion de deux fiches client : aperçu, fusion, fiches absorbées, doublons probables.
  * Contrat des mutations : `fusionner` résout avec le retour de la base et REJETTE sur refus

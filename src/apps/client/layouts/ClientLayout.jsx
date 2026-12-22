@@ -1,5 +1,5 @@
 /**
- * ClientLayout.jsx - Portail Client Majord'home
+ * ClientLayout.jsx - Portail Client Arpet
  * ============================================================================
  * Layout simplifié pour l'espace client : header + nav horizontale + contenu.
  * Pas de sidebar, design clean et aéré.

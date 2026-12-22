@@ -1,5 +1,5 @@
 /**
- * devis.service.js - Majord'home Artisan
+ * devis.service.js - Arpet
  * ============================================================================
  * Service de gestion des devis (quotes).
  *

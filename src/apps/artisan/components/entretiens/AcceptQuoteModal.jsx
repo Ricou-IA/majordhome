@@ -1,5 +1,5 @@
 /**
- * AcceptQuoteModal.jsx - Majord'home Artisan
+ * AcceptQuoteModal.jsx - Arpet
  * ============================================================================
  * Ouverte quand une carte SAV passe de « Devis envoyé » à « Pièces commandées » :
  * date d'acceptation du devis, son montant en rappel.

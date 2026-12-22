@@ -1,10 +1,10 @@
 // Adresse de l'application (lien du portail client) : réglable par VITE_APP_URL,
-// adresse historique sans variable. Aucun identifiant interne n'en dépend.
+// adresse de production sans variable. Aucun identifiant interne n'en dépend.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const HISTORIQUE = 'https://majordhome.vercel.app';
+const PAR_DEFAUT = 'https://app.arpet.ai';
 
 // Le module lit la variable à son chargement : un suffixe d'adresse force un nouveau chargement.
 async function charger(valeur, suffixe) {
@@ -19,31 +19,31 @@ async function charger(valeur, suffixe) {
   }
 }
 
-test('sans variable : adresse historique, comme avant', async () => {
+test('sans variable : adresse de production', async () => {
   const { buildCompanyInfo } = await charger(undefined, 'defaut');
-  assert.equal(buildCompanyInfo(null).portalUrl, HISTORIQUE);
-  assert.equal(buildCompanyInfo({ brand_name: 'X' }).portalUrl, HISTORIQUE);
+  assert.equal(buildCompanyInfo(null).portalUrl, PAR_DEFAUT);
+  assert.equal(buildCompanyInfo({ brand_name: 'X' }).portalUrl, PAR_DEFAUT);
 });
 
 test('VITE_APP_URL définie : le portail suit, sans barre finale', async () => {
-  const { buildCompanyInfo } = await charger('https://app.arpet.ai/', 'arpet');
-  assert.equal(buildCompanyInfo({}).portalUrl, 'https://app.arpet.ai');
+  const { buildCompanyInfo } = await charger('https://essai.arpet.ai/', 'essai');
+  assert.equal(buildCompanyInfo({}).portalUrl, 'https://essai.arpet.ai');
 });
 
 test("l'adresse ne se lit jamais dans les réglages de l'organisation", async () => {
   const { buildCompanyInfo } = await charger(undefined, 'reglages');
-  assert.equal(buildCompanyInfo({ portal_url: 'https://ailleurs.example' }).portalUrl, HISTORIQUE);
+  assert.equal(buildCompanyInfo({ portal_url: 'https://ailleurs.example' }).portalUrl, PAR_DEFAUT);
 });
 
-test('adresseApplication : vide, espaces ou absente ⇒ adresse historique', async () => {
+test('adresseApplication : vide, espaces ou absente ⇒ adresse par défaut', async () => {
   const { adresseApplication } = await charger(undefined, 'pure');
-  for (const v of [undefined, null, '', '   ', '///']) assert.equal(adresseApplication(v), HISTORIQUE);
-  assert.equal(adresseApplication(' https://app.arpet.ai// '), 'https://app.arpet.ai');
+  for (const v of [undefined, null, '', '   ', '///']) assert.equal(adresseApplication(v), PAR_DEFAUT);
+  assert.equal(adresseApplication(' https://essai.arpet.ai// '), 'https://essai.arpet.ai');
 });
 
-test("invite-client lit MDH_APP_URL avant l'adresse historique", () => {
+test("invite-client lit MDH_APP_URL avant l'adresse par défaut", () => {
   const source = readFileSync(new URL('../supabase/functions/invite-client/index.ts', import.meta.url), 'utf8');
-  assert.match(source, /Deno\.env\.get\("MDH_APP_URL"\)\s*\|\|\s*"https:\/\/majordhome\.vercel\.app"/);
+  assert.match(source, /Deno\.env\.get\("MDH_APP_URL"\)\s*\|\|\s*"https:\/\/app\.arpet\.ai"/);
 });
 
 test('vercel.json : noindex réservé à app.arpet.ai, en-têtes de sécurité intacts', () => {

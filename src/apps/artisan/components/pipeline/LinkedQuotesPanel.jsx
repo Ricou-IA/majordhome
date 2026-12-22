@@ -1,5 +1,5 @@
 /**
- * LinkedQuotesPanel.jsx — Majord'home Artisan (pipeline)
+ * LinkedQuotesPanel.jsx — Arpet (pipeline)
  * ============================================================================
  * Affichage lecture-seule des devis Pennylane attachés à un lead.
  * Une ligne par devis : numéro (D-YYYY-XXXX) + date PL + badge Gagnant si

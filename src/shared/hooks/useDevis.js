@@ -1,5 +1,5 @@
 /**
- * useDevis.js - Majord'home Artisan
+ * useDevis.js - Arpet
  * ============================================================================
  * Hooks React Query pour la gestion des devis (quotes).
  *

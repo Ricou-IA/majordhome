@@ -1,5 +1,5 @@
 // src/apps/artisan/pages/settings/catalogue/ArticleDrawer.jsx
-// Fiche d'un article Majord'home (base du devis) : champs humains (org_admin seul), photo choisie parmi les offres ou
+// Fiche d'un article Arpet (base du devis) : champs humains (org_admin seul), photo choisie parmi les offres ou
 // téléversée, specs harmonisées (schéma de la catégorie), offres = lignes fournisseur rattachées (ArticleOffersTable),
 // documents = ceux des lignes rattachées, « Rattacher une ligne fournisseur » / « Détacher ».
 // Spec docs/superpowers/specs/2026-10-24-articles-majordhome-matrice-fournisseurs-design.md § 5.6 / § 8.

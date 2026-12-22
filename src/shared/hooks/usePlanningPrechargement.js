@@ -1,5 +1,5 @@
 /**
- * usePlanningPrechargement.js - Majord'home Artisan
+ * usePlanningPrechargement.js - Arpet
  * ============================================================================
  * Charge d'avance les semaines (ou jours) voisins de la plage affichée, pour
  * que « précédent » et « suivant » s'affichent sans attente : sans cela, une

@@ -1,5 +1,5 @@
 /**
- * ConfirmationClientSection.jsx - Majord'home Artisan
+ * ConfirmationClientSection.jsx - Arpet
  * ============================================================================
  * Fenêtre d'un RDV (édition) : le RDV est-il confirmé au client ? (Eric 2026-11-23)
  *   - « Confirmé au client » : après un appel ou un message ; fige l'heure d'un RDV

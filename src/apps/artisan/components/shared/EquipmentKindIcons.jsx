@@ -1,5 +1,5 @@
 /**
- * EquipmentKindIcons.jsx - Majord'home Artisan
+ * EquipmentKindIcons.jsx - Arpet
  * ============================================================================
  * Icônes d'identité visuelle des équipements d'un client :
  *   🪵 bûche (bois) / 🔥 flamme (granulés) / ❄️ flocon (clim & PAC).

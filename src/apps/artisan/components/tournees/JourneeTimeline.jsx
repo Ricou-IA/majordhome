@@ -1,5 +1,5 @@
 /**
- * JourneeTimeline.jsx - Majord'home Artisan
+ * JourneeTimeline.jsx - Arpet
  * ============================================================================
  * La journée d'un technicien en une barre horaire : les RDV déjà posés à leur
  * heure réelle, les trous entre eux, l'amplitude pour échelle.

@@ -1,5 +1,5 @@
 /**
- * LongTermTab.jsx - Majord'home Artisan
+ * LongTermTab.jsx - Arpet
  * ============================================================================
  * Onglet "Suivi MT-LT" du Pipeline. Liste les leads basculés en projet long-terme.
  *

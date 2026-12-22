@@ -1,5 +1,5 @@
 /**
- * ChantierReceptionSection.jsx — Majord'home Artisan
+ * ChantierReceptionSection.jsx — Arpet
  * ============================================================================
  * Section "Gestion des Appro" dans la fiche chantier.
  *

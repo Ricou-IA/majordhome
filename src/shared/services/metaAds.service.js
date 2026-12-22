@@ -1,5 +1,5 @@
 /**
- * metaAds.service.js - Majord'home Artisan
+ * metaAds.service.js - Arpet
  * ============================================================================
  * Service lecture stats Meta Ads (V1 dashboard read-only).
  *

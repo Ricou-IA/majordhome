@@ -1,5 +1,5 @@
 /**
- * inscriptions.service.js - Majord'home Artisan
+ * inscriptions.service.js - Arpet
  * ============================================================================
  * Module Offres/Inscriptions : lecture des inscriptions aux campagnes (offres).
  * Lecture via la vue publique majordhome_campaign_inscriptions (RLS security_invoker).

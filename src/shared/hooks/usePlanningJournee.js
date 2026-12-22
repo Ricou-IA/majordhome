@@ -1,5 +1,5 @@
 /**
- * usePlanningJournee.js - Majord'home Artisan
+ * usePlanningJournee.js - Arpet
  * ============================================================================
  * Journée d'un technicien ouverte depuis le Planning : clic sur sa ligne de
  * charge, ou lien direct du tableau de bord des entretiens

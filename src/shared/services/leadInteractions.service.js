@@ -1,5 +1,5 @@
 /**
- * leadInteractions.service.js - Majord'home Artisan
+ * leadInteractions.service.js - Arpet
  * ============================================================================
  * Service de gestion de la timeline d'interactions des leads MT-LT.
  *

@@ -1,5 +1,5 @@
 /**
- * FacturerEntretienDialog.jsx — Majord'home Artisan
+ * FacturerEntretienDialog.jsx — Arpet
  * ============================================================================
  * Aperçu puis création de la facture Pennylane d'un entretien réalisé, depuis
  * sa carte (spec 2026-09-21-facturation-entretien-pennylane-push-design.md).
@@ -65,7 +65,7 @@ export default function FacturerEntretienDialog({ item, orgId, open, onOpenChang
   const isDraft = invoiceSettings.mode === 'draft';
   const isHub = invoiceSettings.mode === 'hub';
   const invoicing = invoicingSettings(settings);
-  // Dérivé de `settings` (pas un hook dédié) : en mode hub, Majord'home émet lui-même et
+  // Dérivé de `settings` (pas un hook dédié) : en mode hub, Arpet émet lui-même et
   // l'intégration Pennylane n'est pas requise — ne pas déclencher `useLedgerAccounts` inutilement.
   const pennylaneEnabled = Boolean(settings?.pennylane?.enabled);
   const ledgerEnabled = !loadingSettings && pennylaneEnabled;

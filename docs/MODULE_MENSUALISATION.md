@@ -16,7 +16,7 @@ Un client sous contrat d'entretien reçoit un lien personnel (`/mensualisation/:
 contrat par le bureau). Il y lit l'offre (montant annuel du contrat réparti en mensualités jusqu'à la fin de
 l'année), donne son accord, signe un mandat SEPA sur une **session Checkout Stripe en mode enregistrement**
 (`mode=setup`), puis revient sur la page. Le mandat validé, l'échéancier définitif est écrit en base et un e-mail
-de confirmation part. Ensuite, **Majord'home déclenche lui-même chaque prélèvement à sa date** : la tâche planifiée
+de confirmation part. Ensuite, **Arpet déclenche lui-même chaque prélèvement à sa date** : la tâche planifiée
 crée un paiement hors session (PaymentIntent) par échéance. Les événements Stripe font avancer les états.
 
 Aucun IBAN, nom de banque ni détail de mandat n'est stocké ni affiché : seulement des identifiants Stripe et des
@@ -418,7 +418,7 @@ Les codes internes des RPC (`parametres_invalides`, `deja_liee`, `setup_intent_d
 - Pas de résiliation par le bureau, pas de régularisation d'un impayé (`reglee_hors_prelevement` n'a pas de
   geste), pas de ré-adhésion après une résiliation dans l'année (le bouton est fermé, et la base la refuse :
   `mensualisation_accord_enregistrer` rend `deja_resiliee`, que l'edge traduit en `deja_mensualise`).
-- Pas de lecture des versements (`versee` n'est jamais atteint), pas de remboursement depuis Majord'home.
+- Pas de lecture des versements (`versee` n'est jamais atteint), pas de remboursement depuis Arpet.
 - Facture et comptabilité inchangées (tranche 3, selon la réponse du comptable) : la facture d'entretien part pour
   le montant entier.
 
@@ -535,7 +535,7 @@ dit oui à chaque geste. Ordre :
   Stripe** tant qu'il reste des prélèvements en cours (échéances `soumise`, litiges possibles jusqu'à 13 mois après
   un prélèvement SEPA). La coupure arrête la création : plus de prise d'échéance, plus de nouvelle session, plus
   d'activation de mandat ; le webhook continue d'appliquer l'issue des prélèvements déjà partis. Désactiver le point
-  de réception chez Stripe rend Majord'home aveugle : à ne faire qu'une fois tout réglé.
+  de réception chez Stripe rend Arpet aveugle : à ne faire qu'une fois tout réglé.
 - **Retirer les lignes d'essai avant le mode réel** : elles ne seraient jamais prélevées en réel, mais elles
   occupent l'index « une mensualisation vivante par contrat et par année ».
 - **Restes de l'ancien prestataire à nettoyer** : l'objet `settings.gocardless` des organisations s'il a été posé,

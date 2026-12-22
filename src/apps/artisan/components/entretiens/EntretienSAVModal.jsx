@@ -1,5 +1,5 @@
 /**
- * EntretienSAVModal.jsx - Majord'home Artisan
+ * EntretienSAVModal.jsx - Arpet
  * ============================================================================
  * Modale détail pour un item Entretien ou SAV.
  *

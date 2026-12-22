@@ -1,5 +1,5 @@
 /**
- * EquipmentFormModal.jsx - Majord'home Artisan
+ * EquipmentFormModal.jsx - Arpet
  * ============================================================================
  * Slide-over (panneau droit) pour ajouter ou modifier un équipement.
  *

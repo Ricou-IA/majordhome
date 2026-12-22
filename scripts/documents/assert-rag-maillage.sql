@@ -21,7 +21,7 @@
 --       majordhome.rag_sources_passages (SECURITY DEFINER, comme rag_rechercher) ;
 --   (b) un membre d'une autre organisation n'obtient que la couche commune ; au nom de Mayer ou sans utilisateur :
 --       rien ; anon n'exécute pas ; un compte membre de deux organisations qui demande pour l'une ne reçoit jamais un
---       passage d'entreprise de l'autre ; une organisation hors Majord'home (même membre actif) : rien ; mêmes bornes
+--       passage d'entreprise de l'autre ; une organisation hors Arpet (même membre actif) : rien ; mêmes bornes
 --       pour rag_sources_passages ;
 --   (c) rag_rechercher rend le passage dont seule la question type est proche, provenance « question_type »
 --       (« intersection » si les mots le trouvent aussi ; à égalité, la proximité du passage l'emporte) ; question d'une
@@ -30,8 +30,8 @@
 -- Fixtures créées dans la transaction : un concept « zzmaill_concept », deux documents communs prêts, un document
 -- d'entreprise de Mayer, un dossier d'un vrai client de Mayer sans appareil, leurs passages, vecteurs (1 536
 -- composantes), alarme « zzmaill_alarme » posée (et à valider), concept, questions types. Vrais membres : un
--- administrateur de Mayer et un membre d'une autre entreprise de Majord'home ; pour (b2) et (b3), un compte réel
--- membre de Mayer et d'une autre organisation (de Majord'home, puis hors Majord'home) s'il existe, sinon une adhésion
+-- administrateur de Mayer et un membre d'une autre entreprise d'Arpet ; pour (b2) et (b3), un compte réel
+-- membre de Mayer et d'une autre organisation (d'Arpet, puis hors Arpet) s'il existe, sinon une adhésion
 -- d'essai de l'administrateur de Mayer créée dans la transaction (refusée si un déclencheur de
 -- core.organization_members peut agir hors de la base). Lectures bornées (LIMIT).
 
@@ -292,7 +292,7 @@ BEGIN
   v_ja := ('[1,0,' || array_to_string(array_fill(0, ARRAY[1534]), ',') || ']')::jsonb;
   v_jc := ('[0,0,1,' || array_to_string(array_fill(0, ARRAY[1533]), ',') || ']')::jsonb;
 
-  -- une autre entreprise DE MAJORD'HOME, choix stable ; un administrateur de Mayer ; un membre de l'autre qui n'est
+  -- une autre entreprise DE ARPET, choix stable ; un administrateur de Mayer ; un membre de l'autre qui n'est
   -- pas membre de Mayer ; un client de Mayer sans appareil (son filtre ne ramène que son dossier)
   SELECT mo.core_org_id INTO v_autre FROM majordhome.organizations mo WHERE mo.core_org_id <> v_mayer
     AND EXISTS (SELECT 1 FROM core.organization_members om WHERE om.org_id = mo.core_org_id AND om.status = 'active'
@@ -619,8 +619,8 @@ BEGIN
   RESET ROLE;
   IF v_n <> 0 THEN RAISE EXCEPTION '(b) sans utilisateur : rien attendu (%)', v_n; END IF;
 
-  -- (b2) un compte membre de Mayer ET d'une autre entreprise de Majord'home, qui demande pour l'autre : jamais le
-  -- passage d'entreprise de Mayer (lisible par lui, hors de p_org_id). (b3) une organisation hors Majord'home dont il
+  -- (b2) un compte membre de Mayer ET d'une autre entreprise d'Arpet, qui demande pour l'autre : jamais le
+  -- passage d'entreprise de Mayer (lisible par lui, hors de p_org_id). (b3) une organisation hors Arpet dont il
   -- est membre actif : rien. Comptes réels si possible ; sinon une adhésion d'essai est créée dans la transaction
   -- (annulée), seulement si aucun déclencheur de core.organization_members ne peut agir hors de la base.
   SELECT om.user_id, om2.org_id INTO v_double, v_double_org

@@ -3,7 +3,7 @@
 // Repris d'Arpet : Frontend-Baikal supabase/functions/baikal-retrieval/search/keywords.ts (Sprint 1, S1.1).
 // Transforme une question en termes pour la recherche plein texte :
 //   - codes gardés tels quels (normes « NF EN 1154 », « DTU 25.41 », articles « 3.7 », lots « lot 06 ») ;
-//   - codes du métier ajoutés pour Majord'home : références de pièces (« 1251114300 », « AT610136A », « P641974 ») et
+//   - codes du métier ajoutés pour Arpet : références de pièces (« 1251114300 », « AT610136A », « P641974 ») et
 //     « mot + nombre » (« Lodi 10 », « alarme 4 ») ;
 //   - mots significatifs (3 lettres au moins — « vis », « clé » — hors mots vides) ;
 //   - 8 termes au plus, codes d'abord.

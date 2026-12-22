@@ -1,5 +1,5 @@
 /**
- * useEquipmentReferential.js - Majord'home Artisan
+ * useEquipmentReferential.js - Arpet
  * ============================================================================
  * Référentiel équipements de l'org courante pour les écrans : catégories
  * actives + types actifs, indexés par src/lib/equipmentReferential.js.

@@ -1,6 +1,6 @@
 // ⚠️ COPIE GÉNÉRÉE par scripts/sync-tournee-engine.mjs depuis src/lib/datesFr.js — ne pas éditer.
 /**
- * datesFr.js - Majord'home
+ * datesFr.js - Arpet
  * ============================================================================
  * Dates en français pour le champ de date (DateInput, refonte UI phase 5) :
  * affichage « lun. 23 nov. 2026 », saisie jj/mm/aaaa, jours fériés de métropole,

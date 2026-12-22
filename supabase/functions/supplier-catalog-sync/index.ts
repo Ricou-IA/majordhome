@@ -10,7 +10,7 @@
 //       import    : { releve } fichier JSON produit par scripts/catalogue/dump-<plateforme>.browser.js ;
 //       document  : { product_id } télécharge la fiche technique (specs.canonical.fiche_technique_fr) dans
 //                   Storage `product-documents` et crée la ligne product_documents « Fiche technique » ;
-//       matches   : relance catalog_item_proposals_propose(org) — fusions d’articles Majord’home (aussi après tout relevé réussi).
+//       matches   : relance catalog_item_proposals_propose(org) — fusions d’articles Arpet (aussi après tout relevé réussi).
 // Transformation relevé → lignes = adaptateur PUR _shared/catalogue/<plateforme>.js (copie de src/lib/catalogue,
 // même code que le script Node), avec la correspondance des catégories `category_mapping` du fournisseur.
 // Écrivain UNIQUE : la RPC public.supplier_catalog_upsert (service_role), qui pose catalog_sync_at /
@@ -80,7 +80,7 @@ async function marquerEchec(admin: Admin, supplier: Supplier, code: string, deta
   if (error) console.error("[supplier-catalog-sync] marquerEchec", error.message);
 }
 
-/** Articles Majord'home : propositions de fusion de l'org (fusion d'office si la clé est franche). */
+/** Articles Arpet : propositions de fusion de l'org (fusion d'office si la clé est franche). */
 async function proposerMatches(admin: Admin, orgId: string): Promise<Record<string, unknown> | null> {
   const { data, error } = await admin.rpc("catalog_item_proposals_propose", { p_org_id: orgId });
   if (error) { console.error("[supplier-catalog-sync] catalog_item_proposals_propose", error.message); return null; }
@@ -199,7 +199,7 @@ async function rangerDocument(admin: Admin, supplier: Supplier, productId: strin
   if (errDocs) throw new SyncError("ecriture_refusee", errDocs.message);
   if (existants && existants.length) throw new SyncError("document_existant");
 
-  const res = await fetch(url, { headers: { "User-Agent": "Majordhome-catalogue/1.0", Accept: "application/pdf" } });
+  const res = await fetch(url, { headers: { "User-Agent": "Arpet-catalogue/1.0", Accept: "application/pdf" } });
   if (!res.ok) throw new SyncError("document_illisible", `HTTP ${res.status}`);
   const buf = new Uint8Array(await res.arrayBuffer());
   if (buf.byteLength < 100 || String.fromCharCode(...buf.slice(0, 4)) !== "%PDF") throw new SyncError("document_illisible", "pas un PDF");

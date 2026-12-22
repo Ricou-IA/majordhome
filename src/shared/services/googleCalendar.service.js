@@ -1,5 +1,5 @@
 /**
- * googleCalendar.service.js — Majord'home Artisan
+ * googleCalendar.service.js — Arpet
  * ============================================================================
  * Service d'intégration Google Calendar.
  * Gère la connexion OAuth, la déconnexion, et le sync fire-and-forget

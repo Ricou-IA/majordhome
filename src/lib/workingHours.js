@@ -1,5 +1,5 @@
 /**
- * workingHours.js - Majord'home Artisan
+ * workingHours.js - Arpet
  * ============================================================================
  * Horaires de travail d'un membre (majordhome.team_members.default_availability,
  * jsonb { monday…sunday: { start, end, active } }) — module PUR, sans import.

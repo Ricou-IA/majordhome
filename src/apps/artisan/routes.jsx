@@ -271,7 +271,7 @@ export const artisanRoutes = [
     ),
   },
   {
-    // Devis faits dans Majord'home (+ onglet « Orphelins Pennylane », admin, garde dans la page)
+    // Devis faits dans Arpet (+ onglet « Orphelins Pennylane », admin, garde dans la page)
     path: 'devis',
     element: (
       <SuspenseWrapper>

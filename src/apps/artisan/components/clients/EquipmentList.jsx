@@ -1,5 +1,5 @@
 /**
- * EquipmentList.jsx - Majord'home Artisan
+ * EquipmentList.jsx - Arpet
  * ============================================================================
  * Liste des équipements d'un client.
  * Affiche : type, marque/modèle, statut contrat, dates, actions.

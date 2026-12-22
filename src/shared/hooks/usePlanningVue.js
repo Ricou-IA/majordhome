@@ -1,5 +1,5 @@
 /**
- * usePlanningVue.js - Majord'home Artisan
+ * usePlanningVue.js - Arpet
  * ============================================================================
  * Ce que le calendrier du Planning affiche : la vue, son titre, le numéro de
  * semaine, la plage chargée et la période annoncée. Tout vient du calendrier

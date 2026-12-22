@@ -1,5 +1,5 @@
 /**
- * Pipeline.jsx - Majord'home Artisan
+ * Pipeline.jsx - Arpet
  * ============================================================================
  * Page Pipeline Commercial avec 3 onglets :
  *   1. Dashboard (le mois de l'entreprise, commerciaux, à traiter, sources)

@@ -1,5 +1,5 @@
 /**
- * FusionClientModal.jsx - Majord'home Artisan
+ * FusionClientModal.jsx - Arpet
  * ============================================================================
  * « Fusionner un doublon dans cette fiche » (administrateur) : choisir la fiche à absorber,
  * lire l'aperçu de la base, puis fusionner. « Inverser » échange la fiche qui reste et

@@ -1,5 +1,5 @@
 /**
- * postgrestUtils.js - Majord'home
+ * postgrestUtils.js - Arpet
  * ============================================================================
  * Helpers pour construire des clauses PostgREST safe vis-a-vis d'inputs
  * utilisateur.

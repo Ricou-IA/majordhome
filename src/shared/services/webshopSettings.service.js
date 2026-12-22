@@ -1,5 +1,5 @@
 /**
- * webshopSettings.service.js - Majord'home Artisan
+ * webshopSettings.service.js - Arpet
  * ============================================================================
  * Settings → Webshop : listes de livraison de la boutique.
  *   - lectures : vues majordhome_webshop_sectors / _sector_postcodes /

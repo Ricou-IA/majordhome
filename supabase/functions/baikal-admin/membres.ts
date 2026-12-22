@@ -1,6 +1,6 @@
 // supabase/functions/baikal-admin/membres.ts
 // ============================================================================
-// Contrat Membres v1 de Baikal : ce que Majord'home sait faire sur ses membres
+// Contrat Membres v1 de Baikal : ce qu'Arpet sait faire sur ses membres
 // quand c'est la console d'administration qui le demande.
 // Le relais (_shared/membres-relais-v1.ts, copie du contrat de référence de
 // Baikal — ne pas l'éditer ici) valide et distribue ; ce fichier porte le métier.

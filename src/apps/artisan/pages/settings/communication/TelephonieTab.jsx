@@ -1,7 +1,7 @@
 // src/apps/artisan/pages/settings/communication/TelephonieTab.jsx
 // ============================================================================
 // Settings → Communication → Agent téléphonique (/settings/telephonie) : relie
-// l'agent vocal ElevenLabs de l'organisation à Majord'home.
+// l'agent vocal ElevenLabs de l'organisation à Arpet.
 // `settings.telephonie.elevenlabs_agent_id` est la SEULE source qui dit aux edges de
 // l'agent pour quelle org il répond (l'org n'est jamais lue dans la requête d'ElevenLabs).
 // Spec 2026-10-04-agent-telephonique-verifier-client.

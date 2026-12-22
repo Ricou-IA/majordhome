@@ -1,5 +1,5 @@
 /**
- * Chantiers.jsx - Majord'home Artisan
+ * Chantiers.jsx - Arpet
  * ============================================================================
  * Page de suivi des chantiers (workflow post-vente).
  * Kanban 5 colonnes : Gagné → Commande à faire → Commande reçue → Planification → Réalisé

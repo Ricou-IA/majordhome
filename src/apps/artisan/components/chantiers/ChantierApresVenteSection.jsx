@@ -1,5 +1,5 @@
 /**
- * ChantierApresVenteSection.jsx - Majord'home Artisan
+ * ChantierApresVenteSection.jsx - Arpet
  * ============================================================================
  * Section « Après-vente » de la fiche d'un chantier réceptionné : demande d'avis
  * par SMS, contrat d'entretien, facturation. Les états viennent du module pur

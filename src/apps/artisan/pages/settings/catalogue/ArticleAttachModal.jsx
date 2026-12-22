@@ -1,5 +1,5 @@
 // src/apps/artisan/pages/settings/catalogue/ArticleAttachModal.jsx
-// « Rattacher une ligne fournisseur » à un article Majord'home. La recherche reste EN HAUT ; dessous, une seule liste :
+// « Rattacher une ligne fournisseur » à un article Arpet. La recherche reste EN HAUT ; dessous, une seule liste :
 // les correspondances proposées (module pur suggestions.js : même marque, référence fabricant identique ou à un suffixe
 // près, libellé proche, prix du même ordre, avec leurs raisons) tant qu'on ne cherche rien, les résultats dès qu'on
 // tape (retours d'Eric, 2026-10-25). Chaque ligne fournisseur a déjà son article (rattachement automatique) : on ne

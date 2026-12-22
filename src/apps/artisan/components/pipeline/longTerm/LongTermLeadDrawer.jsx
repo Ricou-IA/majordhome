@@ -1,5 +1,5 @@
 /**
- * LongTermLeadDrawer.jsx - Majord'home Artisan
+ * LongTermLeadDrawer.jsx - Arpet
  * ============================================================================
  * Drawer dédié au suivi d'un lead Projet MT-LT.
  *

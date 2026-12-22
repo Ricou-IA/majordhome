@@ -23,7 +23,7 @@ if (!url || !key) {
 export const supabase = createClient(url, key, {
   auth: { persistSession: false, autoRefreshToken: false },
   realtime: { enabled: false },
-  global: { headers: { 'x-app-name': 'majordhome-script-certificats' } },
+  global: { headers: { 'x-app-name': 'arpet-script-certificats' } },
 });
 
 export default supabase;

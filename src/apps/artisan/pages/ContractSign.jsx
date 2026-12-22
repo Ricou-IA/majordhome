@@ -1,5 +1,5 @@
 /**
- * ContractSign.jsx - Majord'home Artisan
+ * ContractSign.jsx - Arpet
  * ============================================================================
  * Page plein écran dédiée à la signature du contrat d'entretien sur tablette.
  * Flow : le client valide le résumé + signe → le PDF est généré avec signature.

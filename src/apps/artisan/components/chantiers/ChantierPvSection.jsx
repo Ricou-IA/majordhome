@@ -1,5 +1,5 @@
 /**
- * ChantierPvSection.jsx - Majord'home Artisan
+ * ChantierPvSection.jsx - Arpet
  * ============================================================================
  * Section « PV de réception » de la fiche chantier.
  *

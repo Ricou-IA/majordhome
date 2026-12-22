@@ -1,5 +1,5 @@
 /**
- * rechercheGlobale.js - Majord'home
+ * rechercheGlobale.js - Arpet
  * ============================================================================
  * Règles de la recherche globale (Ctrl K) et du menu « Créer » : quelles pages
  * répondent à une saisie, comment un client ou un lead devient une ligne de

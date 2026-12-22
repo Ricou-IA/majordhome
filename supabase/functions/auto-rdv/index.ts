@@ -33,7 +33,7 @@ import { journeesProposables, creneauxPourContrat, empreinteJournee, demiJournee
 import { charger, rdvDejaPris, trajetPour, type Contexte } from "../_shared/autoRdvContexte.ts";
 import { AUTO_RDV_CONFIRMATION_TEMPLATE_KEY } from "../_shared/autoRdvEmailTemplates.js";
 
-const APP_URL = (Deno.env.get("MDH_APP_URL") || "https://majordhome.vercel.app").replace(/\/+$/, "");
+const APP_URL = (Deno.env.get("MDH_APP_URL") || "https://app.arpet.ai").replace(/\/+$/, "");
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
 const LIMITE_PAR_HEURE = 60;
 const LIBELLE_DEMI: Record<string, string> = { matin: "le matin", apres_midi: "l’après-midi" };

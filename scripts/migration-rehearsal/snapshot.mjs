@@ -36,7 +36,7 @@ const TABLES = [
   { schema: 'majordhome', table: 'supplier_products', columns: null, data: false }, // 20260929_1 : FK fum_article_attrs + vue majordhome_fum_articles
   { schema: 'majordhome', table: 'product_documents', columns: null, data: false }, // 20261025_2 : action `document` de l'edge supplier-catalog-sync (fiche technique rangée)
   { schema: 'majordhome', table: 'quotes', columns: null, data: false }, // 20260929_1 : FK fum_metres
-  { schema: 'majordhome', table: 'quote_lines', columns: null, data: false }, // 20261026_1 : articles Majord'home (catalog_item_id, vues quote_lines en fin) ; 20261028_1 : hide_prices / show_specs / caracteristiques
+  { schema: 'majordhome', table: 'quote_lines', columns: null, data: false }, // 20261026_1 : articles Arpet (catalog_item_id, vues quote_lines en fin) ; 20261028_1 : hide_prices / show_specs / caracteristiques
   // catalog_matches : droppée en prod par 20261026_2 (2026-10-24) — retirée de la photo le 2026-10-25 ; la chaîne
   // 20261025_2 → 20261027_5 étant jouée en prod, la photo part désormais de l'état « articles »
   { schema: 'majordhome', table: 'catalog_items', columns: null, data: false }, // 20261027_6 : documents d'article (FK product_documents.catalog_item_id)
@@ -148,7 +148,7 @@ const FUNCTIONS = [
   // 20261113_3 : en prod depuis 20261111_1/_2 — l'assertion de la vue de recherche (assert-pieces-catalogue.sql)
   // appelle l'écrivain des pièces tel qu'en prod, sans rejouer la chaîne 20261111_x
   'public.supplier_pieces_upsert(uuid, uuid, text, text, jsonb)',
-  // 20261026_1 : articles Majord'home — apply_mapping v3 remplace la v2, les RPC des rapprochements sont droppées par 20261026_2
+  // 20261026_1 : articles Arpet — apply_mapping v3 remplace la v2, les RPC des rapprochements sont droppées par 20261026_2
   'public.supplier_catalog_apply_mapping(uuid)',
   'majordhome.catalog_item_merge_impl(uuid, uuid)', // 20261028_2 : recréée avec la reprise du code (dernière définition : 20261027_2)
   // 20261028_3 : garde des RPC d'article passée de catalog_item_require_admin à role_can(articles) — les trois RPC

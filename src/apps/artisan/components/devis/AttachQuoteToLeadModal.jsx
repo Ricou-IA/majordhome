@@ -13,7 +13,7 @@
  * ROZIÈRES » : un ILIKE ne la trouvait pas et la modale affirmait à tort qu'aucun
  * lead n'existait. La RPC tokenise la saisie côté base (chaque mot, sans accent ni
  * casse), classe par nombre de mots matchés, et place EN TÊTE le lead du client
- * Majord'home ponté au client Pennylane du devis (`pennylane_sync`) — l'axe
+ * Arpet ponté au client Pennylane du devis (`pennylane_sync`) — l'axe
  * déterministe, le même que le cron `upsert_pennylane_lead`.
  */
 
@@ -73,7 +73,7 @@ export function AttachQuoteToLeadModal({ quote = null, quotes = null, onClose, o
   const term = debounced.trim();
   const hasTerm = term.length >= 2;
 
-  // Client Majord'home ponté au client Pennylane du devis (null si jamais ponté).
+  // Client Arpet ponté au client Pennylane du devis (null si jamais ponté).
   // `undefined` = résolution en cours : on attend avant de chercher, sinon la
   // première liste s'affiche sans le lead du client et se réordonne sous la souris.
   const { data: bridgedClientId, isFetched: bridgeResolved } = useQuery({

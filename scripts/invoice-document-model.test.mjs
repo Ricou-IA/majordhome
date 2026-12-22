@@ -1,7 +1,7 @@
 // scripts/invoice-document-model.test.mjs — hub de facturation (src/lib/invoiceDocumentModel.js)
 // node --test scripts/invoice-document-model.test.mjs
 //
-// Ce que la facture émise par Majord'home DOIT garantir (spec 2026-09-22) : montants au centime
+// Ce que la facture émise par Arpet DOIT garantir (spec 2026-09-22) : montants au centime
 // (ht + tva = ttc par ligne et au total), photo du client, réglages d'émission avec défauts
 // neutres, mentions obligatoires sur le PDF, aucun glyphe hors cp1252.
 import { test } from 'node:test';

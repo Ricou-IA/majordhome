@@ -1,4 +1,4 @@
-// useAjustementsJournee.js - Majord'home Artisan
+// useAjustementsJournee.js - Arpet
 // ============================================================================
 // Ajustements manuels des RDV déjà posés d'une journée, EN MÉMOIRE :
 // déplacement dans le temps ET raccourcissement de la durée. Les deux servent

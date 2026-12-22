@@ -1,5 +1,5 @@
 /**
- * LienACopier.jsx - Majord'home Artisan
+ * LienACopier.jsx - Arpet
  * ============================================================================
  * Lien du PV affiché quand le presse-papiers a refusé l'écriture : l'action a réussi côté
  * serveur (lien rendu, demande notée), seule la copie automatique a échoué. Le lien est

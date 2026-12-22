@@ -2,7 +2,7 @@
  * pennylaneQuotes.service.js — lecture de la table jumelle des devis Pennylane
  * ============================================================================
  * Projection alimentée par l'edge function pennylane-quotes-sweep. Lecture
- * seule : on n'écrit JAMAIS dans cette table depuis Majord'home, sinon elle
+ * seule : on n'écrit JAMAIS dans cette table depuis Arpet, sinon elle
  * diverge de Pennylane en silence.
  *
  * ⚠️ orgId = org CORE (useAuth().organization.id).

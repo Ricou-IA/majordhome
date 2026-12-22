@@ -1,5 +1,5 @@
 /**
- * usePricing.js - Majord'home Artisan
+ * usePricing.js - Arpet
  * ============================================================================
  * Hooks React Query pour le moteur de tarification.
  *

@@ -1,5 +1,5 @@
 // ============================================================================
-// Mesure du rapprochement clients Majord'home ↔ corpus MonsieurDPE (lecture seule).
+// Mesure du rapprochement clients Arpet ↔ corpus MonsieurDPE (lecture seule).
 // Plan : docs/superpowers/plans/2026-11-11-lien-monsieurdpe-fiche-client.md, tâche 1.
 //
 // Tire N clients au hasard (adresse, code postal et ville renseignés) dans l'organisation

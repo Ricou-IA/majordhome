@@ -1,5 +1,5 @@
 /**
- * SAVPartsSection.jsx - Majord'home Artisan
+ * SAVPartsSection.jsx - Arpet
  * ============================================================================
  * Section commande de pièces dans la modale SAV.
  * Seulement Commandé / Reçu.

@@ -256,7 +256,7 @@ BEGIN
           OR column_name ~ '(^|_)(org|organisation|organization|document|client)(_id)?$' OR column_name LIKE '%org_id%');
   IF v_n <> 0 THEN RAISE EXCEPTION '(6) une colonne d''organisation ou de document dans propositions / journal'; END IF;
 
-  -- ── (7) RLS des cibles : membre Majord'home oui, inconnu non ; document d'entreprise : ses membres seuls ──────
+  -- ── (7) RLS des cibles : membre Arpet oui, inconnu non ; document d'entreprise : ses membres seuls ──────
   INSERT INTO majordhome.rag_documents (couche, org_id, empreinte, source_path, titre, document_type, apporte_par_org)
     VALUES ('entreprise', v_mayer, 'md5:assertid-ent', v_mayer || '/x/ent.pdf', 'Note maison', 'autre', v_mayer) RETURNING id INTO v_d_ent;
   INSERT INTO majordhome.rag_document_cibles (document_id, nature, cible, origine, statut, confiance, raison)

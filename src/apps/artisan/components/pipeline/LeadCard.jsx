@@ -1,5 +1,5 @@
 /**
- * LeadCard.jsx - Majord'home Artisan
+ * LeadCard.jsx - Arpet
  * ============================================================================
  * Carte lead compacte pour le Kanban pipeline (drag & drop).
  * Affiche nom, source, montant, prochaine action, jours dans le statut,

@@ -1,5 +1,5 @@
 // src/lib/catalogue/mapping.js
-// Correspondance « catégorie du site fournisseur → catégorie Majord'home » (batterie | photovoltaique | exclure).
+// Correspondance « catégorie du site fournisseur → catégorie Arpet » (batterie | photovoltaique | exclure).
 // Défauts par plateforme + surcharge par fournisseur (`suppliers.category_mapping`, éditée dans le panneau
 // Connexion catalogue). Module PUR (copié pour Deno), testé scripts/catalogue/mapping.test.mjs.
 // Spec : docs/superpowers/specs/2026-10-24-catalogue-photovoltaique-connexion-generique-design.md § 3.1, § 4.
@@ -45,14 +45,14 @@ function cibleDe(cle, mapping, defauts) {
 }
 
 /**
- * Catégorie Majord'home d'un article depuis ses clés de catégorie du site. Précédence quand il en porte
+ * Catégorie Arpet d'un article depuis ses clés de catégorie du site. Précédence quand il en porte
  * plusieurs : exclure > batterie > borne_recharge > photovoltaique. null = exclu.
  * @param {string[]} cles
  * @param {Record<string, string>|null|undefined} mapping surcharge du fournisseur
  * @param {Record<string, string>} defauts DEFAUTS_MAPPING[plateforme]
  * @returns {'batterie'|'photovoltaique'|'borne_recharge'|null}
  */
-export function categorieMajordhome(cles, mapping, defauts) {
+export function categorieArpet(cles, mapping, defauts) {
   const liste = Array.isArray(cles) && cles.length ? cles : [CLE_SANS_CATEGORIE];
   const cibles = liste.map((c) => cibleDe(c, mapping, defauts));
   const gagnante = PRECEDENCE.find((p) => cibles.includes(p)) || 'photovoltaique';

@@ -1,5 +1,5 @@
 /**
- * RemplirJourneePanel.jsx - Majord'home Artisan
+ * RemplirJourneePanel.jsx - Arpet
  * ============================================================================
  * Slide-over : propose les contrats dus qui coûtent le moins de trajet à
  * insérer dans la journée d'un technicien, et pose les RDV en un geste.

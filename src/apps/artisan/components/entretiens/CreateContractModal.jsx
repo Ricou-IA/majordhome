@@ -1,5 +1,5 @@
 /**
- * CreateContractModal.jsx - Majord'home Artisan
+ * CreateContractModal.jsx - Arpet
  * ============================================================================
  * Modale centrée pour la création d'un contrat d'entretien.
  * 3 étapes :

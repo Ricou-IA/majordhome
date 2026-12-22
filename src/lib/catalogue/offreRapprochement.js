@@ -1,5 +1,5 @@
 // src/lib/catalogue/offreRapprochement.js
-// Offre fournisseur importée → articles Majord'home et lignes de devis — module PUR (front seulement), testé
+// Offre fournisseur importée → articles Arpet et lignes de devis — module PUR (front seulement), testé
 // scripts/catalogue/offre-fournisseur.test.mjs. Demande d'Eric (2026-10-25) : chaque ligne de l'offre est rapprochée
 // d'un article existant (même fournisseur + même référence, sinon suggestions.js), ou proposée en création ; il
 // valide ligne par ligne, puis le devis est prérempli — lignes rangées dans les chapitres selon la nature de

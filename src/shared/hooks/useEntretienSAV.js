@@ -1,5 +1,5 @@
 /**
- * useEntretienSAV.js - Majord'home Artisan
+ * useEntretienSAV.js - Arpet
  * ============================================================================
  * Hooks TanStack React Query pour le module Entretien & SAV (Kanban unifié).
  *

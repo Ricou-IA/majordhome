@@ -1,5 +1,5 @@
 /**
- * InteractionTimeline.jsx - Majord'home Artisan
+ * InteractionTimeline.jsx - Arpet
  * ============================================================================
  * Timeline d'interactions pour un lead MT-LT (chrono inverse).
  * Affichage uniquement — l'ajout est délégué à AddInteractionModal.

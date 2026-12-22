@@ -1,5 +1,5 @@
 /**
- * LeadActivityTimeline.jsx - Majord'home Artisan
+ * LeadActivityTimeline.jsx - Arpet
  * ============================================================================
  * Timeline des activités d'un lead + formulaire d'ajout de note.
  *

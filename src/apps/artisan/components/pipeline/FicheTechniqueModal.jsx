@@ -1,5 +1,5 @@
 /**
- * FicheTechniqueModal.jsx - Majord'home Artisan
+ * FicheTechniqueModal.jsx - Arpet
  * ============================================================================
  * Modale orchestrateur pour la Fiche Technique Terrain.
  *

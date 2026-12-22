@@ -1,6 +1,6 @@
 // scripts/sync-identite.mjs
 // Copie le module de règles de l'identité (src/lib/organisation/identite.js) dans HésiaSun, tel quel.
-// Majord'home est la source : on n'édite jamais la copie. À lancer après toute modification du module
+// Arpet est la source : on n'édite jamais la copie. À lancer après toute modification du module
 // (et après avoir incrémenté VERSION_IDENTITE), puis commiter côté HésiaSun.
 //   npm run sync:identite            → écrit la copie
 //   npm run sync:identite -- --check → échoue si la copie diffère (rien n'est écrit)
@@ -26,7 +26,7 @@ const actuel = lire(cible);
 if (attendu === actuel) {
   console.log('✅ Copie HésiaSun à jour.');
 } else if (verifier) {
-  console.error('❌ La copie HésiaSun diffère du module de Majord\'home : lancer `npm run sync:identite`.');
+  console.error('❌ La copie HésiaSun diffère du module d\'Arpet : lancer `npm run sync:identite`.');
   process.exit(1);
 } else {
   fs.writeFileSync(cible, attendu);

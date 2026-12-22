@@ -1,5 +1,5 @@
 /**
- * ClientsBarreOutils.jsx - Majord'home Artisan
+ * ClientsBarreOutils.jsx - Arpet
  * ============================================================================
  * Barre d'outils de la liste des clients : recherche (raccourci « / »), filtre
  * Contrat, rafraîchissement, segments de catégorie et bascules « Contrats actifs » /

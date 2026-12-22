@@ -1,5 +1,5 @@
 /**
- * technicalVisit.service.js - Majord'home Artisan
+ * technicalVisit.service.js - Arpet
  * ============================================================================
  * Service CRUD pour la Fiche Technique Terrain.
  * Pattern identique à leads.service.js + interventions.service.js

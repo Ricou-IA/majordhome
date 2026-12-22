@@ -1,5 +1,5 @@
 /**
- * DayResourceGrid.jsx - Majord'home Artisan
+ * DayResourceGrid.jsx - Arpet
  * ============================================================================
  * Vue JOUR avec une colonne PAR MEMBRE (technicien ou commercial).
  * Évolution CSS-grid de MiniWeekCalendar (PAS de FullCalendar) :

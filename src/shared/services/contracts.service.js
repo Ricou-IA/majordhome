@@ -1,5 +1,5 @@
 /**
- * contracts.service.js - Majord'home Artisan
+ * contracts.service.js - Arpet
  * ============================================================================
  * Service de gestion des contrats d'entretien.
  *

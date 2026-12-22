@@ -1,5 +1,5 @@
 /**
- * Webshop.jsx - Majord'home Artisan
+ * Webshop.jsx - Arpet
  * ============================================================================
  * Module Webshop (boutique du site Mayer) : orchestrateur d'onglets.
  * - Commandes : kanban (components/webshop/orders)

@@ -1,5 +1,5 @@
 /**
- * PlanningEventContent.jsx - Majord'home Artisan
+ * PlanningEventContent.jsx - Arpet
  * ============================================================================
  * Vignette d'un RDV dans le calendrier. Le gabarit dépend de la place du bloc
  * (durée du RDV) : une ligne pour un SAV de 30 min, le cadre entier pour une

@@ -1013,7 +1013,7 @@ test('heureRecapOuverte : lundi 7 h à Paris, en hiver comme en été (le cron t
 test('gabarit des incidents : {{OBJET}}, {{A_VERIFIER}} en premier, {{NOUVEAUX}}, {{OUVERTS}}, aucun point d’exclamation, plus d’ancien placeholder', () => {
   const { subject, html_body: corps } = DEFAULT_MENSUALISATION_INCIDENT_EMAIL;
   assert.equal(subject, '{{OBJET}}');
-  assert.equal(corps, '<p>Bonjour,</p>{{A_VERIFIER}}{{NOUVEAUX}}{{OUVERTS}}<p>Ouvrez la fiche du client dans Majord’home pour voir le détail.</p><p>{{BRAND_NAME}}</p>');
+  assert.equal(corps, '<p>Bonjour,</p>{{A_VERIFIER}}{{NOUVEAUX}}{{OUVERTS}}<p>Ouvrez la fiche du client dans Arpet pour voir le détail.</p><p>{{BRAND_NAME}}</p>');
   assert.ok(!`${subject}${corps}`.includes('!'));
   assert.ok(!corps.includes('{{NOMBRE}}') && !corps.includes('{{LIGNES}}'));
 });

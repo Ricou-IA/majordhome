@@ -1,5 +1,5 @@
 /**
- * KanbanBoard.jsx - Majord'home Artisan
+ * KanbanBoard.jsx - Arpet
  * ============================================================================
  * Generic Kanban board component with optional drag & drop.
  *

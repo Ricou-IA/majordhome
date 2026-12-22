@@ -1,5 +1,5 @@
 // src/apps/artisan/pages/settings/catalogue/ArticleDocuments.jsx
-// Documents d'un article Majord'home : UNE liste — ceux posés sur l'article et ceux de ses lignes fournisseur, sans
+// Documents d'un article Arpet : UNE liste — ceux posés sur l'article et ceux de ses lignes fournisseur, sans
 // doublon (décision d'Eric, 2026-10-25 : « photo et fiche technique sont des métadonnées propres à l'article et pas au
 // fournisseur »). Ajout sur l'article (org_admin) ; un document d'une ligne fournisseur se gère sur la ligne.
 import { Combobox } from '@/components/ui/combobox';

@@ -1,5 +1,5 @@
 // scripts/catalogue/backfill-catalog-items.mjs
-// Backfill des articles Majord'home PAR LOTS, après la migration 20261026_1 (qui ne crée aucun article : la boucle
+// Backfill des articles Arpet PAR LOTS, après la migration 20261026_1 (qui ne crée aucun article : la boucle
 // sur ~26 000 lignes dépasse le délai d'une requête de l'API de management, vécu le 2026-10-24).
 //   node scripts/catalogue/backfill-catalog-items.mjs --env .env.local [--ref ejqqqwudmizqisdkxohw] [--lot 2000] [--dry-run]
 // Pour chaque org qui a des lignes fournisseur : catalog_items_ensure(org, lot) répété jusqu'à { crees: 0,

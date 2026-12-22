@@ -1,5 +1,5 @@
 /**
- * equipmentCategories.service.js - Majord'home Artisan
+ * equipmentCategories.service.js - Arpet
  * ============================================================================
  * Catégories d'équipement de l'organisation (niveau 1 du référentiel :
  * catégorie → type). Table majordhome.equipment_categories, lue et écrite via

@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- module de rendu PDF (blob), rien n'est monté dans l'app */
 // src/apps/artisan/components/facturation/InvoicePDF.jsx
 // ============================================================================
-// PDF d'une facture émise par Majord'home (hub de facturation phase 1, spec
+// PDF d'une facture émise par Arpet (hub de facturation phase 1, spec
 // 2026-09-22). Ce composant NE CALCULE ET NE FORMATE RIEN : il dessine le modèle
 // produit par `buildInvoicePdfModel` (src/lib/invoiceDocumentModel.js) — un
 // chiffre du PDF absent de ce modèle est un bug du modèle, pas d'ici.

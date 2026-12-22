@@ -1,5 +1,5 @@
 /**
- * listeOptions.js - Majord'home
+ * listeOptions.js - Arpet
  * ============================================================================
  * Règles de la liste déroulante avec recherche (Combobox, refonte UI phase 5).
  * Module PUR (aucun import React / Supabase / alias), testé par

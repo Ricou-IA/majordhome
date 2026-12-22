@@ -1,5 +1,5 @@
 /**
- * autoRdv.service.js — Majord'home Artisan
+ * autoRdv.service.js — Arpet
  * ============================================================================
  * Prise de rendez-vous d'entretien par le client (spec 2026-09-29 auto-RDV).
  * Côté app authentifiée, une seule opération : obtenir le lien signé d'un
