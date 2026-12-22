@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { Loader2, FileText, Download, CheckCircle, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { formatDateLongueFR } from '@/lib/datesFr';
 import { SectionTitle } from '@apps/artisan/components/FormFields';
 import { CertificatSignaturePad } from '../CertificatSignaturePad';
 
@@ -73,7 +74,7 @@ export function StepSignature({
         </div>
         <div className="flex justify-between">
           <span className="text-secondary-500">Date</span>
-          <span className="font-medium text-secondary-800">{formData.date_intervention || '—'}</span>
+          <span className="font-medium text-secondary-800">{formatDateLongueFR(formData.date_intervention) || '—'}</span>
         </div>
         <div className="flex justify-between">
           <span className="text-secondary-500">Technicien</span>

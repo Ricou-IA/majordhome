@@ -6,6 +6,7 @@ import {
   ACTIONS_CORRECTIVES,
   libelleAction,
   anomaliesDeCarte,
+  anomalieImprimee,
   doitCreerSav,
   descriptionSavDepuisCertificat,
   noteClientDepuisAnomalies,
@@ -52,6 +53,17 @@ test('anomaliesDeCarte : jsonb déjà parsé, chaîne JSON, vide, tri par date, 
   assert.deepEqual(fromString.map((a) => a.certificatId), ['c4', 'c2']);
   assert.equal(fromString[0].savId, 's1');
   assert.equal(fromString[0].bilanLabel, "Arrêt d'urgence");
+});
+
+test('anomalieImprimee : rien sur un bilan conforme, même si un détail reste enregistré', () => {
+  const saisie = { anomalies_detail: 'Fuite au raccord', action_corrective: 'devis' };
+  const rien = { detail: '', action: '' };
+  assert.deepEqual(anomalieImprimee({ ...saisie, bilan_conformite: 'conforme' }), rien);
+  assert.deepEqual(anomalieImprimee(saisie), rien);
+  assert.deepEqual(anomalieImprimee(null), rien);
+  assert.deepEqual(anomalieImprimee({ ...saisie, bilan_conformite: 'anomalie' }), { detail: 'Fuite au raccord', action: 'Devis à établir' });
+  assert.deepEqual(anomalieImprimee({ ...saisie, bilan_conformite: 'arret_urgence', action_corrective: 'arret_urgence' }), { detail: 'Fuite au raccord', action: "Arrêt d'urgence" });
+  assert.deepEqual(anomalieImprimee({ bilan_conformite: 'anomalie', anomalies_detail: null, action_corrective: null }), rien);
 });
 
 test('doitCreerSav : devis + anomalie ou arrêt ⇒ oui ; corrigé sur place, conforme, sans action ⇒ non', () => {

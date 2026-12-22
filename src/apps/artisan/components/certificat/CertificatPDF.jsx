@@ -17,11 +17,16 @@ import {
   pdf,
 } from '@react-pdf/renderer';
 import {
+  COMBUSTIBLES,
   CONTROLES_SECURITE_ITEMS,
   MESURES_PAR_TYPE,
+  METHODES_RAMONAGE,
+  TAUX_DEPOTS,
   sectionsPourProfil,
   getNettoyageItems,
 } from './constants';
+import { formatDateLettre } from '@/lib/attestationEntretienModel';
+import { anomalieImprimee } from '@/lib/certificatAnomalies';
 import { buildCompanyInfo } from '@/lib/orgBranding';
 import { fetchAsDataUrl } from '@/lib/imageDataUrl';
 
@@ -93,6 +98,9 @@ const s = StyleSheet.create({
 // HELPERS
 // ============================================================================
 
+/** Libellé d'une valeur enregistrée par son code (« mecanique » → « Mécanique »). */
+const libelle = (options, code) => options.find(o => o.value === code)?.label || code;
+
 function Conf({ value }) {
   if (value === 'conforme') return <Text style={s.conforme}>C</Text>;
   if (value === 'non_conforme') return <Text style={s.nonConforme}>NC</Text>;
@@ -132,16 +140,19 @@ function CertificatDocument({ data, company, logoSrc }) {
   const fgaz = data.donnees_entretien?.fgaz || {};
   const ramonage = data.donnees_ramonage || {};
   const mesures = data.mesures || {};
-  const mesuresItems = MESURES_PAR_TYPE[config.mesuresLabel] || [];
+  // Helvetica n'a pas l'indice « ₂ » : « CO₂ » s'imprimait « CO‚ ».
+  const mesuresItems = (MESURES_PAR_TYPE[config.mesuresLabel] || []).map(m => ({ ...m, label: m.label.replace('₂', '2') }));
   const pieces = data.pieces_remplacees || [];
   const nettoyageItems = getNettoyageItems(data.profil);
+  const dateIntervention = formatDateLettre(data.date_intervention)?.long || '';
+  const anomalie = anomalieImprimee(data);
 
   const bilanColor = data.bilan_conformite === 'conforme' ? C.vert :
     data.bilan_conformite === 'anomalie' ? C.orange : C.rouge;
   const bilanBg = data.bilan_conformite === 'conforme' ? '#EAFAF1' :
     data.bilan_conformite === 'anomalie' ? '#FDEBD0' : '#FADBD8';
   const bilanLabel = data.bilan_conformite === 'conforme' ? 'INSTALLATION CONFORME' :
-    data.bilan_conformite === 'anomalie' ? 'ANOMALIE(S) DETECTEE(S)' : "ARRET D'URGENCE";
+    data.bilan_conformite === 'anomalie' ? 'ANOMALIE(S) DÉTECTÉE(S)' : "ARRÊT D'URGENCE";
 
   // Fusionner contrôles + nettoyage en une seule liste
   const allChecks = [
@@ -156,13 +167,13 @@ function CertificatDocument({ data, company, logoSrc }) {
   return (
     <Document>
       <Page size="A4" style={s.page}>
-        {/* EN-TETE */}
+        {/* EN-TÊTE */}
         <View style={s.header}>
           <View style={s.headerTop}>
             {logoSrc ? <Image src={logoSrc} style={s.logo} /> : <View style={s.logoVide} />}
             <View style={{ alignItems: 'flex-end' }}>
               {data.reference ? <Text style={s.reference}>{data.reference}</Text> : null}
-              <Text style={s.subtitle}>{data.date_intervention || ' '}</Text>
+              <Text style={s.subtitle}>{dateIntervention || ' '}</Text>
             </View>
           </View>
           <View style={s.headerCenter}>
@@ -177,7 +188,7 @@ function CertificatDocument({ data, company, logoSrc }) {
           <View style={s.col}>
             <Field label="Client" value={data.client_name} />
             <Field label="Adresse" value={data.client_address} />
-            <Field label="Telephone" value={data.client_phone} />
+            <Field label="Téléphone" value={data.client_phone} />
           </View>
           <View style={s.col}>
             <Field label="Technicien" value={data.technicien_nom} />
@@ -185,23 +196,23 @@ function CertificatDocument({ data, company, logoSrc }) {
           </View>
         </View>
 
-        {/* EQUIPEMENT */}
-        <Text style={s.sectionTitle}>EQUIPEMENT</Text>
+        {/* ÉQUIPEMENT */}
+        <Text style={s.sectionTitle}>ÉQUIPEMENT</Text>
         <View style={s.row2}>
           <View style={s.col}>
             <Field label="Type" value={data.equipement_type_label || data.equipement_type} />
-            <Field label="Marque / Modele" value={[data.equipement_marque, data.equipement_modele].filter(Boolean).join(' ')} />
-            <Field label="N. serie" value={data.equipement_numero_serie} />
+            <Field label="Marque / Modèle" value={[data.equipement_marque, data.equipement_modele].filter(Boolean).join(' ')} />
+            <Field label="N° de série" value={data.equipement_numero_serie} />
           </View>
           <View style={s.col}>
             <Field label="Puissance" value={data.equipement_puissance_kw ? `${data.equipement_puissance_kw} kW` : '-'} />
-            {data.combustible && <Field label="Combustible" value={data.combustible} />}
+            {data.combustible && <Field label="Combustible" value={libelle(COMBUSTIBLES, data.combustible)} />}
             {data.equipement_fluide && <Field label="Fluide" value={`${data.equipement_fluide} ${data.equipement_charge_kg ? `(${data.equipement_charge_kg} kg)` : ''}`} />}
           </View>
         </View>
 
-        {/* CONTROLES & NETTOYAGE — 2 colonnes compactes */}
-        <Text style={s.sectionTitle}>CONTROLES & NETTOYAGE</Text>
+        {/* CONTRÔLES & NETTOYAGE — 2 colonnes compactes */}
+        <Text style={s.sectionTitle}>CONTRÔLES & NETTOYAGE</Text>
         <View style={s.row2}>
           {/* Col gauche */}
           <View style={s.col}>
@@ -230,12 +241,12 @@ function CertificatDocument({ data, company, logoSrc }) {
             <View style={s.row2}>
               <View style={s.col}>
                 {(ramonage.conduits || []).map((conduit, i) => (
-                  <Field key={i} label={conduit.label || `Conduit ${i + 1}`} value={conduit.resultat === 'ramone' ? 'Ramone' : conduit.resultat === 'obstrue' ? 'Obstrue' : '-'} />
+                  <Field key={i} label={conduit.label || `Conduit ${i + 1}`} value={conduit.resultat === 'ramone' ? 'Ramoné' : conduit.resultat === 'obstrue' ? 'Obstrué' : '-'} />
                 ))}
-                <Field label="Methode" value={ramonage.methode} />
+                <Field label="Méthode" value={libelle(METHODES_RAMONAGE, ramonage.methode)} />
               </View>
               <View style={s.col}>
-                <Field label="Taux depots" value={ramonage.taux_depots} />
+                <Field label="Taux de dépôts" value={libelle(TAUX_DEPOTS, ramonage.taux_depots)} />
                 {ramonage.observations_conduit && <Field label="Observations" value={ramonage.observations_conduit} />}
               </View>
             </View>
@@ -245,15 +256,15 @@ function CertificatDocument({ data, company, logoSrc }) {
         {/* F-GAZ (conditionnel) */}
         {config.showFGaz && fgaz.detection_fuites && (
           <>
-            <Text style={s.sectionTitle}>CONTROLE F-GAZ</Text>
+            <Text style={s.sectionTitle}>CONTRÔLE F-GAZ</Text>
             <View style={s.row2}>
               <View style={s.col}>
-                <Field label="Detection fuites" value={fgaz.detection_fuites === 'conforme' ? 'Conforme' : 'Non conforme'} />
-                <Field label="Certificat verifie" value={fgaz.certificat_aptitude_verifie ? 'Oui' : 'Non'} />
+                <Field label="Détection de fuites" value={fgaz.detection_fuites === 'conforme' ? 'Conforme' : 'Non conforme'} />
+                <Field label="Certificat vérifié" value={fgaz.certificat_aptitude_verifie ? 'Oui' : 'Non'} />
               </View>
               <View style={s.col}>
                 <Field label="Charge actuelle" value={fgaz.charge_actuelle_kg ? `${fgaz.charge_actuelle_kg} kg` : '-'} />
-                <Field label="Fluide ajoute" value={`${fgaz.fluide_ajoute_kg || 0} kg`} />
+                <Field label="Fluide ajouté" value={`${fgaz.fluide_ajoute_kg || 0} kg`} />
               </View>
             </View>
           </>
@@ -278,14 +289,14 @@ function CertificatDocument({ data, company, logoSrc }) {
           </>
         )}
 
-        {/* PIECES REMPLACEES */}
+        {/* PIÈCES REMPLACÉES */}
         {pieces.length > 0 && (
           <>
-            <Text style={s.sectionTitle}>PIECES REMPLACEES</Text>
+            <Text style={s.sectionTitle}>PIÈCES REMPLACÉES</Text>
             <View style={s.tableHeader}>
-              <Text style={[s.tableHeaderCell, { flex: 4 }]}>Designation</Text>
-              <Text style={[s.tableHeaderCell, { flex: 3 }]}>Reference</Text>
-              <Text style={[s.tableHeaderCell, { flex: 1, textAlign: 'center' }]}>Qte</Text>
+              <Text style={[s.tableHeaderCell, { flex: 4 }]}>Désignation</Text>
+              <Text style={[s.tableHeaderCell, { flex: 3 }]}>Référence</Text>
+              <Text style={[s.tableHeaderCell, { flex: 1, textAlign: 'center' }]}>Qté</Text>
             </View>
             {pieces.map((p, i) => (
               <View key={i} style={s.tableRow}>
@@ -298,11 +309,11 @@ function CertificatDocument({ data, company, logoSrc }) {
         )}
 
         {/* BILAN */}
-        <Text style={s.sectionTitle}>BILAN REGLEMENTAIRE</Text>
+        <Text style={s.sectionTitle}>BILAN RÉGLEMENTAIRE</Text>
         <View style={[s.bilanBox, { backgroundColor: bilanBg, border: `1px solid ${bilanColor}` }]}>
           <Text style={[s.bilanTitle, { color: bilanColor }]}>{bilanLabel}</Text>
-          {data.anomalies_detail && <Text style={{ fontSize: 6.5, marginTop: 2 }}>{data.anomalies_detail}</Text>}
-          {data.action_corrective && <Text style={{ fontSize: 6, color: C.gris, marginTop: 1 }}>Action : {data.action_corrective}</Text>}
+          {anomalie.detail ? <Text style={{ fontSize: 6.5, marginTop: 2 }}>{anomalie.detail}</Text> : null}
+          {anomalie.action ? <Text style={{ fontSize: 6, color: C.gris, marginTop: 1 }}>Action : {anomalie.action}</Text> : null}
         </View>
         {data.recommandations && (
           <View style={{ marginTop: 2 }}>
@@ -319,7 +330,7 @@ function CertificatDocument({ data, company, logoSrc }) {
               <Image style={s.signatureImage} src={data.signature_client_base64} />
             ) : null}
             <Text style={s.signatureName}>{data.technicien_nom || '-'}</Text>
-            <Text style={s.signatureDate}>{data.date_intervention}</Text>
+            <Text style={s.signatureDate}>{dateIntervention}</Text>
           </View>
         </View>
 

@@ -100,6 +100,17 @@ export function doitCreerSav(cert) {
   return cert.action_corrective === 'devis' && BILANS_NON_CONFORMES.has(cert.bilan_conformite);
 }
 
+/**
+ * Anomalie à imprimer sur le certificat remis au client. La saisie garde le détail et l'action quand
+ * le technicien revient à « Installation conforme » : un bilan conforme n'en imprime rien.
+ * @param {{ bilan_conformite?: string, anomalies_detail?: string|null, action_corrective?: string|null }|null} cert
+ * @returns {{ detail: string, action: string }}  chaînes vides quand il n'y a rien à imprimer
+ */
+export function anomalieImprimee(cert) {
+  if (!cert || !BILANS_NON_CONFORMES.has(cert.bilan_conformite)) return { detail: '', action: '' };
+  return { detail: cert.anomalies_detail || '', action: libelleAction(cert.action_corrective) };
+}
+
 /** La photo de la plaque signalétique est proposée dès que le bilan n'est pas conforme. */
 export function photoPlaqueProposee(cert) {
   return !!cert && BILANS_NON_CONFORMES.has(cert.bilan_conformite);
