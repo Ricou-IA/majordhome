@@ -41,3 +41,29 @@ export function useCalculAides() {
   });
   return { calculer: mutateAsync, isCalculating: isPending };
 }
+
+/** Saisie gardée avec un devis. Elle porte un revenu : `gcTime: 0`, elle ne reste pas en mémoire après la fenêtre. */
+export function useSaisieAidesGardee(quoteId, actif) {
+  const { organization } = useAuth();
+  const orgId = organization?.id;
+  const { data, isLoading, isSuccess } = useQuery({
+    queryKey: aidesKeys.saisie(orgId, quoteId),
+    queryFn: () => unwrapResult(aidesService.lireSaisie(orgId, quoteId)),
+    enabled: !!orgId && !!quoteId && actif,
+    gcTime: 0,
+    staleTime: Infinity,
+  });
+  return { saisie: data ?? null, isLoading, absente: isSuccess && data === null };
+}
+
+/** Écritures de la saisie : à l'enregistrement du devis, et sur sa copie. */
+export function useSaisieAidesMutations() {
+  const { organization } = useAuth();
+  const orgId = organization?.id;
+  const garder = useMutation({
+    mutationFn: ({ quoteId, saisie }) => unwrapResult(aidesService.enregistrerSaisie(orgId, quoteId, saisie)),
+    gcTime: 0,
+  });
+  const copier = useMutation({ mutationFn: ({ quoteId, copieId }) => unwrapResult(aidesService.copierSaisie(orgId, quoteId, copieId)), gcTime: 0 });
+  return { garderSaisie: garder.mutateAsync, copierSaisie: copier.mutateAsync };
+}

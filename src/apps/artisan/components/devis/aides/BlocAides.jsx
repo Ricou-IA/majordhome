@@ -15,9 +15,10 @@ import FenetreAides from './FenetreAides';
 
 /**
  * @param {{ lead?: object, family?: string, lines: object[], setLines: (maj: (prev: object[]) => object[]) => void,
- *   remiseGlobale: number|string, devisConfig: object }} p  `family` = libellé ou clé du type de devis
+ *   remiseGlobale: number|string, devisConfig: object, saisieAides: ReturnType<typeof import('./useSaisieAides').useSaisieAides> }} p
+ *   `family` = libellé ou clé du type de devis
  */
-export default function BlocAides({ lead, family, lines, setLines, remiseGlobale, devisConfig }) {
+export default function BlocAides({ lead, family, lines, setLines, remiseGlobale, devisConfig, saisieAides }) {
   const { settings } = useOrgSettings();
   const [ouvert, setOuvert] = useState(false);
   const actif = moduleActif(settings, 'aides');
@@ -27,12 +28,13 @@ export default function BlocAides({ lead, family, lines, setLines, remiseGlobale
 
   return (
     <div>
-      <Button variant="secondary" onClick={() => setOuvert(true)} disabled={isLoading}>
+      <Button variant="secondary" onClick={() => setOuvert(true)} disabled={isLoading || saisieAides.isLoading}>
         <Leaf aria-hidden="true" /> {lines.some(estLigneAide) ? 'Recalculer les aides' : 'Calculer les aides'}
       </Button>
       {ouvert && (
         <FenetreAides client={client} lead={lead} famille={familleDe(devisConfig, family)?.key} coutTtc={coutTtc}
-          delegataires={devisConfig.cee.delegataires} setLines={setLines} onClose={() => setOuvert(false)} />
+          delegataires={devisConfig.cee.delegataires} setLines={setLines} saisie={saisieAides.saisie} onAjoutee={saisieAides.setAjoutee}
+          onClose={(form) => { saisieAides.setBrouillon(form); setOuvert(false); }} />
       )}
     </div>
   );

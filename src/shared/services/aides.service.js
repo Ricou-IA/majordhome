@@ -22,4 +22,26 @@ export const aidesService = {
   async calculer(orgId, demande) {
     return withErrorHandling(() => appeler(orgId, 'calculer', { demande }), 'aides.calculer');
   },
+  /** Saisie du calcul gardée avec le devis, revenu compris (table quote_aides_saisies, sans vue) ; null si aucune. */
+  async lireSaisie(orgId, quoteId) {
+    return withErrorHandling(async () => {
+      const { data, error } = await supabase.rpc('quote_aides_lire', { p_org_id: orgId, p_quote_id: quoteId });
+      if (error) throw error;
+      return data ?? null;
+    }, 'aides.lireSaisie');
+  },
+  /** `saisie` null = effacer. */
+  async enregistrerSaisie(orgId, quoteId, saisie) {
+    return withErrorHandling(async () => {
+      const { error } = await supabase.rpc('quote_aides_enregistrer', { p_org_id: orgId, p_quote_id: quoteId, p_saisie: saisie });
+      if (error) throw error;
+      return true;
+    }, 'aides.enregistrerSaisie');
+  },
+  /** Devis dupliqué : la copie reprend la saisie de l'original, s'il en a une. */
+  async copierSaisie(orgId, quoteId, copieId) {
+    const { data, error } = await aidesService.lireSaisie(orgId, quoteId);
+    if (error || !data) return { data: null, error };
+    return aidesService.enregistrerSaisie(orgId, copieId, data);
+  },
 };

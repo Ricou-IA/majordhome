@@ -2,7 +2,7 @@
 // Formulaire « Calculer les aides » du devis — module PUR, testé (scripts/aides-demande.test.mjs) : travaux proposés,
 // préremplissage, contrôle de saisie, corps envoyé à l'edge `aides-calcul`. Aucun barème : le moteur est seul à calculer.
 // Spec : docs/superpowers/specs/2026-12-22-aides-cee-devis-design.md.
-import { nombreSaisi } from '../devisAides.js';
+import { estLigneAide, nombreSaisi } from '../devisAides.js';
 
 const PAC_AIR_EAU = 'gestes.chauffage.PAC.air-eau';
 const PAC_GEO = 'gestes.chauffage.PAC.géo';
@@ -73,6 +73,30 @@ export function demandeInitiale({ client, lead, famille }) {
     type_logement: type === 'maison' || type === 'appartement' ? type : '', surface: lire('surface'), annee_construction: lire('construction_year'),
     residence_principale: true, personnes: '', revenu: '', chauffage_remplace: '',
   };
+}
+
+const memeType = (a, b) => typeof a === typeof b && (a === null) === (b === null) && Array.isArray(a) === Array.isArray(b);
+
+/**
+ * Formulaire de départ : la saisie gardée avec le devis par-dessus ce qu'Arpet connaît. Champ inconnu ou d'un type
+ * inattendu ⇒ valeur de départ.
+ * @param {any} saisie
+ * @param {ReturnType<typeof demandeInitiale>} initiale
+ * @returns {ReturnType<typeof demandeInitiale>}
+ */
+export function reprendreSaisie(saisie, initiale) {
+  return /** @type {any} */ (Object.fromEntries(Object.entries(initiale)
+    .map(([cle, depart]) => [cle, memeType(saisie?.[cle], depart) ? saisie[cle] : depart])));
+}
+
+/**
+ * Ce qu'il faut écrire après l'enregistrement du devis : la saisie de la prime ajoutée, `null` pour effacer (la prime a
+ * été retirée, le revenu du foyer ne reste pas), `undefined` s'il n'y a rien à faire.
+ * @param {{ lines: any[], ajoutee: any, peutExister: boolean }} p `peutExister` = une saisie est peut-être déjà en base
+ */
+export function saisieAEcrire({ lines, ajoutee, peutExister }) {
+  if ((lines || []).some(estLigneAide)) return ajoutee ?? undefined;
+  return peutExister ? null : undefined;
 }
 
 /**

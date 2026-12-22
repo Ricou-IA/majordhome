@@ -1,6 +1,6 @@
 /**
  * FenetreAides.jsx — calcul de la prime CEE du devis : la demande, puis le résultat du moteur et « Ajouter au devis ».
- * Le revenu ne vit que dans l'état de cette fenêtre : rien n'est enregistré, tout disparaît à la fermeture.
+ * La saisie, revenu compris, est rendue à la fermeture : useSaisieAides la reprend et la garde avec le devis.
  */
 
 import { useReducer, useState } from 'react';
@@ -11,7 +11,7 @@ import { LignesSquelette } from '@/components/ui/squelette';
 import { MODAL_PANEL_PHONE, MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
 import { useCalculAides, useCommunes, useGestesAides } from '@hooks/useAides';
 import {
-  communeConnue, corpsDeDemande, demandeInitiale, etatInitialAides, gestesDeFamille, lireMontant, manqueDemande, messageAides, reduireAides,
+  communeConnue, corpsDeDemande, demandeInitiale, etatInitialAides, gestesDeFamille, lireMontant, manqueDemande, messageAides, reduireAides, reprendreSaisie,
 } from '@/lib/aides/demande.js';
 import { construireLigneAide, poserLigneAide } from '@/lib/devisAides.js';
 import FormulaireAides from './FormulaireAides';
@@ -19,10 +19,11 @@ import ResultatAides from './ResultatAides';
 
 /**
  * @param {{ client?: object|null, lead?: object, famille?: string, coutTtc: number, delegataires: Array<{ nom: string, texte: string }>,
- *   setLines: (maj: (prev: object[]) => object[]) => void, onClose: () => void }} p
+ *   setLines: (maj: (prev: object[]) => object[]) => void, saisie: object|null, onAjoutee: (form: object) => void,
+ *   onClose: (form: object) => void }} p
  */
-export default function FenetreAides({ client, lead, famille, coutTtc, delegataires, setLines, onClose }) {
-  const [etat, dispatch] = useReducer(reduireAides, null, () => etatInitialAides(demandeInitiale({ client, lead, famille })));
+export default function FenetreAides({ client, lead, famille, coutTtc, delegataires, setLines, saisie, onAjoutee, onClose }) {
+  const [etat, dispatch] = useReducer(reduireAides, null, () => etatInitialAides(reprendreSaisie(saisie, demandeInitiale({ client, lead, famille }))));
   const [rangDelegataire, setRangDelegataire] = useState(0);
   const { gestes, isLoading, error, refetch } = useGestesAides();
   const { communes, isLoading: communesEnCours, error: erreurCommunes } = useCommunes(etat.form.code_postal);
@@ -36,6 +37,7 @@ export default function FenetreAides({ client, lead, famille, coutTtc, delegatai
   const cee = etat.resultat?.cee;
   const montant = lireMontant(etat.montant);
   const pret = !!cee?.fiche && montant !== null;
+  const fermer = () => onClose(form);
 
   const lancer = async (e) => {
     e.preventDefault();
@@ -52,15 +54,16 @@ export default function FenetreAides({ client, lead, famille, coutTtc, delegatai
   const ajouter = () => {
     const ligne = construireLigneAide({ montant, fiche: cee.fiche, date: cee.date_bareme, texte: delegataires[rangDelegataire]?.texte ?? '' });
     setLines((prev) => poserLigneAide(prev, ligne));
-    onClose();
+    onAjoutee(form);
+    fermer();
   };
 
   return (
-    <CalqueModal onClose={onClose} titreId="aides-titre" z="z-[60]" fermerAuFond={false}>
+    <CalqueModal onClose={fermer} titreId="aides-titre" z="z-[60]" fermerAuFond={false}>
       <div className={`flex max-h-[92vh] w-full min-w-0 max-w-2xl flex-col rounded-xl bg-white shadow-xl ${MODAL_PANEL_PHONE}`}>
         <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
           <h3 id="aides-titre" className="text-base font-semibold text-secondary-900">Calculer les aides</h3>
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fermer"><X /></Button>
+          <Button variant="ghost" size="icon" onClick={fermer} aria-label="Fermer"><X /></Button>
         </div>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
@@ -87,7 +90,7 @@ export default function FenetreAides({ client, lead, famille, coutTtc, delegatai
 
         <div className={`flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3 ${MODAL_FOOTER_PHONE}`}>
           {etat.erreur && <p role="alert" className="mr-auto min-w-0 flex-1 basis-60 text-sm text-st-alerte">{etat.erreur}</p>}
-          <Button variant="secondary" onClick={onClose}>Annuler</Button>
+          <Button variant="secondary" onClick={fermer}>Annuler</Button>
           {etat.resultat
             ? <Button onClick={ajouter} disabled={!pret}>Ajouter au devis</Button>
             : <Button type="submit" form="aides-formulaire" disabled={isCalculating || isLoading || !!error}>{isCalculating && <Loader2 className="animate-spin" />}Calculer</Button>}

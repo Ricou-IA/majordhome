@@ -27,6 +27,7 @@ import DevisConditions from './DevisConditions';
 import BlocAides from './aides/BlocAides';
 import EnregistrerDevisType from './EnregistrerDevisType';
 import { useMetreDevis } from './useMetreDevis';
+import { useSaisieAides } from './aides/useSaisieAides';
 import { useFermetureDevis } from './useFermetureDevis';
 import { useManquesDevis } from './useManquesDevis';
 import { useDevisTypes } from './useDevisTypes';
@@ -82,6 +83,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   // Métré fumisterie : validé, retiré, déjà enregistré, brouillon (useMetreDevis)
   const metres = useMetreDevis({ orgId, userId: user?.id, quoteId: edition ? devisAModifier.quote.id : null, leadId: lead?.id, interventionId });
   const { oublier: oublierMetre } = metres;
+  const saisieAides = useSaisieAides({ quoteId: edition ? devisAModifier.quote.id : null, actif: moduleActif(settings, 'aides') });
   const [form, setForm] = useState(() => (edition ? {
     subject: devisAModifier.quote.subject || '', validityDays: String(devisAModifier.quote.validity_days || 30),
     conditions: devisAModifier.quote.conditions || '', commentaire: devisAModifier.quote.commentaire || '',
@@ -191,6 +193,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
       });
       await upsertLines(q.id, lignes, parseFloat(form.globalDiscountPercent) || 0);
       await metres.appliquerSurDevisModifie(q.id);
+      await saisieAides.enregistrer(q.id, lignes);
       toast.success('Devis modifié');
       if (q.pennylane_quote_id) toast.info('Le devis Pennylane n\x27est pas encore à jour : cliquez « Renvoyer dans Pennylane » sur la fiche du devis');
       return q;
@@ -229,6 +232,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
       });
       // Le devis existe quoi qu'il arrive : l'échec du métré est signalé, jamais avalé
       if (metres.metre) await metres.enregistrerMetre(created.id, 'Devis créé, mais le relevé de métré n\'a pas pu être enregistré');
+      await saisieAides.enregistrer(created.id, figees);
       // Lead sans « Projet » : la famille du devis le renseigne (les anciens leads se remplissent au fil des devis)
       const cleProjet = familleDe(devisConfig, selectedFamily)?.key;
       if (lead?.id && !lead.project_family_key && cleProjet) {
@@ -290,7 +294,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
             <DevisStepLines orgId={orgId} lines={lines} setLines={setLinesSaisie} leadId={lead?.id} family={selectedFamily} onMetreValidated={metres.valider}
               metrePrecedent={metres.metrePrecedent} metreActuel={metres.metreActuel} onRetirerMetre={metres.retirer} dossierMetre={metres.dossierMetre} devisConfig={devisConfig} importOffreOuvert={importOffre} onFermerImportOffre={() => setImportOffre(false)} articles={articles} panneau={panneau} />
           </div>
-          <BlocAides lead={lead} family={selectedFamily} lines={lines} setLines={setLinesSaisie} remiseGlobale={form.globalDiscountPercent} devisConfig={devisConfig} />
+          <BlocAides lead={lead} family={selectedFamily} lines={lines} setLines={setLinesSaisie} remiseGlobale={form.globalDiscountPercent} devisConfig={devisConfig} saisieAides={saisieAides} />
           {nbLignes > 0 && <DevisConditions form={form} setField={setFieldSaisie} lines={lines} devisConfig={devisConfig} />}
         </div>
         {/* Aperçu du devis tel que le client le recevra (même modèle que le PDF) : à droite sur grand écran */}

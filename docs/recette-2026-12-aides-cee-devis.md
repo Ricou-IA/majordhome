@@ -4,7 +4,7 @@
 - Compte : celui d'Eric (administrateur de Mayer). Aucun compte de test.
 - Légende : `[x]` validé, `[!]` anomalie, `[-]` non testable ou écarté (avec la raison).
 - Un test à la fois ; chaque point est coché après le retour d'Eric et la lecture en base.
-- Le revenu d'un vrai client n'est jamais enregistré : ne pas l'écrire dans ce fichier.
+- Le revenu d'un vrai client est gardé avec son devis (A5) : ne jamais l'écrire dans ce fichier, ni le lire en base.
 
 ## Déjà fait
 
@@ -40,8 +40,8 @@ Vérifié le 2026-12-22 :
 
 - [ ] **C4. Montant corrigé, puis recalcul.**
   Saisir : changer le montant sur la ligne, puis « Recalculer les aides » et ajouter de nouveau.
-  Attendu : le montant écrit dans le texte suit la correction ; après recalcul, toujours une seule prime.
-  Vérification : une seule ligne `BAR-…` en base.
+  Attendu : le montant écrit dans le texte suit la correction ; la fenêtre rouvre avec la saisie déjà faite, aussi après enregistrement du devis ; après recalcul, toujours une seule prime.
+  Vérification : une seule ligne `BAR-…` en base, et une ligne dans `quote_aides_saisies` pour ce devis (présence seule, sans lire le revenu).
   _Partiel, 2026-12-22_ : montant forcé à 6 000 €, le texte suit (« 6 000,00 € », capture d'Eric), devis non enregistré à ce stade. Reste le recalcul, à refaire après A5.
 
 - [ ] **C5. Devis de poêle.**
@@ -69,5 +69,5 @@ Vérifié le 2026-12-22 :
 - 2026-12-22 **A2. Etas : basse ou haute température (Eric).** Fiches BAR-TH-171 et 172 vA91-6, § 3 : la température ne change pas le montant, mais elle dit quel Etas lire (35 °C pour plancher, plafond, mur chauffant ou ventilo-convecteurs en chauffage seul ; 55 °C pour tout le reste, y compris radiateurs « basse température », solution mixte ou eau chaude) et relève le minimum à 126 % en basse température (111 % sinon). Le moteur demande l'Etas sans préciser lequel et ne connaît pas le seuil de 126 % : une PAC basse température entre 111 et 126 % recevrait une prime à tort. Proposé, non fait : la question dans le moteur, commun à MonsieurDPE, au site Mayer et à Arpet.
 - 2026-12-22 **A3. Texte du délégataire « long et peu lisible », en gris clair (Eric).** Corrigé : la description court aussi sous « Réf. », en gris foncé et un peu plus grande, dans le PDF et l'aperçu. À revoir par Eric après mise en ligne.
 - 2026-12-22 **A4. Devis « un peu ternes » (Eric).** Direction artistique du devis à travailler à part, sur maquettes.
-- 2026-12-22 **A5. « Il faut tout ressaisir, il faudrait garder la saisie initiale » (Eric).** La demande ne vit que dans la fenêtre et disparaît à sa fermeture. Proposé, non fait : la garder avec le devis, sauf le revenu.
+- 2026-12-22 **A5. « Il faut tout ressaisir, il faudrait garder la saisie initiale » (Eric).** La demande ne vit que dans la fenêtre et disparaît à sa fermeture. Eric : « Revenu compris ». Codé : la saisie revient à chaque ouverture, dans la fenêtre du devis comme après enregistrement ; table à part, lisible seulement par ceux qui font des devis (migration `20270101_3`). À revoir avec C4 après mise en ligne.
 - 2026-12-22 **A6. Montant forcé = part gardée par l'entreprise, à ne pas afficher (Eric).** Vérifié dans le code : le montant calculé n'est ni enregistré ni imprimé, seul le montant accordé apparaît. Il ne se voit que dans la fenêtre de calcul. Règle écrite dans `docs/regles/devis-parametrage.md`.

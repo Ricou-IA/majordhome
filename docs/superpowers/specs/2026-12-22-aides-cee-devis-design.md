@@ -52,7 +52,8 @@ Hors blocage d'envoi, une règle pure unique, `estLigneAide(line)` dans `src/lib
 - **Calcul** : le moteur MonsieurDPE, par HTTP. Aucun barème dans Arpet. Une edge `aides-calcul` (`verify_jwt`,
   `requireOrgMembership`, droit de modifier les devis, module ouvert) offre deux actions fermées, `gestes` et `calculer`.
   Secrets `MDH_AIDES_URL` et `MDH_AIDES_SECRET`.
-- **Revenus** : envoyés au moteur sans nom ni adresse, jamais enregistrés, imprimés ni journalisés.
+- **Revenus** : envoyés au moteur sans nom ni adresse, jamais imprimés ni journalisés. Gardés avec le devis dans une
+  table à part (décision d'Eric pendant la recette, 2026-12-22 : « revenu compris »), voir `docs/regles/devis-parametrage.md`.
 - **Familles** : Chauffage/PAC donne PAC air/eau et géothermique ; Climatisation, PAC air/air ; Poêles, poêle et insert.
   Les questions viennent du moteur et leurs valeurs sont renvoyées telles quelles.
 - **Délégataires** : `settings.devis.cee.delegataires` (nom, texte avec étiquettes montant, fiche et date), réglés dans

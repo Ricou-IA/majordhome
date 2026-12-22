@@ -36,6 +36,7 @@ import { useDevisAccord } from '@hooks/useDevisAccord';
 import { useCanAccess } from '@hooks/usePermissions';
 import { etatAccord, ligneAChiffrer, photoDuDevis } from '@/lib/devisAccord';
 import { estLigneAide } from '@/lib/devisAides.js';
+import { useSaisieAidesMutations } from '@hooks/useAides';
 import { buildDevisDocumentModel } from '@/lib/devisDocumentModel.js';
 import { buildCompanyInfo } from '@/lib/orgBranding';
 import { invoicingSettings } from '@/lib/invoiceDocumentModel.js';
@@ -56,6 +57,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
     acceptQuote, refuseQuote, duplicateQuote, deleteQuote, ensureQuoteClient, pushToPennylane, upsertLines,
     isDeleting, isPushing,
   } = useDevisMutations(leadId);
+  const { copierSaisie } = useSaisieAidesMutations();
   const { client } = useClient(quote?.client_id);
   const pennylaneEnabled = usePennylaneEnabled();
   // Envoi au client et accord en ligne (devis fléchés SAV) : enregistrement lu ici, écrit par l'edge seule.
@@ -213,9 +215,13 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
 
   const handleDuplicate = async () => {
     try {
-      await duplicateQuote(quoteId, orgId);
+      const copie = await duplicateQuote(quoteId, orgId);
       toast.success('Devis dupliqué');
-      if ((lines || []).some(estLigneAide)) toast.info('Prime CEE recopiée : recalculez-la avant l’envoi.');
+      if ((lines || []).some(estLigneAide)) {
+        toast.info('Prime CEE recopiée : recalculez-la avant l’envoi.');
+        // la copie existe déjà : sans sa saisie, seul le calcul est à ressaisir
+        await copierSaisie({ quoteId, copieId: copie?.id }).catch((err) => logger.error('[DevisModal] saisie des aides', err));
+      }
       onClose();
     } catch (err) {
       toast.error(err?.message || 'Erreur');

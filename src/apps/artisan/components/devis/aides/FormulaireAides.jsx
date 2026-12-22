@@ -55,7 +55,7 @@ export default function FormulaireAides({ form, travaux, questions, communes, co
       {champ('personnes', 'Personnes du foyer', { maxLength: 2 })}
       <div>
         {champ('revenu', 'Revenu fiscal de référence (€)')}
-        <p className="mt-1 text-xs text-secondary-500">Sert au calcul, n’est pas enregistré.</p>
+        <p className="mt-1 text-xs text-secondary-500">Gardé avec le devis, jamais imprimé.</p>
       </div>
     </div>
   );

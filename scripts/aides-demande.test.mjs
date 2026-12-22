@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHAUFFAGES_REMPLACES, gestesDeFamille, demandeInitiale, manqueDemande, corpsDeDemande, communesDuCodePostal, messageAides,
-  communeConnue, lireMontant, reduireAides, etatInitialAides,
+  communeConnue, lireMontant, reduireAides, etatInitialAides, reprendreSaisie, saisieAEcrire,
 } from '../src/lib/aides/demande.js';
 import { GESTES_AUTORISES } from '../supabase/functions/aides-calcul/regles.js';
 
@@ -154,4 +154,31 @@ test('point de milliers : « 32.000 » vaut trente-deux mille, un point décimal
 test('code postal écrit « 81 600 » : lu sans l’espace, de la fiche comme à la saisie', () => {
   assert.equal(demandeInitiale({ client: { postal_code: '81 600' } }).code_postal, '81600');
   assert.equal(reduireAides(etatInitialAides(rempli()), { type: 'champ', patch: { code_postal: '31 000' } }).form.code_postal, '31000');
+});
+
+test('reprendreSaisie : la saisie gardée avec le devis revient entière, revenu compris', () => {
+  const initiale = demandeInitiale({ client: { postal_code: '82440', city: 'Réalville' }, famille: 'chauffage_pac' });
+  const gardee = rempli({ ville: 'Gaillac', revenu: '32000' });
+  assert.deepEqual(reprendreSaisie(JSON.parse(JSON.stringify(gardee)), initiale), gardee);
+  assert.deepEqual(reprendreSaisie(null, initiale), initiale);
+  assert.deepEqual(reprendreSaisie(undefined, initiale), initiale);
+});
+
+test('reprendreSaisie : une saisie abîmée ne casse pas la fenêtre', () => {
+  const initiale = demandeInitiale({ famille: 'chauffage_pac' });
+  const r = reprendreSaisie({ revenu: 32000, surface: '110', reponses: null, residence_principale: 'non', inconnu: 'x' }, initiale);
+  assert.equal(r.surface, '110');
+  assert.deepEqual([r.revenu, r.reponses, r.residence_principale], ['', {}, true], 'un type inattendu garde la valeur de départ');
+  assert.equal('inconnu' in r, false);
+  assert.deepEqual(reprendreSaisie([1], initiale), initiale);
+});
+
+test('saisieAEcrire : gardée avec la prime, effacée quand la prime est retirée', () => {
+  const travaux = { line_type: 'product', reference: 'X', unit_price_ht: 14000, tva_rate: 5.5 };
+  const prime = { line_type: 'product', reference: 'BAR-TH-171', unit_price_ht: -6000, tva_rate: 0 };
+  const ajoutee = rempli();
+  assert.equal(saisieAEcrire({ lines: [travaux, prime], ajoutee, peutExister: true }), ajoutee);
+  assert.equal(saisieAEcrire({ lines: [travaux, prime], ajoutee: null, peutExister: true }), undefined, 'rien de nouveau : la saisie en base reste');
+  assert.equal(saisieAEcrire({ lines: [travaux], ajoutee, peutExister: true }), null, 'prime retirée : le revenu ne reste pas');
+  assert.equal(saisieAEcrire({ lines: [travaux], ajoutee, peutExister: false }), undefined, 'devis jamais enregistré : rien à effacer');
 });
