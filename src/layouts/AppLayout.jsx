@@ -59,7 +59,7 @@ const navigation = [
   { name: 'Planning',   href: '/planning',   icon: Calendar,        resource: 'planning', groupe: 'quotidien' },
   { name: 'Clients',    href: '/clients',    icon: Users,           resource: 'clients', groupe: 'ventes' },
   { name: 'Carte',      alias: 'Territoire', href: '/territoire', icon: MapPin,          resource: 'territoire', groupe: 'outils' },
-  { name: 'Bibliothèque', alias: 'Documents', href: '/bibliotheque', icon: Library,        resource: 'documents', groupe: 'outils' },
+  { name: 'Bibliothèque', alias: 'Documents', href: '/bibliotheque', icon: Library,        resource: 'documents', module: 'ia_service', groupe: 'outils' },
   { name: 'Leads',      alias: 'Pipeline', href: '/pipeline',   icon: Kanban,          resource: 'pipeline', groupe: 'ventes' },
   { name: 'Devis',      href: '/devis',      icon: FileSignature,   resource: 'devis', groupe: 'ventes' },
   // Catalogue (la base du devis, fournisseurs, import) : socle, ouvert au rôle qui a `articles.edit` (Eric 2026-12-20)

@@ -219,5 +219,7 @@ test('IA en un seul module : les anciennes clés n’existent plus, l’Assistan
     assert.equal(validerModules({ [k]: true }).erreur, 'unknown_module');
   }
   assert.equal(moduleDeRoute('assistant'), 'ia_service');
+  assert.equal(moduleDeRoute('bibliotheque'), 'ia_service', 'la Bibliothèque n’est pas dans l’offre de base');
+  assert.equal(moduleDeRoute('chantiers'), 'crm', 'les chantiers restent dans l’offre de base');
   assert.equal(CATALOGUE.find((m) => m.key === 'ia_service').label, 'Intelligence artificielle');
 });

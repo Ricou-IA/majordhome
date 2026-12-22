@@ -249,7 +249,7 @@ export const artisanRoutes = [
     ),
   },
   {
-    // Bibliothèque des documents d'appareil : partagés et de l'entreprise, en tableau croisé (droit documents.view)
+    // Bibliothèque des documents d'appareil : partagés et de l'entreprise, en tableau croisé (droit documents.view, module ia_service)
     path: 'bibliotheque',
     element: (
       <SuspenseWrapper>

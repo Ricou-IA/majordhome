@@ -162,11 +162,11 @@ export const CATALOGUE = [
   { key: 'dpe', label: 'MonsieurDPE', description: 'Analyse complète du logement par MonsieurDPE, à ouvrir ou à envoyer au client.', parDefaut: false, accueil: null, sansReglage: true },
   { key: 'aides', label: 'Aides CEE', description: 'Calcul de la prime CEE dans le devis.', parDefaut: false, accueil: null, sansReglage: true },
   // Socle IA : `ia` = palier de l'abonnement (plus de crédits, rien à régler : `sansReglage`) ; `ia_service` = TOUTE
-  // l'IA en un module (Eric 2026-12-05) : notice, documentation, Assistant (exploration de la base), recherche web,
+  // l'IA en un module (Eric 2026-12-05) : notice, documentation et Bibliothèque (Eric 2026-12-22), Assistant (exploration de la base), recherche web,
   // et la tuile « Utilisation de l'IA ». Les anciennes clés `assistant`, `exploration_base`, `questions_documents`
   // ne sont plus au catalogue : elles n'ouvrent plus rien, même si elles restent dans les réglages d'une entreprise.
   { key: 'ia', label: 'Version IA', description: "Palier de l'abonnement : beaucoup plus de crédits IA chaque mois.", parDefaut: false, accueil: null, sansReglage: true },
-  { key: 'ia_service', label: 'Intelligence artificielle', description: 'Questions aux notices et à la documentation, Assistant sur les données de l’entreprise, lecture des offres fournisseurs, recherche de pièces sur le web.', parDefaut: false, accueil: null },
+  { key: 'ia_service', label: 'Intelligence artificielle', description: 'Bibliothèque des documents d’appareil, questions aux notices et à la documentation, Assistant sur les données de l’entreprise, lecture des offres fournisseurs, recherche de pièces sur le web.', parDefaut: false, accueil: null },
 ];
 
 const PAR_CLE = new Map(CATALOGUE.map((m) => [m.key, m]));
@@ -269,7 +269,7 @@ const ROUTES_PAR_MODULE = {
   geogrid: ['geogrid'],
   meta_ads: ['meta-ads'],
   maintenance: ['maintenance', 'settings/maintenance'],
-  ia_service: ['settings/ia', 'assistant'],
+  ia_service: ['settings/ia', 'assistant', 'bibliotheque'],
 };
 const MODULE_PAR_ROUTE = new Map(
   Object.entries(ROUTES_PAR_MODULE).flatMap(([module, chemins]) => chemins.map((c) => [c, module])),
