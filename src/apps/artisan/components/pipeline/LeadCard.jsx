@@ -2,7 +2,7 @@
  * LeadCard.jsx - Arpet
  * ============================================================================
  * Carte lead compacte pour le Kanban pipeline (drag & drop).
- * Affiche nom, source, montant, prochaine action, jours dans la colonne,
+ * Affiche nom, source, montant, prochaine action, compteur de jours,
  * badge devis Pennylane (expand inline). La date de la bande gauche dépend de
  * la COLONNE de la carte : règle unique `dateDeCarte` (src/lib/leadCardDate.js).
  *
@@ -15,7 +15,7 @@ import { Phone, Calendar, Clock, PhoneCall, FileText, Trophy, XCircle, Hourglass
 import { formatEuroCeil } from '@/lib/utils';
 import { useLinkedPennylaneQuotes, usePrefetchLinkedPennylaneQuotes } from '@hooks/usePennylane';
 import { usePennylaneEnabled } from '@hooks/useOrgSettings';
-import { alerteCompteur, dateDeCarte, entreeDansColonne } from '@/lib/leadCardDate';
+import { alerteCompteur, dateDeCarte, departDuCompteur } from '@/lib/leadCardDate';
 import { estHorsZone } from '@/lib/territoire-config';
 import { Avatar } from '@/components/ui/avatar';
 import { Tag } from '@/components/ui/tag';
@@ -181,8 +181,8 @@ export function LeadCard({ lead, onClick, commercialsMap, onMoveToLongTerm, card
   // 1er devis, gain, perte). Colonne RDV planifié sans RDV actif -> marqueur ambre.
   const effectiveColumnKey = columnKey || card?.column_key || STATUS_LABEL_TO_COLUMN_KEY[lead.statuses?.label];
   const ctx = dateDeCarte({ columnKey: effectiveColumnKey, lead, card });
-  const joursDansColonne = daysSince(entreeDansColonne({ columnKey: effectiveColumnKey, lead, card }));
-  const couleurCompteur = COULEUR_COMPTEUR[alerteCompteur({ columnKey: effectiveColumnKey, jours: joursDansColonne })]
+  const joursCompteur = daysSince(departDuCompteur({ columnKey: effectiveColumnKey, lead, card }));
+  const couleurCompteur = COULEUR_COMPTEUR[alerteCompteur({ columnKey: effectiveColumnKey, jours: joursCompteur })]
     || 'text-secondary-400';
   const showAmber = ctx.aReplanifier;
   const shortDate = formatShortDate(ctx.date);
@@ -285,10 +285,10 @@ export function LeadCard({ lead, onClick, commercialsMap, onMoveToLongTerm, card
               <Phone className="h-3 w-3" />{lead.followup_count}
             </span>
           )}
-          {joursDansColonne !== null && (
+          {joursCompteur !== null && (
             <span className={`shrink-0 text-xs flex items-center gap-0.5 ${couleurCompteur}`}>
               <Clock className="h-3 w-3" />
-              {joursDansColonne}j
+              {joursCompteur}j
             </span>
           )}
           {hasDevis && (

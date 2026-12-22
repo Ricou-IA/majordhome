@@ -133,18 +133,23 @@ const SEUILS_JOURS = { attente: 3, alerte: 7 };
 const SEUILS_JOURS_PAR_COLONNE = { devis_envoye: { attente: 15, alerte: 30 } };
 
 /**
- * Depuis quand la carte est dans sa colonne (compteur « N j » de la carte), `null` si inconnu.
+ * D'où part le compteur « N j » de la carte, `null` si inconnu.
  *
- * Gagné / Perdu : la date de la bande gauche (Pennylane y place des cartes dont le statut est
- * resté en « Devis envoyé »). Ailleurs : le dernier changement de statut. Jamais `updated_at`,
- * que toute écriture remet à zéro, y compris une synchronisation.
+ * Devis envoyé : le DERNIER devis en cours (Eric, 2026-12-22), sinon la date d'envoi notée sur
+ * le lead ; la bande gauche garde le premier devis. Gagné / Perdu : la date de la bande gauche
+ * (Pennylane y place des cartes dont le statut est resté en « Devis envoyé »). Ailleurs : le
+ * dernier changement de statut. Jamais `updated_at`, que toute écriture remet à zéro, y compris
+ * une synchronisation.
  *
  * @param {{ columnKey: string, lead: Object, card?: Object|null }} p
  * @returns {string|null}
  */
-export function entreeDansColonne({ columnKey, lead, card = null }) {
+export function departDuCompteur({ columnKey, lead, card = null }) {
   if (!lead) return null;
   if (COLONNES_TERMINEES.includes(columnKey)) return dateDeCarte({ columnKey, lead, card }).date;
+  if (columnKey === 'devis_envoye') {
+    return card?.last_open_quote_date || lead.quote_sent_date || lead.status_changed_at || null;
+  }
   return lead.status_changed_at || null;
 }
 

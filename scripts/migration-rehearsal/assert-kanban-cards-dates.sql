@@ -1,4 +1,4 @@
--- assert-kanban-cards-dates.sql — vérifie 20261117_2 (dates des devis sur majordhome_kanban_cards)
+-- assert-kanban-cards-dates.sql — vérifie 20261117_2 et 20261231_2 (dates des devis sur majordhome_kanban_cards)
 -- sur le cluster de répétition. Autonome : crée ses leads, ses devis rattachés et leur miroir
 -- Pennylane. Un écart lève une exception.
 DO $$
@@ -9,6 +9,7 @@ DECLARE
   v_nu      uuid := '77777777-7777-7777-7777-000000000003'; -- aucun devis (carte « classic »)
   v_ejecte  uuid := '77777777-7777-7777-7777-000000000004'; -- un devis en attente + un devis éjecté plus ancien
   v_absent  uuid := '77777777-7777-7777-7777-000000000005'; -- devis refusé absent du miroir
+  v_relance uuid := '77777777-7777-7777-7777-000000000006'; -- deux devis en attente + un refusé plus récent
   v_st_new  uuid;
   r record;
   n int;
@@ -27,7 +28,7 @@ BEGIN
     RAISE EXCEPTION 'majordhome_kanban_cards illisible par service_role';
   END IF;
   SELECT count(*) INTO n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'majordhome_kanban_cards';
-  IF n <> 15 THEN RAISE EXCEPTION 'majordhome_kanban_cards : 15 colonnes attendues, % trouvées', n; END IF;
+  IF n <> 16 THEN RAISE EXCEPTION 'majordhome_kanban_cards : 16 colonnes attendues, % trouvées', n; END IF;
   -- Les 12 premières colonnes n'ont pas bougé (placement et montants intacts)
   IF (SELECT string_agg(column_name, ',' ORDER BY ordinal_position) FROM information_schema.columns
        WHERE table_schema = 'public' AND table_name = 'majordhome_kanban_cards' AND ordinal_position <= 12)
@@ -36,7 +37,7 @@ BEGIN
   END IF;
   IF (SELECT string_agg(column_name || ':' || data_type, ',' ORDER BY ordinal_position) FROM information_schema.columns
        WHERE table_schema = 'public' AND table_name = 'majordhome_kanban_cards' AND ordinal_position > 12)
-     <> 'first_quote_date:date,quotes_validated_at:timestamp with time zone,quotes_refused_at:timestamp with time zone' THEN
+     <> 'first_quote_date:date,quotes_validated_at:timestamp with time zone,quotes_refused_at:timestamp with time zone,last_open_quote_date:date' THEN
     RAISE EXCEPTION 'colonnes de dates inattendues en fin de majordhome_kanban_cards';
   END IF;
 
@@ -48,7 +49,8 @@ BEGIN
          (v_perdu,  v_org, 'TEST', 'DATES-PERDU',  v_st_new, false),
          (v_nu,     v_org, 'TEST', 'DATES-NU',     v_st_new, false),
          (v_ejecte, v_org, 'TEST', 'DATES-EJECTE', v_st_new, false),
-         (v_absent, v_org, 'TEST', 'DATES-ABSENT', v_st_new, false);
+         (v_absent, v_org, 'TEST', 'DATES-ABSENT', v_st_new, false),
+         (v_relance, v_org, 'TEST', 'DATES-RELANCE', v_st_new, false);
 
   INSERT INTO majordhome.pennylane_quotes (org_id, pennylane_quote_id, status, pl_updated_at)
   VALUES (v_org, 990000001, 'pending', TIMESTAMPTZ '2026-10-20 09:00+00'),
@@ -66,7 +68,10 @@ BEGIN
          (v_org, v_perdu,  990000004, 2500, DATE '2026-10-10', 'denied',  NULL),
          (v_org, v_ejecte, 990000005, 1000, DATE '2026-11-01', 'pending', NULL),
          (v_org, v_ejecte, 990000006, 9000, DATE '2026-08-01', 'pending', TIMESTAMPTZ '2026-08-15 00:00+00'),
-         (v_org, v_absent, 990000007, 1500, DATE '2026-07-07', 'denied',  NULL);
+         (v_org, v_absent, 990000007, 1500, DATE '2026-07-07', 'denied',  NULL),
+         (v_org, v_relance, 990000008, 1000, DATE '2026-06-01', 'pending', NULL),
+         (v_org, v_relance, 990000009, 1200, DATE '2026-11-10', 'expired', NULL),
+         (v_org, v_relance, 990000010, 1400, DATE '2026-11-25', 'denied',  NULL);
 
   -- 1. Devis envoyé : la date est celle du PREMIER devis du lead, refusé compris
   SELECT count(*) INTO n FROM public.majordhome_kanban_cards WHERE lead_id = v_devis;
@@ -115,6 +120,21 @@ BEGIN
   IF r.quotes_refused_at IS NOT NULL OR r.first_quote_date IS DISTINCT FROM DATE '2026-07-07' THEN
     RAISE EXCEPTION 'v_absent : dates inattendues (% / %)', r.quotes_refused_at, r.first_quote_date;
   END IF;
+
+  -- 6. Dernier devis EN COURS (compteur de « Devis envoyé ») : ni le premier, ni un refusé plus récent
+  SELECT * INTO r FROM public.majordhome_kanban_cards WHERE lead_id = v_relance;
+  IF r.column_key <> 'devis_envoye' OR r.devis_count <> 2 THEN
+    RAISE EXCEPTION 'v_relance : placement modifié (% / %)', r.column_key, r.devis_count;
+  END IF;
+  IF r.last_open_quote_date IS DISTINCT FROM DATE '2026-11-10' OR r.first_quote_date IS DISTINCT FROM DATE '2026-06-01' THEN
+    RAISE EXCEPTION 'v_relance : dernier devis en cours attendu le 2026-11-10, trouvé % (premier : %)', r.last_open_quote_date, r.first_quote_date;
+  END IF;
+  -- Un devis éjecté plus ancien ne change rien ; sans devis en cours, pas de date
+  IF (SELECT last_open_quote_date FROM public.majordhome_kanban_cards WHERE lead_id = v_ejecte) IS DISTINCT FROM DATE '2026-11-01' THEN
+    RAISE EXCEPTION 'v_ejecte : dernier devis en cours attendu le 2026-11-01';
+  END IF;
+  SELECT count(*) INTO n FROM public.majordhome_kanban_cards WHERE lead_id IN (v_perdu, v_nu, v_absent) AND last_open_quote_date IS NOT NULL;
+  IF n <> 0 THEN RAISE EXCEPTION 'une carte sans devis en cours porte un dernier devis (% cas)', n; END IF;
 
   RAISE NOTICE 'assert-kanban-cards-dates : OK';
 END $$;

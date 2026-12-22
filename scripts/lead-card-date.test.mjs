@@ -1,7 +1,7 @@
 // Tests du module pur src/lib/leadCardDate.js — `node --test scripts/lead-card-date.test.mjs`
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alerteCompteur, dateDeCarte, entreeDansColonne, plusRecente } from '../src/lib/leadCardDate.js';
+import { alerteCompteur, dateDeCarte, departDuCompteur, plusRecente } from '../src/lib/leadCardDate.js';
 
 const lead = (extra = {}) => ({
   id: 'l1',
@@ -168,23 +168,37 @@ test('Lead absent ou colonne inconnue : rien ne casse', () => {
 test('Compteur de jours : le changement de statut, jamais la dernière écriture du lead', () => {
   const l = lead({ updated_at: '2026-12-21T23:45:00Z' }); // la synchro vient de passer
   for (const columnKey of ['nouveau', 'contacte', 'rdv_planifie', 'devis_envoye']) {
-    assert.equal(entreeDansColonne({ columnKey, lead: l }), '2026-11-05T10:00:00Z');
+    assert.equal(departDuCompteur({ columnKey, lead: l }), '2026-11-05T10:00:00Z');
   }
-  assert.equal(entreeDansColonne({ columnKey: 'devis_envoye', lead: lead({ status_changed_at: null, updated_at: '2026-12-21' }) }), null);
+  assert.equal(departDuCompteur({ columnKey: 'devis_envoye', lead: lead({ status_changed_at: null, updated_at: '2026-12-21' }) }), null);
+});
+
+test('Compteur de jours, Devis envoyé : le dernier devis en cours, pas le changement de statut', () => {
+  const compteur = (extraLead, card) => departDuCompteur({ columnKey: 'devis_envoye', lead: lead(extraLead), card });
+  const card = { column_key: 'devis_envoye', devis_count: 2, first_quote_date: '2026-06-01', last_open_quote_date: '2026-12-10' };
+  assert.equal(compteur({ quote_sent_date: '2026-06-01' }, card), '2026-12-10');
+  // La bande gauche garde le premier devis
+  assert.equal(dateDeCarte({ columnKey: 'devis_envoye', lead: lead(), card }).date, '2026-06-01');
+  // Sans devis rattaché : l'envoi noté sur le lead, puis le changement de statut
+  const sansDevis = { column_key: 'devis_envoye', devis_count: 0, last_open_quote_date: null };
+  assert.equal(compteur({ quote_sent_date: '2026-11-20' }, sansDevis), '2026-11-20');
+  assert.equal(compteur({}, sansDevis), '2026-11-05T10:00:00Z');
+  // Un devis en cours ne change rien aux autres colonnes
+  assert.equal(departDuCompteur({ columnKey: 'contacte', lead: lead(), card }), '2026-11-05T10:00:00Z');
 });
 
 test('Compteur de jours, Gagné / Perdu par Pennylane : la date de la colonne, pas le statut resté en amont', () => {
-  assert.equal(entreeDansColonne({
+  assert.equal(departDuCompteur({
     columnKey: 'perdu',
     lead: lead({ status_changed_at: '2026-09-01T10:00:00Z' }),
     card: { column_key: 'perdu', devis_count: 1, quotes_refused_at: '2026-10-28T15:30:00Z' },
   }), '2026-10-28T15:30:00Z');
-  assert.equal(entreeDansColonne({
+  assert.equal(departDuCompteur({
     columnKey: 'gagne',
     lead: lead({ won_date: '2026-11-12' }),
     card: { column_key: 'gagne', devis_count: 1 },
   }), '2026-11-12');
-  assert.equal(entreeDansColonne({ columnKey: 'gagne', lead: null }), null);
+  assert.equal(departDuCompteur({ columnKey: 'gagne', lead: null }), null);
 });
 
 test('Couleur du compteur : 30 jours pour Devis envoyé, 7 ailleurs, jamais en Gagné / Perdu', () => {
