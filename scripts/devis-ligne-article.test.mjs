@@ -3,7 +3,8 @@
 // Run : node --test scripts/devis-ligne-article.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rafraichirPrixLignes, realignerLigne } from '../src/lib/devisLigneArticle.js';
+import { marquerLignesLibres, rafraichirPrixLignes, realignerLigne } from '../src/lib/devisLigneArticle.js';
+import { lignesSansArticle } from '../src/lib/catalogue/natures.js';
 import { SEP } from '../src/lib/catalogue/marqueLigne.js';
 
 const avant = { name: 'Poêle A', unit: 'pièce', selling_price_ht: 2500, code: null, updated_at: '2026-10-26T10:00:00Z', specs: {} };
@@ -109,4 +110,33 @@ test('rafraichirPrixLignes : rien à changer → mêmes objets, aucune modifiée
   assert.equal(r.lignes[0], lignes[0]);
   assert.deepEqual(r.modifiees, []);
   assert.deepEqual(r.sansPrix, []);
+});
+
+// Lignes telles qu'un devis type les garde (EnregistrerDevisType) : `is_freeform` n'y est pas.
+const lignesDeDevisType = () => [
+  { line_type: 'section_title', designation: 'ÉQUIPEMENT', catalog_item_id: null, supplier_product_id: null },
+  { line_type: 'product', designation: 'Saisie à la main', catalog_item_id: null, supplier_product_id: null, unit_price_ht: 120 },
+  { line_type: 'product', designation: 'Article Arpet', catalog_item_id: 'a1', supplier_product_id: null },
+  { line_type: 'product', designation: 'Ligne fournisseur', catalog_item_id: null, supplier_product_id: 'sp1' },
+  { line_type: 'labor', designation: 'Pose', catalog_item_id: null, supplier_product_id: null },
+];
+
+test('marquerLignesLibres : seule la ligne produit sans article ni fournisseur redevient libre, le reste de la ligne ne bouge pas', () => {
+  const lignes = lignesDeDevisType();
+  const r = marquerLignesLibres(lignes);
+  assert.deepEqual(r.map((l) => l.is_freeform), [false, true, false, false, false]);
+  assert.deepEqual(r.map(({ is_freeform: _, ...reste }) => reste), lignes);
+});
+
+test('marquerLignesLibres : la ligne libre d\'un devis type compte de nouveau dans le bandeau « saisies à la main »', () => {
+  assert.deepEqual(lignesSansArticle(marquerLignesLibres(lignesDeDevisType())), [1, 4]);
+});
+
+test('marquerLignesLibres : une valeur déjà portée par la ligne est gardée ; liste absente → liste vide', () => {
+  const r = marquerLignesLibres([
+    { line_type: 'product', catalog_item_id: 'a2', is_freeform: true },
+    { line_type: 'product', catalog_item_id: null, is_freeform: false },
+  ]);
+  assert.deepEqual(r.map((l) => l.is_freeform), [true, false]);
+  assert.deepEqual(marquerLignesLibres(null), []);
 });

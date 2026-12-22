@@ -69,3 +69,17 @@ export function rafraichirPrixLignes(lignes, articles) {
   });
   return { lignes: resultat, modifiees, sansPrix };
 }
+
+/**
+ * Remet `is_freeform` (désignation modifiable, comptée « saisie à la main ») sur des lignes relues : ni la base ni un
+ * devis type ne le gardent. Libre = ligne produit sans article ni ligne fournisseur ; une valeur déjà portée est gardée.
+ * À appliquer à toute relecture de lignes dans la fenêtre de devis (devis modifié, devis type chargé).
+ * @param {Array<object>|null|undefined} lignes
+ * @returns {Array<object>}
+ */
+export function marquerLignesLibres(lignes) {
+  return (lignes || []).map((l) => ({
+    ...l,
+    is_freeform: l.is_freeform ?? (l.line_type === 'product' && !l.catalog_item_id && !l.supplier_product_id),
+  }));
+}

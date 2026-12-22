@@ -13,6 +13,7 @@ import { useOrgSettings } from '@hooks/useOrgSettings';
 import { buildDevisConfig, famillesActives, familleDuLead, familleDe, typeChapitre } from '@/lib/devisConfig.js';
 import { useLeadMutations } from '@hooks/useLeads';
 import { reclasserDansSections } from '@/lib/devisOrdre.js';
+import { marquerLignesLibres } from '@/lib/devisLigneArticle.js';
 import { useDevisMutations } from '@hooks/useDevis';
 import { useCatalogItemsSpecs } from '@hooks/useCatalogItems';
 import { figerCaracteristiques, lignesNonResolues } from '@/lib/devisCaracteristiques.js';
@@ -75,7 +76,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
 
   // en édition : lignes enregistrées ; une ligne produit sans article ni ligne fournisseur redevient « libre » (éditable)
   const [lines, setLines] = useState(() => (edition
-    ? devisAModifier.lines.map((l) => ({ ...l, is_freeform: l.is_freeform ?? (l.line_type === 'product' && !l.catalog_item_id && !l.supplier_product_id) }))
+    ? marquerLignesLibres(devisAModifier.lines)
     : (Array.isArray(initialLines) ? initialLines : [])));
   // Métré fumisterie : validé, retiré, déjà enregistré, brouillon (useMetreDevis)
   const metres = useMetreDevis({ orgId, userId: user?.id, quoteId: edition ? devisAModifier.quote.id : null, leadId: lead?.id, interventionId });
@@ -125,7 +126,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   const applyTemplate = useCallback((template) => {
     if (!template) return;
     const parsedLines = typeof template.lines === 'string' ? JSON.parse(template.lines) : template.lines;
-    setLines(parsedLines || []);
+    setLines(marquerLignesLibres(parsedLines)); // même règle qu'en édition : une ligne saisie à la main reste modifiable
     oublierMetre(); // lignes remplacées → le métré injecté n'a plus de lignes
     if (template.global_discount_percent) setForm((prev) => ({ ...prev, globalDiscountPercent: String(template.global_discount_percent) }));
     setSelectedTemplateId(template.id);
