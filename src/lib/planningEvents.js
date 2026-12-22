@@ -237,6 +237,18 @@ export function optionsEntonnoir(filters, teamList = [], types = []) {
   };
 }
 
+const TYPES_ENTRETIENS = new Set(['maintenance', 'service']);
+
+/**
+ * Types de RDV d'une entreprise : Entretien et SAV n'existent qu'avec le module Entretiens.
+ * Le type du RDV ouvert reste proposé (un ancien RDV garde son libellé).
+ * @param {Array<{ value: string }>} types
+ * @param {{ entretiens: boolean, courant?: string|null }} p
+ */
+export function typesSelonModules(types, { entretiens, courant = null }) {
+  return entretiens ? types : types.filter((t) => !TYPES_ENTRETIENS.has(t.value) || t.value === courant);
+}
+
 /**
  * Filtres remis en cohérence après un changement d'étage : une personne ou un
  * type que l'étage du dessus ne propose plus est retiré de la sélection. Équipe

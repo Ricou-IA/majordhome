@@ -17,7 +17,9 @@ import { useAuth } from '@contexts/AuthContext';
 import { permissionsService } from '@services/permissions.service';
 import { unwrapResult } from '@lib/serviceHelpers';
 import { buildPermissionMap, hasPermission } from '@lib/permissions';
+import { ressourceOuverte } from '@lib/modules';
 import { permissionKeys, appointmentKeys } from '@hooks/cacheKeys';
+import { useOrgSettings } from '@hooks/useOrgSettings';
 
 // Re-export for backward compatibility
 export { permissionKeys } from '@hooks/cacheKeys';
@@ -64,15 +66,18 @@ export function usePermissions(orgId) {
 export function useCanAccess() {
   const { effectiveRole, orgRole, organization, user } = useAuth();
   const { permissionMap, isLoading } = usePermissions(organization?.id);
+  const { settings } = useOrgSettings();
   const orgRoleCode = orgRole?.code || null;
 
   const can = useCallback(
     (resource, action) => {
+      // Contrats et SAV : aucun droit sans le module Entretiens, même pour l'administrateur.
+      if (!ressourceOuverte(settings, resource)) return false;
       // Pendant le chargement, org_admin a toujours accès, les autres non
       if (isLoading) return effectiveRole === 'org_admin';
       return hasPermission(permissionMap, effectiveRole, resource, action, orgRoleCode);
     },
-    [permissionMap, effectiveRole, orgRoleCode, isLoading]
+    [permissionMap, effectiveRole, orgRoleCode, isLoading, settings]
   );
 
   /**

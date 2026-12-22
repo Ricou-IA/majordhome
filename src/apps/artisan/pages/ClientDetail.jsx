@@ -20,6 +20,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useClient, useLinkedClients } from '@hooks/useClients';
 import { useTeamMembers, appointmentKeys } from '@hooks/useAppointments';
 import { useCanAccess } from '@hooks/usePermissions';
+import { useOrgSettings } from '@hooks/useOrgSettings';
 import { appointmentsService } from '@services/appointments.service';
 import { formatDateFR } from '@/lib/utils';
 import { supabase } from '@/lib/supabaseClient';
@@ -41,7 +42,8 @@ import { TabDevisFactures } from './client-detail/TabDevisFactures';
 import { TabEchanges } from './client-detail/TabEchanges';
 import { logger } from '@lib/logger';
 import { emailRefuse, EMAIL_INVALIDE_MESSAGE } from '@/lib/emailUtils';
-import { ONGLETS, LIBELLE_ONGLET, ongletActif } from '@/lib/ficheClientOnglets';
+import { LIBELLE_ONGLET, ongletActif, ongletsVisibles } from '@/lib/ficheClientOnglets';
+import { moduleActif } from '@/lib/modules';
 import { champsModifies, casseTitre } from '@/lib/clientsAffichage';
 
 export default function ClientDetail() {
@@ -53,7 +55,9 @@ export default function ClientDetail() {
 
   // Onglet dans l'URL (`?onglet=`) : F5 et Retour le restaurent ; Résumé n'écrit rien dans l'URL.
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = ongletActif({ url: searchParams.get('onglet'), etat: location.state?.tab });
+  const { settings } = useOrgSettings();
+  const onglets = ongletsVisibles({ entretiens: moduleActif(settings, 'entretiens') });
+  const activeTab = ongletActif({ url: searchParams.get('onglet'), etat: location.state?.tab, visibles: onglets });
   const setActiveTab = useCallback((onglet) => {
     setSearchParams((prev) => {
       const suivant = new URLSearchParams(prev);
@@ -409,7 +413,7 @@ export default function ClientDetail() {
       {/* Onglets */}
       <div className="overflow-x-auto border-b border-secondary-200">
         <nav className="flex gap-1" aria-label="Onglets de la fiche client">
-          {ONGLETS.map((onglet) => {
+          {onglets.map((onglet) => {
             const isActive = activeTab === onglet;
             const badge = onglet === 'equipements' ? client.equipments_count
               : onglet === 'interventions' ? client.interventions_count

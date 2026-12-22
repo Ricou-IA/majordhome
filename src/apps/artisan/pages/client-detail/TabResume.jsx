@@ -105,7 +105,7 @@ function ProchainesInterventions({ projectId, members, onToutVoir }) {
           // Une liste vide ici se lirait « rien de prévu ».
           <Erreur>Les interventions de ce client n&apos;ont pas pu être lues.</Erreur>
         ) : affichees.length === 0 ? (
-          <Vide>Rien de prévu : aucun RDV à venir ni carte Entretien / SAV en attente.</Vide>
+          <Vide>Rien de prévu.</Vide>
         ) : (
           <ul className="divide-y divide-secondary-100">
             {affichees.map((i) => {

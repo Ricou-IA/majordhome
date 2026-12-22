@@ -36,6 +36,7 @@ import { buildAuditEntry, mergeTimeline } from '@/lib/auditTrail';
 import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
 import { grouperTypesParCategorie } from '@/lib/equipmentReferential';
 import { useOrgSettings } from '@hooks/useOrgSettings';
+import { moduleActif } from '@/lib/modules';
 import { buildDevisConfig, famillesActives, familleDe } from '@/lib/devisConfig.js';
 import { supabase } from '@/lib/supabaseClient';
 import { leadsService } from '@services/leads.service';
@@ -573,7 +574,7 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
             isFinal={isFinal}
             isWon={isWon}
             currentStatus={currentStatus}
-            onRequalifyEntretien={() => requalify()}
+            onRequalifyEntretien={moduleActif(orgSettings, 'entretiens') ? () => requalify() : undefined}
             isRequalifying={isRequalifying}
             retour={retour}
             onReactiver={handleReactiver}

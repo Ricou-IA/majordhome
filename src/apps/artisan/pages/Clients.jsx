@@ -21,6 +21,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Users, X, AlertCircle, RefreshCw, Upload, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
+import { useOrgSettings } from '@hooks/useOrgSettings';
+import { moduleActif } from '@/lib/modules';
 import { useClients, useClientStats } from '@hooks/useClients';
 import { CLIENT_CATEGORIES } from '@services/clients.service';
 import { ClientModal } from '@/apps/artisan/components/clients/ClientModal';
@@ -112,6 +114,7 @@ export function Clients() {
   // Auth context pour récupérer l'org_id
   const { organization, isOrgAdmin } = useAuth();
   const { can } = useCanAccess();
+  const { settings } = useOrgSettings();
   const orgId = organization?.id;
   const navigate = useNavigate();
   const canCreateClient = can('clients', 'create');
@@ -371,6 +374,7 @@ export function Clients() {
           recherche={searchInput}
           onRecherche={setSearchInput}
           raccourciActif={!showCreateModal}
+          avecContrats={moduleActif(settings, 'entretiens')}
           filtreContrat={filters.hasContract === null ? '' : (filters.hasContract ? 'with' : 'without')}
           onFiltreContrat={(v) => setFilters({ hasContract: v === '' ? null : v === 'with' })}
           onRafraichir={refresh}

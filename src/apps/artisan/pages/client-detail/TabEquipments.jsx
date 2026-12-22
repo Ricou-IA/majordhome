@@ -16,6 +16,8 @@ import { EquipmentFormModal } from '@/apps/artisan/components/clients/EquipmentF
 import { PartsToSavQuote } from '@/apps/artisan/components/equipements/PartsToSavQuote';
 import { PartsToSavDemand } from '@/apps/artisan/components/equipements/PartsToSavDemand';
 import { peutRangerSurDemandeSav } from '@/lib/savCloture';
+import { moduleActif } from '@/lib/modules';
+import { useOrgSettings } from '@hooks/useOrgSettings';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { logger } from '@lib/logger';
 
@@ -23,6 +25,7 @@ export const TabEquipments = ({ clientId, client = null, prefillDraft = null, on
   const { organization, effectiveRole } = useAuth();
   const orgId = organization?.id;
   const { can } = useCanAccess();
+  const { settings } = useOrgSettings();
   // Pièces détachées choisies sur une carte équipement → demande SAV → devis (PartsToSavQuote)
   const [partsFlow, setPartsFlow] = useState(null); // { equipment, choix, carte }
   // Pièces choisies → demande SAV ouverte du client, créée au besoin (PartsToSavDemand) — ouvert au technicien
@@ -101,7 +104,7 @@ export const TabEquipments = ({ clientId, client = null, prefillDraft = null, on
   // Une demande SAV déjà ouverte pour le client reçoit le devis (même anti-doublon que le RDV SAV du planning) ;
   // sinon la demande est d'abord créée. Les services renvoient { error } sans throw : on le lit.
   const peutDevisSav = !!client?.id && can('devis', 'create') && can('sav', 'create');
-  const peutRanger = !!client?.id && peutRangerSurDemandeSav({ canEditClient: can('clients', 'edit') });
+  const peutRanger = !!client?.id && moduleActif(settings, 'entretiens') && peutRangerSurDemandeSav({ canEditClient: can('clients', 'edit') });
   const handlePartsToSav = (equipment, choix) => {
     if (partsDemand || !choix?.length) return; // un enchaînement à la fois
     setPartsDemand({ equipment, choix });

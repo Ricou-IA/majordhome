@@ -98,6 +98,7 @@ function Bascule({ actif, onClick, children }) {
  * @param {string} props.recherche
  * @param {(texte: string) => void} props.onRecherche
  * @param {boolean} [props.raccourciActif=true]  faux quand une fenêtre de la page est ouverte
+ * @param {boolean} props.avecContrats       module Entretiens ouvert : filtres de contrat montrés
  * @param {''|'with'|'without'} props.filtreContrat
  * @param {(valeur: ''|'with'|'without') => void} props.onFiltreContrat
  * @param {() => void} props.onRafraichir
@@ -114,7 +115,7 @@ function Bascule({ actif, onClick, children }) {
  */
 export function ClientsBarreOutils({
   recherche, onRecherche, raccourciActif = true,
-  filtreContrat, onFiltreContrat, onRafraichir, chargement,
+  avecContrats, filtreContrat, onFiltreContrat, onRafraichir, chargement,
   segment, segments, onSegment,
   contratsActifs, onContratsActifs, archives, onArchives, inclureArchives, onInclureArchives,
 }) {
@@ -144,17 +145,19 @@ export function ClientsBarreOutils({
           className="flex-1"
         />
         <div className="flex items-center gap-2">
-          <FilterDropdown
-            label="Contrat"
-            icon={FileText}
-            value={filtreContrat}
-            options={[
-              { value: '', label: 'Tous' },
-              { value: 'with', label: 'Avec contrat' },
-              { value: 'without', label: 'Sans contrat' },
-            ]}
-            onChange={onFiltreContrat}
-          />
+          {avecContrats && (
+            <FilterDropdown
+              label="Contrat"
+              icon={FileText}
+              value={filtreContrat}
+              options={[
+                { value: '', label: 'Tous' },
+                { value: 'with', label: 'Avec contrat' },
+                { value: 'without', label: 'Sans contrat' },
+              ]}
+              onChange={onFiltreContrat}
+            />
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -175,7 +178,7 @@ export function ClientsBarreOutils({
           <SegmentedControl value={segment} onChange={onSegment} options={segments} label="Catégorie de client" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Bascule actif={contratsActifs} onClick={onContratsActifs}>Contrats actifs</Bascule>
+          {avecContrats && <Bascule actif={contratsActifs} onClick={onContratsActifs}>Contrats actifs</Bascule>}
           <Bascule actif={archives} onClick={onArchives}>Archivés</Bascule>
           <Bascule actif={inclureArchives} onClick={onInclureArchives}>Inclure les archivés</Bascule>
         </div>

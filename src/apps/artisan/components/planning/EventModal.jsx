@@ -26,7 +26,8 @@ import { CertificatsSection } from '@/apps/artisan/components/entretiens/Certifi
 import { getAppointmentTypeConfig, COMMERCIAL_TYPES, APPOINTMENT_TYPES, FREE_TYPES } from '@services/appointments.service';
 import { useLeadCommercials } from '@hooks/useLeads';
 import { useLinkedPennylaneQuotes } from '@hooks/usePennylane';
-import { resolveCommercialMemberId, dureeImposee } from '@/lib/planningEvents';
+import { resolveCommercialMemberId, dureeImposee, typesSelonModules } from '@/lib/planningEvents';
+import { moduleActif } from '@/lib/modules';
 import { useAuth } from '@/contexts/AuthContext';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useDureeContratClient } from '@hooks/useTournees';
@@ -376,10 +377,11 @@ export function EventModal({
       return APPOINTMENT_TYPES.filter(t => t.value === attachContext.lockedType);
     }
     const allowed = ['rdv_technical', 'rdv_closing', 'maintenance', 'service', 'leave', 'other'];
-    return APPOINTMENT_TYPES.filter(
-      t => allowed.includes(t.value) || t.value === formData.appointment_type
+    return typesSelonModules(
+      APPOINTMENT_TYPES.filter(t => allowed.includes(t.value) || t.value === formData.appointment_type),
+      { entretiens: moduleActif(orgSettings, 'entretiens'), courant: formData.appointment_type },
     );
-  }, [attachContext, formData.appointment_type]);
+  }, [attachContext, formData.appointment_type, orgSettings]);
 
   // Lieu du RDV (parcours de la journée) : client géocodé, sinon adresse saisie
   const { coords: coordsRdv } = useCoordonneesRdv({

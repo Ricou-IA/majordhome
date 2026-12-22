@@ -2,7 +2,7 @@
 // node --test scripts/fiche-client-onglets.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ONGLETS, LIBELLE_ONGLET, ongletDeDepart, ongletActif } from '../src/lib/ficheClientOnglets.js';
+import { ONGLETS, LIBELLE_ONGLET, ongletDeDepart, ongletActif, ongletsVisibles } from '../src/lib/ficheClientOnglets.js';
 
 test('six onglets, dans l’ordre, chacun avec son libellé', () => {
   assert.deepEqual(ONGLETS, ['resume', 'contrat', 'equipements', 'interventions', 'devis-factures', 'echanges']);
@@ -46,4 +46,13 @@ test('ongletActif : l’URL prime sur l’état de navigation, Résumé par déf
   assert.equal(ongletActif({ url: null, etat: 'contract' }), 'contrat');
   assert.equal(ongletActif({}), 'resume');
   assert.equal(ongletActif({ url: 'nimporte' }), 'resume');
+});
+
+test('sans le module Entretiens : pas d’onglet Contrat, un lien vers lui ouvre le Résumé', () => {
+  assert.deepEqual(ongletsVisibles({ entretiens: true }), ONGLETS);
+  const visibles = ongletsVisibles({ entretiens: false });
+  assert.deepEqual(visibles, ['resume', 'equipements', 'interventions', 'devis-factures', 'echanges']);
+  assert.equal(ongletActif({ url: 'contrat', visibles }), 'resume');
+  assert.equal(ongletActif({ etat: 'contract', visibles }), 'resume');
+  assert.equal(ongletActif({ url: 'equipements', visibles }), 'equipements');
 });

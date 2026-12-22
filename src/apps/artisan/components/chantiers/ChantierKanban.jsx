@@ -13,6 +13,8 @@ import { Loader2, RefreshCw, HardHat, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
+import { useOrgSettings } from '@hooks/useOrgSettings';
+import { moduleActif } from '@/lib/modules';
 import { useChantiers, useChantiersApresVente, useDemanderAvisPose } from '@hooks/useChantiers';
 import { CHANTIER_STATUSES, getChantierAmount } from '@services/chantiers.service';
 import { comparerCartesChantier } from '@/lib/chantierCardDate';
@@ -34,6 +36,8 @@ export function ChantierKanban() {
   const { organization, user } = useAuth();
   const orgId = organization?.id;
   const { can, effectiveRole } = useCanAccess();
+  const { settings } = useOrgSettings();
+  const entretiens = moduleActif(settings, 'entretiens');
 
   const { chantiers, isLoading, error: chantiersError, refresh } = useChantiers(orgId);
   // Après-vente des chantiers réceptionnés : contrats et avis déjà demandés (undefined = pas encore connus).
@@ -106,13 +110,13 @@ export function ChantierKanban() {
       <ChantierCard
         chantier={chantier}
         onClick={setSelectedChantier}
-        reperes={apresVente ? reperesApresVente(chantier, listesApresVente) : null}
+        reperes={apresVente ? reperesApresVente(chantier, listesApresVente, { entretiens }) : null}
         avisBlocage={apresVente ? blocageAvis(chantier, listesApresVente.avis) : null}
         onDemanderAvis={apresVente && peutDemanderAvis ? setAvisAConfirmer : undefined}
         avisEnCours={envoiEnCoursPour === chantier.id}
       />
     );
-  }, [listesApresVente, peutDemanderAvis, envoiEnCoursPour]);
+  }, [listesApresVente, entretiens, peutDemanderAvis, envoiEnCoursPour]);
 
   // Sous le titre de chaque colonne : ce que l'étape veut dire.
   const headerExtra = useCallback(

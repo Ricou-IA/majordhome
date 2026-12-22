@@ -60,6 +60,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { MotifImprevuField } from '@/apps/artisan/components/planning/MotifImprevuField';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { joursMasques, lireJoursOuverture } from '@/lib/joursOuverture';
+import { moduleActif } from '@/lib/modules';
 
 // Vue Mois : une colonne est un jour de la SEMAINE, pas une date. Avec le format des
 // autres vues (jour + mois), le calendrier y écrivait une date de référence sans
@@ -198,6 +199,7 @@ export default function Planning() {
     // chaque technicien garde sa ligne, sans état ni chiffre, le temps de la réponse.
     rdvsPartiels: !!(filters.appointmentType || filters.status),
     rdvsEnChargement: isLoading || isLoadingTechnicians,
+    avecTournees: moduleActif(reglagesOrg, 'entretiens'),
     voitCharge,
   });
 

@@ -185,6 +185,21 @@ export function moduleActif(settings, key) {
   return typeof v === 'boolean' ? v : entree.parDefaut;
 }
 
+// Droits qui n'ont de sens que module ouvert : contrats et SAV n'appartiennent pas à l'offre de base.
+const MODULE_DU_DROIT = new Map([['entretiens', 'entretiens'], ['sav', 'entretiens']]);
+
+/**
+ * Le module dont dépend une ressource de droits est-il ouvert ? Vrai pour une ressource sans module.
+ * Un droit accordé (admin compris) ne vaut que module ouvert : c'est ce que lit `useCanAccess().can`.
+ * @param {object|null|undefined} settings
+ * @param {string} ressource  clé du registre des droits
+ * @returns {boolean}
+ */
+export function ressourceOuverte(settings, ressource) {
+  const module = MODULE_DU_DROIT.get(ressource);
+  return !module || moduleActif(settings, module);
+}
+
 /**
  * Le CRM artisan est-il ouvert ? (org « tâches récurrentes seules » : non).
  * @param {object|null|undefined} settings

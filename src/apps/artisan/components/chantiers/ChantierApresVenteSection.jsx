@@ -19,6 +19,8 @@ import { contractsService } from '@services/contracts.service';
 import {
   reperesApresVente, blocageAvis, messageAvisEnvoye, messageAvisRefuse, moisDuPv,
 } from '@/lib/chantierApresVente';
+import { moduleActif } from '@/lib/modules';
+import { useOrgSettings } from '@hooks/useOrgSettings';
 import { CreateContractModal } from '../entretiens/CreateContractModal';
 import { BoutonEnvoiProposition } from '../entretiens/EnvoiProposition';
 import { ConfirmerAvisPose } from './ConfirmerAvisPose';
@@ -44,6 +46,7 @@ const BOUTON = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium
 
 export function ChantierApresVenteSection({ chantier, onUpdated, peutAgir = true }) {
   const { organization } = useAuth();
+  const { settings } = useOrgSettings();
   const orgId = organization?.id;
   const queryClient = useQueryClient();
   const listes = useChantiersApresVente(orgId);
@@ -54,7 +57,7 @@ export function ChantierApresVenteSection({ chantier, onUpdated, peutAgir = true
   const [loadingContract, setLoadingContract] = useState(false);
   const [avisOuvert, setAvisOuvert] = useState(false); // confirmation avant le SMS d'avis
 
-  const reperes = Object.fromEntries(reperesApresVente(chantier, listes).map((r) => [r.cle, r]));
+  const reperes = Object.fromEntries(reperesApresVente(chantier, listes, { entretiens: moduleActif(settings, 'entretiens') }).map((r) => [r.cle, r]));
   const avisBloque = blocageAvis(chantier, listes.avis);
   const envoiEnCours = envoiEnCoursPour === chantier.id;
 
@@ -122,26 +125,28 @@ export function ChantierApresVenteSection({ chantier, onUpdated, peutAgir = true
           )}
         </Ligne>
 
-        <Ligne Icone={ScrollText} titre="Contrat d'entretien" etat={reperes.contrat.titre} fait={reperes.contrat.etat === 'fait'}>
-          {peutAgir && reperes.contrat.action === 'proposer' && (
-            <button type="button" onClick={handleProposeContract} disabled={loadingContract} className={BOUTON}>
-              {loadingContract ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ScrollText className="w-3.5 h-3.5" />}
-              Proposer un contrat
-            </button>
-          )}
-          {/* La proposition existe et n'est pas partie (créée sans envoi, envoi en échec) : un clic l'envoie. */}
-          {peutAgir && chantier.client_id && reperes.contrat.action === 'envoyer' && (
-            <BoutonEnvoiProposition
-              clientId={chantier.client_id}
-              orgId={orgId}
-              className={BOUTON}
-              onEnvoye={() => {
-                queryClient.invalidateQueries({ queryKey: chantierKeys.apresVente(orgId) });
-                onUpdated?.();
-              }}
-            />
-          )}
-        </Ligne>
+        {reperes.contrat && (
+          <Ligne Icone={ScrollText} titre="Contrat d'entretien" etat={reperes.contrat.titre} fait={reperes.contrat.etat === 'fait'}>
+            {peutAgir && reperes.contrat.action === 'proposer' && (
+              <button type="button" onClick={handleProposeContract} disabled={loadingContract} className={BOUTON}>
+                {loadingContract ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ScrollText className="w-3.5 h-3.5" />}
+                Proposer un contrat
+              </button>
+            )}
+            {/* La proposition existe et n'est pas partie (créée sans envoi, envoi en échec) : un clic l'envoie. */}
+            {peutAgir && chantier.client_id && reperes.contrat.action === 'envoyer' && (
+              <BoutonEnvoiProposition
+                clientId={chantier.client_id}
+                orgId={orgId}
+                className={BOUTON}
+                onEnvoye={() => {
+                  queryClient.invalidateQueries({ queryKey: chantierKeys.apresVente(orgId) });
+                  onUpdated?.();
+                }}
+              />
+            )}
+          </Ligne>
+        )}
 
         <Ligne Icone={Receipt} titre="Facturation" etat={reperes.facture.titre} fait={reperes.facture.etat === 'fait'} />
       </div>

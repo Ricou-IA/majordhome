@@ -32,10 +32,11 @@ const AUCUNE_LIGNE = new Map();
  * @param {string[]} [p.memberProfileKeys]  filtre équipe du calendrier
  * @param {boolean} [p.rdvsPartiels]  vrai si `appointments` est restreint par un filtre de type ou de statut
  * @param {boolean} [p.rdvsEnChargement]  vrai tant que les RDV ou leurs techniciens ne sont pas chargés
+ * @param {boolean} [p.avecTournees]  faux (module Entretiens fermé) ⇒ ni moteur de tournées, ni lignes par technicien
  * @param {boolean} p.voitCharge  faux ⇒ ni lignes ni chiffre (pilotage réservé à l'admin et au team leader)
  */
 export function usePlanningCharge({
-  orgId, startDate, endDate, periode, appointments, members, teamList, memberProfileKeys, rdvsPartiels = false, rdvsEnChargement = false, voitCharge,
+  orgId, startDate, endDate, periode, appointments, members, teamList, memberProfileKeys, rdvsPartiels = false, rdvsEnChargement = false, avecTournees = true, voitCharge,
 }) {
   // Ids (team_members / commercials) des personnes filtrées ; null = toute l'équipe.
   const recordIdsFiltres = useMemo(() => {
@@ -49,10 +50,10 @@ export function usePlanningCharge({
   // à arbitrer). Chargé pour tous : le panneau de journée s'ouvre aussi par lien direct.
   const {
     etats: etatsJournees, journees: journeesHorizon, isLoading: etatsLoading, error: etatsError,
-  } = useEtatsJournees({ coreOrgId: orgId, startDate, endDate });
+  } = useEtatsJournees({ coreOrgId: avecTournees ? orgId : null, startDate, endDate });
 
   const lignes = useMemo(() => {
-    if (!voitCharge) return AUCUNE_LIGNE;
+    if (!voitCharge || !avecTournees) return AUCUNE_LIGNE;
     return lignesDeCharge({
       etatsMoteur: etatsJournees,
       moteurEnChargement: etatsLoading,
@@ -64,7 +65,7 @@ export function usePlanningCharge({
       finExclue: endDate,
       filtreIds: recordIdsFiltres,
     });
-  }, [voitCharge, etatsJournees, etatsLoading, members, appointments, rdvsPartiels, rdvsEnChargement, startDate, endDate, recordIdsFiltres]);
+  }, [voitCharge, avecTournees, etatsJournees, etatsLoading, members, appointments, rdvsPartiels, rdvsEnChargement, startDate, endDate, recordIdsFiltres]);
 
   // Hauteur d'en-tête à réserver, en pixels (cf. hauteurEnTeteReservee).
   const hauteurEnTete = useMemo(() => hauteurEnTeteReservee(lignes), [lignes]);

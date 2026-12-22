@@ -130,9 +130,10 @@ export function reponseReservesNonEnregistree(formulaire, pv) {
 /**
  * @param {Object} chantier ligne de `majordhome_chantiers`
  * @param {{ contrats?: Map<string, {status: string, workflow_status: string|null}[]>, avis?: Set<string> }} [listes] `undefined` = pas encore connues
+ * @param {{ entretiens?: boolean }} [modules] sans le module Entretiens, pas de repère Contrat
  * @returns {Repere[]}
  */
-export function reperesApresVente(chantier, { contrats, avis } = {}) {
+export function reperesApresVente(chantier, { contrats, avis } = {}, { entretiens = true } = {}) {
   const clientId = chantier?.client_id || null;
 
   let repereAvis;
@@ -156,7 +157,7 @@ export function reperesApresVente(chantier, { contrats, avis } = {}) {
   return [
     reperePv(chantier),
     { cle: 'avis', libelle: 'Avis', ...repereAvis },
-    { cle: 'contrat', libelle: 'Contrat', ...repereContrat },
+    ...(entretiens ? [{ cle: 'contrat', libelle: 'Contrat', ...repereContrat }] : []),
     {
       cle: 'facture',
       libelle: 'Facturé',

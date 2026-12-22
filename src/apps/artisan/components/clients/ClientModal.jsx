@@ -21,6 +21,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { clientKeys } from '@hooks/cacheKeys';
 import { useCanAccess } from '@hooks/usePermissions';
+import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useClient } from '@hooks/useClients';
 import { usePennylaneSyncClient } from '@hooks/usePennylane';
 import { clientsService } from '@services/clients.service';
@@ -30,6 +31,7 @@ import { TabInfo, TabEquipments, TabHistory, CategoryBadge } from './ClientModal
 import { TabContrat } from '../../pages/client-detail/TabContrat';
 import { DuplicateClientDialog } from '../shared/DuplicateClientPanel';
 import { logger } from '@lib/logger';
+import { moduleActif } from '@/lib/modules';
 import { emailRefuse, EMAIL_INVALIDE_MESSAGE } from '@/lib/emailUtils';
 
 // ============================================================================
@@ -77,6 +79,8 @@ export function ClientModal({ clientId, isOpen, onClose, onSaved, onCreated }) {
   const orgId = organization?.id;
   const queryClient = useQueryClient();
   const canEditClient = can('clients', 'edit');
+  const { settings } = useOrgSettings();
+  const onglets = moduleActif(settings, 'entretiens') ? TABS : TABS.filter((t) => t.id !== 'contrat');
 
   // State
   const [activeTab, setActiveTab] = useState('info');
@@ -351,7 +355,7 @@ export function ClientModal({ clientId, isOpen, onClose, onSaved, onCreated }) {
         {/* Onglets */}
         {!isCreateMode && (
           <div className="flex border-b border-secondary-200 px-6">
-            {TABS.map(tab => {
+            {onglets.map(tab => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (

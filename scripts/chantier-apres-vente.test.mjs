@@ -182,3 +182,9 @@ test('moisDuPv — sans signature en ligne : le mois de la réception, sinon rie
   assert.equal(moisDuPv({ pv_signed_at: 'pas une date' }), null);
   assert.equal(moisDuPv(null), null);
 });
+
+test('reperesApresVente : sans le module Entretiens, pas de repère Contrat', () => {
+  const cles = (modules) => reperesApresVente({ client_id: 'cl1' }, {}, modules).map((r) => r.cle);
+  assert.deepEqual(cles(), ['pv', 'avis', 'contrat', 'facture']);
+  assert.deepEqual(cles({ entretiens: false }), ['pv', 'avis', 'facture']);
+});

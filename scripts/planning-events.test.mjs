@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   appointmentKind, buildPersonColorMaps, resolveAppointmentColor,
   buildTeamList, matchesKindFilter, matchesMemberFilter, expandAppointmentBlocks,
-  optionsEntonnoir, purgerFiltres,
+  optionsEntonnoir, purgerFiltres, typesSelonModules,
   resolveCommercialMemberId, INVOICED_EVENT_COLOR, FALLBACK_PERSON_COLOR, dureeImposee, VT_DURATION_MINUTES, villesDeJournee,
 } from '../src/lib/planningEvents.js';
 
@@ -246,4 +246,12 @@ test('villesDeJournee : première ville dans l’ordre des RDV, les autres compt
   // Congés, RDV annulés et RDV sans ville ne comptent pas.
   assert.equal(villesDeJournee([rdv('Albi', '08:00:00', { status: 'cancelled' }), rdv('', '09:00:00'), rdv('Revel', '10:00:00', { appointment_type: 'leave' })]), null);
   assert.equal(villesDeJournee(null), null);
+});
+
+test('typesSelonModules : sans le module Entretiens, ni Entretien ni SAV, sauf le type du RDV ouvert', () => {
+  const types = ['rdv_technical', 'maintenance', 'service', 'installation', 'other'].map((value) => ({ value }));
+  const valeurs = (p) => typesSelonModules(types, p).map((t) => t.value);
+  assert.deepEqual(valeurs({ entretiens: true }), types.map((t) => t.value));
+  assert.deepEqual(valeurs({ entretiens: false }), ['rdv_technical', 'installation', 'other']);
+  assert.deepEqual(valeurs({ entretiens: false, courant: 'service' }), ['rdv_technical', 'service', 'installation', 'other']);
 });

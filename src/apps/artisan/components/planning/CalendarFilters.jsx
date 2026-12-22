@@ -9,7 +9,9 @@
 
 import { useState } from 'react';
 import { ChevronRight, ChevronDown, Calendar as CalendarIcon, Wrench, Briefcase, MoveHorizontal, Ban } from 'lucide-react';
-import { optionsEntonnoir, purgerFiltres } from '@/lib/planningEvents';
+import { optionsEntonnoir, purgerFiltres, typesSelonModules } from '@/lib/planningEvents';
+import { moduleActif } from '@/lib/modules';
+import { useOrgSettings } from '@hooks/useOrgSettings';
 import { APPOINTMENT_TYPES } from '@services/appointments.service';
 
 // Premier étage de l'entonnoir des filtres : la nature des RDV affichés.
@@ -36,14 +38,16 @@ export function CalendarFilters({ filters, setFilters, teamList }) {
 
   const kinds = filters.kinds || { intervention: true, commercial: true };
   const nature = kinds.intervention && kinds.commercial ? 'tout' : kinds.intervention ? 'intervention' : 'commercial';
-  const { personnes, types } = optionsEntonnoir(filters, teamList, APPOINTMENT_TYPES);
+  const { settings } = useOrgSettings();
+  const typesOrg = typesSelonModules(APPOINTMENT_TYPES, { entretiens: moduleActif(settings, 'entretiens') });
+  const { personnes, types } = optionsEntonnoir(filters, teamList, typesOrg);
   const selectedKeys = filters.memberProfileKeys || [];
   const selectedType = APPOINTMENT_TYPES.find(t => t.value === filters.appointmentType);
   const hasFilters = selectedKeys.length > 0 || filters.appointmentType || nature !== 'tout';
 
   // Tout changement d'étage retire des étages du dessous ce qui n'est plus possible.
   const appliquer = (patch) =>
-    setFilters(f => purgerFiltres({ ...f, ...(typeof patch === 'function' ? patch(f) : patch) }, teamList, APPOINTMENT_TYPES));
+    setFilters(f => purgerFiltres({ ...f, ...(typeof patch === 'function' ? patch(f) : patch) }, teamList, typesOrg));
 
   const toggleMember = (profileKey) =>
     appliquer(f => {

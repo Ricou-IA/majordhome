@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   MODULES, CATALOGUE, tuilesParametrage, moduleActif, modulesVisibles, peutOuvrirParametres, crmActif,
-  modulesEffectifs, validerModules, accueilSansCrm, moduleDeRoute,
+  modulesEffectifs, validerModules, accueilSansCrm, moduleDeRoute, ressourceOuverte,
 } from '../src/lib/modules.js';
 
 const routesSource = readFileSync(new URL('../src/apps/artisan/routes.jsx', import.meta.url), 'utf8');
@@ -72,6 +72,16 @@ test('moduleActif : drapeau booléen explicite, sinon défaut du catalogue ; soc
   assert.equal(moduleActif({ modules: { solaire: false } }, 'solaire'), false);
   assert.equal(moduleActif({ modules: { inconnu: true } }, 'inconnu'), false, 'clé hors catalogue = fermée');
   assert.equal(crmActif({ modules: { crm: false } }), false);
+});
+
+test('ressourceOuverte : contrats et SAV suivent le module Entretiens, les autres droits n’en dépendent pas', () => {
+  for (const r of ['entretiens', 'sav']) {
+    assert.equal(ressourceOuverte({ modules: { entretiens: true } }, r), true, r);
+    assert.equal(ressourceOuverte({ modules: { entretiens: false } }, r), false, r);
+  }
+  for (const r of ['clients', 'devis', 'pipeline', 'planning', 'chantiers']) {
+    assert.equal(ressourceOuverte({ modules: { entretiens: false } }, r), true, r);
+  }
 });
 
 test('modulesVisibles : un module fermé disparaît des Paramètres ; sans CRM seules les tuiles horsCrm du socle restent', () => {
