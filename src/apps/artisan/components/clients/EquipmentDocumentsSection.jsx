@@ -10,10 +10,10 @@
  *   - « Marque … » : documents partagés par toute la marque.
  * Un tiroir vide ne s'affiche pas. Dépôt (fenêtre `EquipmentDocumentUploadModal`) : toujours possible avec le droit
  * de modifier la fiche, au moins pour « Cet appareil ». Retrait : `peutRetirerDocument` (appareil = modifier,
- * modèle / marque = supprimer, document relevé jamais). Le type d'un dépôt est posé par l'IA : la ligne dit
+ * modèle / marque = supprimer, document relevé jamais). Avec le module IA (`moduleIa`), le type d'un dépôt est posé par l'IA : la ligne dit
  * « Classement en cours » puis le type posé, à côté du titre (`typeAffiche`), ou, si besoin, pourquoi le document a
  * été rangé « Autre » (`mentionClassement`) ;
- * l'administrateur corrige le type par le menu « … » (`peutChangerType`, fenêtre `ChangerTypeDocumentDialog`).
+ * sans lui, un dépôt est rangé « Autre » et rien n'est partagé (`sansModuleIa.js`). L'administrateur corrige le type par le menu « … » (`peutChangerType`, fenêtre `ChangerTypeDocumentDialog`).
  * Ouverture = `onOpenDocument(doc)` : la carte équipement ouvre le document dans le mode atelier de son bloc
  * « Pièces détachées » (onglet `doc:<id>`), dans la page.
  * Présentationnel : les mutations sont passées par le parent (onUpload / onDelete / onChangerType).
@@ -112,6 +112,7 @@ function Tiroir({ titre, nombre, ouvert, onToggle, children }) {
  * @param {boolean} [props.canDelete] - org_admin (retrait d'un document de modèle ou de marque)
  * @param {boolean} [props.canDeposerLarge] - droit `documents.deposer_large` (déposer pour un modèle ou une marque)
  * @param {boolean} [props.estAdmin] - administrateur de l'entreprise (corrige le type d'un document déposé)
+ * @param {boolean} [props.moduleIa] - module Intelligence artificielle ouvert
  * @param {Function} [props.onUpload] - (equipment, { file, label, scope }) => Promise
  * @param {Function} [props.onDelete] - (doc) => Promise
  * @param {Function} [props.onChangerType] - (doc, type) => Promise
@@ -125,6 +126,7 @@ export function EquipmentDocumentsSection({
   canDelete = false,
   canDeposerLarge = false,
   estAdmin = false,
+  moduleIa = false,
   onUpload,
   onDelete,
   onChangerType,
@@ -258,12 +260,14 @@ export function EquipmentDocumentsSection({
           onSubmit={submitUpload}
           isSubmitting={isSubmitting}
           peutDeposerLarge={canDeposerLarge}
+          moduleIa={moduleIa}
         />
       )}
 
       {aRetyper && (
         <ChangerTypeDocumentDialog
           doc={aRetyper}
+          moduleIa={moduleIa}
           titre={titreDocumentModele(aRetyper, equipmentDocumentTypeLabel)}
           onClose={() => setARetyper(null)}
           onSubmit={(type) => onChangerType(aRetyper, type)}

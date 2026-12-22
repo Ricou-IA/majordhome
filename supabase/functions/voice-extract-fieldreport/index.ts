@@ -26,6 +26,7 @@ import {
   jsonResponse,
   requireSharedSecret,
 } from "../_shared/auth.ts";
+import { refusSansModuleIa } from "../_shared/moduleIa.ts";
 
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
@@ -422,6 +423,12 @@ Deno.serve(async (req: Request) => {
     const type = memo_type || "rdv_terrain";
     if (!["rdv_terrain", "reunion", "note_libre"].includes(type)) {
       return jsonResponse({ error: `Invalid memo_type: ${type}` }, 400);
+    }
+
+    // Appel à un modèle : module IA seulement (dès que N8N transmet l'entreprise).
+    if (typeof org_id === "string" && org_id) {
+      const refus = await refusSansModuleIa(req, getAdminClient(), org_id);
+      if (refus) return refus;
     }
 
     // P0.6 follow-up — Quota daily user×org. Enforced si user_id + org_id

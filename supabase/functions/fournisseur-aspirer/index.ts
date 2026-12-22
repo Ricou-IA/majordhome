@@ -16,6 +16,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, getAdminClient } from "../_shared/auth.ts";
+import { refusSansModuleIa } from "../_shared/moduleIa.ts";
 import { champsPropres, telecharger, PHOTO_MAX, TYPES_IMAGE } from "../_shared/telechargement.ts";
 import { normaliserDomaine } from "../_shared/aspirateur/domaine.js";
 import { libelleDocument } from "../_shared/aspirateur/propositions.js";
@@ -45,6 +46,10 @@ Deno.serve(async (req: Request) => {
 
   const auth = await requireOrgMembership(req, { orgId, requiredRole: "org_admin" });
   if (!auth.ok) return auth.response;
+
+  // Appel à un modèle : module IA seulement.
+  const refus = await refusSansModuleIa(req, auth.supabase, orgId);
+  if (refus) return refus;
   const userId = auth.userId;
   const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     global: { headers: { Authorization: req.headers.get("Authorization") || "" } },

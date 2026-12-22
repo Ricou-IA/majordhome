@@ -10,6 +10,8 @@ import { useAuth } from '@contexts/AuthContext';
 import { useCatalogProposals, useCatalogStats, useCatalogItemMutations } from '@hooks/useCatalogItems';
 import { catalogItemsService } from '@services/catalogItems.service';
 import { useDebounce } from '@hooks/useDebounce';
+import { useOrgSettings } from '@hooks/useOrgSettings';
+import { moduleActif } from '@/lib/modules';
 import { ConfirmDialog } from '@components/ui/confirm-dialog';
 import SettingsPage from '../SettingsPage';
 import ProposalRow from './ProposalRow';
@@ -75,6 +77,9 @@ function ChoixArticle({ orgId, label, value, onChange }) {
 export default function HarmonisationPage() {
   const { organization } = useAuth();
   const orgId = organization?.id;
+  // Normalisation des modèles par l'IA : module Intelligence artificielle. Les fusions restent dans l'offre de base.
+  const { settings } = useOrgSettings();
+  const moduleIa = moduleActif(settings, 'ia_service');
   const [searchParams, setSearchParams] = useSearchParams();
   const itemOuvert = searchParams.get('item');
   const [onglet, setOnglet] = useState('propose');
@@ -138,9 +143,11 @@ export default function HarmonisationPage() {
 
       <div className="card space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={handleNormalize} disabled={busy} className="btn-secondary btn-sm">
-            {isNormalizing ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />} Normaliser les modèles (IA)
-          </button>
+          {moduleIa && (
+            <button type="button" onClick={handleNormalize} disabled={busy} className="btn-secondary btn-sm">
+              {isNormalizing ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />} Normaliser les modèles (IA)
+            </button>
+          )}
           <button type="button" onClick={handlePropose} disabled={busy} className="btn-secondary btn-sm">
             {isProposing ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <GitMerge className="w-3.5 h-3.5 mr-1" />} Proposer les fusions
           </button>
@@ -150,7 +157,7 @@ export default function HarmonisationPage() {
             </button>
           )}
         </div>
-        <p className="text-[11px] text-secondary-400">L&apos;IA lit le libellé et les caractéristiques pour poser la clé « marque + modèle » là où le relevé n&apos;en donne pas (100 lignes par clic, jamais deux fois la même). Une clé franche fusionne d&apos;office ; le reste arrive ici, à confirmer.</p>
+        <p className="text-[11px] text-secondary-400">{moduleIa && <>L&apos;IA lit le libellé et les caractéristiques pour poser la clé « marque + modèle » là où le relevé n&apos;en donne pas (100 lignes par clic, jamais deux fois la même). </>}Une clé franche fusionne d&apos;office ; le reste arrive ici, à confirmer.</p>
 
         <div className="flex border-b border-secondary-200">
           {ONGLETS.map((o) => (

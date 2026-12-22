@@ -28,6 +28,7 @@ import {
   buildCorsHeaders,
   sanitizeError,
 } from "../_shared/auth.ts";
+import { refusSansModuleIa } from "../_shared/moduleIa.ts";
 
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const MODEL = "claude-haiku-5-5";
@@ -103,6 +104,10 @@ Deno.serve(async (req: Request) => {
   const auth = await requireOrgMembership(req, { orgId: body.org_id, requiredRole: "org_admin" });
   if (!auth.ok) return auth.response;
   const { orgId, supabase } = auth;
+
+  // Appel à un modèle : module IA seulement.
+  const refus = await refusSansModuleIa(req, supabase, orgId);
+  if (refus) return refus;
 
   // Le fichier doit être dans le dossier documents de CETTE org et de CETTE nature.
   if (!path.startsWith(`${orgId}/branding/documents/${kind}/`) || path.includes("..")) {

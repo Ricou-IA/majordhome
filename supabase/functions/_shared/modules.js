@@ -167,7 +167,7 @@ export const CATALOGUE = [
   // et la tuile « Utilisation de l'IA ». Les anciennes clés `assistant`, `exploration_base`, `questions_documents`
   // ne sont plus au catalogue : elles n'ouvrent plus rien, même si elles restent dans les réglages d'une entreprise.
   { key: 'ia', label: 'Version IA', description: "Palier de l'abonnement : beaucoup plus de crédits IA chaque mois.", parDefaut: false, accueil: null, sansReglage: true },
-  { key: 'ia_service', label: 'Intelligence artificielle', description: 'Bibliothèque des documents d’appareil, questions aux notices et à la documentation, Assistant sur les données de l’entreprise, lecture des offres fournisseurs, recherche de pièces sur le web.', parDefaut: false, accueil: null },
+  { key: 'ia_service', label: 'Intelligence artificielle', description: 'Bibliothèque des documents d’appareil, questions aux notices et à la documentation, Assistant sur les données de l’entreprise, lecture des offres fournisseurs, recherche de pièces et d’appareils sur le web, lecture automatique des documents déposés, compte-rendu vocal.', parDefaut: false, accueil: null },
 ];
 
 const PAR_CLE = new Map(CATALOGUE.map((m) => [m.key, m]));

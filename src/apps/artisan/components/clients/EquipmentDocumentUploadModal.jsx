@@ -14,7 +14,7 @@ import { Upload, Loader2, X } from 'lucide-react';
 import { equipmentHasBrand, equipmentHasModel } from '@services/equipmentDocuments.service';
 import { MODAL_PANEL_PHONE, MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
 import { porteesProposees, destinatairesPortee } from '@/lib/catalogue/documentsAppareil';
-import { mentionPartageAuDepot } from '@/lib/documents/reglages';
+import { mentionDepot } from '@/lib/documents/sansModuleIa';
 
 const ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp';
 const MAX_SIZE = 20 * 1024 * 1024; // limite du bucket product-documents
@@ -30,8 +30,9 @@ const segmentClass = (actif) => `px-3 py-1.5 text-sm rounded-lg border transitio
  * @param {Function} props.onSubmit - ({ file, label, scope }) => Promise
  * @param {boolean} [props.isSubmitting]
  * @param {boolean} [props.peutDeposerLarge] - droit `documents.deposer_large` : sans lui, « Cet appareil » seulement
+ * @param {boolean} [props.moduleIa] - module IA ouvert : sans lui, rien n'est lu ni partagé, donc aucune mention
  */
-export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isSubmitting = false, peutDeposerLarge = false }) {
+export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isSubmitting = false, peutDeposerLarge = false, moduleIa = false }) {
   const [file, setFile] = useState(null);
   const [scope, setScope] = useState('appareil');
   const [label, setLabel] = useState('');
@@ -89,8 +90,8 @@ export function EquipmentDocumentUploadModal({ equipment, onClose, onSubmit, isS
                 </button>
               ))}
             </div>
-            {mentionPartageAuDepot(scope) && (
-              <p className="mt-1.5 text-xs text-secondary-600" role="note">{mentionPartageAuDepot(scope)}</p>
+            {mentionDepot(scope, moduleIa) && (
+              <p className="mt-1.5 text-xs text-secondary-600" role="note">{mentionDepot(scope, moduleIa)}</p>
             )}
           </fieldset>
           )}

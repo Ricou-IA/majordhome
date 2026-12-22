@@ -8,7 +8,7 @@
 /** @type {{ key: string, label: string, hint: string, multiple: boolean, fields: { intitule: string, numero: string, organisme: string } }[]} */
 export const COMPANY_DOCUMENT_KINDS = [
   {
-    key: 'certifications', label: 'Certifications', hint: 'Un fichier par qualification (QualiBois, QualiPAC, QualiPV…). Intitulé, numéro et validité sont lus automatiquement.', multiple: true,
+    key: 'certifications', label: 'Certifications', hint: 'Un fichier par qualification (QualiBois, QualiPAC, QualiPV…).', multiple: true,
     fields: { intitule: 'Qualification', numero: 'N° de qualification', organisme: 'Organisme' },
   },
   {

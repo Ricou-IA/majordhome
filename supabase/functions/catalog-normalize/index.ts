@@ -15,6 +15,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
+import { refusSansModuleIa } from "../_shared/moduleIa.ts";
 import { normaliserModele } from "../_shared/catalogue/modelKey.js";
 import { construirePrompt, parseNormalizeResponse, SEUIL_CONFIANCE, TAILLE_LOT, type ArticleAPrompt } from "./normalize.ts";
 
@@ -39,6 +40,10 @@ Deno.serve(async (req) => {
 
   const auth = await requireOrgMembership(req, { orgId, requiredRole: "org_admin" });
   if (!auth.ok) return auth.response;
+
+  // Appel à un modèle : module IA seulement.
+  const refus = await refusSansModuleIa(req, auth.supabase, orgId);
+  if (refus) return refus;
   const admin = auth.supabase;
 
   try {

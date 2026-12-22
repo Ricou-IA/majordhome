@@ -2,7 +2,7 @@
 // Documents de l'entreprise (certifications, attestation fluides, attestation d'assurance) :
 // zones de dépôt org-scopées dans le bucket product-documents. Chaque dépôt est lu par l'IA
 // (edge company-document-extract) : intitulé / numéro / organisme / fin de validité pré-remplis,
-// modifiables. La liste est portée par le formulaire parent (settings.company_documents) — le
+// modifiables. Sans le module IA (`lectureIa` faux), rien n'est lu : les champs se remplissent à la main. La liste est portée par le formulaire parent (settings.company_documents) — le
 // Storage n'est purgé qu'à l'Enregistrement (ou à l'Annulation pour un fichier abandonné),
 // cf. IdentityTab. `onChange` reçoit une fonction (docs précédents → docs suivants) : la lecture
 // IA revient après coup et ne doit pas écraser ce qui a été saisi entre-temps.
@@ -44,7 +44,7 @@ function ReadStatus({ status, reading, onRetry }) {
   );
 }
 
-function DocumentRow({ kind, doc, reading, onOpen, onRemove, onPatch, onRetry }) {
+function DocumentRow({ kind, doc, reading, lectureIa, onOpen, onRemove, onPatch, onRetry }) {
   const badge = BADGES[expiryStatus(doc.valid_until)];
   return (
     <li className="py-3 space-y-2">
@@ -54,7 +54,7 @@ function DocumentRow({ kind, doc, reading, onOpen, onRemove, onPatch, onRetry })
           <span className="truncate max-w-[16rem]">{doc.name}</span>
           <ExternalLink className="w-3 h-3 shrink-0" />
         </button>
-        <ReadStatus status={doc.read_status} reading={reading} onRetry={onRetry} />
+        {lectureIa && <ReadStatus status={doc.read_status} reading={reading} onRetry={onRetry} />}
         {badge && <span className={`text-xs px-2 py-0.5 rounded-full ${badge.className}`}>{badge.label}</span>}
         <button type="button" onClick={onRemove} title="Retirer" className="ml-auto text-secondary-400 hover:text-secondary-800">
           <Trash2 className="w-4 h-4" />
@@ -88,7 +88,7 @@ function DocumentRow({ kind, doc, reading, onOpen, onRemove, onPatch, onRetry })
   );
 }
 
-export function CompanyDocumentDropZone({ kind, orgId, docs, onChange }) {
+export function CompanyDocumentDropZone({ kind, orgId, docs, onChange, lectureIa = false }) {
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
@@ -122,7 +122,7 @@ export function CompanyDocumentDropZone({ kind, orgId, docs, onChange }) {
     if (!added.length) return;
     onChange((prev) => (kind.multiple ? [...prev, ...added] : added));
     toast.success(`${added.length > 1 ? `${added.length} documents déposés` : 'Document déposé'} — ne pas oublier d’Enregistrer`);
-    added.forEach((d) => read(d.path));
+    if (lectureIa) added.forEach((d) => read(d.path));
   };
 
   const open = async (path) => {
@@ -144,6 +144,7 @@ export function CompanyDocumentDropZone({ kind, orgId, docs, onChange }) {
               kind={kind}
               doc={doc}
               reading={reading.has(doc.path)}
+              lectureIa={lectureIa}
               onOpen={open}
               onRemove={() => onChange((prev) => prev.filter((d) => d.path !== doc.path))}
               onPatch={(patch) => patchDoc(doc.path, (d) => ({ ...d, ...patch }))}

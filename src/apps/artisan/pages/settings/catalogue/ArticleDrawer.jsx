@@ -20,6 +20,8 @@ import ArticleOffersTable from './ArticleOffersTable';
 import ArticleAttachModal from './ArticleAttachModal';
 import ArticleEnrichModal from './ArticleEnrichModal';
 import RepereCee from './RepereCee';
+import { useOrgSettings } from '@hooks/useOrgSettings';
+import { moduleActif } from '@/lib/modules';
 import { NATURES_FICHE } from '@/lib/catalogue/natures.js';
 
 function formDepuis(item) {
@@ -43,6 +45,9 @@ function formDepuis(item) {
  */
 export default function ArticleDrawer({ orgId, itemId, onClose, enrichirDOffice = false }) {
   const { can } = useCanAccess();
+  // « Enrichir » cherche sur le web avec un modèle : module Intelligence artificielle.
+  const { settings } = useOrgSettings();
+  const moduleIa = moduleActif(settings, 'ia_service');
   const { item, isLoading } = useCatalogItem(orgId, itemId);
   const { offers } = useCatalogItemOffers(orgId, itemId ? [itemId] : []);
   const { updateItem, uploadImage, attach, detach, isSaving, isLinking, proposeEnrichment, applyEnrichment, isApplyingEnrichment } = useCatalogItemMutations(orgId);
@@ -119,7 +124,7 @@ export default function ArticleDrawer({ orgId, itemId, onClose, enrichirDOffice 
             )}
           </div>
           <div className="flex items-center gap-2">
-            {canEdit && item && (
+            {moduleIa && canEdit && item && (
               <button type="button" onClick={() => setEnriching(true)} disabled={dirty} className="btn-secondary btn-sm"
                 title={dirty ? 'Enregistrez d’abord vos modifications' : 'Chercher photo, fiche technique et caractéristiques sur le web'}>
                 <Sparkles className="w-4 h-4 mr-1" /> Enrichir

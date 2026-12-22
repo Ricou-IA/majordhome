@@ -15,6 +15,7 @@ import PiecesSelectionActions from '../equipements/PiecesSelectionActions';
 import TrouverPieceOuPanne from '../assistant/TrouverPieceOuPanne';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useCanAccess } from '@hooks/usePermissions';
+import { moduleActif } from '@/lib/modules';
 import { boutonRecherche } from '@/lib/ia/fenetrePieces';
 import { indexReferentiel, libelleEquipement } from '@/lib/equipmentReferential';
 import { formatDateShortFR } from '@/lib/utils';
@@ -362,6 +363,7 @@ export const EquipmentCard = ({
           canDelete={canDeleteDocument}
           canDeposerLarge={canDeposerLarge}
           estAdmin={estAdminDocuments}
+          moduleIa={moduleActif(settings, 'ia_service')}
           onUpload={onUploadDocument}
           onDelete={onDeleteDocument}
           onChangerType={onChangerTypeDocument}

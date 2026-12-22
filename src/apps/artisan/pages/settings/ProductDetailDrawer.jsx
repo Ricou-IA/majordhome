@@ -41,6 +41,8 @@ import ProductReleveBlock from './product-detail/ProductReleveBlock';
 import ProductArticleBlock from './product-detail/ProductArticleBlock';
 import ArticleDrawer from './catalogue/ArticleDrawer';
 import { useCanAccess } from '@hooks/usePermissions';
+import { useOrgSettings } from '@hooks/useOrgSettings';
+import { moduleActif } from '@/lib/modules';
 import { useCatalogItem } from '@hooks/useCatalogItems';
 import { photoDeLigne } from '@/lib/catalogue/articleLigne.js';
 import { Link } from 'react-router-dom';
@@ -79,6 +81,8 @@ export default function ProductDetailDrawer({ productId, supplierId, orgId, onCl
   const [dirty, setDirty] = useState(false);
   const queryClient = useQueryClient();
   const { can } = useCanAccess();
+  const { settings } = useOrgSettings();
+  const moduleIa = moduleActif(settings, 'ia_service');
   const [enrichissement, setEnrichissement] = useState(false);
 
   // Sync state local avec product
@@ -221,15 +225,17 @@ export default function ProductDetailDrawer({ productId, supplierId, orgId, onCl
               {product?.tarif_public && <span className="font-medium">{formatEuro(product.tarif_public)}</span>}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setEnrichissement(true)}
-            disabled={!!enrichirFerme}
-            className={`btn-secondary btn-sm ${enrichirFerme ? 'opacity-50 cursor-not-allowed' : ''}`}
-            title={enrichirFerme || 'Chercher photo, fiche technique et caractéristiques sur le web (fiche de l’article)'}
-          >
-            <Sparkles className="w-4 h-4 mr-1" /> Enrichir web
-          </button>
+          {moduleIa && (
+            <button
+              type="button"
+              onClick={() => setEnrichissement(true)}
+              disabled={!!enrichirFerme}
+              className={`btn-secondary btn-sm ${enrichirFerme ? 'opacity-50 cursor-not-allowed' : ''}`}
+              title={enrichirFerme || 'Chercher photo, fiche technique et caractéristiques sur le web (fiche de l’article)'}
+            >
+              <Sparkles className="w-4 h-4 mr-1" /> Enrichir web
+            </button>
+          )}
           <button onClick={handleClose} className="p-2 hover:bg-secondary-100 rounded-lg">
             <X className="w-5 h-5 text-secondary-500" />
           </button>

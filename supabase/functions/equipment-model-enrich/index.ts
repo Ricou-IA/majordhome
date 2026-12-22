@@ -20,6 +20,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError, getAdminClient } from "../_shared/auth.ts";
+import { refusSansModuleIa } from "../_shared/moduleIa.ts";
 import { estPdf, nomDeFichier } from "../_shared/catalogue/enrichissement.js";
 import { construirePromptAppareil, lireAppareils } from "../_shared/catalogue/enrichissementAppareil.js";
 import { extraireRessourcesPage } from "../_shared/catalogue/ressourcesPage.js";
@@ -55,6 +56,10 @@ Deno.serve(async (req) => {
 
   const auth = await requireOrgMembership(req, { orgId });
   if (!auth.ok) return auth.response;
+
+  // Appel à un modèle : module IA seulement.
+  const refus = await refusSansModuleIa(req, auth.supabase, orgId);
+  if (refus) return refus;
 
   // droit de saisir un équipement (grille des droits de l'org) ; garde positive
   const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

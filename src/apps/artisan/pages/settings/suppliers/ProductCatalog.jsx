@@ -63,9 +63,9 @@ export function ProductCatalog({ supplier, orgId, onBack, onEditSupplier }) {
   const [progressionImport, setProgressionImport] = useState(null);
   const queryClient = useQueryClient();
   const [importOffre, setImportOffre] = useState(false);
-  // Lecture d'un PDF fournisseur par l'IA : module Intelligence artificielle, pas l'offre de base.
+  // Lecture d'un PDF fournisseur et aspiration d'un site par l'IA : module Intelligence artificielle, pas l'offre de base.
   const { settings } = useOrgSettings();
-  const lectureOffres = moduleActif(settings, 'ia_service');
+  const moduleIa = moduleActif(settings, 'ia_service');
   const [docsProduct, setDocsProduct] = useState(null);
   const fileInputRef = useRef(null);
   const searchTimerRef = useRef(null);
@@ -222,7 +222,7 @@ export function ProductCatalog({ supplier, orgId, onBack, onEditSupplier }) {
             {importing ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Upload className="w-4 h-4 mr-1" />}
             {progressionImport ? `Import ${progressionImport.faites.toLocaleString('fr-FR')} / ${progressionImport.total.toLocaleString('fr-FR')}` : 'Import Excel'}
           </button>
-          {lectureOffres && (
+          {moduleIa && (
             <button onClick={() => setImportOffre(true)} className="btn-secondary btn-sm" title="Créer les références et mettre à jour les prix d'achat depuis le PDF d'une offre, d'un devis ou d'une facture du fournisseur">
               <FileUp className="w-4 h-4 mr-1" />
               Importer un devis ou une facture
@@ -236,7 +236,7 @@ export function ProductCatalog({ supplier, orgId, onBack, onEditSupplier }) {
       </div>
 
       {supplier.connector && <CatalogConnectorPanel supplier={supplier} orgId={orgId} />}
-      {supplier.site_url && <AspirateurFournisseur supplier={supplier} orgId={orgId} />}
+      {moduleIa && supplier.site_url && <AspirateurFournisseur supplier={supplier} orgId={orgId} />}
       {importOffre && <ImportOffreCatalogueModal supplier={supplier} orgId={orgId} onClose={() => { setImportOffre(false); refetch(); }} />}
 
       {/* Import info + template download */}

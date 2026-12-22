@@ -4,7 +4,7 @@
  * L'IA pose le type d'un document déposé ; l'administrateur de l'entreprise le corrige ici. Les six types de
  * `typesProposes` : un type de produit est fermé quand le partage du document est bloqué (donnée de client lue, ou
  * document retiré du partage) et qu'il vaut pour un modèle ou une marque — la base tient la même règle. La mention de
- * partage (`mentionPartage`) dit quand le nouveau type rend le contenu consultable par toutes les entreprises.
+ * partage (`mentionChangementType`) dit quand le nouveau type rend le contenu consultable par toutes les entreprises.
  * Présentationnel : `onSubmit(type)` rejette sur un refus ; la fenêtre ne se ferme que sur un succès.
  * ============================================================================
  */
@@ -16,7 +16,7 @@ import { CalqueModal } from '@/components/ui/calque-modal';
 import { Button } from '@/components/ui/button';
 import { equipmentDocumentTypeLabel } from '@services/equipmentDocuments.service';
 import { typesProposes } from '@/lib/documents/classement';
-import { mentionPartage } from '@/lib/documents/reglages';
+import { mentionChangementType } from '@/lib/documents/sansModuleIa';
 import { messageErreurChangementType } from '@/lib/catalogue/documentsAppareil';
 import { logger } from '@lib/logger';
 
@@ -31,14 +31,15 @@ const choixClass = (actif, bloque) => `px-3 py-1.5 text-sm rounded-lg border tra
  * @param {string} props.titre - titre affiché du document
  * @param {Function} props.onClose
  * @param {Function} props.onSubmit - (type) => Promise, rejette sur un refus
+ * @param {boolean} [props.moduleIa] - module IA ouvert : sans lui, rien n'est partagé
  */
-export function ChangerTypeDocumentDialog({ doc, titre, onClose, onSubmit }) {
+export function ChangerTypeDocumentDialog({ doc, titre, onClose, onSubmit, moduleIa = false }) {
   const types = typesProposes(doc);
   const courant = types.some((t) => t.value === doc?.document_type) ? doc.document_type : null;
   const [type, setType] = useState(courant);
   const [enCours, setEnCours] = useState(false);
   const aBloque = types.some((t) => t.bloque);
-  const mention = type ? mentionPartage(type, doc?.scope) : null;
+  const mention = mentionChangementType(type, doc, moduleIa);
   const inchange = !type || type === courant;
 
   const fermer = () => { if (!enCours) onClose(); };

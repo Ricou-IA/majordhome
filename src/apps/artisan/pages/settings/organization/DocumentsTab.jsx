@@ -1,10 +1,12 @@
 // Settings → Organisation → Documents : qualifications RGE et documents de l'entreprise
-// (certifications, attestation de capacité fluides, attestation d'assurance), lus par l'IA au dépôt.
+// (certifications, attestation de capacité fluides, attestation d'assurance), lus par l'IA au dépôt quand le module IA est ouvert.
 // Qualifications : lues sur les certificats déposés dès qu'il y en a un (resolveRgeCertifications),
 // sinon saisie manuelle historique `rge_certifications` (repli pour une org sans dépôt).
 import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@contexts/AuthContext';
+import { useOrgSettings } from '@hooks/useOrgSettings';
+import { moduleActif } from '@/lib/modules';
 import { storageService } from '@services/storage.service';
 import {
   COMPANY_DOCUMENT_KINDS, normalizeCompanyDocuments, removedDocumentPaths, qualificationsFromDocuments,
@@ -23,6 +25,8 @@ function pickDocumentFields(settings) {
 
 export default function DocumentsTab() {
   const { organization } = useAuth();
+  const { settings } = useOrgSettings();
+  const lectureIa = moduleActif(settings, 'ia_service');
   const { form, setForm, initial, setInitial, isDirty, save, isSaving, isLoading } = useSettingsForm(pickDocumentFields);
   const qualifications = useMemo(() => qualificationsFromDocuments(form.company_documents), [form.company_documents]);
   const hasCertificates = form.company_documents.certifications.length > 0;
@@ -63,8 +67,8 @@ export default function DocumentsTab() {
         <SettingsSection
           title="Qualifications RGE"
           description={hasCertificates
-            ? 'Lues sur vos certificats (expirés exclus). Elles figurent sur vos certificats, factures et études.'
-            : 'Figurent sur vos certificats, factures et études. Déposez vos certificats ci-dessous pour qu’elles soient lues automatiquement, numéro compris.'}
+            ? 'Tirées de vos certificats (expirés exclus). Elles figurent sur vos certificats, factures et études.'
+            : `Figurent sur vos certificats, factures et études. Déposez vos certificats ci-dessous${lectureIa ? ' : l’intitulé, le numéro et la validité sont lus automatiquement.' : ' et complétez leur intitulé, leur numéro et leur validité.'}`}
         >
           {hasCertificates ? (
             qualifications.length > 0 ? (
@@ -91,6 +95,7 @@ export default function DocumentsTab() {
               orgId={organization?.id}
               docs={form.company_documents[kind.key] || []}
               onChange={setKind(kind.key)}
+              lectureIa={lectureIa}
             />
           </SettingsSection>
         ))}
