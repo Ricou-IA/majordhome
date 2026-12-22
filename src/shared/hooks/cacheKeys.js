@@ -226,6 +226,7 @@ export const smsKeys = {
 export const aidesKeys = {
   all: (orgId) => ['aides', orgId],
   gestes: (orgId) => [...aidesKeys.all(orgId), 'gestes'],
+  communes: (orgId, codePostal) => [...aidesKeys.all(orgId), 'communes', codePostal],
 };
 
 // --- Lien MonsieurDPE (fiche client) ---

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHAUFFAGES_REMPLACES, gestesDeFamille, demandeInitiale, manqueDemande, corpsDeDemande, communesDuCodePostal, messageAides,
+  communeConnue, lireMontant, reduireAides, etatInitialAides,
 } from '../src/lib/aides/demande.js';
 import { GESTES_AUTORISES } from '../supabase/functions/aides-calcul/regles.js';
 
@@ -45,6 +46,8 @@ test('demandeInitiale : sans client, le lead ; sans rien, des champs vides', () 
   assert.equal(vide.code_postal, '');
   assert.equal(vide.surface, '');
   assert.equal(vide.type_logement, '');
+  assert.equal(vide.geste, PAC);
+  assert.equal(demandeInitiale({ famille: undefined }).geste, '', 'type de devis inconnu : on ne choisit pas une pompe à chaleur d’office');
 });
 
 test('manqueDemande : nomme le premier champ manquant, dans l’ordre de l’écran', () => {
@@ -96,4 +99,43 @@ test('messageAides : le motif du moteur est montré, une panne ne se confond pas
   assert.equal(messageAides({ message: 'moteur_indisponible' }), 'Le calcul des aides ne répond pas. Réessayez dans un instant.');
   assert.equal(messageAides({ message: 'commune_inconnue' }), 'Commune introuvable : choisissez-la dans la liste.');
   assert.ok(messageAides({ message: 'inattendu' }));
+});
+
+test('communeConnue : la seule du code postal, sinon celle dont Arpet connaît le nom, sinon rien', () => {
+  const [gaillac, senouillac, saint] = [{ nom: 'Gaillac', code: '81099' }, { nom: 'Senouillac', code: '81283' }, { nom: 'Saint-Étienne-de-Vionan', code: '81254' }];
+  assert.equal(communeConnue([gaillac], ''), '81099');
+  assert.equal(communeConnue([gaillac, senouillac], 'GAILLAC'), '81099');
+  assert.equal(communeConnue([gaillac, saint], 'saint etienne de vionan'), '81254');
+  assert.equal(communeConnue([gaillac, senouillac], 'Gail'), '', 'un nom approchant ne suffit pas');
+  assert.equal(communeConnue([gaillac, senouillac], ''), '');
+  assert.equal(communeConnue([], 'Gaillac'), '');
+});
+
+test('lireMontant : montant corrigé à la main', () => {
+  assert.equal(lireMontant('3 545,50 €'), 3545.5);
+  assert.equal(lireMontant('8227.2'), 8227.2);
+  for (const vide of ['', '0', 'abc', '-20', null]) assert.equal(lireMontant(vide), null, String(vide));
+});
+
+test('reduireAides : le résultat propose son montant, changer un champ l’efface', () => {
+  const resultat = { cee: { montant: 8227.2, fiche: 'BAR-TH-171' } };
+  let e = etatInitialAides(rempli());
+  e = reduireAides(e, { type: 'resultat', resultat });
+  assert.equal(e.montant, '8227,20');
+  e = reduireAides(e, { type: 'montant', montant: '8000' });
+  assert.equal(e.montant, '8000');
+  assert.equal(e.resultat, resultat, 'corriger le montant garde le résultat');
+  e = reduireAides(e, { type: 'champ', patch: { surface: '90' } });
+  assert.equal(e.form.surface, '90');
+  assert.equal(e.resultat, null);
+  assert.equal(e.montant, '');
+  assert.equal(reduireAides(e, { type: 'resultat', resultat: { cee: { montant: null } } }).montant, '');
+});
+
+test('reduireAides : une erreur garde la saisie, un autre code postal oublie la commune', () => {
+  let e = reduireAides(etatInitialAides(rempli({ ville: 'Gaillac' })), { type: 'erreur', erreur: 'Panne' });
+  assert.equal(e.erreur, 'Panne');
+  assert.equal(e.form.revenu, '24 000');
+  e = reduireAides(e, { type: 'champ', patch: { code_postal: '31000' } });
+  assert.deepEqual([e.erreur, e.form.code_insee, e.form.ville], [null, '', '']);
 });

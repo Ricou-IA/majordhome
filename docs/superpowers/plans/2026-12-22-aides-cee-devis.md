@@ -183,23 +183,23 @@ test('la prime n’est pas un article à créer et reste dans son chapitre au ch
 
 Codes d'erreur : `module_ferme`, `droit_requis`, `demande_invalide`, `commune_inconnue`, `moteur_indisponible`, `moteur_refus` (avec `detail`, le motif du moteur).
 
-- [ ] **Step 1: Écrire les tests de l'edge**
+- [x] **Step 1: Écrire les tests de l'edge**
   - `lireDemande` refuse : surface ≤ 0, personnes < 1 ou non entières, revenu négatif ou absent, année absente ou future (le moteur refuse un logement sans période de construction), geste hors des six autorisés, code INSEE hors `/^(\d{5}|2[AB]\d{3})$/`, clé de `reponses` qui ne commence pas par `${geste}.CEE.`. Un revenu de 0 passe.
   - `construireSituation` pour Gaillac (`81099`, `81`, `76`), maison de 110 m² de 1980 : codes entre guillemets doubles, sur les six clés `ménage.` et `logement.` (`commune`, `code département`, `code région`) ; `'logement.type': "'maison'"` ; `"parcours d'aide": "'rénovation énergétique'"` et `'vous.propriétaire.statut': "'propriétaire'"`, sans lesquelles le calcul d'une pompe à chaleur est refusé ; `'logement.période de construction': "'au moins 15 ans'"` ; `'CEE.projet.remplacement chaudière thermique': 'oui'`. Les réponses sont recopiées à l'identique, `'4'` compris.
   - Les trois clés `logement.propriétaire occupant`, `logement.résidence principale propriétaire` et `logement.résidence principale locataire` valent `'oui'`, ou `'non'` hors résidence principale. Périodes : moins de 2 ans, de 2 à 10, de 10 à 15, au moins 15.
   - `resultatDepuisAides` : Coup de pouce 8 227,20 et CEE `null` donnent `{ montant: 8227.2, coup_de_pouce: true, fiche: 'BAR-TH-171', date_bareme: '2026-12-11' }`, la fiche venant de la référence `BAR-TH-171 vA91-6` de l'aide `.CEE`, et `conditions` reprend la réserve du Coup de pouce. CEE 709,02 sans Coup de pouce garde 709,02. Les deux à `null` donnent `montant: null` et le motif, jamais 0.
   - `lireReponseMoteur` : 200 rend les données ; 422 rend `moteur_refus` et le motif ; 401, 500 et un corps illisible rendent `moteur_indisponible` sans détail.
-- [ ] **Step 2: Écrire les tests de l'écran**
+- [x] **Step 2: Écrire les tests de l'écran**
   - `gestesDeFamille('chauffage_pac')` : `gestes.chauffage.PAC.air-eau`, `gestes.chauffage.PAC.géo` ; `climatisation` : `gestes.chauffage.PAC.air-air` ; `poele_granules` : `gestes.chauffage.bois.poêle.à granulés`, `gestes.chauffage.bois.foyer et insert` ; `poele_bois` : `gestes.chauffage.bois.poêle.à bûches`, le même insert ; autre famille : les six.
   - `demandeInitiale` prend le client avant le lead, et laisse vides le revenu, les personnes et la performance.
   - `manqueDemande` nomme le premier champ manquant ; `communesDuCodePostal('81600', faux)` rend toutes les communes, et une erreur de réseau rend `{ data: null, error }`.
   - `modules` : `moduleActif({}, 'aides')` est faux.
-- [ ] **Step 3: Lancer les trois fichiers.** Attendu : échec, modules absents.
-- [ ] **Step 4: Implémenter les règles pures et le module**, puis relancer. Attendu : tout passe.
-- [ ] **Step 5: Écrire `index.ts`** sur le modèle de `dpe-lien/index.ts` : `verify_jwt = true`, `requireOrgMembership`, module `aides`, puis `user_can` sur `devis` (`create` ou `edit`). Action `gestes` : `GET /gestes`, réduit aux six. Action `calculer` : commune relue sur `https://geo.api.gouv.fr/communes/{code_insee}?fields=nom,code,codeDepartement,codeRegion`, puis `POST /menage` et `POST /aides` avec l'en-tête `x-aides-secret`. Secrets `MDH_AIDES_URL` et `MDH_AIDES_SECRET`, délai de 10 s. Réponses HTTP 200 `{ data, error, detail }`. Journaliser le code et le statut, jamais le corps.
-- [ ] **Step 6: Service et hooks.** `useGestesAides` : clé `aidesKeys.gestes(orgId)`, `staleTime` d'une heure. `useCalculAides` : mutation avec `gcTime: 0`, pour ne garder aucun revenu en cache.
-- [ ] **Step 7: Vérifier** `npm run sync:tournee-engine`, les tests, `npm run lint`, `npx vite build`.
-- [ ] **Step 8: Commit** `feat(aides): edge de calcul des aides, module fermé par défaut`
+- [x] **Step 3: Lancer les trois fichiers.** Attendu : échec, modules absents.
+- [x] **Step 4: Implémenter les règles pures et le module**, puis relancer. Attendu : tout passe.
+- [x] **Step 5: Écrire `index.ts`** sur le modèle de `dpe-lien/index.ts` : `verify_jwt = true`, `requireOrgMembership`, module `aides`, puis `user_can` sur `devis` (`create` ou `edit`). Action `gestes` : `GET /gestes`, réduit aux six. Action `calculer` : commune relue sur `https://geo.api.gouv.fr/communes/{code_insee}?fields=nom,code,codeDepartement,codeRegion`, puis `POST /menage` et `POST /aides` avec l'en-tête `x-aides-secret`. Secrets `MDH_AIDES_URL` et `MDH_AIDES_SECRET`, délai de 10 s. Réponses HTTP 200 `{ data, error, detail }`. Journaliser le code et le statut, jamais le corps.
+- [x] **Step 6: Service et hooks.** `useGestesAides` : clé `aidesKeys.gestes(orgId)`, `staleTime` d'une heure. `useCalculAides` : mutation avec `gcTime: 0`, pour ne garder aucun revenu en cache.
+- [x] **Step 7: Vérifier** `npm run sync:tournee-engine`, les tests, `npm run lint`, `npx vite build`.
+- [x] **Step 8: Commit** `feat(aides): edge de calcul des aides, module fermé par défaut`
 
 ---
 
@@ -212,12 +212,12 @@ Codes d'erreur : `module_ferme`, `droit_requis`, `demande_invalide`, `commune_in
 
 **Interfaces — Produces:** `buildDevisConfig(settings).cee = { delegataires: Array<{ nom: string, texte: string }> }`, liste vide par défaut.
 
-- [ ] **Step 1: Tests :** sans réglage, `cee` vaut `{ delegataires: [] }` ; une entrée sans nom est écartée à la lecture ; `validerDevisConfig` refuse un nom vide ou en double ; `buildDevisConfig({ devis: config })` rend les mêmes délégataires (aller-retour).
-- [ ] **Step 2: Lancer** `node --test scripts/devis-config.test.mjs`. Attendu : échec.
-- [ ] **Step 3: Implémenter.** `depuisConfig` et `versSettings` portent toujours `cee`, module ouvert ou non : l'objet `devis` est enregistré en entier, l'oublier effacerait le réglage.
-- [ ] **Step 4: Accordéon « Prime CEE »**, visible si le module `aides` est ouvert : ajouter, renommer, supprimer un délégataire ; zone de texte ; trois boutons qui insèrent `[Montant]`, `[Fiche]` et `[Date]` au curseur. Aide : « Texte fourni par votre délégataire, imprimé sous la prime. »
-- [ ] **Step 5: Vérifier** les tests, `npm run lint`, `npx vite build`.
-- [ ] **Step 6: Commit** `feat(devis): textes des délégataires CEE dans les réglages`
+- [x] **Step 1: Tests :** sans réglage, `cee` vaut `{ delegataires: [] }` ; une entrée sans nom est écartée à la lecture ; `validerDevisConfig` refuse un nom vide ou en double ; `buildDevisConfig({ devis: config })` rend les mêmes délégataires (aller-retour).
+- [x] **Step 2: Lancer** `node --test scripts/devis-config.test.mjs`. Attendu : échec.
+- [x] **Step 3: Implémenter.** `depuisConfig` et `versSettings` portent toujours `cee`, module ouvert ou non : l'objet `devis` est enregistré en entier, l'oublier effacerait le réglage.
+- [x] **Step 4: Accordéon « Prime CEE »**, visible si le module `aides` est ouvert : ajouter, renommer, supprimer un délégataire ; zone de texte ; trois boutons qui insèrent `[Montant]`, `[Fiche]` et `[Date]` au curseur. Aide : « Texte fourni par votre délégataire, imprimé sous la prime. »
+- [x] **Step 5: Vérifier** les tests, `npm run lint`, `npx vite build`.
+- [x] **Step 6: Commit** `feat(devis): textes des délégataires CEE dans les réglages`
 
 ---
 
@@ -231,13 +231,13 @@ Codes d'erreur : `module_ferme`, `droit_requis`, `demande_invalide`, `commune_in
 - Consumes: tâches 1, 3 et 4.
 - Produces: `BlocAides({ lead, family, lines, setLines, remiseGlobale, devisConfig })`, monté entre les lignes et `DevisConditions`. Il ne rend rien si le module est fermé ou si le devis n'a aucune ligne chiffrée.
 
-- [ ] **Step 1: `BlocAides`** : bouton « Calculer les aides », ou « Recalculer les aides » si une prime est posée. Le client est lu par `useClient(lead?.client_id)`.
-- [ ] **Step 2: `FormulaireAides`** : les champs de la conception. Une seule commune pour le code postal : choisie d'office ; plusieurs : liste à choisir. Les questions de performance viennent de `useGestesAides`. « Chauffage remplacé » : Chaudière individuelle fioul, Chaudière individuelle gaz, Chaudière individuelle charbon, Chauffage collectif, autre ou aucun (le Coup de pouce exclut le collectif) ; les trois premières valent `remplace_chaudiere_fossile: true`. Sous le revenu : « Sert au calcul, n'est pas enregistré. »
-- [ ] **Step 3: `ResultatAides`** : montant CEE modifiable, « Coup de pouce compris » le cas échéant, fiche et date du barème, `conditions` en entier (appareil agréé, aucune demande MaPrimeRénov' déposée), motif quand un montant est `null`, MaPrimeRénov' compris. Choix du délégataire s'il y en a, premier choisi d'office. Si le montant dépasse `coutTravauxTtc` : « La prime dépasse le coût des travaux du devis. »
-- [ ] **Step 4: `FenetreAides`** : `CalqueModal`, un seul état `useReducer` pour la demande. Modifier un champ après un calcul efface le résultat. « Ajouter au devis » reste fermé sans montant > 0 ou sans fiche ; il appelle `poserLigneAide(lines, construireLigneAide(…))`. Coût envoyé : `coutTravauxTtc(lines, remiseGlobale)`.
-- [ ] **Step 5: Messages d'erreur**, sans fermer la fenêtre ni perdre la saisie : `moteur_refus` affiche le motif du moteur ; `moteur_indisponible` : « Le calcul des aides ne répond pas. Réessayez dans un instant. » ; `commune_inconnue` : « Commune introuvable : choisissez-la dans la liste. »
-- [ ] **Step 6: Vérifier** `npm run audit:quality` et `npx vite build`.
-- [ ] **Step 7: Commit** `feat(devis): calculer les aides et poser la prime CEE`
+- [x] **Step 1: `BlocAides`** : bouton « Calculer les aides », ou « Recalculer les aides » si une prime est posée. Le client est lu par `useClient(lead?.client_id)`.
+- [x] **Step 2: `FormulaireAides`** : les champs de la conception. Une seule commune pour le code postal : choisie d'office ; plusieurs : liste à choisir. Les questions de performance viennent de `useGestesAides`. « Chauffage remplacé » : Chaudière individuelle fioul, Chaudière individuelle gaz, Chaudière individuelle charbon, Chauffage collectif, autre ou aucun (le Coup de pouce exclut le collectif) ; les trois premières valent `remplace_chaudiere_fossile: true`. Sous le revenu : « Sert au calcul, n'est pas enregistré. »
+- [x] **Step 3: `ResultatAides`** : montant CEE modifiable, « Coup de pouce compris » le cas échéant, fiche et date du barème, `conditions` en entier (appareil agréé, aucune demande MaPrimeRénov' déposée), motif quand un montant est `null`, MaPrimeRénov' compris. Choix du délégataire s'il y en a, premier choisi d'office. Si le montant dépasse `coutTravauxTtc` : « La prime dépasse le coût des travaux du devis. »
+- [x] **Step 4: `FenetreAides`** : `CalqueModal`, un seul état `useReducer` pour la demande. Modifier un champ après un calcul efface le résultat. « Ajouter au devis » reste fermé sans montant > 0 ou sans fiche ; il appelle `poserLigneAide(lines, construireLigneAide(…))`. Coût envoyé : `coutTravauxTtc(lines, remiseGlobale)`.
+- [x] **Step 5: Messages d'erreur**, sans fermer la fenêtre ni perdre la saisie : `moteur_refus` affiche le motif du moteur ; `moteur_indisponible` : « Le calcul des aides ne répond pas. Réessayez dans un instant. » ; `commune_inconnue` : « Commune introuvable : choisissez-la dans la liste. »
+- [x] **Step 6: Vérifier** `npm run audit:quality` et `npx vite build`.
+- [x] **Step 7: Commit** `feat(devis): calculer les aides et poser la prime CEE`
 
 ---
 

@@ -24,6 +24,7 @@ import { formatEuro } from '@/lib/utils';
 import DevisEntete from './DevisEntete';
 import DevisStepLines from './DevisStepLines';
 import DevisConditions from './DevisConditions';
+import BlocAides from './aides/BlocAides';
 import EnregistrerDevisType from './EnregistrerDevisType';
 import { useMetreDevis } from './useMetreDevis';
 import { useFermetureDevis } from './useFermetureDevis';
@@ -289,6 +290,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
             <DevisStepLines orgId={orgId} lines={lines} setLines={setLinesSaisie} leadId={lead?.id} family={selectedFamily} onMetreValidated={metres.valider}
               metrePrecedent={metres.metrePrecedent} metreActuel={metres.metreActuel} onRetirerMetre={metres.retirer} dossierMetre={metres.dossierMetre} devisConfig={devisConfig} importOffreOuvert={importOffre} onFermerImportOffre={() => setImportOffre(false)} articles={articles} panneau={panneau} />
           </div>
+          <BlocAides lead={lead} family={selectedFamily} lines={lines} setLines={setLinesSaisie} remiseGlobale={form.globalDiscountPercent} devisConfig={devisConfig} />
           {nbLignes > 0 && <DevisConditions form={form} setField={setFieldSaisie} lines={lines} devisConfig={devisConfig} />}
         </div>
         {/* Aperçu du devis tel que le client le recevra (même modèle que le PDF) : à droite sur grand écran */}

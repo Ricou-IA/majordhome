@@ -60,14 +60,14 @@ const texte = (v) => (v == null ? '' : String(v));
 
 /**
  * Formulaire prérempli de ce qu'Arpet connaît : la fiche client d'abord, le lead sinon. Le foyer, le chauffage remplacé
- * et la performance restent toujours à saisir.
+ * et la performance restent toujours à saisir ; les travaux aussi quand le type de devis ne les dit pas.
  * @param {{ client?: any, lead?: any, famille?: string }} p `famille` = clé de la famille de devis
  */
 export function demandeInitiale({ client, lead, famille }) {
   const lire = (champ) => texte(client?.[champ] || lead?.[champ]);
   const type = lire('housing_type');
   return {
-    geste: gestesDeFamille(famille)[0], reponses: {}, code_postal: lire('postal_code').trim(), ville: lire('city').trim(), code_insee: '',
+    geste: GESTES_PAR_FAMILLE[famille]?.[0] ?? '', reponses: {}, code_postal: lire('postal_code').trim(), ville: lire('city').trim(), code_insee: '',
     type_logement: type === 'maison' || type === 'appartement' ? type : '', surface: lire('surface'), annee_construction: lire('construction_year'),
     residence_principale: true, personnes: '', revenu: '', chauffage_remplace: '',
   };
@@ -134,5 +134,54 @@ export async function communesDuCodePostal(codePostal, fetchImpl = fetch) {
     return { data: (Array.isArray(lignes) ? lignes : []).map(({ nom, code }) => ({ nom, code })), error: null };
   } catch (e) {
     return { data: null, error: e instanceof Error ? e : new Error('communes injoignables') };
+  }
+}
+
+const nomSimple = (s) => texte(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * Commune à présélectionner : la seule du code postal, ou celle qui porte exactement le nom connu d'Arpet. Sinon rien :
+ * l'utilisateur choisit.
+ * @param {Array<{ nom: string, code: string }>} communes
+ * @param {string} ville
+ * @returns {string} code INSEE, ou ''
+ */
+export function communeConnue(communes, ville) {
+  const liste = communes || [];
+  if (liste.length === 1) return liste[0].code;
+  return liste.find((c) => nomSimple(ville) && nomSimple(c.nom) === nomSimple(ville))?.code ?? '';
+}
+
+/**
+ * Montant de prime saisi : positif, sinon `null`.
+ * @param {unknown} saisie
+ * @returns {number | null}
+ */
+export function lireMontant(saisie) {
+  const n = Math.round(nombre(saisie) * 100) / 100;
+  return n > 0 ? n : null;
+}
+
+/** État de la fenêtre : la demande, puis ce que le calcul en a dit. */
+export const etatInitialAides = (form) => ({ form, resultat: null, montant: '', erreur: null });
+
+/**
+ * @param {ReturnType<typeof etatInitialAides>} etat
+ * @param {any} action
+ */
+export function reduireAides(etat, action) {
+  switch (action.type) {
+    case 'champ': {
+      // un résultat ne vaut que pour la demande qui l'a produit
+      const commune = 'code_postal' in action.patch ? { code_insee: '', ville: '' } : {};
+      return etatInitialAides({ ...etat.form, ...commune, ...action.patch });
+    }
+    case 'resultat': {
+      const { montant } = action.resultat.cee;
+      return { ...etat, resultat: action.resultat, erreur: null, montant: montant === null ? '' : montant.toFixed(2).replace('.', ',') };
+    }
+    case 'montant': return { ...etat, montant: action.montant };
+    case 'erreur': return { ...etat, erreur: action.erreur };
+    default: return etat;
   }
 }
