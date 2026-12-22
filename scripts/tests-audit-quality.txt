@@ -37,6 +37,7 @@ scripts/fiche-client-onglets.test.mjs
 scripts/documents-intervention.test.mjs
 scripts/intervention-storage-path.test.mjs
 scripts/rapport-sav-model.test.mjs
+scripts/geogrid-scan-edge.test.mjs
 scripts/dpe-lien-edge.test.mjs
 scripts/dpe-lien.test.mjs
 scripts/assistant-pieces.test.mjs

@@ -56,9 +56,9 @@ verify_jwt = false
 [functions.mailing-scheduler]
 verify_jwt = false
 
-# GeoGrid scan — protégée par MDH_CRON_SECRET (P0.2-like)
+# GeoGrid scan — administrateur d'une entreprise dont le module GeoGrid est ouvert (requireOrgMembership)
 [functions.geogrid-scan]
-verify_jwt = false
+verify_jwt = true
 
 # Géocodage serveur (balayage 30 min) — protégée par MDH_CRON_SECRET
 [functions.geocode-sweep]

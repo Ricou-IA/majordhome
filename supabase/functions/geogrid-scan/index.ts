@@ -1,9 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+// Scan de positionnement Google (module GeoGrid). Chaque point coûte une requête Google : la fonction
+// n'accepte qu'un administrateur d'une entreprise dont le module est ouvert (même règle que l'écran).
+import { buildCorsHeaders, requireOrgMembership } from "../_shared/auth.ts";
+import { geogridOuvert, refusDuScan } from "./regles.js";
 
 const GOOGLE_API_KEY = Deno.env.get("GOOGLE_PLACES_API_KEY") || "";
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
-const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 
 const PLACES_URL = "https://places.googleapis.com/v1/places:searchText";
 const FIELD_MASK = "places.id,places.displayName,places.formattedAddress";
@@ -82,13 +83,8 @@ function extractTopPlaces(places: any[], businessName: string, placeId: string) 
 
 function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, x-app-name, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
 Deno.serve(async (req: Request) => {
+  const corsHeaders = { ...buildCorsHeaders(req), "Access-Control-Allow-Methods": "POST, OPTIONS" };
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -109,17 +105,16 @@ Deno.serve(async (req: Request) => {
       points: customPoints = [],
     } = body;
 
-    if (!keyword || !businessName || !centerLat || !centerLng || !orgId) {
-      return new Response(JSON.stringify({ error: "Missing required fields" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const refus = refusDuScan(body);
+    if (refus) {
+      return new Response(JSON.stringify({ error: refus }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+    const auth = await requireOrgMembership(req, { orgId, orgSettingsFilter: geogridOuvert, requiredRole: "org_admin" });
+    if (!auth.ok) return auth.response;
+    const { supabase } = auth;
+
     if (!GOOGLE_API_KEY) {
       return new Response(JSON.stringify({ error: "GOOGLE_PLACES_API_KEY secret not configured" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    if (mode !== "grid" && mode !== "cities") {
-      return new Response(JSON.stringify({ error: `Invalid mode: ${mode}` }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    if (mode === "cities" && (!Array.isArray(customPoints) || customPoints.length === 0)) {
-      return new Response(JSON.stringify({ error: "Cities mode requires non-empty 'points' array" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const scanPoints = mode === "cities"
@@ -179,7 +174,6 @@ Deno.serve(async (req: Request) => {
 
     const stats = { top3, top10, found, total: scanPoints.length, absent: scanPoints.length - found };
     const scanId = crypto.randomUUID();
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
     const { error: scanError } = await supabase
       .from("majordhome_geogrid_scans_write")

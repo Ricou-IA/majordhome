@@ -7,7 +7,7 @@ Suivi SEO local Google Maps via 2 modes de scan complémentaires :
 - **Mode `cities`** : 1 requête par commune du Tarn (filtrable par seuil population) — pour la visibilité départementale
 
 ### Stack
-- **Edge function** : `supabase/functions/geogrid-scan/` (non versionnée localement, déployée seule via MCP). Accepte `mode: 'grid' | 'cities'` ; en mode cities reçoit un array `points: [{name, code, lat, lng}]`. Matching business utilise normalisation Unicode (lowercase + strip diacritiques)
+- **Edge function** : `supabase/functions/geogrid-scan/`. **Réservée à l'administrateur d'une entreprise dont le module GeoGrid est ouvert** (`requireOrgMembership`, `verify_jwt: true`), comme l'écran. ⚠️ Écrit le 2026-12-22, **pas encore déployé** : d'ici là, la version en ligne (v41) répond sans connexion, alors que chaque point est une requête Google facturée. Bornes vérifiées avant le premier appel (`regles.js`) : grille de 9 × 9 au plus, 400 communes au plus. Accepte `mode: 'grid' | 'cities'` ; en mode cities reçoit un array `points: [{name, code, lat, lng}]`. Matching business utilise normalisation Unicode (lowercase + strip diacritiques)
 - **API Google** : Places API (New) — `places.googleapis.com/v1/places:searchText`
 - **Projet GCP** : `Towercontrol` (compte Google : `eric.pudebat@gmail.com`) — secret `GOOGLE_PLACES_API_KEY` côté Supabase Edge Functions
 - **API communes Tarn** : `https://geo.api.gouv.fr/departements/81/communes` (gratuit, sans auth, INSEE) — cache LocalStorage 7 jours dans `communesService.js`
