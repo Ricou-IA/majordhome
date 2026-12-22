@@ -43,4 +43,4 @@ Zéro ligne insérée = fichier absent. Vérifier ensuite la case et le lien sur
 ## État
 **En production depuis le 2026-12-22, dormant** : migrations 1 et 2, les trois edges et la tâche `abonnement-rappels` (7 h UTC). `en_service_le` est vide : aucun accès ne se ferme, aucun rappel ne part. Aucun secret Stripe n'est posé, aucun paiement réel n'a été essayé. Suite : « Mise en service » du plan `docs/superpowers/plans/2026-12-22-fin-essai-abonnement.md`.
 
-**Conditions de vente : écrites, pas en ligne** (2026-12-22) : migration `20270103_1`, edges `conditions` (nouvelle) et `abonnement`, site. Dans cet ordre.
+**Conditions de vente : en production depuis le 2026-12-22, dormantes** : migration `20270103_1`, edges `conditions` et `abonnement` v2, site. Aucune version publiée. Restent à essayer : une vraie inscription avec la case, le lien du PDF, le refus à la souscription.
