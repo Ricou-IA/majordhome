@@ -88,7 +88,7 @@ export function computeQuoteTotals(lines, globalDiscountPercent = 0) {
     const adjustedBase = Math.round(t.base_ht * ratio * 100) / 100;
     const adjustedTva = Math.round(adjustedBase * t.rate / 100 * 100) / 100;
     totalTva += adjustedTva;
-    return { rate: t.rate, base_ht: adjustedBase, tva_amount: adjustedTva };
+    return { rate: t.rate, base_ht: adjustedBase, tva_amount: adjustedTva + 0 }; // + 0 : une base négative à 0 % donnerait « -0 »
   });
 
   totalTva = Math.round(totalTva * 100) / 100;

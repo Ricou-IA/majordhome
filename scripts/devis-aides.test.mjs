@@ -93,3 +93,16 @@ test('montant corrigé : un autre montant du texte qui finit pareil n’est pas 
 test('montant corrigé : un montant collé avec son symbole est lu', () => {
   assert.equal(changerMontantAide(prime, '3 400,50 €').unit_price_ht, -3400.5);
 });
+
+test('montant corrigé avec un point de milliers', () => {
+  assert.equal(changerMontantAide(prime, '3.400').unit_price_ht, -3400);
+  assert.equal(changerMontantAide(prime, '3.400,50').unit_price_ht, -3400.5);
+  assert.equal(changerMontantAide(prime, '3400.5').unit_price_ht, -3400.5);
+});
+test('recalcul : la prime est remplacée à sa place, le rang des chapitres suivants ne bouge pas', () => {
+  const avant = [titre('Équipement'), pac, titre('Aides'), prime, titre('Options')];
+  const autre = construireLigneAide({ montant: 500, fiche: 'BAR-TH-172', date: null, texte: '' });
+  const apres = poserLigneAide(avant, autre);
+  assert.deepEqual(apres.map((l) => l.designation), ['Équipement', 'PAC', 'Aides', 'Prime CEE, fiche BAR-TH-172', 'Options']);
+  assert.equal(poserLigneAide([...avant, prime], autre).filter(estLigneAide).length, 1, 'une seule prime');
+});

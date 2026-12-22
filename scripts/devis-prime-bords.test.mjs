@@ -45,3 +45,8 @@ test('net HT presque nul et remise globale : la TVA des travaux garde la remise'
   const t = computeQuoteTotals([travaux(10000), prime(9999.97)], 10);
   assert.equal(t.total_tva, 495);
 });
+
+test('la TVA de la prime vaut 0, jamais « -0 »', () => {
+  const t = computeQuoteTotals([travaux(1000), prime(300)], 0);
+  assert.equal(Object.is(t.tva_breakdown.find((x) => x.rate === 0).tva_amount, 0), true);
+});

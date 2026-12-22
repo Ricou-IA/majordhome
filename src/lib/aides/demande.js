@@ -2,6 +2,7 @@
 // Formulaire « Calculer les aides » du devis — module PUR, testé (scripts/aides-demande.test.mjs) : travaux proposés,
 // préremplissage, contrôle de saisie, corps envoyé à l'edge `aides-calcul`. Aucun barème : le moteur est seul à calculer.
 // Spec : docs/superpowers/specs/2026-12-22-aides-cee-devis-design.md.
+import { nombreSaisi } from '../devisAides.js';
 
 const PAC_AIR_EAU = 'gestes.chauffage.PAC.air-eau';
 const PAC_GEO = 'gestes.chauffage.PAC.géo';
@@ -57,6 +58,7 @@ export function gestesDeFamille(cle) {
 }
 
 const texte = (v) => (v == null ? '' : String(v));
+const sansEspace = (v) => texte(v).replace(/\s/g, '');
 
 /**
  * Formulaire prérempli de ce qu'Arpet connaît : la fiche client d'abord, le lead sinon. Le foyer, le chauffage remplacé
@@ -67,16 +69,10 @@ export function demandeInitiale({ client, lead, famille }) {
   const lire = (champ) => texte(client?.[champ] || lead?.[champ]);
   const type = lire('housing_type');
   return {
-    geste: GESTES_PAR_FAMILLE[famille]?.[0] ?? '', reponses: {}, code_postal: lire('postal_code').trim(), ville: lire('city').trim(), code_insee: '',
+    geste: GESTES_PAR_FAMILLE[famille]?.[0] ?? '', reponses: {}, code_postal: sansEspace(lire('postal_code')), ville: lire('city').trim(), code_insee: '',
     type_logement: type === 'maison' || type === 'appartement' ? type : '', surface: lire('surface'), annee_construction: lire('construction_year'),
     residence_principale: true, personnes: '', revenu: '', chauffage_remplace: '',
   };
-}
-
-/** Nombre saisi à la française (« 24 000 », « 110,5 ») ; NaN si vide ou illisible. */
-function nombre(saisie) {
-  const s = texte(saisie).replace(/[\s€]/g, '').replace(',', '.');
-  return s === '' ? NaN : Number(s);
 }
 
 /**
@@ -86,15 +82,15 @@ function nombre(saisie) {
  * @returns {string | null}
  */
 export function manqueDemande(form, questions) {
-  const annee = nombre(form.annee_construction);
-  const personnes = nombre(form.personnes);
+  const annee = nombreSaisi(form.annee_construction);
+  const personnes = nombreSaisi(form.personnes);
   if (!form.geste) return 'Choisissez les travaux.';
   if (!form.code_insee) return 'Choisissez la commune.';
   if (!form.type_logement) return 'Précisez le logement : maison ou appartement.';
-  if (!(nombre(form.surface) > 0)) return 'Indiquez la surface chauffée.';
+  if (!(nombreSaisi(form.surface) > 0)) return 'Indiquez la surface chauffée.';
   if (!Number.isInteger(annee) || annee < 1000 || annee > new Date().getFullYear()) return 'Indiquez l’année de construction.';
   if (!Number.isInteger(personnes) || personnes < 1) return 'Indiquez le nombre de personnes du foyer.';
-  if (!(nombre(form.revenu) >= 0)) return 'Indiquez le revenu fiscal de référence.';
+  if (!(nombreSaisi(form.revenu) >= 0)) return 'Indiquez le revenu fiscal de référence.';
   if (!form.chauffage_remplace) return 'Indiquez le chauffage remplacé.';
   if ((questions || []).some((q) => !form.reponses?.[q.cle])) return 'Indiquez la performance de l’appareil.';
   return null;
@@ -111,9 +107,9 @@ export function corpsDeDemande(form, questions, coutTtc) {
   return {
     geste: form.geste,
     reponses: Object.fromEntries((questions || []).map((q) => [q.cle, form.reponses[q.cle]])),
-    code_insee: form.code_insee, type_logement: form.type_logement, surface: nombre(form.surface),
-    annee_construction: nombre(form.annee_construction), residence_principale: form.residence_principale,
-    personnes: nombre(form.personnes), revenu: nombre(form.revenu),
+    code_insee: form.code_insee, type_logement: form.type_logement, surface: nombreSaisi(form.surface),
+    annee_construction: nombreSaisi(form.annee_construction), residence_principale: form.residence_principale,
+    personnes: nombreSaisi(form.personnes), revenu: nombreSaisi(form.revenu),
     remplace_chaudiere_fossile: CHAUFFAGES_REMPLACES.some((c) => c.valeur === form.chauffage_remplace && c.fossile),
     cout_ttc: coutTtc,
   };
@@ -158,7 +154,7 @@ export function communeConnue(communes, ville) {
  * @returns {number | null}
  */
 export function lireMontant(saisie) {
-  const n = Math.round(nombre(saisie) * 100) / 100;
+  const n = Math.round(nombreSaisi(saisie) * 100) / 100;
   return n > 0 ? n : null;
 }
 
@@ -173,8 +169,9 @@ export function reduireAides(etat, action) {
   switch (action.type) {
     case 'champ': {
       // un résultat ne vaut que pour la demande qui l'a produit
-      const commune = 'code_postal' in action.patch ? { code_insee: '', ville: '' } : {};
-      return etatInitialAides({ ...etat.form, ...commune, ...action.patch });
+      const { code_postal: cp } = action.patch;
+      const commune = cp === undefined ? {} : { code_insee: '', ville: '', code_postal: sansEspace(cp) };
+      return etatInitialAides({ ...etat.form, ...action.patch, ...commune });
     }
     case 'resultat': {
       const { montant } = action.resultat.cee;

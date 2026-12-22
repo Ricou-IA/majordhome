@@ -18,6 +18,18 @@ const finDuChapitre = (lines, index) => {
 const dateFr = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
 
 /**
+ * Nombre saisi à la main : « 24 000 », « 110,5 », « 8227.2 », et « 32.000 » qui vaut trente-deux mille (un point suivi
+ * de trois chiffres sépare des milliers). NaN si vide ou illisible.
+ * @param {unknown} saisie
+ * @returns {number}
+ */
+export function nombreSaisi(saisie) {
+  let s = String(saisie ?? '').replace(/[\s€]/g, '');
+  if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replaceAll('.', '');
+  return s === '' ? NaN : Number(s.replace(',', '.'));
+}
+
+/**
  * Une ligne de prime CEE. Une remise commerciale négative ou un article n'en est pas une.
  * @param {any} line
  * @returns {boolean}
@@ -57,13 +69,16 @@ export function retirerLignesAide(lines) {
 }
 
 /**
- * Pose la prime en remplaçant celle du devis, dans le chapitre « Aides » (créé en fin de devis s'il n'existe pas).
+ * Pose la prime. Celle du devis est remplacée à sa place : le rang des chapitres ne bouge pas (la bibliothèque désigne le
+ * sien par son rang). Sinon elle va dans le chapitre « Aides », créé en fin de devis s'il n'existe pas.
  * @param {object[]} lines
  * @param {object} ligne ligne de `construireLigneAide`
  * @returns {object[]}
  */
 export function poserLigneAide(lines, ligne) {
-  const out = retirerLignesAide(lines);
+  const place = (lines || []).findIndex(estLigneAide);
+  if (place >= 0) return lines.map((l, i) => (i === place ? ligne : l)).filter((l, i) => i === place || !estLigneAide(l));
+  const out = [...(lines || [])];
   const i = out.findIndex(estTitreAides);
   if (i < 0) {
     const titre = { line_type: 'section_title', designation: TITRE_CHAPITRE_AIDES, hide_prices: false, quantity: 0, unit_price_ht: 0, tva_rate: 0 };
@@ -81,7 +96,7 @@ export function poserLigneAide(lines, ligne) {
  * @returns {any}
  */
 export function changerMontantAide(line, saisie) {
-  const n = Math.round(Math.abs(Number(String(saisie ?? '').replace(/[\s€]/g, '').replace(',', '.'))) * 100) / 100;
+  const n = Math.round(Math.abs(nombreSaisi(saisie)) * 100) / 100;
   if (!Number.isFinite(n) || n === 0) return line;
   const avant = fmtEur(Math.abs(Number(line.unit_price_ht)));
   // « 500,00 € » se lit aussi à la fin de « 1 500,00 € » : on ne remplace qu'un montant entier

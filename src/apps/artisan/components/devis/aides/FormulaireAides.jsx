@@ -38,7 +38,7 @@ export default function FormulaireAides({ form, travaux, questions, communes, co
           </FormField>
         </div>
       ))}
-      {champ('code_postal', 'Code postal', { maxLength: 5 })}
+      {champ('code_postal', 'Code postal', { maxLength: 6 })}
       <div>
         {choix('code_insee', 'Commune', communes.map((c) => ({ value: c.code, label: c.nom })), { disabled: communes.length === 0, placeholder: communesEnCours ? 'Recherche…' : 'Choisir…' })}
         {erreurCommunes ? <p role="alert" className="mt-1 text-xs text-st-alerte">La liste des communes ne répond pas. Réessayez dans un instant.</p> : null}

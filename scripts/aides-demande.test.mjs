@@ -139,3 +139,19 @@ test('reduireAides : une erreur garde la saisie, un autre code postal oublie la 
   e = reduireAides(e, { type: 'champ', patch: { code_postal: '31000' } });
   assert.deepEqual([e.erreur, e.form.code_insee, e.form.ville], [null, '', '']);
 });
+
+test('point de milliers : « 32.000 » vaut trente-deux mille, un point décimal reste décimal', () => {
+  const revenu = (saisie) => corpsDeDemande(rempli({ revenu: saisie }), [], 1000).revenu;
+  assert.equal(revenu('32.000'), 32000);
+  assert.equal(revenu('1.250.000 €'), 1250000);
+  assert.equal(revenu('32 000,50'), 32000.5);
+  assert.equal(corpsDeDemande(rempli({ surface: '110.5' }), [], 1000).surface, 110.5);
+  assert.equal(lireMontant('3.545'), 3545);
+  assert.equal(lireMontant('3.545,00'), 3545);
+  assert.equal(lireMontant('8227.2'), 8227.2);
+});
+
+test('code postal écrit « 81 600 » : lu sans l’espace, de la fiche comme à la saisie', () => {
+  assert.equal(demandeInitiale({ client: { postal_code: '81 600' } }).code_postal, '81600');
+  assert.equal(reduireAides(etatInitialAides(rempli()), { type: 'champ', patch: { code_postal: '31 000' } }).form.code_postal, '31000');
+});
