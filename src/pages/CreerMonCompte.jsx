@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, Loader2, MailCheck } from 'lucide-react';
 import { useAuth } from '@contexts/AuthContext';
-import { MOT_DE_PASSE_MIN, issueInscription, metadonneesInscription, validerInscription } from '@lib/inscription';
+import { MOT_DE_PASSE_MIN, conditionsAcceptees, issueInscription, metadonneesInscription, validerInscription } from '@lib/inscription';
+import CaseConditions from '@/components/CaseConditions';
+import { useConditions } from '@hooks/useConditions';
 import { useRenvoiConfirmation } from './inscription/useRenvoiConfirmation';
 import CadreConnexion from './public/CadreConnexion';
 
@@ -72,7 +74,8 @@ function AttenteConfirmation({ email, onModifier }) {
 export default function CreerMonCompte() {
   const navigate = useNavigate();
   const { signUp } = useAuth();
-  const [saisie, setSaisie] = useState({ entreprise: '', nom: '', email: '', motDePasse: '' });
+  const { conditions } = useConditions();
+  const [saisie, setSaisie] = useState({ entreprise: '', nom: '', email: '', motDePasse: '', conditions: null });
   const [erreurs, setErreurs] = useState({});
   const [soumis, setSoumis] = useState(false);
   const [envoi, setEnvoi] = useState(false);
@@ -80,27 +83,28 @@ export default function CreerMonCompte() {
   const [voir, setVoir] = useState(false);
   const [enAttente, setEnAttente] = useState(false);
 
-  const changer = (e) => {
-    const suivante = { ...saisie, [e.target.name]: e.target.value };
+  const poser = (champ, valeur) => {
+    const suivante = { ...saisie, [champ]: valeur };
     setSaisie(suivante);
     setAlerte(null);
-    if (soumis) setErreurs(validerInscription(suivante));
+    if (soumis) setErreurs(validerInscription(suivante, conditions));
   };
+  const changer = (e) => poser(e.target.name, e.target.value);
 
   const envoyer = async (e) => {
     e.preventDefault();
     if (envoi) return;
     setSoumis(true);
-    const constat = validerInscription(saisie);
+    const constat = validerInscription(saisie, conditions);
     setErreurs(constat);
-    const premier = ['entreprise', 'nom', 'email', 'motDePasse'].find((champ) => constat[champ]);
+    const premier = ['entreprise', 'nom', 'email', 'motDePasse', 'conditions'].find((champ) => constat[champ]);
     if (premier) {
       document.getElementById(premier)?.focus();
       return;
     }
     setEnvoi(true);
     setAlerte(null);
-    const resultat = issueInscription(await signUp(saisie.email, saisie.motDePasse, metadonneesInscription(saisie)));
+    const resultat = issueInscription(await signUp(saisie.email, saisie.motDePasse, metadonneesInscription(saisie, conditions)));
     setEnvoi(false);
     if (resultat.issue === 'a_confirmer') setEnAttente(true);
     else if (resultat.issue === 'connecte') navigate('/', { replace: true });
@@ -157,6 +161,11 @@ export default function CreerMonCompte() {
             </button>
           </div>
         </Champ>
+
+        <CaseConditions
+          conditions={conditions} coche={conditionsAcceptees(saisie.conditions, conditions)} erreur={erreurs.conditions}
+          onChange={(v) => poser('conditions', v ? conditions.version : null)}
+        />
 
         {alerte && (
           <div role="alert" className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">

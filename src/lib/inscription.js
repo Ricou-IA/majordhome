@@ -14,16 +14,26 @@
 /** Longueur minimale du mot de passe demandée par la page (le serveur en demande 6). */
 export const MOT_DE_PASSE_MIN = 8;
 
+export const ERREUR_CONDITIONS = 'Cochez la case pour continuer.';
+
 const texte = (v) => (typeof v === 'string' ? v.trim() : '');
 const FORME_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
+ * La case vaut pour la version lue : un texte publié entre-temps la décoche.
+ * @param {string|null|undefined} acceptee version dont la case a été cochée
+ * @param {{ version: string }|null} conditions conditions de vente en vigueur
+ */
+export const conditionsAcceptees = (acceptee, conditions) => !!conditions && acceptee === conditions.version;
+
+/**
  * Erreurs du formulaire, par champ. Objet vide = formulaire valide.
  * Le nom de l'entreprise suit la règle du serveur : 2 à 120 caractères une fois les blancs retirés.
- * @param {{ entreprise?: string, nom?: string, email?: string, motDePasse?: string }} [saisie]
- * @returns {{ entreprise?: string, nom?: string, email?: string, motDePasse?: string }}
+ * @param {{ entreprise?: string, nom?: string, email?: string, motDePasse?: string, conditions?: string|null }} [saisie] conditions : version cochée
+ * @param {{ version: string }|null} [conditions] conditions de vente en vigueur ; null : rien à accepter
+ * @returns {{ entreprise?: string, nom?: string, email?: string, motDePasse?: string, conditions?: string }}
  */
-export function validerInscription(saisie = {}) {
+export function validerInscription(saisie = {}, conditions = null) {
   const erreurs = {};
   const entreprise = texte(saisie.entreprise);
   if (entreprise.length < 2) erreurs.entreprise = 'Indiquez le nom de votre entreprise.';
@@ -33,16 +43,23 @@ export function validerInscription(saisie = {}) {
   if (typeof saisie.motDePasse !== 'string' || saisie.motDePasse.length < MOT_DE_PASSE_MIN) {
     erreurs.motDePasse = `Au moins ${MOT_DE_PASSE_MIN} caractères.`;
   }
+  if (conditions && !conditionsAcceptees(saisie.conditions, conditions)) erreurs.conditions = ERREUR_CONDITIONS;
   return erreurs;
 }
 
 /**
  * Métadonnées d'inscription lues par `inscription_finaliser`.
- * @param {{ entreprise?: string, nom?: string }} [saisie]
- * @returns {{ entreprise_nom: string, full_name: string }}
+ * `conditions_version` : la version dont la case a été cochée, contrôlée par la base.
+ * @param {{ entreprise?: string, nom?: string, conditions?: string|null }} [saisie]
+ * @param {{ version: string }|null} [conditions]
+ * @returns {{ entreprise_nom: string, full_name: string, conditions_version?: string }}
  */
-export function metadonneesInscription(saisie = {}) {
-  return { entreprise_nom: texte(saisie.entreprise), full_name: texte(saisie.nom) };
+export function metadonneesInscription(saisie = {}, conditions = null) {
+  return {
+    entreprise_nom: texte(saisie.entreprise),
+    full_name: texte(saisie.nom),
+    ...(conditionsAcceptees(saisie.conditions, conditions) ? { conditions_version: conditions.version } : {}),
+  };
 }
 
 const ERREURS_INSCRIPTION = {
@@ -99,6 +116,7 @@ export function doitFinaliser({ user, profilAbsent, issue, estClient } = {}) {
 /** Refus de `inscription_finaliser` : le code est le message de l'exception. */
 export const CODES_REFUS = [
   'non_authentifie', 'email_non_confirme', 'profil_existant', 'deja_membre', 'compte_client', 'nom_entreprise_manquant',
+  'conditions_a_accepter',
 ];
 
 /**
@@ -129,6 +147,11 @@ const MESSAGES_REFUS = {
   nom_entreprise_manquant: {
     titre: 'Il manque le nom de votre entreprise',
     texte: 'Écrivez-nous : nous ouvrirons votre espace.',
+    reessayer: false,
+  },
+  conditions_a_accepter: {
+    titre: 'Une dernière étape',
+    texte: 'Acceptez les conditions générales de vente pour ouvrir votre espace.',
     reessayer: false,
   },
   email_non_confirme: {

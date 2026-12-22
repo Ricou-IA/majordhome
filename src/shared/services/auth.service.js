@@ -133,11 +133,12 @@ export const authService = {
    * Crée l'entreprise d'un compte confirmé et sans profil (public.inscription_finaliser,
    * migration 20261221_3). Rejouable : `cree: false` si l'entreprise existait déjà.
    * Quand appeler : `doitFinaliser` de src/lib/inscription.js.
+   * @param {string} [conditions] version des conditions acceptée à l'écran de reprise (sinon : métadonnées du compte)
    * @returns {Promise<{data: {org_id: string, cree: boolean}|null, error: Error|null}>}
    */
-  async finaliserInscription() {
+  async finaliserInscription(conditions) {
     try {
-      const { data, error } = await supabase.rpc('inscription_finaliser');
+      const { data, error } = await supabase.rpc('inscription_finaliser', conditions ? { p_conditions: conditions } : {});
       if (error) throw error;
       return { data, error: null };
     } catch (error) {

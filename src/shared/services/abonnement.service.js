@@ -3,8 +3,8 @@ import { withErrorHandling } from '@lib/serviceHelpers';
 import { messageAbonnement } from '@/lib/abonnement';
 
 /** Appelle l'edge `abonnement`. Le code de refus devient `err.code`, `err.message` est le texte à afficher. */
-async function invoquer(action, orgId) {
-  const { data, error } = await supabase.functions.invoke('abonnement', { body: { action, org_id: orgId } });
+async function invoquer(action, orgId, conditions) {
+  const { data, error } = await supabase.functions.invoke('abonnement', { body: { action, org_id: orgId, ...(conditions ? { conditions } : {}) } });
   if (!error) return data?.data ?? null;
   let code = null;
   try {
@@ -29,6 +29,10 @@ export const abonnementService = {
   /** @returns {Promise<{ data: { ht_centimes: number, tva_pourcent: number, ttc_centimes: number }|null, error: Error|null }>} */
   getPrix: (orgId) => withErrorHandling(() => invoquer('prix', orgId), 'abonnement.getPrix'),
 
-  /** Adresse de la page Stripe à ouvrir. @param {'souscrire'|'gerer'} action */
-  ouvrirPage: (orgId, action) => withErrorHandling(() => invoquer(action, orgId), 'abonnement.ouvrirPage'),
+  /**
+   * Adresse de la page Stripe à ouvrir.
+   * @param {'souscrire'|'gerer'} action
+   * @param {string} [conditions] version des conditions de vente acceptée (exigée pour souscrire)
+   */
+  ouvrirPage: (orgId, action, conditions) => withErrorHandling(() => invoquer(action, orgId, conditions), 'abonnement.ouvrirPage'),
 };

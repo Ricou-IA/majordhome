@@ -22,6 +22,10 @@ export interface Deps {
   > | null;
   lireDossier(orgId: string): Promise<Dossier | null>;
   poserClient(orgId: string, customerId: string): Promise<string>;
+  /** Version des conditions de vente en vigueur ; null si aucune n'est publiée. */
+  conditionsEnVigueur(): Promise<string | null>;
+  /** Note l'acceptation ; faux si la version n'est plus celle en vigueur. */
+  accepterConditions(orgId: string, userId: string, version: string): Promise<boolean>;
   appUrl: string;
   maintenant?: () => number;
 }
@@ -67,7 +71,7 @@ async function lireOffre(stripe: NonNullable<Deps["stripe"]>) {
 
 export async function traiter(
   deps: Deps,
-  p: { action: unknown; orgId: string; userId: string; email: string | null },
+  p: { action: unknown; orgId: string; userId: string; email: string | null; conditions?: string | null },
 ): Promise<Reponse> {
   const { stripe } = deps;
   if (!stripe) return refus(503, "non_configure");
@@ -96,6 +100,16 @@ export async function traiter(
   if (dossier.etat === "abonne" || dossier.etat === "paiement_refuse") return refus(409, "deja_abonne");
   const { echec, offre } = await lireOffre(stripe);
   if (echec) return echec;
+
+  // Pas de vente sans conditions acceptées : la trace précède toute création chez Stripe.
+  const enVigueur = await deps.conditionsEnVigueur();
+  if (!enVigueur) {
+    console.error("[abonnement] aucune version des conditions de vente publiée");
+    return refus(503, "conditions_non_publiees");
+  }
+  if (p.conditions !== enVigueur || !(await deps.accepterConditions(p.orgId, p.userId, enVigueur))) {
+    return refus(409, "conditions_a_accepter");
+  }
 
   let customerId = dossier.stripe_customer_id;
   if (customerId) {

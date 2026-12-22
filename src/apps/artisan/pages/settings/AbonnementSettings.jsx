@@ -5,9 +5,22 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatusPill } from '@/components/ui/status-pill';
 import { LignesSquelette } from '@/components/ui/squelette';
+import CaseConditions from '@/components/CaseConditions';
 import PrixAbonnement from '@/components/PrixAbonnement';
-import { useAbonnement, useOuvrirStripe, useRetourPaiement } from '@hooks/useAbonnement';
+import { useAbonnement, useOuvrirStripe, useRetourPaiement, useSouscription } from '@hooks/useAbonnement';
 import { actionAbonnement, resumeAbonnement } from '@/lib/abonnement';
+
+function Souscrire({ essai }) {
+  const { souscrire, enCours, caseConditions } = useSouscription();
+  return (
+    <>
+      <PrixAbonnement />
+      {essai && <p className="text-body-sm text-secondary-500">Vous gardez vos jours offerts : le premier paiement vient après.</p>}
+      <CaseConditions {...caseConditions} />
+      <Button onClick={souscrire} disabled={enCours}>S’abonner</Button>
+    </>
+  );
+}
 
 function Contenu() {
   const { etat, isLoading } = useAbonnement();
@@ -23,15 +36,7 @@ function Contenu() {
   return (
     <div className="space-y-5">
       <p className="text-body-sm text-secondary-700">{texte}</p>
-      {action === 'souscrire' && (
-        <>
-          <PrixAbonnement />
-          {etat.etat === 'essai' && (
-            <p className="text-body-sm text-secondary-500">Vous gardez vos jours offerts : le premier paiement vient après.</p>
-          )}
-          <Button onClick={() => ouvrir('souscrire')} disabled={enCours}>S’abonner</Button>
-        </>
-      )}
+      {action === 'souscrire' && <Souscrire essai={etat.etat === 'essai'} />}
       {action === 'gerer' && (
         <>
           <p className="text-body-sm text-secondary-500">Moyen de paiement, factures et résiliation.</p>

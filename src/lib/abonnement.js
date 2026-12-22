@@ -94,6 +94,8 @@ const MESSAGES = {
   deja_abonne: 'Votre entreprise a déjà un abonnement.',
   sans_abonnement: 'Votre entreprise n’a pas encore d’abonnement.',
   non_concerne: 'Votre entreprise n’a pas d’abonnement à prendre en ligne.',
+  conditions_non_publiees: 'L’abonnement en ligne n’est pas encore ouvert. Écrivez-nous.',
+  conditions_a_accepter: 'Acceptez les conditions de vente en vigueur pour vous abonner.',
   non_autorise: 'Réservé à l’administrateur de l’entreprise.',
 };
 export const messageAbonnement = (code) => MESSAGES[code] || 'La page de paiement n’a pas pu s’ouvrir. Réessayez.';

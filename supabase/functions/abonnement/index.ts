@@ -3,7 +3,8 @@
 // abonnement — s'abonner à Arpet et gérer son abonnement (administrateur de l'entreprise)
 // ============================================================================
 // Conception : docs/superpowers/specs/2026-12-22-fin-essai-abonnement-design.md (§ 4 et 7). verify_jwt:true.
-// Body : { action: 'prix' | 'souscrire' | 'gerer', org_id }. Réponse : { data } ou { error: <code> }.
+// Body : { action: 'prix' | 'souscrire' | 'gerer', org_id, conditions? }. `conditions` = version des conditions de
+// vente acceptée à l'écran, exigée et notée par `souscrire`. Réponse : { data } ou { error: <code> }.
 // Compte Stripe d'ARPET (secret MDH_ABO_STRIPE_KEY), jamais celui d'une entreprise cliente (coffre par organisation).
 // Env : SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, MDH_ABO_STRIPE_KEY ; optionnel MDH_APP_URL.
 // ============================================================================
@@ -51,7 +52,23 @@ Deno.serve(async (req) => {
         if (typeof data !== "string" || !data) throw new Error("client non enregistré");
         return data;
       },
-    }, { action: body.action, orgId, userId, email: compte?.user?.email ?? null });
+      async conditionsEnVigueur() {
+        const { data, error } = await admin.rpc("conditions_en_vigueur");
+        if (error) throw error;
+        return typeof data?.version === "string" ? data.version : null;
+      },
+      async accepterConditions(org, user, version) {
+        const { data, error } = await admin.rpc("conditions_accepter", { p_org_id: org, p_user_id: user, p_version: version });
+        if (error) throw error;
+        return data === true;
+      },
+    }, {
+      action: body.action,
+      orgId,
+      userId,
+      email: compte?.user?.email ?? null,
+      conditions: typeof body.conditions === "string" ? body.conditions : null,
+    });
     return jsonResponse(r.corps, r.status, req);
   } catch (e) {
     console.error("[abonnement]", e instanceof Error ? e.message : (e as { code?: string })?.code ?? "erreur");

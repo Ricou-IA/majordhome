@@ -3,9 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '@contexts/AuthContext';
-import { abonnementKeys } from '@hooks/cacheKeys';
+import { abonnementKeys, conditionsKeys } from '@hooks/cacheKeys';
+import { useConditions } from '@hooks/useConditions';
 import { unwrapResult } from '@lib/serviceHelpers';
 import { abonnementService } from '@services/abonnement.service';
+import { ERREUR_CONDITIONS, conditionsAcceptees } from '@lib/inscription';
 
 const ATTENTE_MS = 30_000;
 
@@ -46,15 +48,38 @@ export function useOuvrirStripe() {
   const orgId = organization?.id;
   const queryClient = useQueryClient();
   const { mutate, isPending, isSuccess } = useMutation({
-    mutationFn: (action) => unwrapResult(abonnementService.ouvrirPage(orgId, action)),
+    mutationFn: ({ action, conditions }) => unwrapResult(abonnementService.ouvrirPage(orgId, action, conditions)),
     onSuccess: ({ url }) => window.location.assign(url),
     onError: (error) => {
       toast.error(error.message);
       queryClient.invalidateQueries({ queryKey: abonnementKeys.etat(orgId) });
+      if (error.code === 'conditions_a_accepter') queryClient.invalidateQueries({ queryKey: conditionsKeys.enVigueur() });
     },
   });
   // Bouton bloqué jusqu'au départ de la page : pas de double souscription par double clic.
-  return { ouvrir: mutate, enCours: isPending || isSuccess };
+  return { ouvrir: (action, conditions) => mutate({ action, conditions }), enCours: isPending || isSuccess };
+}
+
+/**
+ * S'abonner : la case des conditions de vente, puis la page de paiement. L'acceptation vaut pour la version
+ * affichée : un texte publié entre-temps décoche la case. Le serveur la note, ou refuse.
+ */
+export function useSouscription() {
+  const { ouvrir, enCours } = useOuvrirStripe();
+  const { conditions } = useConditions();
+  const [acceptee, setAcceptee] = useState(null); // version cochée
+  const [erreur, setErreur] = useState(null);
+  const coche = conditionsAcceptees(acceptee, conditions);
+
+  const cocher = (v) => {
+    setAcceptee(v ? conditions.version : null);
+    setErreur(null);
+  };
+  const souscrire = () => {
+    if (conditions && !coche) setErreur(ERREUR_CONDITIONS);
+    else ouvrir('souscrire', conditions?.version);
+  };
+  return { souscrire, enCours, caseConditions: { conditions, coche, onChange: cocher, erreur, disabled: enCours } };
 }
 
 /**

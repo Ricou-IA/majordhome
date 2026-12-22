@@ -1,9 +1,20 @@
 import { Lock } from 'lucide-react';
 import { useAuth } from '@contexts/AuthContext';
 import { Button } from '@/components/ui/button';
+import CaseConditions from '@/components/CaseConditions';
 import PrixAbonnement from '@/components/PrixAbonnement';
-import { useOuvrirStripe, useRetourPaiement } from '@hooks/useAbonnement';
+import { useOuvrirStripe, useRetourPaiement, useSouscription } from '@hooks/useAbonnement';
 import { ADRESSE_ARPET, ecranFerme } from '@/lib/abonnement';
+
+function Souscrire() {
+  const { souscrire, enCours, caseConditions } = useSouscription();
+  return (
+    <>
+      <div className="mb-2"><CaseConditions {...caseConditions} /></div>
+      <Button onClick={souscrire} disabled={enCours}>S’abonner</Button>
+    </>
+  );
+}
 
 /** Écran affiché à la place d'Arpet quand la base ferme l'accès (mois offert terminé, paiement refusé, résiliation). */
 export default function AccesFerme({ etat }) {
@@ -34,10 +45,9 @@ export default function AccesFerme({ etat }) {
         )}
         <p className="mt-4 text-xs text-secondary-500">{organization?.name}</p>
         <div className="mt-6 flex flex-col gap-2">
-          {action && !retour && (
-            <Button onClick={() => ouvrir(action)} disabled={enCours}>
-              {action === 'gerer' ? 'Mettre à jour mon paiement' : 'S’abonner'}
-            </Button>
+          {action === 'souscrire' && !retour && <Souscrire />}
+          {action === 'gerer' && !retour && (
+            <Button onClick={() => ouvrir('gerer')} disabled={enCours}>Mettre à jour mon paiement</Button>
           )}
           {isOrgAdmin && (
             <Button asChild variant="secondary">

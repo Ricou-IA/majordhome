@@ -31,6 +31,20 @@ test('le nom de la personne, l’adresse et le mot de passe sont contrôlés', (
   assert.deepEqual(Object.keys(validerInscription({})).sort(), ['email', 'entreprise', 'motDePasse', 'nom']);
 });
 
+test('conditions de vente : case exigée seulement quand une version est publiée', () => {
+  const version = { version: '2027-01', url: 'https://exemple.fr/c.pdf' };
+  assert.deepEqual(validerInscription({ ...BON, conditions: null }, null), {});
+  // Non cochée, ou cochée pour un texte remplacé depuis.
+  for (const conditions of [null, undefined, true, '', '2026-12']) {
+    assert.deepEqual(Object.keys(validerInscription({ ...BON, conditions }, version)), ['conditions']);
+    assert.equal('conditions_version' in metadonneesInscription({ ...BON, conditions }, version), false);
+  }
+  assert.deepEqual(validerInscription({ ...BON, conditions: '2027-01' }, version), {});
+  assert.equal(metadonneesInscription({ ...BON, conditions: '2027-01' }, version).conditions_version, '2027-01');
+  assert.equal('conditions_version' in metadonneesInscription({ ...BON, conditions: '2027-01' }, null), false);
+  assert.equal(codeRefus({ message: 'conditions_a_accepter' }), 'conditions_a_accepter');
+});
+
 test('les métadonnées portent le nom de l’entreprise et celui de la personne, sans blancs', () => {
   assert.deepEqual(
     metadonneesInscription({ entreprise: '  Démonstration  ', nom: ' Camille Durand ' }),
@@ -94,7 +108,7 @@ test('on ne finalise dans aucun autre cas', () => {
 });
 
 test('le code d’un refus se lit dans le message de l’exception', () => {
-  assert.equal(CODES_REFUS.length, 6);
+  assert.equal(CODES_REFUS.length, 7);
   for (const code of CODES_REFUS) {
     assert.equal(codeRefus({ message: code, code: code === 'nom_entreprise_manquant' ? '22023' : '42501' }), code);
   }

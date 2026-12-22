@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { useAuth } from '@contexts/AuthContext';
 import { Button } from '@/components/ui/button';
+import AccepterConditions from '@/components/AccepterConditions';
 import { messageRefus } from '@lib/inscription';
 
 /**
@@ -33,6 +34,7 @@ export default function InscriptionRefusee() {
         <p className="mt-2 text-sm text-secondary-600" role="alert">{texte}</p>
         {user?.email && <p className="mt-1 text-xs text-secondary-500">{user.email}</p>}
         <div className="mt-6 flex flex-col gap-2">
+          {inscription?.code === 'conditions_a_accepter' && <AccepterConditions />}
           {reessayer && (
             <Button onClick={relancer} disabled={enCours}>
               {enCours ? 'Nouvel essai…' : 'Réessayer'}

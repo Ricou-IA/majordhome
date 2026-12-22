@@ -534,6 +534,11 @@ export const abonnementKeys = {
   prix: (orgId) => [...abonnementKeys.all(orgId), 'prix'],
 };
 
+// Conditions de vente d'Arpet : les mêmes pour tous, lues avant d'avoir une organisation.
+export const conditionsKeys = {
+  enVigueur: () => ['conditions-arpet'],
+};
+
 // --- Appels sortants (campagnes) ---
 export const callAttemptKeys = {
   all: (orgId) => ['call-attempts', orgId],
