@@ -79,7 +79,8 @@ export function computeQuoteTotals(lines, globalDiscountPercent = 0) {
   const totalHtAfterDiscount = Math.round((subtotalHt - discountAmount) * 100) / 100;
 
   // Appliquer la remise proportionnellement sur chaque tranche TVA
-  const ratio = subtotalHt > 0 ? totalHtAfterDiscount / subtotalHt : 0;
+  // (une prime CEE peut ramener le sous-total HT à zéro ou en dessous : la TVA des travaux reste due)
+  const ratio = subtotalHt > 0 ? totalHtAfterDiscount / subtotalHt : 1 - discount / 100;
   let totalTva = 0;
   const tvaDetails = Object.values(tvaBreakdown).map((t) => {
     const adjustedBase = Math.round(t.base_ht * ratio * 100) / 100;

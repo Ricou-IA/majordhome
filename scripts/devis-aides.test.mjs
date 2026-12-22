@@ -9,6 +9,7 @@ import {
 import { tvaDesLignes, typeChapitreDeduit } from '../src/lib/devisConfig.js';
 import { reclasserDansSections } from '../src/lib/devisOrdre.js';
 import { lignesSansArticle } from '../src/lib/catalogue/natures.js';
+import { computeQuoteTotals } from '../src/lib/devisCalculs.js';
 
 const titre = (designation) => ({ line_type: 'section_title', designation });
 const pac = { line_type: 'product', designation: 'PAC', quantity: 1, unit_price_ht: 10000, tva_rate: 5.5 };
@@ -76,4 +77,12 @@ test('la prime glissée dans un autre chapitre : ce chapitre garde son titre qua
 test('poser : un chapitre Aides déjà garni reçoit la prime, sans second chapitre', () => {
   const l = poserLigneAide([titre('Aides'), pac, titre('Pose')], prime);
   assert.deepEqual(l.map((x) => x.designation), ['Aides', 'PAC', 'Prime CEE, fiche BAR-TH-171', 'Pose']);
+});
+test('prime supérieure au total HT des travaux : la TVA des travaux reste comptée', () => {
+  const ls = [{ ...pac, unit_price_ht: 9000 }, { ...prime, unit_price_ht: -9200 }];
+  const t = computeQuoteTotals(ls, 0);
+  assert.equal(t.total_tva, 495);
+  assert.equal(t.total_ttc, 295);
+  assert.equal(computeQuoteTotals([{ ...pac, unit_price_ht: 9000 }, { ...prime, unit_price_ht: -9000 }], 0).total_ttc, 495);
+  assert.equal(computeQuoteTotals(ls, 10).total_tva, 445.5);
 });
