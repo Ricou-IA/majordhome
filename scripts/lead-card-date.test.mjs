@@ -1,7 +1,7 @@
 // Tests du module pur src/lib/leadCardDate.js — `node --test scripts/lead-card-date.test.mjs`
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateDeCarte, plusRecente } from '../src/lib/leadCardDate.js';
+import { dateDeCarte, entreeDansColonne, plusRecente } from '../src/lib/leadCardDate.js';
 
 const lead = (extra = {}) => ({
   id: 'l1',
@@ -163,4 +163,26 @@ test('Perdu à la main, sans carte de la vue', () => {
 test('Lead absent ou colonne inconnue : rien ne casse', () => {
   assert.deepEqual(dateDeCarte({ columnKey: 'gagne', lead: null }), { date: null, libelle: '', aReplanifier: false });
   assert.equal(dateDeCarte({ columnKey: 'autre', lead: lead() }).date, '2026-10-01');
+});
+
+test('Compteur de jours : le changement de statut, jamais la dernière écriture du lead', () => {
+  const l = lead({ updated_at: '2026-12-21T23:45:00Z' }); // la synchro vient de passer
+  for (const columnKey of ['nouveau', 'contacte', 'rdv_planifie', 'devis_envoye']) {
+    assert.equal(entreeDansColonne({ columnKey, lead: l }), '2026-11-05T10:00:00Z');
+  }
+  assert.equal(entreeDansColonne({ columnKey: 'devis_envoye', lead: lead({ status_changed_at: null, updated_at: '2026-12-21' }) }), null);
+});
+
+test('Compteur de jours, Gagné / Perdu par Pennylane : la date de la colonne, pas le statut resté en amont', () => {
+  assert.equal(entreeDansColonne({
+    columnKey: 'perdu',
+    lead: lead({ status_changed_at: '2026-09-01T10:00:00Z' }),
+    card: { column_key: 'perdu', devis_count: 1, quotes_refused_at: '2026-10-28T15:30:00Z' },
+  }), '2026-10-28T15:30:00Z');
+  assert.equal(entreeDansColonne({
+    columnKey: 'gagne',
+    lead: lead({ won_date: '2026-11-12' }),
+    card: { column_key: 'gagne', devis_count: 1 },
+  }), '2026-11-12');
+  assert.equal(entreeDansColonne({ columnKey: 'gagne', lead: null }), null);
 });

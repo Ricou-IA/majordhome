@@ -2,7 +2,7 @@
  * LeadCard.jsx - Arpet
  * ============================================================================
  * Carte lead compacte pour le Kanban pipeline (drag & drop).
- * Affiche nom, source, montant, prochaine action, jours dans le statut,
+ * Affiche nom, source, montant, prochaine action, jours dans la colonne,
  * badge devis Pennylane (expand inline). La date de la bande gauche dépend de
  * la COLONNE de la carte : règle unique `dateDeCarte` (src/lib/leadCardDate.js).
  *
@@ -15,7 +15,7 @@ import { Phone, Calendar, Clock, PhoneCall, FileText, Trophy, XCircle, Hourglass
 import { formatEuroCeil } from '@/lib/utils';
 import { useLinkedPennylaneQuotes, usePrefetchLinkedPennylaneQuotes } from '@hooks/usePennylane';
 import { usePennylaneEnabled } from '@hooks/useOrgSettings';
-import { dateDeCarte } from '@/lib/leadCardDate';
+import { COLONNES_TERMINEES, dateDeCarte, entreeDansColonne } from '@/lib/leadCardDate';
 import { estHorsZone } from '@/lib/territoire-config';
 import { Avatar } from '@/components/ui/avatar';
 import { Tag } from '@/components/ui/tag';
@@ -38,7 +38,8 @@ function daysSince(dateStr) {
   const date = new Date(dateStr);
   const now = new Date();
   const diff = Math.floor((now - date) / (1000 * 60 * 60 * 24));
-  return diff;
+  // Une date sans heure se lit en UTC : juste après minuit, « aujourd'hui » donnerait -1.
+  return Math.max(0, diff);
 }
 
 /**
@@ -81,10 +82,10 @@ const STATUS_LABEL_TO_COLUMN_KEY = {
 };
 
 /**
- * Couleur du badge "jours dans statut" selon le délai
+ * Couleur du compteur de jours selon le délai. Gagné / Perdu : jamais d'alerte.
  */
-function getDaysColor(days) {
-  if (days == null) return 'text-secondary-400';
+function getDaysColor(days, columnKey) {
+  if (days == null || COLONNES_TERMINEES.includes(columnKey)) return 'text-secondary-400';
   if (days > 7) return 'text-st-alerte';
   if (days > 3) return 'text-st-attente';
   return 'text-secondary-400';
@@ -179,7 +180,6 @@ export function LeadCard({ lead, onClick, commercialsMap, onMoveToLongTerm, card
   const amount = card?.column_key === 'gagne'
     ? (Number(card?.total_amount) || lead.order_amount_ht || lead.estimated_revenue || 0)
     : (lead.order_amount_ht || lead.estimated_revenue || 0);
-  const daysInStatus = daysSince(lead.updated_at);
 
   // Commercial assigné (initiales)
   const commercial = commercialsMap?.[lead.assigned_user_id];
@@ -188,6 +188,7 @@ export function LeadCard({ lead, onClick, commercialsMap, onMoveToLongTerm, card
   // 1er devis, gain, perte). Colonne RDV planifié sans RDV actif -> marqueur ambre.
   const effectiveColumnKey = columnKey || card?.column_key || STATUS_LABEL_TO_COLUMN_KEY[lead.statuses?.label];
   const ctx = dateDeCarte({ columnKey: effectiveColumnKey, lead, card });
+  const joursDansColonne = daysSince(entreeDansColonne({ columnKey: effectiveColumnKey, lead, card }));
   const showAmber = ctx.aReplanifier;
   const shortDate = formatShortDate(ctx.date);
   const CtxIcon = COLUMN_ICONS[effectiveColumnKey] || Calendar;
@@ -289,10 +290,10 @@ export function LeadCard({ lead, onClick, commercialsMap, onMoveToLongTerm, card
               <Phone className="h-3 w-3" />{lead.followup_count}
             </span>
           )}
-          {daysInStatus !== null && (
-            <span className={`shrink-0 text-xs flex items-center gap-0.5 ${getDaysColor(daysInStatus)}`}>
+          {joursDansColonne !== null && (
+            <span className={`shrink-0 text-xs flex items-center gap-0.5 ${getDaysColor(joursDansColonne, effectiveColumnKey)}`}>
               <Clock className="h-3 w-3" />
-              {daysInStatus}j
+              {joursDansColonne}j
             </span>
           )}
           {hasDevis && (

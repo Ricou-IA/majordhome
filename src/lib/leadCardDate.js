@@ -124,3 +124,22 @@ export function dateDeCarte({ columnKey, lead, card = null }) {
       return { date: lead.created_date || lead.created_at || null, libelle: 'Créé le', ...sans };
   }
 }
+
+/** Colonnes où il n'y a plus rien à relancer : le compteur de jours n'y alerte pas. */
+export const COLONNES_TERMINEES = ['gagne', 'perdu'];
+
+/**
+ * Depuis quand la carte est dans sa colonne (compteur « N j » de la carte), `null` si inconnu.
+ *
+ * Gagné / Perdu : la date de la bande gauche (Pennylane y place des cartes dont le statut est
+ * resté en « Devis envoyé »). Ailleurs : le dernier changement de statut. Jamais `updated_at`,
+ * que toute écriture remet à zéro, y compris une synchronisation.
+ *
+ * @param {{ columnKey: string, lead: Object, card?: Object|null }} p
+ * @returns {string|null}
+ */
+export function entreeDansColonne({ columnKey, lead, card = null }) {
+  if (!lead) return null;
+  if (COLONNES_TERMINEES.includes(columnKey)) return dateDeCarte({ columnKey, lead, card }).date;
+  return lead.status_changed_at || null;
+}
