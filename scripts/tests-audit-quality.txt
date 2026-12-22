@@ -231,3 +231,5 @@ scripts/zone-tarifaire.test.mjs
 scripts/run-tests.test.mjs
 scripts/demande-demo.test.mjs
 scripts/date-visite.test.mjs
+scripts/aides-calcul-edge.test.mjs
+scripts/aides-demande.test.mjs

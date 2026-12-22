@@ -67,6 +67,7 @@ test('moduleActif : drapeau booléen explicite, sinon défaut du catalogue ; soc
   assert.deepEqual(CATALOGUE.filter((m) => moduleActif({}, m.key)).map((m) => m.key), ['crm'], 'sans drapeau, seule l’offre de base est ouverte');
   assert.equal(moduleActif({}, 'communication'), false);
   assert.equal(moduleActif({}, 'maintenance'), false);
+  assert.equal(moduleActif({}, 'aides'), false, 'le calcul des aides s’ouvre entreprise par entreprise');
   assert.equal(moduleActif({ modules: { communication: true } }, 'communication'), true);
   assert.equal(moduleActif({ modules: { communication: 'true' } }, 'communication'), false, 'une chaîne n’ouvre rien');
   assert.equal(moduleActif({ modules: { solaire: false } }, 'solaire'), false);
@@ -107,7 +108,7 @@ test('modulesVisibles : le catalogue n’a plus de tuile (entrée « Catalogue �
 
 test('modulesEffectifs : état de chaque module du catalogue, défauts appliqués', () => {
   assert.deepEqual(modulesEffectifs({ modules: { maintenance: true, crm: false } }), {
-    crm: false, entretiens: false, communication: false, telephonie: false, solaire: false, thermique: false, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, ia: false, ia_service: false,
+    crm: false, entretiens: false, communication: false, telephonie: false, solaire: false, thermique: false, webshop: false, climatisation: false, fumisterie: false, cedants: false, prospection: false, geogrid: false, meta_ads: false, maintenance: true, dpe: false, aides: false, ia: false, ia_service: false,
   });
 });
 

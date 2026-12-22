@@ -222,6 +222,12 @@ export const smsKeys = {
   remindedClients: (orgId, year) => [...smsKeys.all(orgId), 'reminded-clients', year],
 };
 
+// --- Aides CEE (devis) : le catalogue des travaux seulement, jamais une demande ni un résultat ---
+export const aidesKeys = {
+  all: (orgId) => ['aides', orgId],
+  gestes: (orgId) => [...aidesKeys.all(orgId), 'gestes'],
+};
+
 // --- Lien MonsieurDPE (fiche client) ---
 export const dpeLienKeys = {
   all: (orgId) => ['dpe-lien', orgId],

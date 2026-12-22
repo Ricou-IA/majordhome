@@ -159,6 +159,7 @@ export const CATALOGUE = [
   { key: 'maintenance', label: 'Tâches récurrentes', description: "Tâches récurrentes par unité, borne d'atelier, traçabilité, e-mail du soir.", parDefaut: false, accueil: '/maintenance' },
   // Lien MonsieurDPE (fiche client) : rien à régler, donc pas de groupe de Paramètres (`sansReglage`).
   { key: 'dpe', label: 'MonsieurDPE', description: 'Analyse complète du logement par MonsieurDPE, à ouvrir ou à envoyer au client.', parDefaut: false, accueil: null, sansReglage: true },
+  { key: 'aides', label: 'Aides CEE', description: 'Calcul de la prime CEE dans le devis.', parDefaut: false, accueil: null, sansReglage: true },
   // Socle IA : `ia` = palier de l'abonnement (plus de crédits, rien à régler : `sansReglage`) ; `ia_service` = TOUTE
   // l'IA en un module (Eric 2026-12-05) : notice, documentation, Assistant (exploration de la base), recherche web,
   // et la tuile « Utilisation de l'IA ». Les anciennes clés `assistant`, `exploration_base`, `questions_documents`

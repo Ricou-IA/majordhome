@@ -256,6 +256,10 @@ verify_jwt = true
 [functions.dpe-lien]
 verify_jwt = true
 
+# aides-calcul : prime CEE d'un devis, calculée par le moteur MonsieurDPE. JWT user + module aides + devis.create ou edit. 2026-12-22.
+[functions.aides-calcul]
+verify_jwt = true
+
 # assistant-pieces : pièce détachée cherchée par Hermes (VPS) pour un appareil. JWT user + module assistant + assistant_pieces.use + plafond jour. 2026-11-12.
 [functions.assistant-pieces]
 verify_jwt = true
