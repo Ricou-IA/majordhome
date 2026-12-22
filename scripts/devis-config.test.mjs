@@ -303,3 +303,23 @@ test('un type libre ne double pas un type proposé : il faut activer celui-ci', 
   const autreNom = { ...base, familles: [...base.familles, { key: 'famille_x2', label: 'Piscine', actif: true, categories: [], tva: 10, chapitres: [{ titre: 'A', type: 'libre' }], sections: ['A'] }] };
   assert.equal(validerDevisConfig(autreNom).ok, true);
 });
+
+test('délégataires CEE : liste vide sans réglage, entrée sans nom écartée à la lecture', () => {
+  assert.deepEqual(buildDevisConfig(null).cee, { delegataires: [] });
+  assert.deepEqual(buildDevisConfig({ devis: { cee: { delegataires: 'x' } } }).cee, { delegataires: [] });
+  const cee = { delegataires: [{ nom: ' Délégataire A ', texte: 'Prime de [Montant]' }, { nom: '  ', texte: 'perdu' }, null, { nom: 'B' }] };
+  assert.deepEqual(buildDevisConfig({ devis: { cee } }).cee, { delegataires: [{ nom: 'Délégataire A', texte: 'Prime de [Montant]' }, { nom: 'B', texte: '' }] });
+});
+
+test('délégataires CEE : enregistrer le modèle de devis les garde', () => {
+  const config = buildDevisConfig({ devis: { cee: { delegataires: [{ nom: 'A', texte: 'Texte\nsur deux lignes' }] } } });
+  assert.deepEqual(buildDevisConfig({ devis: config }).cee, config.cee);
+});
+
+test('délégataires CEE : un nom vide ou en double est refusé', () => {
+  const valider = (...noms) => validerDevisConfig({ ...buildDevisConfig({}), cee: { delegataires: noms.map((nom) => ({ nom, texte: '' })) } });
+  assert.equal(valider('A', 'B').ok, true);
+  assert.equal(valider().ok, true);
+  assert.match(valider('A', ' ').erreurs.join(), /délégataire 2 : nom manquant/);
+  assert.match(valider('Énergie A', 'energie a ').erreurs.join(), /en double/);
+});

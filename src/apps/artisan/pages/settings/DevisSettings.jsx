@@ -25,6 +25,7 @@ const depuisConfig = (c) => ({
   paiement: { ...c.paiement },
   affichage: { ...c.affichage },
   brochure: c.brochure,
+  cee: { delegataires: c.cee.delegataires.map((d) => ({ ...d })) },
 });
 
 /** Formulaire → objet `devis` à sauver (complet). */
@@ -39,10 +40,11 @@ const versSettings = (form) => ({
   document: { ...form.document, validite_jours: Number(form.document.validite_jours) },
   paiement: { ...form.paiement },
   affichage: { ...form.affichage },
+  cee: form.cee, // module Aides ouvert ou non : l'objet `devis` est remplacé en entier, l'oublier effacerait le réglage
   brochure: form.brochure ?? null, // déposée à part (BrochureDevis), jamais effacée par l'enregistrement du modèle
 });
 
-const OUVERTS_INITIAUX = { familles: true, emetteur: false, contenu: false, paiement: false, affichage: false };
+const OUVERTS_INITIAUX = { familles: true, emetteur: false, contenu: false, paiement: false, affichage: false, cee: false };
 
 export default function DevisSettings() {
   const { settings, save, isSaving, isLoading } = useOrgSettings();

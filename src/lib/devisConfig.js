@@ -181,6 +181,12 @@ const estObjet = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v, d) => (typeof v === 'string' ? v : d);
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
 
+/** Délégataires CEE de l'entreprise : une entrée sans nom est écartée (elle ne pourrait pas se choisir dans le devis). */
+function normaliserDelegataires(cee) {
+  const liste = estObjet(cee) && Array.isArray(cee.delegataires) ? cee.delegataires : [];
+  return liste.filter((d) => estObjet(d) && texte(d.nom, '').trim()).map((d) => ({ nom: d.nom.trim(), texte: texte(d.texte, '') }));
+}
+
 /** Slug d'une clé de famille : minuscules, sans accents, `_` entre les mots. */
 export function slugFamille(label) {
   return String(label || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -211,7 +217,8 @@ function normaliserCategories(f) {
  * malformée retombe sur les défauts ; les objets de niveau 2 sont fusionnés clé par clé.
  * @param {{ devis?: object } | null | undefined} settings
  * @returns {{ familles: Array<{ key: string, label: string, actif: boolean, categories: string[], sections: string[] }>,
- *   document: typeof DEFAULTS_DEVIS.document, paiement: typeof DEFAULTS_DEVIS.paiement, affichage: typeof DEFAULTS_DEVIS.affichage }}
+ *   document: typeof DEFAULTS_DEVIS.document, paiement: typeof DEFAULTS_DEVIS.paiement, affichage: typeof DEFAULTS_DEVIS.affichage,
+ *   cee: { delegataires: Array<{ nom: string, texte: string }> } }}
  */
 export function buildDevisConfig(settings) {
   const s = estObjet(settings?.devis) ? settings.devis : {};
@@ -253,6 +260,8 @@ export function buildDevisConfig(settings) {
     // brochure de l'entreprise jointe à la fin de chaque devis (Réglages → Devis) : { storage_path, file_name } ou null
     brochure: estObjet(s.brochure) && typeof s.brochure.storage_path === 'string' && s.brochure.storage_path
       ? { storage_path: s.brochure.storage_path, file_name: texte(s.brochure.file_name, 'Brochure.pdf') } : null,
+    // texte imprimé sous la prime CEE, par délégataire (src/lib/devisAides.js) : fourni par l'entreprise, jamais par le code
+    cee: { delegataires: normaliserDelegataires(s.cee) },
   };
 }
 
@@ -429,6 +438,13 @@ export function validerDevisConfig(config) {
     if (f?.tva !== undefined && !TAUX_TVA.includes(Number(f.tva))) erreurs.push(`${nom} : TVA hors des taux proposés (20, 10, 5,5 ou 0 %)`);
     const cats = Array.isArray(f?.categories) ? f.categories : (f?.categorie != null ? [f.categorie] : []);
     if (cats.some((c) => !CATEGORIES_PRODUIT.includes(c))) erreurs.push(`${nom} : catégorie produit inconnue`);
+  });
+  const noms = new Set();
+  (config?.cee?.delegataires || []).forEach((d, i) => {
+    const nom = sansAccent(d?.nom).trim();
+    if (!nom) erreurs.push(`délégataire ${i + 1} : nom manquant`);
+    else if (noms.has(nom)) erreurs.push(`délégataire « ${d.nom.trim()} » en double`);
+    noms.add(nom);
   });
   const v = Number(config?.document?.validite_jours);
   if (!Number.isInteger(v) || v < 1 || v > 365) erreurs.push('validité entre 1 et 365 jours');

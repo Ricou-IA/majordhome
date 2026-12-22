@@ -1,14 +1,17 @@
 // src/apps/artisan/pages/settings/devis/ReglagesDevisPanel.jsx
-// Panneau gauche de Settings → Devis : accordéons (familles, émetteur, contenu, paiement, affichage).
+// Panneau gauche de Settings → Devis : accordéons (familles, émetteur, contenu, paiement, affichage, prime CEE).
 // `zoneActive` (zone cliquée dans l'aperçu) ouvre l'accordéon et surligne le champ ; le focus d'un champ
 // remonte `onFocusZone(id)` pour encadrer la zone dans l'aperçu. Correspondance = ZONES du modèle.
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@contexts/AuthContext';
 import { masquerIban } from '@/lib/masquage';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Layers, Building2, FileText, CreditCard, Eye } from 'lucide-react';
+import { ChevronDown, ChevronRight, Layers, Building2, FileText, CreditCard, Eye, Leaf } from 'lucide-react';
 import { ZONES } from '@/lib/devisDocumentModel.js';
+import { useOrgSettings } from '@hooks/useOrgSettings';
+import { moduleActif } from '@/lib/modules';
 import FamillesEditor from './FamillesEditor';
+import DelegatairesCee from './DelegatairesCee';
 
 const INPUT = 'w-full px-3 py-2 border border-secondary-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
 const LABEL = 'block text-xs font-medium text-secondary-600 mb-1';
@@ -73,6 +76,7 @@ function IbanMasque({ iban }) {
 }
 
 export default function ReglagesDevisPanel({ form, onChange, onFamilles, ouverts, onToggle, zoneActive, onFocusZone, company, invoicing }) {
+  const { settings } = useOrgSettings();
   const champ = (props) => <Champ {...props} form={form} onChange={onChange} zoneActive={zoneActive} onFocusZone={onFocusZone} />;
   return (
     <div className="space-y-3">
@@ -114,6 +118,12 @@ export default function ReglagesDevisPanel({ form, onChange, onFamilles, ouverts
         {champ({ champ: 'affichage.tva_par_ligne', label: 'Colonne TVA par ligne', type: 'checkbox' })}
         {champ({ champ: 'affichage.detail_lignes', label: 'Détail des lignes', type: 'checkbox', hint: 'décoché : seulement le sous-total de chaque chapitre' })}
       </Accordeon>
+
+      {moduleActif(settings, 'aides') && (
+        <Accordeon k="cee" label="Prime CEE" icon={Leaf} ouvert={ouverts.cee} onToggle={() => onToggle('cee')}>
+          <DelegatairesCee delegataires={form.cee.delegataires} onChange={(liste) => onChange('cee', 'delegataires', liste)} />
+        </Accordeon>
+      )}
     </div>
   );
 }
