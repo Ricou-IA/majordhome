@@ -1,8 +1,9 @@
 // src/apps/artisan/pages/settings/devis/ApercuDevis.jsx
 // Aperçu HTML du devis : dessine le MÊME modèle que DevisPDF.jsx (buildDevisDocumentModel), zone par zone.
 // Chaque zone est cliquable (→ le panneau ouvre le réglage) et s'encadre quand son réglage a le focus.
+// Même direction artistique que le PDF (« papier à lettres », teintes du modèle) : l'une ne change pas sans l'autre.
 // Rien n'est calculé ici : si un chiffre manque, c'est le modèle qu'il faut corriger.
-import { ZONES } from '@/lib/devisDocumentModel.js';
+import { PARTS_COLONNES as P, ZONES } from '@/lib/devisDocumentModel.js';
 
 const LIBELLES = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 
@@ -24,158 +25,179 @@ function Zone({ id, active, onClick, className = '', children, inline = false, l
   );
 }
 
-// `lecture` : aperçu du devis en cours de saisie (éditeur) — aucune zone cliquable ni encadrée.
+/** Colonnes chiffrées et référence : mêmes parts que dans le PDF. */
+const cellule = (part) => ({ flex: `${part} 1 0%` });
+
+function Colonnes({ col, className = '', designation, reference, quantite, prix_unitaire, remise, tva, total, dessous = null }) {
+  return (
+    <div className={`flex ${className}`}>
+      <div className="min-w-0 pr-2" style={cellule(P.designation + (col.reference ? P.reference : 0))}>
+        <div className="flex">
+          <div className="min-w-0 pr-2 font-bold" style={cellule(P.designation)}>{designation}</div>
+          {col.reference && <div className="min-w-0 break-words" style={cellule(P.reference)}>{reference}</div>}
+        </div>
+        {dessous}
+      </div>
+      <div className="text-center" style={cellule(P.quantite)}>{quantite}</div>
+      {col.prix_unitaire && <div className="text-right whitespace-nowrap" style={cellule(P.prix_unitaire)}>{prix_unitaire}</div>}
+      {col.remise && <div className="text-right whitespace-nowrap" style={cellule(P.remise)}>{remise}</div>}
+      {col.tva && <div className="text-right whitespace-nowrap" style={cellule(P.tva)}>{tva}</div>}
+      <div className="text-right font-bold whitespace-nowrap" style={cellule(P.total)}>{total}</div>
+    </div>
+  );
+}
+
+// `lecture` : aperçu du devis en cours de saisie (éditeur) — aucune zone cliquable ni encadrée, et une zone vide
+// n'apparaît pas, comme dans le PDF. Dans les réglages, une zone vide garde sa place pour rester cliquable.
 export default function ApercuDevis({ model: m, zoneActive, onZoneClick, lecture = false }) {
   if (!m) return null;
-  const accent = m.emetteur.couleur;
+  const t = m.teintes;
   const col = m.tableau.colonnes;
-  // Comme dans le PDF : la description court sous « Désignation » et « Réf. ».
-  const partDescription = 4 + (col.reference ? 1.5 : 0);
-  const partReste = 1 + (col.prix_unitaire ? 1.5 : 0) + (col.remise ? 1 : 0) + (col.tva ? 1 : 0) + 1.5;
+  const { commentaire_a_cote: comACote, conditions_a_cote: condACote } = m.mise_en_page;
   const props = (id, extra = '') => ({ id, active: !lecture && zoneActive === id, onClick: onZoneClick, className: extra, lecture });
+  const vide = (texte) => <span className="font-normal italic text-secondary-500">{texte}</span>;
+  const titre = (texte) => <div className="text-[11.5px] font-bold mb-1" style={{ color: t.titre }}>{texte}</div>;
+
+  const commentaire = (m.commentaire.lignes.length > 0 || !lecture) && (
+    <Zone {...props('commentaire', comACote ? 'mt-2' : 'mt-4')}>
+      {m.commentaire.lignes.length ? <>{titre(m.commentaire.titre)}{m.commentaire.lignes.map((l, i) => <div key={i}>{l}</div>)}</> : vide('Commentaire du devis (saisi sur chaque devis, vide ici)')}
+    </Zone>
+  );
+
+  const conditions = (
+    <div className="flex-1 min-w-0 text-[10px] leading-normal" style={{ color: t.detail }}>
+      {(m.conditions.lignes.length > 0 || !lecture) && (
+        <Zone {...props('conditions')}>
+          {titre(m.conditions.titre)}
+          {m.conditions.lignes.length ? m.conditions.lignes.map((l, i) => <div key={i}>{l}</div>) : vide('Aucune condition')}
+        </Zone>
+      )}
+      {(m.mention_speciale.lignes.length > 0 || !lecture) && (
+        <Zone {...props('mention_speciale', 'mt-2 text-[11px] font-bold')}>
+          <div style={{ color: t.encre }}>{m.mention_speciale.lignes.length ? m.mention_speciale.lignes.map((l, i) => <div key={i}>{l}</div>) : vide('Mention spéciale (vide)')}</div>
+        </Zone>
+      )}
+      {(m.paiement.visible || !lecture) && (
+        <Zone {...props('paiement', 'mt-3')}>
+          {m.paiement.visible ? (
+            <>
+              {titre('Paiement')}
+              {m.paiement.etablissement && <div>Établissement : {m.paiement.etablissement}</div>}
+              <div>IBAN : {m.paiement.iban}</div>
+              {m.paiement.bic && <div>BIC : {m.paiement.bic}</div>}
+              {m.paiement.texte && <div>{m.paiement.texte}</div>}
+            </>
+          ) : vide(m.paiement.sans_iban ? 'Bloc demandé mais aucun IBAN dans Facturation' : 'Bloc paiement masqué')}
+        </Zone>
+      )}
+    </div>
+  );
 
   return (
-    <div className="bg-white shadow-xl rounded-sm mx-auto w-full max-w-[720px] px-10 py-9 text-[11px] leading-snug text-secondary-900 font-sans" style={{ minHeight: 960 }}>
-      {/* En-tête */}
-      <div className="flex justify-between items-start mb-6">
-        <Zone {...props('entete', 'px-1 -mx-1')}>
-          <div className="text-2xl font-bold" style={{ color: accent }}>{m.entete.titre}</div>
-          {m.entete.numero && <div className="text-secondary-500 mt-1">{m.entete.numero}</div>}
-          {m.entete.date && <div className="text-secondary-500">{m.entete.date}</div>}
+    <div className="flex flex-col bg-white shadow-xl rounded-sm mx-auto w-full max-w-[720px] min-h-[1018px] px-12 pt-10 pb-7 text-[11px] leading-snug font-sans" style={{ color: t.encre }}>
+      {/* En-tête : le logo, ou le nom de l'entreprise en grand quand il n'y en a pas */}
+      <div className="flex justify-between items-center gap-6 pb-3">
+        <Zone {...props('logo', 'min-w-0')}>
+          {m.logo.url
+            ? <img src={m.logo.url} alt="" className="h-[92px] w-[230px] object-contain object-left" />
+            : <div className="text-2xl font-bold leading-tight">{m.emetteur.nom}</div>}
+          {!m.logo.url && !lecture && <div className="text-[10px]">{vide(m.logo.visible ? 'logo (Organisation)' : 'logo masqué')}</div>}
         </Zone>
-        <div className="text-right flex flex-col items-end gap-1">
-          <Zone {...props('logo', 'min-w-[110px] min-h-[36px] flex items-center justify-end')}>
-            {m.logo.url ? <img src={m.logo.url} alt="" className="max-h-12 max-w-[120px] object-contain" /> : <span className="text-[10px] text-secondary-300">{m.logo.visible ? 'logo (Organisation)' : 'logo masqué'}</span>}
-          </Zone>
-          <Zone {...props('emetteur')}>
-            <div className="font-bold text-sm" style={{ color: accent }}>{m.emetteur.nom}</div>
-            {m.emetteur.lignes.slice(0, 2).map((l, i) => <div key={i} className="text-secondary-500">{l}</div>)}
-          </Zone>
-        </div>
+        <Zone {...props('emetteur', 'text-right text-[10px]')}>
+          {m.logo.url && <div className="text-xs font-bold mb-0.5">{m.emetteur.nom}</div>}
+          {m.emetteur.lignes.map((l, i) => <div key={i} style={{ color: t.second }}>{l}</div>)}
+        </Zone>
       </div>
+      <div className="h-1" style={{ backgroundColor: t.trait }} />
+      <div className="h-px mt-0.5 mb-6" style={{ backgroundColor: t.titre }} />
 
       {/* Parties */}
-      <div className="grid grid-cols-2 gap-4 mb-4">
-        <Zone {...props('emetteur', 'bg-secondary-50 rounded p-3')}>
-          <div className="text-[9px] font-bold uppercase tracking-wider text-secondary-400 mb-1">Prestataire</div>
-          <div>{m.emetteur.nom}</div>
-          {m.emetteur.lignes.map((l, i) => <div key={i}>{l}</div>)}
+      <div className="flex gap-7 mb-5">
+        <Zone {...props('entete', 'flex-1 min-w-0')}>
+          <div className="text-[28px] font-bold leading-tight mb-1" style={{ color: t.titre }}>{m.entete.titre}</div>
+          {m.entete.numero && <div className="font-bold">{m.entete.numero}</div>}
+          {m.entete.date && <div>{m.entete.date}</div>}
         </Zone>
-        <Zone {...props('client', 'bg-secondary-50 rounded p-3')}>
-          <div className="text-[9px] font-bold uppercase tracking-wider text-secondary-400 mb-1">Client</div>
-          {m.client.lignes.length ? m.client.lignes.map((l, i) => <div key={i}>{l}</div>) : <div>—</div>}
+        <Zone {...props('client', 'w-[260px] shrink-0')}>
+          {m.client.lignes.length ? m.client.lignes.map((l, i) => <div key={i} className={i === 0 ? 'text-[13px] font-bold' : 'text-[11.5px]'}>{l}</div>) : <div>—</div>}
         </Zone>
       </div>
 
-      {m.objet.texte && (
-        <Zone {...props('objet', 'bg-orange-50 rounded p-3 mb-3')}>
-          <div className="text-[9px] font-bold uppercase text-secondary-400 mb-1">Objet</div>
-          <div className="font-bold">{m.objet.texte}</div>
+      {m.objet.texte && <Zone {...props('objet', 'mb-2 text-base font-bold leading-tight')}>{m.objet.texte}</Zone>}
+      {(m.intro.lignes.length > 0 || !lecture) && (
+        <Zone {...props('intro', 'mb-2')}>
+          {m.intro.lignes.length ? m.intro.lignes.map((l, i) => <p key={i} className="mb-1">{l}</p>) : vide('Introduction (vide)')}
+        </Zone>
+      )}
+      {(m.acompte.lignes.length > 0 || !lecture) && (
+        <Zone {...props('acompte', 'mb-3')}>
+          {m.acompte.lignes.length ? m.acompte.lignes.map((l, i) => <p key={i} className="mb-1">{l}</p>) : vide('Acompte et échéancier (vide)')}
         </Zone>
       )}
 
-      <Zone {...props('intro', 'mb-2 min-h-[14px]')}>
-        {m.intro.lignes.length ? m.intro.lignes.map((l, i) => <p key={i} className="text-secondary-700 mb-1">{l}</p>) : <span className="text-secondary-300 italic">Introduction (vide)</span>}
-      </Zone>
-      <Zone {...props('acompte', 'mb-3 min-h-[14px]')}>
-        {m.acompte.lignes.length ? m.acompte.lignes.map((l, i) => <p key={i} className="text-secondary-700 mb-1">{l}</p>) : <span className="text-secondary-300 italic">Acompte et échéancier (vide)</span>}
-      </Zone>
-
       {/* Tableau */}
       <Zone {...props('tableau')}>
-        <div className="flex text-white text-[9px] font-bold rounded-sm px-2 py-1.5" style={{ backgroundColor: accent }}>
-          <div className="flex-[4]">Désignation</div>
-          {col.reference && <div className="flex-[1.5]">Réf.</div>}
-          <div className="flex-1 text-center">Qté</div>
-          {col.prix_unitaire && <div className="flex-[1.5] text-right">P.U. HT</div>}
-          {col.remise && <div className="flex-1 text-right">Remise</div>}
-          {col.tva && <div className="flex-1 text-center">TVA</div>}
-          <div className="flex-[1.5] text-right">Total HT</div>
+        <div className="border-y py-1.5 text-[10.5px] font-bold" style={{ borderColor: t.encre }}>
+          <Colonnes col={col} designation="Désignation" reference="Réf." quantite="Qté" prix_unitaire="P.U. HT" remise="Remise" tva="TVA" total="Total HT" />
         </div>
         {m.tableau.chapitres.map((c, ci) => (
           <div key={ci}>
             {c.titre && (
-              <div className="flex justify-between bg-secondary-100 text-secondary-500 font-bold uppercase tracking-wider text-[10px] px-2 py-1.5">
+              <div className={`flex justify-between gap-3 pt-3 pb-1 text-[13px] font-bold ${c.lignes.length ? '' : 'border-b'}`} style={{ color: t.titre, borderColor: t.filet }}>
                 <span>{c.titre}</span>
-                {(!col.detail || c.prix_masques) && <span>{c.sous_total}</span>}
+                {(!col.detail || c.prix_masques) && <span className="whitespace-nowrap">{c.sous_total}</span>}
               </div>
             )}
             {c.lignes.map((l, i) => (
-              <div key={i} className={`px-2 py-1.5 border-b border-secondary-100 ${i % 2 === 1 ? 'bg-secondary-50/60' : ''}`}>
-                <div className="flex">
-                  <div className="flex-[4] font-semibold">{l.designation}</div>
-                  {col.reference && <div className="flex-[1.5]">{l.reference}</div>}
-                  <div className="flex-1 text-center">{l.quantite}</div>
-                  {col.prix_unitaire && <div className="flex-[1.5] text-right">{l.prix_unitaire}</div>}
-                  {col.remise && <div className="flex-1 text-right">{l.remise}</div>}
-                  {col.tva && <div className="flex-1 text-center">{l.tva}</div>}
-                  <div className="flex-[1.5] text-right">{l.total}</div>
-                </div>
-                {(l.description || l.caracteristiques.length > 0) && (
-                  <div className="flex text-[9px] text-secondary-700">
-                    <div style={{ flex: partDescription }}>
+              <div key={i} className="py-1.5 border-b" style={{ borderColor: t.filet }}>
+                <Colonnes
+                  col={col}
+                  {...l}
+                  dessous={(l.description || l.caracteristiques.length > 0) && (
+                    <div className="mt-0.5 text-[10px]" style={{ color: t.detail }}>
                       {l.description && <div className="whitespace-pre-line">{l.description}</div>}
-                      {l.caracteristiques.map((c, k) => <div key={k}>{c}</div>)}
+                      {l.caracteristiques.map((x, k) => <div key={k} className="text-[9px]">{x}</div>)}
                     </div>
-                    <div style={{ flex: partReste }} />
-                  </div>
-                )}
+                  )}
+                />
               </div>
             ))}
           </div>
         ))}
       </Zone>
 
-      <Zone {...props('totaux', 'ml-auto w-[220px] mt-4')}>
-        {m.totaux.lignes.map((l, i) => (
-          <div key={i} className={`flex justify-between py-0.5 ${l.libelle === 'Total TTC' ? 'border-t border-secondary-300 mt-1 pt-1 text-sm font-bold' : ''} ${l.gras ? 'font-bold' : ''}`}>
-            <span>{l.libelle}</span><span>{l.valeur}</span>
-          </div>
-        ))}
-      </Zone>
+      {/* Validité et commentaire à gauche, totaux à droite */}
+      <div className="flex gap-7 mt-3">
+        <div className="flex-1 min-w-0">
+          <Zone {...props('validite', 'font-bold')}>{m.validite.texte}</Zone>
+          {comACote && commentaire}
+        </div>
+        <Zone {...props('totaux', 'w-[260px] shrink-0')}>
+          {m.totaux.lignes.map((l, i) => (l.libelle === 'Total TTC' ? (
+            <div key={i} className="mt-1.5 border-t-4 border-b py-2 flex justify-between items-center font-bold" style={{ borderTopColor: t.trait, borderBottomColor: t.titre }}>
+              <span className="text-[13px]">{l.libelle}</span><span className="text-xl leading-tight whitespace-nowrap">{l.valeur}</span>
+            </div>
+          ) : (
+            <div key={i} className={`flex justify-between py-0.5 ${l.gras ? 'font-bold' : ''}`}><span>{l.libelle}</span><span>{l.valeur}</span></div>
+          )))}
+        </Zone>
+      </div>
+      {!comACote && commentaire}
 
-      <Zone {...props('commentaire', 'mt-4')}>
-        {m.commentaire.lignes.length ? (
-          <>
-            <div className="text-[9px] font-bold uppercase text-secondary-400 mb-1">{m.commentaire.titre}</div>
-            {m.commentaire.lignes.map((l, i) => <div key={i} className="text-[10px] text-secondary-700 leading-relaxed">{l}</div>)}
-          </>
-        ) : <span className="text-secondary-300 italic">Commentaire du devis (saisi sur chaque devis, vide ici)</span>}
-      </Zone>
-
-      <Zone {...props('validite', 'mt-4 italic text-secondary-500')}>{m.validite.texte}</Zone>
-
-      <Zone {...props('conditions', 'mt-4 bg-secondary-50 rounded p-3')}>
-        <div className="text-[9px] font-bold uppercase text-secondary-400 mb-1">{m.conditions.titre}</div>
-        {m.conditions.lignes.length ? m.conditions.lignes.map((l, i) => <div key={i} className="text-[10px] text-secondary-600 leading-relaxed">{l}</div>) : <span className="text-secondary-300 italic">Aucune condition</span>}
-      </Zone>
-
-      <Zone {...props('mention_speciale', 'mt-3 min-h-[14px] font-bold text-secondary-700')}>
-        {m.mention_speciale.lignes.length ? m.mention_speciale.lignes.map((l, i) => <div key={i}>{l}</div>) : <span className="font-normal text-secondary-300 italic">Mention spéciale (vide)</span>}
-      </Zone>
-
-      <Zone {...props('paiement', 'mt-3 bg-secondary-50 rounded p-3')}>
-        <div className="text-[9px] font-bold uppercase text-secondary-400 mb-1">Paiement</div>
-        {m.paiement.visible ? (
-          <div className="text-[10px] text-secondary-600 leading-relaxed">
-            {m.paiement.etablissement && <div>Établissement : {m.paiement.etablissement}</div>}
-            <div>IBAN : {m.paiement.iban}</div>
-            {m.paiement.bic && <div>BIC : {m.paiement.bic}</div>}
-            {m.paiement.texte && <div>{m.paiement.texte}</div>}
-          </div>
-        ) : (
-          <span className="text-secondary-300 italic">{m.paiement.sans_iban ? 'Bloc demandé mais aucun IBAN dans Facturation' : 'Bloc paiement masqué'}</span>
-        )}
-      </Zone>
-
-      <div className="flex justify-end mt-5">
-        <Zone {...props('signature', 'w-[200px] border border-secondary-300 rounded p-3')}>
-          <div className="text-[9px] font-bold text-secondary-500 mb-7">{m.signature.libelle}</div>
-          <div className="border-t border-secondary-400 pt-1 text-[9px] text-secondary-400">{m.signature.sous_libelle}</div>
+      {/* Conditions à gauche de la signature ; longues, elles prennent toute la largeur au-dessus */}
+      <div className={`mt-5 ${condACote ? 'flex gap-7' : 'space-y-5'}`}>
+        {conditions}
+        <Zone {...props('signature', 'w-[260px] shrink-0 self-start ml-auto border border-current p-3.5')}>
+          <div className="font-bold mb-16">{m.signature.libelle}</div>
+          <div className="border-t border-current pt-1 text-[10px]" style={{ color: t.second }}>{m.signature.sous_libelle}</div>
         </Zone>
       </div>
 
-      <Zone {...props('pied_de_page', 'mt-8 pt-2 border-t border-secondary-200 text-center text-[9px] text-secondary-400')}>{m.pied_de_page.texte}</Zone>
+      <div className="mt-auto pt-8">
+        <Zone {...props('pied_de_page', 'pt-1.5 border-t text-[9px] whitespace-pre-line')}>
+          <span style={{ color: t.second }}>{m.pied_de_page.texte}</span>
+        </Zone>
+      </div>
     </div>
   );
 }

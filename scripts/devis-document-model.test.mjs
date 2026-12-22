@@ -9,7 +9,10 @@ import {
 } from '../src/lib/devisConfig.js';
 import { computeQuoteTotals } from '../src/lib/devisCalculs.js';
 import { fmtEur } from '../src/lib/invoiceDocumentModel.js';
-import { buildDevisDocumentModel, exempleDevis, chapitres, fmtDateLongue, fmtQte, fmtTaux, ZONES } from '../src/lib/devisDocumentModel.js';
+import { buildDevisDocumentModel, exempleDevis, chapitres, fmtDateLongue, fmtQte, fmtTaux, ZONES, ligneInsecable } from '../src/lib/devisDocumentModel.js';
+import { teintesDuDevis } from '../src/lib/devisTeintes.js';
+import { contraste } from '../src/lib/pagePublique.js';
+import { buildCompanyInfo } from '../src/lib/orgBranding.js';
 
 const company = { name: 'Chauffage Test', address: '1 rue du Four', postalCode: '81000', city: 'Albi', phone: '05 00 00 00 00', email: 'contact@test.fr', siret: '123', tvaIntra: 'FR00', logoUrl: 'https://x/logo.png', accentColor: '#112233', rgeCertifications: [] };
 const lines = [
@@ -304,4 +307,50 @@ test('prime CEE : la ligne sort en négatif et le Total TTC la déduit', () => {
   const m = buildDevisDocumentModel({ quote: {}, lines: ls, totals: computeQuoteTotals(ls, 0), company: {} });
   assert.equal(m.tableau.chapitres.at(-1).lignes[0].total, '-3 545,00 €');
   assert.equal(m.totaux.lignes.at(-1).valeur, '10 455,00 €');
+});
+
+// ---------------------------------------------------------------------------
+// Direction artistique « papier à lettres » (Eric 2026-12-22) : teintes et mise en page
+// ---------------------------------------------------------------------------
+test('teintes : la principale fait les traits, la seconde fait les titres', () => {
+  const t = teintesDuDevis('#F97316', '#1E4D8C');
+  assert.equal(t.trait, '#f97316');
+  assert.equal(t.titre, '#1e4d8c');
+});
+
+test('teintes : un titre se lit toujours sur le papier, quelle que soit la couleur', () => {
+  for (const [a, b] of [['#facc15', ''], ['#ffffff', ''], ['#fff', '#ffff00'], ['#000000', ''], ['', ''], [null, undefined], ['orange', 'bleu'], ['#0f172a', '#e2e8f0']]) {
+    const t = teintesDuDevis(a, b);
+    assert.ok(contraste(t.titre, '#ffffff') >= 5, `titre illisible pour ${a} / ${b} : ${t.titre}`);
+    assert.ok(contraste(t.trait, '#ffffff') >= 1.3, `trait invisible pour ${a} / ${b} : ${t.trait}`);
+  }
+});
+
+test('teintes : sans seconde couleur, ou mal formée, les titres prennent la principale', () => {
+  assert.equal(teintesDuDevis('#1e3a5f', '').titre, '#1e3a5f');
+  assert.equal(teintesDuDevis('#1e3a5f', 'bleu').titre, '#1e3a5f');
+});
+
+test('teintes : aucun texte en gris clair', () => {
+  const t = teintesDuDevis('#f97316', '#1e4d8c');
+  for (const k of ['encre', 'detail', 'second']) assert.ok(contraste(t[k], '#ffffff') >= 7, k);
+});
+
+test('modèle : la seconde couleur vient de settings.secondary_color', () => {
+  const comp = buildCompanyInfo({ accent_color: '#f97316', secondary_color: '#1e4d8c' });
+  assert.equal(buildDevisDocumentModel({ quote, lines, totals, company: comp }).teintes.titre, '#1e4d8c');
+  assert.equal(buildCompanyInfo({}).secondaryColor, '');
+});
+
+test('mise en page : un texte court se place à côté, un texte long passe en dessous', () => {
+  const modele = (commentaire, conditions) => buildDevisDocumentModel({ quote: { ...quote, commentaire, conditions }, lines, totals, company, config: buildDevisConfig({ devis: { document: { conditions } } }) }).mise_en_page;
+  const long = Array.from({ length: 30 }, (_, i) => `Article ${i}`).join('\n');
+  assert.deepEqual([modele('Court', 'Courtes').commentaire_a_cote, modele('Court', 'Courtes').conditions_a_cote], [true, true]);
+  assert.deepEqual([modele(long, long).commentaire_a_cote, modele(long, long).conditions_a_cote], [false, false]);
+});
+
+test('ligne du tableau : d\'un bloc, sauf quand sa description dépasse une page', () => {
+  const l = { designation: 'Poêle', description: 'Texte', caracteristiques: [] };
+  assert.equal(ligneInsecable(l), true);
+  assert.equal(ligneInsecable({ ...l, description: 'mot '.repeat(1500) }), false);
 });

@@ -10,6 +10,7 @@ import { fmtEur } from './invoiceDocumentModel.js';
 import { DEFAULTS_DEVIS, buildDevisConfig, famillesActives } from './devisConfig.js';
 import { computeLineTotals, remiseLigne } from './devisCalculs.js';
 import { kitDe } from './devisKit.js';
+import { teintesDuDevis } from './devisTeintes.js';
 
 /**
  * Zones du document et le réglage qui les gouverne (accordéon + champ). `reglage: null` = zone portée
@@ -33,6 +34,23 @@ export const ZONES = Object.freeze([
   Object.freeze({ id: 'signature', libelle: 'Signature', accordeon: 'contenu', champ: 'document.signature' }),
   Object.freeze({ id: 'pied_de_page', libelle: 'Pied de page', accordeon: 'contenu', champ: 'document.pied_de_page' }),
 ]);
+
+/**
+ * Parts des colonnes du tableau, communes au PDF et à l'aperçu. La description d'une ligne court sous
+ * « Désignation » ET « Réf. » : ces deux colonnes forment un seul bloc, les colonnes chiffrées suivent.
+ */
+export const PARTS_COLONNES = Object.freeze({ designation: 4.5, reference: 1.5, quantite: 0.75, prix_unitaire: 1.45, remise: 0.95, tva: 0.85, total: 1.55 });
+
+/** Nombre de lignes imprimées, estimé : assez pour choisir une mise en page, jamais pour mesurer. */
+const lignesEstimees = (lignes, parLigne) => lignes.reduce((n, l) => n + String(l).split('\n').reduce((s, x) => s + Math.max(1, Math.ceil(x.length / parLigne)), 0), 0);
+// Un texte court se place à côté des totaux ou de la signature ; long, il prend toute la largeur en dessous.
+const COMMENTAIRE_A_COTE = 8;
+const CONDITIONS_A_COTE = 14;
+// Au-delà, une ligne du tableau doit pouvoir se couper entre deux pages (plus haute qu'une page, elle serait rognée).
+const LIGNE_INSECABLE = 25;
+
+/** Vrai si la ligne du modèle tient d'un bloc : elle passe alors entière à la page suivante. */
+export const ligneInsecable = (l) => lignesEstimees([l.designation, l.description, ...l.caracteristiques], 75) <= LIGNE_INSECABLE;
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -147,28 +165,38 @@ export function buildDevisDocumentModel({ quote, lines, totals, company, config,
   const iban = String(invoicing?.iban || '').trim();
   const bic = String(invoicing?.bic || '').trim();
   const paiementVisible = cfg.paiement.afficher && !!iban;
+  const conditionsLignes = lignesTexte(conditions);
+  const mentionLignes = lignesTexte(cfg.document.mention_speciale);
+  // Commentaire propre au devis, visible par le client (≠ conditions de vente, ≠ notes internes)
+  const commentaireLignes = lignesTexte(typeof q.commentaire === 'string' ? q.commentaire : '');
+  const pied = cfg.document.pied_de_page.trim() || piedParDefaut(comp, adresse);
 
   return {
     zones: ZONES,
     entete: { id: 'entete', titre: cfg.document.titre, numero: q.quote_number ? `N° ${q.quote_number}` : '', date: fmtDateLongue(q.created_at || q.date) ? `Date : ${fmtDateLongue(q.created_at || q.date)}` : '' },
     logo: { id: 'logo', url: cfg.affichage.logo && comp.logoUrl ? comp.logoUrl : null, visible: cfg.affichage.logo },
     emetteur: { id: 'emetteur', nom: comp.name || '', lignes: emetteurLignes, couleur: comp.accentColor || '#64748b' },
+    teintes: teintesDuDevis(comp.accentColor || '#64748b', comp.secondaryColor),
+    mise_en_page: {
+      commentaire_a_cote: lignesEstimees(commentaireLignes, 55) <= COMMENTAIRE_A_COTE,
+      conditions_a_cote: lignesEstimees([...conditionsLignes, ...mentionLignes], 62) <= CONDITIONS_A_COTE,
+      lignes_du_pied: lignesEstimees([pied], 115),
+    },
     client: { id: 'client', lignes: clientLignes },
     objet: { id: 'objet', texte: q.subject || '' },
     intro: { id: 'intro', lignes: lignesTexte(cfg.document.intro) },
     acompte: { id: 'acompte', lignes: lignesTexte(cfg.document.acompte) },
     tableau: { id: 'tableau', colonnes, chapitres: chaps },
     totaux: { id: 'totaux', lignes: totaux },
-    // Commentaire propre au devis, visible par le client (≠ conditions de vente, ≠ notes internes)
-    commentaire: { id: 'commentaire', titre: 'Commentaire', lignes: lignesTexte(typeof q.commentaire === 'string' ? q.commentaire : '') },
+    commentaire: { id: 'commentaire', titre: 'Commentaire', lignes: commentaireLignes },
     validite: { id: 'validite', texte: validiteDate ? `Ce devis est valable jusqu'au ${validiteDate}.` : `Ce devis est valable ${cfg.document.validite_jours} jours.` },
-    conditions: { id: 'conditions', titre: 'Conditions de vente', lignes: lignesTexte(conditions) },
-    mention_speciale: { id: 'mention_speciale', lignes: lignesTexte(cfg.document.mention_speciale) },
+    conditions: { id: 'conditions', titre: 'Conditions de vente', lignes: conditionsLignes },
+    mention_speciale: { id: 'mention_speciale', lignes: mentionLignes },
     paiement: { id: 'paiement', visible: paiementVisible, etablissement: cfg.paiement.etablissement, iban, bic, texte: cfg.paiement.texte, sans_iban: cfg.paiement.afficher && !iban },
     signature: { id: 'signature', libelle: cfg.document.signature, sous_libelle: 'Date et signature du client' },
     // Pied par défaut = ligne historique du PDF (nom, adresse, SIRET, TVA) ; la ligne légale complète
     // (forme, capital, RCS) vient en plus si l'entreprise l'a renseignée.
-    pied_de_page: { id: 'pied_de_page', texte: cfg.document.pied_de_page.trim() || piedParDefaut(comp, adresse) },
+    pied_de_page: { id: 'pied_de_page', texte: pied },
   };
 }
 

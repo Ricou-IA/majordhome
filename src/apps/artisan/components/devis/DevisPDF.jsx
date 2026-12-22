@@ -5,60 +5,181 @@
  * `buildDevisDocumentModel` (src/lib/devisDocumentModel.js), la même source que
  * l'aperçu de Settings → Devis. Ajouter une zone = l'ajouter au modèle (et à
  * ZONES), puis ici ET dans ApercuDevis.jsx.
+ *
+ * Direction artistique « papier à lettres » (Eric 2026-12-22) : le devis est aussi
+ * imprimé. Pas d'aplat, pas de tuile ; les couleurs de l'entreprise ne servent
+ * qu'aux traits et aux titres (`m.teintes`, src/lib/devisTeintes.js).
  * ============================================================================
  */
 /* eslint-disable react-refresh/only-export-components -- react-pdf : jamais monté dans le DOM, le fast refresh ne s'applique pas */
 
-import { Document, Page, Text, View, Image, StyleSheet, pdf } from '@react-pdf/renderer';
+import { Document, Page, Text as TextPdf, View, Image, StyleSheet, pdf } from '@react-pdf/renderer';
+import { PARTS_COLONNES as P, ligneInsecable } from '@/lib/devisDocumentModel.js';
+
+// react-pdf coupe les mots avec les règles de l'anglais (« gran-ulés ») : ici, un mot ne se coupe jamais.
+const motEntier = (mot) => [mot];
+const Text = (props) => <TextPdf hyphenationCallback={motEntier} {...props} />;
 
 // ============================================================================
-// STYLES
+// STYLES (les couleurs viennent du modèle, jamais d'ici)
 // ============================================================================
+
+const LARGEUR_DROITE = 215; // colonne de droite : client, totaux et signature sur la même verticale
 
 const s = StyleSheet.create({
-  page: { padding: 40, fontSize: 10, fontFamily: 'Helvetica', color: '#1a1a1a' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 24 },
-  title: { fontSize: 24, fontWeight: 'bold' },
-  subtitle: { fontSize: 10, color: '#666', marginTop: 4 },
-  logo: { width: 110, height: 50, objectFit: 'contain', marginBottom: 6, alignSelf: 'flex-end' },
-  partiesRow: { flexDirection: 'row', gap: 20, marginBottom: 16 },
-  partyBox: { flex: 1, padding: 12, backgroundColor: '#f9fafb', borderRadius: 4 },
-  partyTitle: { fontSize: 8, fontWeight: 'bold', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 },
-  partyText: { fontSize: 9, lineHeight: 1.5 },
-  subjectBox: { backgroundColor: '#fff7ed', padding: 10, borderRadius: 4, marginBottom: 12 },
-  subjectLabel: { fontSize: 8, fontWeight: 'bold', color: '#9ca3af', textTransform: 'uppercase', marginBottom: 4 },
-  subjectText: { fontSize: 10, fontWeight: 'bold' },
-  paragraphe: { fontSize: 9, lineHeight: 1.5, color: '#374151', marginBottom: 10 },
-  tableHeader: { flexDirection: 'row', color: '#fff', padding: '6 8', borderRadius: 2, fontSize: 8, fontWeight: 'bold' },
-  tableRow: { padding: '5 8', borderBottomWidth: 0.5, borderBottomColor: '#e5e7eb', fontSize: 9 },
-  cells: { flexDirection: 'row' },
-  tableRowAlt: { backgroundColor: '#fafafa' },
-  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', padding: '6 8', backgroundColor: '#f3f4f6', fontSize: 9, fontWeight: 'bold', textTransform: 'uppercase', color: '#6b7280', letterSpacing: 0.5 },
-  lineDescription: { fontSize: 8, lineHeight: 1.35, color: '#374151', marginTop: 2 },
-  lineSpec: { fontSize: 7.5, color: '#374151', marginTop: 0.5 },
-  colDesignation: { flex: 4 },
-  colRef: { flex: 1.5 },
-  colQty: { flex: 1, textAlign: 'center' },
-  colPU: { flex: 1.5, textAlign: 'right' },
-  colRemise: { flex: 1, textAlign: 'right' },
-  colTVA: { flex: 1, textAlign: 'center' },
-  colTotal: { flex: 1.5, textAlign: 'right' },
-  totalsBox: { marginTop: 16, marginLeft: 'auto', width: 220 },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3, fontSize: 9 },
-  totalRowBold: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4, fontSize: 12, fontWeight: 'bold', borderTopWidth: 1, borderTopColor: '#d1d5db', marginTop: 4 },
-  validityText: { marginTop: 16, fontSize: 9, color: '#6b7280', fontStyle: 'italic' },
-  bloc: { marginTop: 14, padding: 10, backgroundColor: '#f9fafb', borderRadius: 4 },
-  blocTitle: { fontSize: 8, fontWeight: 'bold', color: '#9ca3af', textTransform: 'uppercase', marginBottom: 4 },
-  blocText: { fontSize: 8, lineHeight: 1.6, color: '#4b5563' },
-  mentionText: { marginTop: 12, fontSize: 9, fontWeight: 'bold', color: '#374151' },
-  signatureBox: { marginTop: 24, flexDirection: 'row', justifyContent: 'flex-end' },
-  signatureZone: { width: 200, padding: 12, borderWidth: 1, borderColor: '#d1d5db', borderRadius: 4 },
+  page: { paddingHorizontal: 42, paddingTop: 32, fontSize: 9, fontFamily: 'Helvetica' },
+  gras: { fontWeight: 'bold' },
+  entete: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 20, paddingBottom: 9 },
+  logo: { width: 190, height: 76, objectFit: 'contain', objectPosition: 'left' },
+  nomSansLogo: { flex: 1, fontSize: 20, lineHeight: 1.15, fontWeight: 'bold' },
+  coordonnees: { alignItems: 'flex-end', maxWidth: 290 },
+  nom: { fontSize: 10, fontWeight: 'bold', marginBottom: 2 },
+  coordonnee: { fontSize: 8, lineHeight: 1.4, textAlign: 'right' },
+  traitFort: { height: 3 },
+  traitFin: { height: 0.75, marginTop: 2, marginBottom: 20 },
+  parties: { flexDirection: 'row', gap: 24, marginBottom: 18 },
+  titre: { fontSize: 23, fontWeight: 'bold', marginBottom: 6 },
+  numero: { fontSize: 9, lineHeight: 1.45, fontWeight: 'bold' },
+  texte: { fontSize: 9, lineHeight: 1.45 },
+  droite: { width: LARGEUR_DROITE },
+  clientNom: { fontSize: 11, fontWeight: 'bold', marginBottom: 2 },
+  clientLigne: { fontSize: 9.5, lineHeight: 1.45 },
+  objet: { fontSize: 13, lineHeight: 1.2, fontWeight: 'bold', marginBottom: 6 },
+  paragraphe: { fontSize: 9, lineHeight: 1.45, marginBottom: 8 },
+  tableTete: { flexDirection: 'row', paddingVertical: 5, borderTopWidth: 0.75, borderBottomWidth: 0.75, fontSize: 8.5, fontWeight: 'bold' },
+  chapitre: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingTop: 10, paddingBottom: 3, fontSize: 11, fontWeight: 'bold' },
+  ligne: { flexDirection: 'row', paddingVertical: 5, borderBottomWidth: 0.5, fontSize: 9 },
+  description: { fontSize: 8, lineHeight: 1.35, marginTop: 2 },
+  caracteristique: { fontSize: 7.5, marginTop: 0.5 },
+  // « Désignation » et « Réf. » forment un bloc : la description court sous les deux.
+  blocDesignation: { paddingRight: 6 },
+  colDesignation: { flex: P.designation, paddingRight: 6 },
+  colRef: { flex: P.reference },
+  colQty: { flex: P.quantite, textAlign: 'center' },
+  colPU: { flex: P.prix_unitaire, textAlign: 'right' },
+  colRemise: { flex: P.remise, textAlign: 'right' },
+  colTVA: { flex: P.tva, textAlign: 'right' },
+  colTotal: { flex: P.total, textAlign: 'right', fontWeight: 'bold' },
+  bas: { flexDirection: 'row', gap: 24 },
+  blocTitre: { fontSize: 9.5, fontWeight: 'bold', marginBottom: 4 },
+  validite: { fontSize: 9, fontWeight: 'bold', marginBottom: 8 },
+  total: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2.5, fontSize: 9 },
+  totalTtc: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 5, paddingVertical: 7, borderTopWidth: 3, borderBottomWidth: 0.75, fontWeight: 'bold' },
+  conditions: { fontSize: 8, lineHeight: 1.5 },
+  mention: { fontSize: 9, lineHeight: 1.4, fontWeight: 'bold', marginTop: 8 },
+  signatureZone: { width: LARGEUR_DROITE, marginLeft: 'auto', alignSelf: 'flex-start', padding: 12, borderWidth: 0.75 },
   // 54 de haut sous le libellé : la place de la date, du nom et d'une signature lisible, posés là après un accord
   // en ligne (edge devis-accord, accordPdf.ts : la zone est mesurée dans le PDF, pas supposée).
-  signatureLabel: { fontSize: 8, fontWeight: 'bold', color: '#6b7280', marginBottom: 54 },
-  signatureLine: { borderTopWidth: 0.5, borderTopColor: '#9ca3af', paddingTop: 4, fontSize: 8, color: '#9ca3af' },
-  footer: { position: 'absolute', bottom: 25, left: 40, right: 40, fontSize: 7, color: '#9ca3af', textAlign: 'center', borderTopWidth: 0.5, borderTopColor: '#e5e7eb', paddingTop: 8 },
+  signatureLabel: { fontSize: 9, fontWeight: 'bold', marginBottom: 54 },
+  signatureLine: { borderTopWidth: 0.75, paddingTop: 4, fontSize: 8 },
+  footer: { position: 'absolute', bottom: 22, left: 42, right: 42, borderTopWidth: 0.5, paddingTop: 5, flexDirection: 'row', gap: 16, fontSize: 7 },
 });
+
+// ============================================================================
+// MORCEAUX
+// ============================================================================
+
+const blocDesignation = (col) => [s.blocDesignation, { flex: P.designation + (col.reference ? P.reference : 0) }];
+
+function TeteTableau({ col, t }) {
+  return (
+    <View fixed style={[s.tableTete, { borderColor: t.encre }]}>
+      <View style={[blocDesignation(col), { flexDirection: 'row' }]}>
+        <Text style={s.colDesignation}>Désignation</Text>
+        {col.reference ? <Text style={s.colRef}>Réf.</Text> : null}
+      </View>
+      <Text style={s.colQty}>Qté</Text>
+      {col.prix_unitaire ? <Text style={s.colPU}>P.U. HT</Text> : null}
+      {col.remise ? <Text style={s.colRemise}>Remise</Text> : null}
+      {col.tva ? <Text style={s.colTVA}>TVA</Text> : null}
+      <Text style={s.colTotal}>Total HT</Text>
+    </View>
+  );
+}
+
+function Ligne({ l, col, t }) {
+  return (
+    <View wrap={!ligneInsecable(l)} style={[s.ligne, { borderBottomColor: t.filet }]}>
+      <View style={blocDesignation(col)}>
+        <View style={{ flexDirection: 'row' }}>
+          <Text style={[s.colDesignation, s.gras]}>{l.designation}</Text>
+          {col.reference ? <Text style={s.colRef}>{l.reference}</Text> : null}
+        </View>
+        {l.description ? <Text style={[s.description, { color: t.detail }]}>{l.description}</Text> : null}
+        {l.caracteristiques.map((c, k) => <Text key={k} style={[s.caracteristique, { color: t.detail }]}>{c}</Text>)}
+      </View>
+      <Text style={s.colQty}>{l.quantite}</Text>
+      {col.prix_unitaire ? <Text style={s.colPU}>{l.prix_unitaire}</Text> : null}
+      {col.remise ? <Text style={s.colRemise}>{l.remise}</Text> : null}
+      {col.tva ? <Text style={s.colTVA}>{l.tva}</Text> : null}
+      <Text style={s.colTotal}>{l.total}</Text>
+    </View>
+  );
+}
+
+/** Le titre du chapitre reste avec sa première ligne : jamais seul en bas de page. */
+function Chapitre({ c, col, t }) {
+  const [premiere, ...suite] = c.lignes;
+  return (
+    <View>
+      <View wrap={!!premiere && !ligneInsecable(premiere)}>
+        {c.titre ? (
+          <View style={[s.chapitre, { color: t.titre }, !premiere && { borderBottomWidth: 0.5, borderBottomColor: t.filet }]}>
+            <Text style={{ flex: 1 }}>{c.titre}</Text>
+            {(!col.detail || c.prix_masques) ? <Text>{c.sous_total}</Text> : null}
+          </View>
+        ) : null}
+        {premiere ? <Ligne l={premiere} col={col} t={t} /> : null}
+      </View>
+      {suite.map((l, i) => <Ligne key={i} l={l} col={col} t={t} />)}
+    </View>
+  );
+}
+
+function Commentaire({ m, style }) {
+  if (!m.commentaire.lignes.length) return null;
+  return (
+    <View style={style}>
+      <Text style={[s.blocTitre, { color: m.teintes.titre }]}>{m.commentaire.titre}</Text>
+      {m.commentaire.lignes.map((l, i) => <Text key={i} style={s.texte}>{l}</Text>)}
+    </View>
+  );
+}
+
+/** Conditions de vente, mention spéciale et paiement : à gauche de la signature, ou au-dessus s'ils sont longs. */
+function Conditions({ m }) {
+  const t = m.teintes;
+  return (
+    <>
+      {m.conditions.lignes.length ? (
+        <View>
+          <Text style={[s.blocTitre, { color: t.titre }]}>{m.conditions.titre}</Text>
+          {m.conditions.lignes.map((l, i) => <Text key={i} style={[s.conditions, { color: t.detail }]}>{l}</Text>)}
+        </View>
+      ) : null}
+      {m.mention_speciale.lignes.map((l, i) => <Text key={`m${i}`} style={s.mention}>{l}</Text>)}
+      {m.paiement.visible ? (
+        <View wrap={false} style={{ marginTop: 10 }}>
+          <Text style={[s.blocTitre, { color: t.titre }]}>Paiement</Text>
+          {m.paiement.etablissement ? <Text style={[s.conditions, { color: t.detail }]}>Établissement : {m.paiement.etablissement}</Text> : null}
+          <Text style={[s.conditions, { color: t.detail }]}>IBAN : {m.paiement.iban}</Text>
+          {m.paiement.bic ? <Text style={[s.conditions, { color: t.detail }]}>BIC : {m.paiement.bic}</Text> : null}
+          {m.paiement.texte ? <Text style={[s.conditions, { color: t.detail }]}>{m.paiement.texte}</Text> : null}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function Signature({ m, style }) {
+  const t = m.teintes;
+  return (
+    <View wrap={false} style={[s.signatureZone, { borderColor: t.encre }, style]}>
+      <Text style={s.signatureLabel}>{m.signature.libelle}</Text>
+      <Text style={[s.signatureLine, { borderTopColor: t.second, color: t.second }]}>{m.signature.sous_libelle}</Text>
+    </View>
+  );
+}
 
 // ============================================================================
 // DOCUMENT
@@ -66,137 +187,81 @@ const s = StyleSheet.create({
 
 /** @param {{ model: ReturnType<import('@/lib/devisDocumentModel').buildDevisDocumentModel> }} p */
 function DevisDocument({ model: m }) {
-  const accent = m.emetteur.couleur;
+  const t = m.teintes;
   const col = m.tableau.colonnes;
-  // La description court sous « Désignation » ET « Réf. » : mêmes parts que les colonnes (4, 1.5, puis le reste).
-  const partDescription = 4 + (col.reference ? 1.5 : 0);
-  const partReste = 1 + (col.prix_unitaire ? 1.5 : 0) + (col.remise ? 1 : 0) + (col.tva ? 1 : 0) + 1.5;
+  const { commentaire_a_cote: comACote, conditions_a_cote: condACote, lignes_du_pied: lignesPied } = m.mise_en_page;
   return (
     <Document>
-      <Page size="A4" style={s.page}>
-        <View style={s.header}>
-          <View>
-            <Text style={[s.title, { color: accent }]}>{m.entete.titre}</Text>
-            {m.entete.numero ? <Text style={s.subtitle}>{m.entete.numero}</Text> : null}
-            {m.entete.date ? <Text style={s.subtitle}>{m.entete.date}</Text> : null}
+      <Page size="A4" style={[s.page, { color: t.encre, paddingBottom: 38 + 9 * lignesPied }]}>
+        <View style={s.entete}>
+          {m.logo.url ? <Image src={m.logo.url} style={s.logo} /> : <Text style={s.nomSansLogo}>{m.emetteur.nom}</Text>}
+          <View style={s.coordonnees}>
+            {m.logo.url ? <Text style={s.nom}>{m.emetteur.nom}</Text> : null}
+            {m.emetteur.lignes.map((l, i) => <Text key={i} style={[s.coordonnee, { color: t.second }]}>{l}</Text>)}
           </View>
-          <View style={{ textAlign: 'right', alignItems: 'flex-end' }}>
-            {m.logo.url ? <Image src={m.logo.url} style={s.logo} /> : null}
-            <Text style={{ fontSize: 14, fontWeight: 'bold', color: accent }}>{m.emetteur.nom}</Text>
-            {m.emetteur.lignes.slice(0, 2).map((l, i) => <Text key={i} style={s.subtitle}>{l}</Text>)}
+        </View>
+        <View style={[s.traitFort, { backgroundColor: t.trait }]} />
+        <View style={[s.traitFin, { backgroundColor: t.titre }]} />
+
+        <View style={s.parties}>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.titre, { color: t.titre }]}>{m.entete.titre}</Text>
+            {m.entete.numero ? <Text style={s.numero}>{m.entete.numero}</Text> : null}
+            {m.entete.date ? <Text style={s.texte}>{m.entete.date}</Text> : null}
+          </View>
+          <View style={s.droite}>
+            {m.client.lignes.length
+              ? m.client.lignes.map((l, i) => <Text key={i} style={i === 0 ? s.clientNom : s.clientLigne}>{l}</Text>)
+              : <Text style={s.clientLigne}>—</Text>}
           </View>
         </View>
 
-        <View style={s.partiesRow}>
-          <View style={s.partyBox}>
-            <Text style={s.partyTitle}>Prestataire</Text>
-            <Text style={s.partyText}>{m.emetteur.nom}</Text>
-            {m.emetteur.lignes.map((l, i) => <Text key={i} style={s.partyText}>{l}</Text>)}
-          </View>
-          <View style={s.partyBox}>
-            <Text style={s.partyTitle}>Client</Text>
-            {m.client.lignes.length ? m.client.lignes.map((l, i) => <Text key={i} style={s.partyText}>{l}</Text>) : <Text style={s.partyText}>—</Text>}
-          </View>
-        </View>
-
-        {m.objet.texte ? (
-          <View style={s.subjectBox}>
-            <Text style={s.subjectLabel}>Objet</Text>
-            <Text style={s.subjectText}>{m.objet.texte}</Text>
-          </View>
-        ) : null}
-
+        {m.objet.texte ? <Text style={s.objet}>{m.objet.texte}</Text> : null}
         {m.intro.lignes.map((l, i) => <Text key={`i${i}`} style={s.paragraphe}>{l}</Text>)}
         {m.acompte.lignes.map((l, i) => <Text key={`a${i}`} style={s.paragraphe}>{l}</Text>)}
 
-        <View style={[s.tableHeader, { backgroundColor: accent }]}>
-          <Text style={s.colDesignation}>Désignation</Text>
-          {col.reference ? <Text style={s.colRef}>Réf.</Text> : null}
-          <Text style={s.colQty}>Qté</Text>
-          {col.prix_unitaire ? <Text style={s.colPU}>P.U. HT</Text> : null}
-          {col.remise ? <Text style={s.colRemise}>Remise</Text> : null}
-          {col.tva ? <Text style={s.colTVA}>TVA</Text> : null}
-          <Text style={s.colTotal}>Total HT</Text>
+        <View>
+          <TeteTableau col={col} t={t} />
+          {m.tableau.chapitres.map((c, i) => <Chapitre key={i} c={c} col={col} t={t} />)}
         </View>
 
-        {m.tableau.chapitres.map((c, ci) => (
-          <View key={ci}>
-            {c.titre ? (
-              <View style={s.sectionRow}>
-                <Text>{c.titre}</Text>
-                {(!col.detail || c.prix_masques) ? <Text>{c.sous_total}</Text> : null}
+        <View wrap={false} style={[s.bas, { marginTop: 10 }]}>
+          <View style={{ flex: 1, paddingTop: 2 }}>
+            <Text style={s.validite}>{m.validite.texte}</Text>
+            {comACote ? <Commentaire m={m} /> : null}
+          </View>
+          <View style={s.droite}>
+            {m.totaux.lignes.map((l, i) => (l.libelle === 'Total TTC' ? (
+              <View key={i} style={[s.totalTtc, { borderTopColor: t.trait, borderBottomColor: t.titre }]}>
+                <Text style={{ fontSize: 11 }}>{l.libelle}</Text>
+                <Text style={{ fontSize: 17 }}>{l.valeur}</Text>
               </View>
-            ) : null}
-            {c.lignes.map((l, i) => (
-              <View key={i} style={[s.tableRow, i % 2 === 1 && s.tableRowAlt]}>
-                <View style={s.cells}>
-                  <Text style={[s.colDesignation, { fontWeight: 'bold' }]}>{l.designation}</Text>
-                  {col.reference ? <Text style={s.colRef}>{l.reference}</Text> : null}
-                  <Text style={s.colQty}>{l.quantite}</Text>
-                  {col.prix_unitaire ? <Text style={s.colPU}>{l.prix_unitaire}</Text> : null}
-                  {col.remise ? <Text style={s.colRemise}>{l.remise}</Text> : null}
-                  {col.tva ? <Text style={s.colTVA}>{l.tva}</Text> : null}
-                  <Text style={s.colTotal}>{l.total}</Text>
-                </View>
-                {l.description || l.caracteristiques.length ? (
-                  <View style={s.cells}>
-                    <View style={{ flex: partDescription }}>
-                      {l.description ? <Text style={s.lineDescription}>{l.description}</Text> : null}
-                      {l.caracteristiques.map((c, k) => <Text key={k} style={s.lineSpec}>{c}</Text>)}
-                    </View>
-                    <View style={{ flex: partReste }} />
-                  </View>
-                ) : null}
+            ) : (
+              <View key={i} style={[s.total, l.gras && s.gras]}>
+                <Text>{l.libelle}</Text>
+                <Text>{l.valeur}</Text>
               </View>
-            ))}
-          </View>
-        ))}
-
-        <View style={s.totalsBox}>
-          {m.totaux.lignes.map((l, i) => (
-            <View key={i} style={l.libelle === 'Total TTC' ? s.totalRowBold : s.totalRow}>
-              <Text style={l.gras ? { fontWeight: 'bold' } : undefined}>{l.libelle}</Text>
-              <Text style={l.gras ? { fontWeight: 'bold' } : undefined}>{l.valeur}</Text>
-            </View>
-          ))}
-        </View>
-
-        {m.commentaire.lignes.length ? (
-          <View style={{ marginTop: 14 }}>
-            <Text style={s.blocTitle}>{m.commentaire.titre}</Text>
-            {m.commentaire.lignes.map((l, i) => <Text key={i} style={s.paragraphe}>{l}</Text>)}
-          </View>
-        ) : null}
-
-        <Text style={s.validityText}>{m.validite.texte}</Text>
-
-        {m.conditions.lignes.length ? (
-          <View style={s.bloc}>
-            <Text style={s.blocTitle}>{m.conditions.titre}</Text>
-            {m.conditions.lignes.map((l, i) => <Text key={i} style={s.blocText}>{l}</Text>)}
-          </View>
-        ) : null}
-
-        {m.mention_speciale.lignes.map((l, i) => <Text key={`m${i}`} style={s.mentionText}>{l}</Text>)}
-
-        {m.paiement.visible ? (
-          <View style={s.bloc}>
-            <Text style={s.blocTitle}>Paiement</Text>
-            {m.paiement.etablissement ? <Text style={s.blocText}>Établissement : {m.paiement.etablissement}</Text> : null}
-            <Text style={s.blocText}>IBAN : {m.paiement.iban}</Text>
-            {m.paiement.bic ? <Text style={s.blocText}>BIC : {m.paiement.bic}</Text> : null}
-            {m.paiement.texte ? <Text style={s.blocText}>{m.paiement.texte}</Text> : null}
-          </View>
-        ) : null}
-
-        <View style={s.signatureBox}>
-          <View style={s.signatureZone}>
-            <Text style={s.signatureLabel}>{m.signature.libelle}</Text>
-            <Text style={s.signatureLine}>{m.signature.sous_libelle}</Text>
+            )))}
           </View>
         </View>
+        {comACote ? null : <Commentaire m={m} style={{ marginTop: 14 }} />}
 
-        <Text style={s.footer}>{m.pied_de_page.texte}</Text>
+        {condACote ? (
+          <View wrap={false} style={[s.bas, { marginTop: 16 }]}>
+            <View style={{ flex: 1 }}><Conditions m={m} /></View>
+            <Signature m={m} />
+          </View>
+        ) : (
+          <>
+            <View style={{ marginTop: 16 }}><Conditions m={m} /></View>
+            <Signature m={m} style={{ marginTop: 16 }} />
+          </>
+        )}
+
+        <View fixed style={[s.footer, { borderTopColor: t.filet, color: t.second }]}>
+          <Text style={{ flex: 1 }}>{m.pied_de_page.texte}</Text>
+          <Text render={({ pageNumber, totalPages }) => (totalPages > 1 ? `Page ${pageNumber} / ${totalPages}` : '')} />
+        </View>
       </Page>
     </Document>
   );

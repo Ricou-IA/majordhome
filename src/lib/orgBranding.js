@@ -53,6 +53,7 @@ const NEUTRAL_DEFAULTS = {
   insurance: '',
   logoUrl: '',                         // pas de logo placeholder = pas d'<img>
   accentColor: '#64748b',              // slate-500 (neutre)
+  secondaryColor: '',                  // seconde couleur (titres du devis) : vide = la première sert aux deux
   rgeCertifications: [],
   signatoryName: '',                   // signataire des mandats (Organisation → Identité)
   signatoryRole: '',
@@ -89,6 +90,7 @@ export function buildCompanyInfo(settings) {
     insurance: s.insurance || NEUTRAL_DEFAULTS.insurance,
     logoUrl: s.logo_url || NEUTRAL_DEFAULTS.logoUrl,
     accentColor: s.accent_color || NEUTRAL_DEFAULTS.accentColor,
+    secondaryColor: s.secondary_color || NEUTRAL_DEFAULTS.secondaryColor,
     // Certificats déposés (lus par l'IA) dès qu'il y en a, sinon saisie manuelle historique.
     rgeCertifications: resolveRgeCertifications(s),
     signatoryName: s.signatory_name || NEUTRAL_DEFAULTS.signatoryName,

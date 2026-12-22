@@ -33,7 +33,7 @@ export default function CouleursGroupe({ form, erreurs, champ }) {
   const lisibiliteDuBandeau = lisibiliteBandeau(form.couleurBandeau);
 
   return (
-    <Groupe titre="Couleurs" aide="Les couleurs de votre entreprise, reprises dans tous vos e-mails.">
+    <Groupe titre="Couleurs" aide="Les couleurs de votre entreprise, reprises dans vos e-mails et sur vos devis.">
       <ChampCouleur
         id="habillage-boutons"
         libelle="Couleur d’accent"
