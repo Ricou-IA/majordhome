@@ -43,6 +43,7 @@ Vérifié le 2026-12-22 :
   Attendu : le montant écrit dans le texte suit la correction ; la fenêtre rouvre avec la saisie déjà faite, aussi après enregistrement du devis ; après recalcul, toujours une seule prime.
   Vérification : une seule ligne `BAR-…` en base, et une ligne dans `quote_aides_saisies` pour ce devis (présence seule, sans lire le revenu).
   _Partiel, 2026-12-22_ : montant forcé à 6 000 €, le texte suit (« 6 000,00 € », capture d'Eric), devis non enregistré à ce stade. Reste le recalcul, à refaire après A5.
+  _Partiel, 2026-12-23_ : après recalcul, DEV-2026-0144 relu en base : une seule prime, −8 227,20 €, texte terminé par « 8 227,20 € », total 6 542,80 € TTC. Saisie non gardée (`quote_aides_saisies` vide) : d'après les journaux, un calcul à 9 h 33 puis un rechargement de la page à 9 h 34, sans enregistrement du devis entre les deux ; aucune erreur, `quote_aides_enregistrer` jamais appelée. Reste : ajouter la prime, enregistrer, rouvrir. Proposé, non fait : garder la saisie dès « Ajouter au devis » quand le devis existe déjà.
 
 - [ ] **C5. Devis de poêle.**
   Où : un devis d'essai de type poêle à granulés.
