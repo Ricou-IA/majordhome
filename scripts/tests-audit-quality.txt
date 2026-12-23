@@ -237,3 +237,4 @@ scripts/certificat-controles.test.mjs
 scripts/devis-prime-bords.test.mjs
 scripts/abonnement.test.mjs
 scripts/abonnement-rappels.test.mjs
+scripts/export-entreprise/regles.test.mjs
