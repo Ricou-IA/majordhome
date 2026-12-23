@@ -37,11 +37,15 @@ import { catalogItemKeys } from '@hooks/cacheKeys';
 import { catalogItemsService } from '@services/catalogItems.service';
 import { deplacerLigne, deplacerChapitre, ajouterAuChapitre, rangDuChapitre, indexDuChapitre } from '@/lib/devisOrdre.js';
 import { appliquerTva } from '@/lib/devisAides.js';
+import { lignesApercu } from '@/lib/devisApercu.js';
+import { chapitres } from '@/lib/devisDocumentModel.js';
+import { sousTotauxHt } from '@/lib/devisMiseEnPage.js';
 import { VUE_APERCU, VUE_BIBLIOTHEQUE } from './usePanneauBibliotheque';
 import { articleDepuisLigne, lignesSansArticle } from '@/lib/catalogue/natures.js';
 import { insererLignesOffre } from '@/lib/catalogue/offreRapprochement.js';
 import DevisProductPicker from './DevisProductPicker';
 import { SectionBlock, ListeLignes } from './DevisSectionBlock';
+import EntreChapitres from './EntreChapitres';
 import ArticleDrawer from '../../pages/settings/catalogue/ArticleDrawer';
 import MetreFumisterie from './metre/MetreFumisterie';
 import { finDuChapitre, remplacerLignesMetre } from './metre/metreModel';
@@ -235,7 +239,8 @@ export default function DevisStepLines({ orgId, lines, setLines, leadId, family,
     });
     return result;
   }, [lines]);
-
+  // un montant par bloc de `sections` (même découpage que le document)
+  const sousTotaux = useMemo(() => sousTotauxHt(chapitres(lignesApercu(lines))), [lines]);
 
   /** Ouvre la bibliothèque sur le chapitre de ce rang : dans le panneau de droite s'il est à l'écran, sinon en fenêtre. */
   const ouvrirBibliotheque = useCallback((rang) => {
@@ -418,6 +423,7 @@ export default function DevisStepLines({ orgId, lines, setLines, leadId, family,
                               creationIndex={creationIndex}
                               onEditerArticle={ouvrirArticle}
                             />
+                            <EntreChapitres section={sec.section} montant={sousTotaux[blocIndex] ?? null} dernier={blocIndex === sections.length - 1} onChange={(titre) => updateLine(sec.sectionIndex, titre)} />
                           </div>
                         )}
                       </Draggable>

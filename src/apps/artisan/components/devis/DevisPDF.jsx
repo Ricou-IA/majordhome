@@ -15,6 +15,7 @@
 
 import { Document, Page, Text as TextPdf, View, Image, StyleSheet, pdf } from '@react-pdf/renderer';
 import { PARTS_COLONNES as P, ligneInsecable } from '@/lib/devisDocumentModel.js';
+import { morceauxDuTableau } from '@/lib/devisMiseEnPage.js';
 
 // react-pdf coupe les mots avec les règles de l'anglais (« gran-ulés ») : ici, un mot ne se coupe jamais.
 const motEntier = (mot) => [mot];
@@ -49,6 +50,7 @@ const s = StyleSheet.create({
   tableTete: { flexDirection: 'row', paddingVertical: 5, borderTopWidth: 0.75, borderBottomWidth: 0.75, fontSize: 8.5, fontWeight: 'bold' },
   chapitre: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingTop: 10, paddingBottom: 3, fontSize: 11, fontWeight: 'bold' },
   ligne: { flexDirection: 'row', paddingVertical: 5, borderBottomWidth: 0.5, fontSize: 9 },
+  sousTotal: { flexDirection: 'row', justifyContent: 'flex-end', gap: 18, paddingTop: 7, paddingBottom: 8, fontSize: 10, fontWeight: 'bold' },
   description: { fontSize: 8, lineHeight: 1.35, marginTop: 2 },
   caracteristique: { fontSize: 7.5, marginTop: 0.5 },
   // « Désignation » et « Réf. » forment un bloc : la description court sous les deux.
@@ -117,9 +119,14 @@ function Ligne({ l, col, t }) {
   );
 }
 
-/** Le titre du chapitre reste avec sa première ligne : jamais seul en bas de page. */
+/**
+ * Le titre du chapitre reste avec sa première ligne : jamais seul en bas de page. De même, le sous-total posé après le
+ * chapitre reste avec sa dernière ligne.
+ */
 function Chapitre({ c, col, t }) {
   const [premiere, ...suite] = c.lignes;
+  const derniere = suite.pop();
+  const sousTotal = c.sous_total_groupe ? <View style={s.sousTotal}><Text>Sous-total HT</Text><Text>{c.sous_total_groupe}</Text></View> : null;
   return (
     <View>
       <View wrap={!!premiere && !ligneInsecable(premiere)}>
@@ -130,8 +137,15 @@ function Chapitre({ c, col, t }) {
           </View>
         ) : null}
         {premiere ? <Ligne l={premiere} col={col} t={t} /> : null}
+        {derniere ? null : sousTotal}
       </View>
       {suite.map((l, i) => <Ligne key={i} l={l} col={col} t={t} />)}
+      {derniere ? (
+        <View wrap={!ligneInsecable(derniere)}>
+          <Ligne l={derniere} col={col} t={t} />
+          {sousTotal}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -220,10 +234,13 @@ function DevisDocument({ model: m }) {
         {m.intro.lignes.map((l, i) => <Text key={`i${i}`} style={s.paragraphe}>{l}</Text>)}
         {m.acompte.lignes.map((l, i) => <Text key={`a${i}`} style={s.paragraphe}>{l}</Text>)}
 
-        <View>
-          <TeteTableau col={col} t={t} />
-          {m.tableau.chapitres.map((c, i) => <Chapitre key={i} c={c} col={col} t={t} />)}
-        </View>
+        {/* Un morceau de tableau par saut de page : react-pdf n'obéit à `break` que sur un enfant direct de la page. */}
+        {morceauxDuTableau(m.tableau.chapitres).map((morceau, k) => (
+          <View key={`t${k}`} break={k > 0}>
+            <TeteTableau col={col} t={t} />
+            {morceau.map((c, i) => <Chapitre key={i} c={c} col={col} t={t} />)}
+          </View>
+        ))}
 
         <View wrap={false} style={[s.bas, { marginTop: 10 }]}>
           <View style={{ flex: 1, paddingTop: 2 }}>

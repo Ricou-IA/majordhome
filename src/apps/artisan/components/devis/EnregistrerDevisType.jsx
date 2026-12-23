@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { ListeChoix } from '@/components/ui/liste-choix';
 import { devisService } from '@services/devis.service';
 import { retirerLignesAide } from '@/lib/devisAides.js';
+import { proprietesChapitre } from '@/lib/devisMiseEnPage.js';
 import { logger } from '@lib/logger';
 
 /** Lignes d'un devis telles qu'un devis type les garde : sans identifiant de ligne ni de devis, sans la prime du client. */
@@ -26,8 +27,7 @@ function lignesDuDevisType(lines) {
     designation: l.designation,
     description: l.description || '',
     show_specs: l.show_specs === true,
-    hide_prices: l.hide_prices === true,
-    kit_label: l.kit_label || null,
+    ...proprietesChapitre(l),
     reference: l.reference || '',
     quantity: l.quantity,
     unit: l.unit || 'pièce',

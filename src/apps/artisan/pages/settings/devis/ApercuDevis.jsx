@@ -142,6 +142,11 @@ export default function ApercuDevis({ model: m, zoneActive, onZoneClick, lecture
         </div>
         {m.tableau.chapitres.map((c, ci) => (
           <div key={ci}>
+            {c.saut_avant && (
+              <div className="flex items-center gap-2 mt-3 text-[11px] text-secondary-500">
+                <span className="flex-1 border-t border-dashed border-secondary-400" />Page suivante<span className="flex-1 border-t border-dashed border-secondary-400" />
+              </div>
+            )}
             {c.titre && (
               <div className={`flex justify-between gap-3 pt-3 pb-1 text-[13px] font-bold ${c.lignes.length ? '' : 'border-b'}`} style={{ color: t.titre, borderColor: t.filet }}>
                 <span>{c.titre}</span>
@@ -162,6 +167,9 @@ export default function ApercuDevis({ model: m, zoneActive, onZoneClick, lecture
                 />
               </div>
             ))}
+            {c.sous_total_groupe && (
+              <div className="flex justify-end gap-6 py-2 text-xs font-bold"><span>Sous-total HT</span><span className="whitespace-nowrap">{c.sous_total_groupe}</span></div>
+            )}
           </div>
         ))}
       </Zone>

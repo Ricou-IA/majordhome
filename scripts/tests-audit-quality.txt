@@ -70,6 +70,7 @@ scripts/solaire/demarches-inputs.test.mjs
 scripts/solaire/mandat-model.test.mjs
 scripts/devis-document-model.test.mjs
 scripts/devis-kit.test.mjs
+scripts/devis-mise-en-page.test.mjs
 scripts/devis-config.test.mjs
 scripts/catalogue/suitecommerce.test.mjs
 scripts/catalogue/invicta-pieces.test.mjs

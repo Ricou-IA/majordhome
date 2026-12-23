@@ -9,7 +9,7 @@
  */
 
 import { lignesAChiffrer } from '@/lib/devisAccord';
-import { kitDe } from '@/lib/devisKit.js';
+import { proprietesChapitre } from '@/lib/devisMiseEnPage.js';
 import { supabase } from '@/lib/supabaseClient';
 import { DEFAULT_FAMILLES, buildDevisConfig, sectionsParDefaut, categoriesPourSection, tauxTvaLigne } from '@/lib/devisConfig.js';
 import { logger } from '@lib/logger';
@@ -281,10 +281,7 @@ export const devisService = {
             discount_percent: remiseLigne(line),
             supplier_product_id: line.supplier_product_id || null,
             supplier_id: line.supplier_id || null,
-            // masquer les prix = propriété du chapitre, portée par sa ligne de titre
-            hide_prices: line.line_type === 'section_title' && line.hide_prices === true,
-            // affichage en kit = propriété du chapitre aussi : libellé du kit, vide = chapitre détaillé
-            kit_label: line.line_type === 'section_title' ? kitDe(line) : null,
+            ...proprietesChapitre(line),
             show_specs: line.show_specs === true,
             caracteristiques: Array.isArray(line.caracteristiques) ? line.caracteristiques : [],
             designation: line.designation,
@@ -380,10 +377,7 @@ export const devisService = {
             discount_percent: remiseLigne(line),
             supplier_product_id: line.supplier_product_id || null,
             supplier_id: line.supplier_id || null,
-            // masquer les prix = propriété du chapitre, portée par sa ligne de titre
-            hide_prices: line.line_type === 'section_title' && line.hide_prices === true,
-            // affichage en kit = propriété du chapitre aussi : libellé du kit, vide = chapitre détaillé
-            kit_label: line.line_type === 'section_title' ? kitDe(line) : null,
+            ...proprietesChapitre(line),
             show_specs: line.show_specs === true,
             caracteristiques: Array.isArray(line.caracteristiques) ? line.caracteristiques : [],
             designation: line.designation,
@@ -602,8 +596,7 @@ export const devisService = {
           discount_percent: remiseLigne(line),
           supplier_product_id: line.supplier_product_id,
           supplier_id: line.supplier_id,
-          hide_prices: line.hide_prices === true,
-          kit_label: kitDe(line),
+          ...proprietesChapitre(line),
           show_specs: line.show_specs === true,
           caracteristiques: Array.isArray(line.caracteristiques) ? line.caracteristiques : [],
           designation: line.designation,

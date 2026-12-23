@@ -10,6 +10,7 @@ import { fmtEur } from './invoiceDocumentModel.js';
 import { DEFAULTS_DEVIS, buildDevisConfig, famillesActives } from './devisConfig.js';
 import { computeLineTotals, remiseLigne } from './devisCalculs.js';
 import { kitDe } from './devisKit.js';
+import { finsImprimees } from './devisMiseEnPage.js';
 import { teintesDuDevis } from './devisTeintes.js';
 
 /**
@@ -88,13 +89,14 @@ const ligneTotalHt = (l) => (l.total_ht != null && l.total_ht !== '' && Number.i
 const lignesTexte = (s) => String(s || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 
 /** Groupe les lignes du devis en chapitres (une section sans titre en tête si des lignes précèdent le premier titre).
- * `kit` = libellé du kit si le chapitre s'affiche au client en une seule ligne (devisKit.js), sinon null. */
+ * `kit` = libellé du kit si le chapitre s'affiche au client en une seule ligne (devisKit.js), sinon null.
+ * `saut_apres`, `sous_total_apres` : mise en page demandée après ce chapitre (devisMiseEnPage.js). */
 export function chapitres(lines) {
   const out = [];
   let courant = null;
   for (const l of lines || []) {
-    if (l.line_type === 'section_title') { courant = { titre: l.designation || '', prix_masques: l.hide_prices === true, kit: kitDe(l), lignes: [] }; out.push(courant); continue; }
-    if (!courant) { courant = { titre: '', prix_masques: false, kit: null, lignes: [] }; out.push(courant); }
+    if (l.line_type === 'section_title') { courant = { titre: l.designation || '', prix_masques: l.hide_prices === true, kit: kitDe(l), saut_apres: l.page_break_after === true, sous_total_apres: l.subtotal_after === true, lignes: [] }; out.push(courant); continue; }
+    if (!courant) { courant = { titre: '', prix_masques: false, kit: null, saut_apres: false, sous_total_apres: false, lignes: [] }; out.push(courant); }
     courant.lignes.push(l);
   }
   return out.map((c) => ({ ...c, sous_total_ht: round2(c.lignes.reduce((s, l) => s + ligneTotalHt(l), 0)) }));
@@ -136,10 +138,19 @@ export function buildDevisDocumentModel({ quote, lines, totals, company, config,
       tva: cfg.affichage.tva_par_ligne && taux.length === 1 ? fmtTaux(taux[0]) : '', total: fmtEur(c.sous_total_ht), caracteristiques: [],
     };
   };
-  const chaps = groupes.filter((c) => c.lignes.length > 0).map((c) => (c.kit ? {
+  // Mise en page entre deux chapitres : le sous-total ferme son chapitre, le saut de page ouvre le chapitre imprimé suivant.
+  const fins = finsImprimees(groupes);
+  const imprimes = groupes.map((c, i) => ({ ...c, fin: fins[i] })).filter((c) => c.lignes.length > 0);
+  const miseEnPage = (c, i) => ({
+    saut_avant: i > 0 && imprimes[i - 1].fin.saut,
+    sous_total_groupe: c.fin.sous_total_ht === null ? '' : fmtEur(c.fin.sous_total_ht),
+  });
+  const chaps = imprimes.map((c, i) => (c.kit ? {
+    ...miseEnPage(c, i),
     titre: c.titre, sous_total: fmtEur(c.sous_total_ht), prix_masques: false,
     lignes: cfg.affichage.detail_lignes ? [ligneKit(c)] : [],
   } : {
+    ...miseEnPage(c, i),
     titre: c.titre,
     sous_total: fmtEur(c.sous_total_ht),
     prix_masques: c.prix_masques,

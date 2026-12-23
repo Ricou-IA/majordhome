@@ -2,16 +2,23 @@
  * DevisLecture.jsx — le contenu d'un devis en lecture (fiche du devis) : client, lignes par chapitre, totaux,
  * dates, commentaire et conditions. Affichage seul, sorti de DevisModal (fichier de plus de 500 lignes).
  */
+import { Fragment } from 'react';
 import { User, MapPin, Phone, Mail } from 'lucide-react';
 import { formatEuro, formatDateFR } from '@/lib/utils';
 import { kitDe } from '@/lib/devisKit.js';
 import { ligneAChiffrer } from '@/lib/devisAccord.js';
+import { chapitres } from '@/lib/devisDocumentModel.js';
+import { finsImprimees } from '@/lib/devisMiseEnPage.js';
 import DevisTvaSummary from './DevisTvaSummary';
 
 /**
  * @param {{ quote: object, lines: object[], totals: object }} props
  */
 export function DevisLecture({ quote, lines, totals }) {
+  // sous-total et saut de page imprimés après la dernière ligne d'un chapitre
+  const groupes = chapitres(lines);
+  const fins = finsImprimees(groupes);
+  const finApres = new Map(groupes.flatMap((g, k) => (g.lignes.length ? [[g.lignes[g.lignes.length - 1], fins[k]]] : [])));
   return (
     <>
     {/* Client */}
@@ -74,8 +81,10 @@ export function DevisLecture({ quote, lines, totals }) {
           const chapitre = [...lines.slice(0, i)].reverse().find((l) => l.line_type === 'section_title');
           const prixMasques = chapitre?.hide_prices === true && !kitDe(chapitre);
           const aChiffrer = ligneAChiffrer(line);
+          const fin = finApres.get(line);
           return (
-            <div key={line.id} className="flex items-center justify-between py-1.5 px-2 text-sm border-b border-secondary-100">
+            <Fragment key={line.id}>
+            <div className="flex items-center justify-between py-1.5 px-2 text-sm border-b border-secondary-100">
               <div className="flex-1 min-w-0">
                 <span className="text-secondary-900">{line.designation}</span>
                 {line.supplier_name && (
@@ -96,6 +105,17 @@ export function DevisLecture({ quote, lines, totals }) {
                 )}
               </div>
             </div>
+            {fin && fin.sous_total_ht !== null && (
+              <div className="flex justify-end gap-4 py-1.5 px-2 text-sm font-semibold text-secondary-900">
+                <span>Sous-total HT</span><span className="w-24 text-right">{formatEuro(fin.sous_total_ht)}</span>
+              </div>
+            )}
+            {fin?.saut && (
+              <div className="flex items-center gap-2 py-1 text-xs text-secondary-500">
+                <span className="flex-1 border-t border-dashed border-secondary-300" />Saut de page<span className="flex-1 border-t border-dashed border-secondary-300" />
+              </div>
+            )}
+            </Fragment>
           );
         })}
       </div>
