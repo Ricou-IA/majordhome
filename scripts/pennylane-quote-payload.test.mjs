@@ -5,7 +5,7 @@
 // Run : node --test scripts/pennylane-quote-payload.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPennylaneQuotePayload, buildPennylaneQuoteUpdatePayload, regrouperChapitresPrixMasques } from '../src/lib/pennylaneQuotePayload.js';
+import { buildPennylaneQuotePayload, buildPennylaneQuoteUpdatePayload, poserCompteAide, regrouperChapitresPrixMasques } from '../src/lib/pennylaneQuotePayload.js';
 
 const quote = { id: 'q-1', subject: 'Fourniture et pose d\'une borne V2C', validity_days: 30, global_discount_percent: 0 };
 const lignes = [
@@ -240,4 +240,32 @@ test('remise globale et prime CEE : la remise passe sur chaque ligne de travaux,
   const sans = buildPennylaneQuotePayload(remise5, [pac, pose], 42, NOW);
   assert.deepEqual(remises(sans.invoice_lines), [null, '10.00']);
   assert.deepEqual(sans.discount, { type: 'relative', value: '5.00' });
+});
+
+test('compte de la prime CEE : la déclinaison sans TVA du numéro réglé, sur la seule ligne de prime', () => {
+  const pac = { line_type: 'product', designation: 'PAC', quantity: 1, unit_price_ht: 20000, tva_rate: 5.5 };
+  const prime = { line_type: 'product', designation: 'Prime CEE', reference: 'BAR-TH-171', quantity: 1, unit_price_ht: -4000, tva_rate: 0 };
+  const catalog = [{ id: 11, number: '70609', vatRate: 'any' }, { id: 12, number: '70609', vatRate: 'exempt' }, { id: 13, number: '70609', vatRate: 'FR_55' }];
+  const r = poserCompteAide([pac, prime], { numero: '70609', catalog });
+  assert.equal(r.introuvable, false);
+  assert.equal('ledger_account_pl_id' in prime, false, 'les lignes du devis ne sont pas modifiées');
+  const comptes = (ls) => ls.map((l) => l.ledger_account_id ?? null);
+  assert.deepEqual(comptes(buildPennylaneQuotePayload(quote, r.lignes, 42, NOW).invoice_lines), [null, 12]);
+  assert.deepEqual(comptes(buildPennylaneQuoteUpdatePayload(quote, r.lignes, 42, { lineIds: [], sections: [] }, NOW).payload.invoice_lines.create), [null, 12]);
+  // chapitre à prix masqués : la prime part regroupée, avec son compte
+  const masque = { line_type: 'section_title', designation: 'Aides', hide_prices: true };
+  assert.deepEqual(comptes(buildPennylaneQuotePayload(quote, poserCompteAide([pac, masque, prime], { numero: '70609', catalog }).lignes, 42, NOW).invoice_lines), [null, 12]);
+  // pas de déclinaison sans TVA : la générique
+  assert.equal(poserCompteAide([prime], { numero: '70609', catalog: [catalog[0], catalog[2]] }).lignes[0].ledger_account_pl_id, 11);
+});
+
+test('compte de la prime CEE : sans réglage, sans prime ou compte disparu, les lignes partent comme avant', () => {
+  const prime = { line_type: 'product', designation: 'Prime CEE', reference: 'BAR-TH-171', quantity: 1, unit_price_ht: -4000, tva_rate: 0 };
+  const catalog = [{ id: 12, number: '70609', vatRate: 'exempt' }];
+  assert.deepEqual(poserCompteAide([prime], { numero: null, catalog }), { lignes: [prime], introuvable: false });
+  assert.deepEqual(poserCompteAide(lignes, { numero: '70609', catalog }), { lignes, introuvable: false });
+  // un numéro n'est jamais envoyé à la place de l'identifiant, même catalogue vide
+  for (const c of [[], [{ id: 1, number: '706', vatRate: 'any' }]]) assert.deepEqual(poserCompteAide([prime], { numero: '70609', catalog: c }), { lignes: [prime], introuvable: true });
+  // un compte déjà porté par la ligne est respecté
+  assert.equal(poserCompteAide([{ ...prime, ledger_account_pl_id: 5 }], { numero: '70609', catalog }).lignes[0].ledger_account_pl_id, 5);
 });

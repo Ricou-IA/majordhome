@@ -101,13 +101,14 @@ const PENNYLANE_INVOICE_DEFAULTS = Object.freeze({ deadlineDays: 30, mode: 'draf
 /**
  * Réglages des factures créées depuis les cartes entretien (push MDH → PL,
  * spec 2026-09-21). Source `settings.pennylane.invoice = { deadline_days, mode,
- * ledger_accounts: { by_category: { [categoryId]: ledgerAccountId }, parts },
+ * ledger_accounts: { by_category: { [categoryId]: ledgerAccountId }, parts, aide },
  * templates: { by_category } }`, `mode` ∈ `draft` (brouillon à finaliser dans PL) |
  * `final` | `hub` (Arpet émet). Défauts si absent.
  *
  * Comptes comptables (Eric, 2026-09-21) : la famille d'une ligne pour les stats
  * = son compte de vente Pennylane (706xxx), paramétré PAR CATÉGORIE d'équipement
- * (Settings → Facturation Pennylane) + un compte pour les pièces. Une ligne sans
+ * (Settings → Facturation Pennylane) + un compte pour les pièces, et un pour la
+ * prime CEE (`aide`, devis envoyés et factures SAV, Eric 2026-12-24). Une ligne sans
  * compte part en ligne libre sur le compte par défaut de PL, avec avertissement.
  * Fonction pure (pas de hook) pour être appelable depuis un modèle ou un test.
  */
@@ -160,6 +161,7 @@ export function pennylaneInvoiceSettings(settings) {
     ledgerAccounts: {
       byCategory: la.by_category && typeof la.by_category === 'object' ? la.by_category : {},
       parts: la.parts ?? null,
+      aide: la.aide ?? null,
     },
     // Gabarits par catégorie (libellé de ligne, objet, ligne offerte) — Settings → Facturation,
     // consommés par buildEntretienInvoice dans les DEUX modes (brouillon PL et hub).

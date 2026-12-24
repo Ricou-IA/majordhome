@@ -23,7 +23,7 @@ import {
 import { rafraichirPrixLignes } from '@/lib/devisLigneArticle.js';
 import { kitDe } from '@/lib/devisKit.js';
 import { useClient } from '@hooks/useClients';
-import { usePennylaneEnabled, useOrgSettings } from '@hooks/useOrgSettings';
+import { usePennylaneEnabled, useOrgSettings, pennylaneInvoiceSettings } from '@hooks/useOrgSettings';
 import { buildDevisConfig, famillesActives } from '@/lib/devisConfig.js';
 import { logger } from '@lib/logger';
 import { toast } from 'sonner';
@@ -171,12 +171,14 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
     const kits = titres.map(kitDe).filter(Boolean);
     if (kits.length > 0) toast.info(`Envoyé en kit dans Pennylane : ${kits.join(', ')}`);
     try {
-      const res = await pushToPennylane({ quote, lines, client: clientDevis });
+      const { aide: compteAide } = pennylaneInvoiceSettings(settings).ledgerAccounts;
+      const res = await pushToPennylane({ quote, lines, client: clientDevis, compteAide });
       toast.success(res?.renvoi
         ? `Devis ${res?.pennylane_number || ''} mis à jour dans Pennylane`
         : `Devis ${res?.pennylane_number || ''} créé dans Pennylane${res?.attached ? ' et rattaché au lead' : ''}`);
       // Pennylane ne permet pas de créer une section sur un devis existant : le dire, jamais l'avaler
       if (res?.sansSection?.length) toast.info(`Sans section dans Pennylane (chapitre ajouté après le premier envoi) : ${res.sansSection.join(', ')}`);
+      if (res?.compteAideIntrouvable) toast.warning(`Compte ${compteAide} introuvable dans Pennylane : la prime CEE part sur le compte par défaut`);
       onStatusChange?.();
     } catch (err) {
       logger.error('[DevisModal] push Pennylane', err);

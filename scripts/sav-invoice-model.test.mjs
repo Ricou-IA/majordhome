@@ -125,3 +125,23 @@ test('devis avec prime CEE et remise globale : seuls les travaux sont remisés',
   });
   assert.deepEqual(prep.edits.map((e) => Number(e.discountPercent) || 0), [5, 0]);
 });
+
+test('prime CEE : le compte réglé part sur la facture, sans avertissement ; introuvable, la facture le dit', () => {
+  const entree = {
+    item: {}, today: '2026-12-24', quote: { quote_number: 'DEV-1' }, ledgerAccounts: { parts: '70709', aide: '70609' },
+    quoteLines: [
+      { line_type: 'product', designation: 'PAC', quantity: 1, unit_price_ht: 20000, tva_rate: 5.5 },
+      { line_type: 'product', designation: 'Prime CEE', reference: 'BAR-TH-171', quantity: 1, unit_price_ht: -4000, tva_rate: 0 },
+    ],
+  };
+  const prep = preparerFactureSav(entree);
+  assert.deepEqual(prep.edits.map((e) => e.ledgerAccountNumber), ['70709', '70609']);
+  assert.deepEqual(prep.base.warnings, []);
+  const catalog = [{ id: 1, number: '70709', vatRate: 'any' }, { id: 11, number: '70609', vatRate: 'any' }, { id: 12, number: '70609', vatRate: 'exempt' }];
+  const m = modeleFactureSav(prep.base, prep.edits, { catalog });
+  assert.deepEqual(m.warnings, []);
+  assert.deepEqual(toPennylaneInvoicePayload(m, { customerId: 9, draft: true, externalReference: 'x' }).invoice_lines.map((l) => l.ledger_account_id), [1, 12]);
+  const disparu = modeleFactureSav(prep.base, prep.edits, { catalog: catalog.slice(0, 1) });
+  assert.deepEqual(disparu.warnings.map((w) => w.code), ['compte_introuvable']);
+  assert.match(disparu.warnings[0].message, /70609/);
+});

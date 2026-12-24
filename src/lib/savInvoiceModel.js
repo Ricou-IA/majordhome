@@ -60,7 +60,8 @@ const ligneVierge = (p) => ({
  * @param {object} p.item carte `majordhome_entretien_sav`
  * @param {{ subject?: string, quote_number?: string, global_discount_percent?: number|string } | null} [p.quote] devis repris
  * @param {Array<object>} [p.quoteLines] lignes du devis (`majordhome_quote_lines`)
- * @param {{ parts?: string|number|null }} [p.ledgerAccounts] comptes de vente paramétrés (`parts` = pièces)
+ * @param {{ parts?: string|number|null, aide?: string|number|null }} [p.ledgerAccounts] comptes de vente paramétrés
+ *   (`parts` = pièces, `aide` = prime CEE)
  * @param {number} [p.deadlineDays]
  * @param {string} p.today AAAA-MM-JJ (date locale)
  * @returns {{ source: 'devis'|'saisie', base: object, edits: Array<object> }}
@@ -69,6 +70,7 @@ const ligneVierge = (p) => ({
  */
 export function preparerFactureSav({ item, quote = null, quoteLines = [], ledgerAccounts = {}, deadlineDays = DEFAULT_DEADLINE_DAYS, today }) {
   const comptePieces = ledgerAccounts?.parts ? String(ledgerAccounts.parts) : null;
+  const compteAide = ledgerAccounts?.aide ? String(ledgerAccounts.aide) : null;
   const warnings = [];
   let edits;
   let source;
@@ -91,7 +93,7 @@ export function preparerFactureSav({ item, quote = null, quoteLines = [], ledger
           vatPercent: l.tva_rate == null || l.tva_rate === '' ? TVA_DEFAUT : Number(l.tva_rate),
           discountPercent: remiseCumulee(l.discount_percent, aide ? 0 : globale), // la prime n'est jamais remisée
           ledgerAccountId: compteLigne,
-          ledgerAccountNumber: compteLigne == null && estProduit ? comptePieces : null,
+          ledgerAccountNumber: compteLigne != null ? null : aide ? compteAide : estProduit ? comptePieces : null,
         });
       });
     if (edits.length === 0) warnings.push({ code: 'devis_vide', message: 'Le devis n’a aucune ligne : complétez la facture.' });
@@ -118,7 +120,7 @@ export function preparerFactureSav({ item, quote = null, quoteLines = [], ledger
     ];
   }
 
-  if (edits.some((e) => e.kind === 'aide' && e.ledgerAccountId == null)) {
+  if (edits.some((e) => e.kind === 'aide' && e.ledgerAccountId == null && !e.ledgerAccountNumber)) {
     warnings.push({ code: 'compte_aide', message: 'Prime CEE : vérifiez son compte comptable dans Pennylane.' });
   }
   if (edits.some((e) => e.kind !== 'piece' && e.kind !== 'aide' && e.ledgerAccountId == null)) {
@@ -146,7 +148,7 @@ export function preparerFactureSav({ item, quote = null, quoteLines = [], ledger
 
 /**
  * Modèle final de la facture : montants recalculés depuis les lignes éditées, plus le refus
- * d'une facture à 0 €.
+ * d'une facture à 0 € et l'avertissement d'un compte réglé que Pennylane n'a plus.
  * @param {object} base `preparerFactureSav().base`
  * @param {Array<object>} edits lignes éditées
  * @param {{ catalog?: Array }} [opts] catalogue des comptes Pennylane
@@ -158,5 +160,7 @@ export function modeleFactureSav(base, edits, { catalog = [] } = {}) {
   if (model.lines.length > 0 && !(model.totalTtc > 0)) {
     errors.push({ code: 'montant_nul', message: 'La facture est à 0 € : renseignez le prix de l’intervention.' });
   }
-  return { ...model, totalHt, errors };
+  const disparus = [...new Set((model.lines || []).filter((l) => l.ledgerAccountNumber && l.ledgerAccountId == null).map((l) => l.ledgerAccountNumber))];
+  const warnings = [...(model.warnings || []), ...disparus.map((n) => ({ code: 'compte_introuvable', message: `Le compte ${n} n’existe pas dans Pennylane : son compte par défaut sera appliqué.` }))];
+  return { ...model, totalHt, errors, warnings };
 }

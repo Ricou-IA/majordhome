@@ -16,6 +16,7 @@
 // liste des articles : le client ne doit lire que le kit.
 
 import { estLigneAide, remiseCumulee } from './devisCalculs.js';
+import { resolveLedgerAccountId } from './entretienInvoiceModel.js';
 
 /** Taux de TVA Arpet → code Pennylane. */
 export const TVA_MAPPING = Object.freeze({ 20: 'FR_200', 10: 'FR_100', 5.5: 'FR_55', 0: 'exempt' });
@@ -104,6 +105,23 @@ export function regrouperChapitresPrixMasques(lines) {
   }
   fermer();
   return out;
+}
+
+/**
+ * Pose sur la ligne de prime CEE le compte de vente réglé par l'entreprise (`ledger_accounts.aide`), dans sa déclinaison
+ * sans TVA. Un compte déjà porté par la ligne est respecté. Compte absent de Pennylane : `introuvable`, la ligne part
+ * sans compte et l'écran le dit (jamais le numéro à la place de l'identifiant).
+ * @param {Array<any>} lines
+ * @param {{ numero?: string|number|null, catalog?: Array<{ id: number|string, number: string, vatRate?: string }> }} p
+ *   `catalog` = `getLedgerAccounts()`
+ * @returns {{ lignes: Array<any>, introuvable: boolean }}
+ */
+export function poserCompteAide(lines, { numero, catalog } = {}) {
+  const aPoser = (l) => estLigneAide(l) && !l.ledger_account_pl_id;
+  if (!numero || !(lines || []).some(aPoser)) return { lignes: lines, introuvable: false };
+  const id = catalog?.length ? resolveLedgerAccountId(catalog, numero, TVA_MAPPING[0]) : null;
+  if (id == null) return { lignes: lines, introuvable: true };
+  return { lignes: lines.map((l) => (aPoser(l) ? { ...l, ledger_account_pl_id: id } : l)), introuvable: false };
 }
 
 /**

@@ -16,7 +16,9 @@ import { unwrapResult } from '@/lib/serviceHelpers';
 import { pennylaneService } from '@services/pennylane.service';
 import { leadsService } from '@services/leads.service';
 import { clientsService } from '@services/clients.service';
-import { devisKeys, leadKeys, kanbanCardKeys, clientKeys, chantierKeys } from '@hooks/cacheKeys';
+import { poserCompteAide } from '@/lib/pennylaneQuotePayload.js';
+import { estLigneAide } from '@/lib/devisAides.js';
+import { devisKeys, leadKeys, kanbanCardKeys, clientKeys, chantierKeys, pennylaneKeys } from '@hooks/cacheKeys';
 import { useAuth } from '@contexts/AuthContext';
 import { aujourdhuiIso } from '@/lib/datesFr';
 
@@ -295,11 +297,19 @@ export function useDevisMutations(leadId) {
   });
 
   const pushMutation = useMutation({
-    mutationFn: async ({ quote, lines, client }) => {
+    mutationFn: async ({ quote, lines, client, compteAide = null }) => {
       if (!client) throw new Error('Le devis doit être lié à un client pour partir dans Pennylane');
       if (hasUnpricedLines(lines)) throw new Error(UNPRICED_LINES_MESSAGE);
-      const pushed = await unwrapResult(pennylaneService.pushQuote(quote, lines, client, orgId));
-      if (!pushed?.pennylane_id) throw new Error('Pennylane n\'a pas renvoyé d\'identifiant de devis');
+      // Prime CEE : son compte de vente (réglage de l'entreprise) se cherche dans les comptes Pennylane, même cache que
+      // `useLedgerAccounts`. Liste illisible = envoi refusé avant toute écriture, plutôt qu'une prime mal classée.
+      const catalog = compteAide && lines.some(estLigneAide) ? await queryClient.fetchQuery({
+        queryKey: pennylaneKeys.ledgerAccounts(orgId),
+        queryFn: () => unwrapResult(pennylaneService.getLedgerAccounts()),
+        staleTime: 24 * 60 * 60_000,
+      }) : [];
+      const { lignes, introuvable: compteAideIntrouvable } = poserCompteAide(lines, { numero: compteAide, catalog });
+      const pushed = { ...await unwrapResult(pennylaneService.pushQuote(quote, lignes, client, orgId)), compteAideIntrouvable };
+      if (!pushed.pennylane_id) throw new Error('Pennylane n\'a pas renvoyé d\'identifiant de devis');
 
       // Renvoi d'un devis déjà envoyé et rattaché : le devis Pennylane est modifié en place (même numéro) ; le
       // rattachement au lead existe déjà et le montant se resynchronise depuis Pennylane (miroir, PL fait foi).

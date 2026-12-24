@@ -1,7 +1,7 @@
 // src/apps/artisan/pages/settings/pennylane/FacturationTab.jsx
 // ============================================================================
 // Réglages `settings.pennylane` : { enabled, invoice: { deadline_days, mode,
-// ledger_accounts: { by_category: { [categoryId]: ledgerAccountId }, parts },
+// ledger_accounts: { by_category: { [categoryId]: ledgerAccountId }, parts, aide },
 // templates: { by_category } } }.
 // `org_update_settings` merge le JSONB au niveau 1 → on renvoie TOUJOURS l'objet
 // `pennylane` complet (jamais un sous-objet partiel), cf. Module Solaire.
@@ -29,6 +29,7 @@ import { useOrgSettings, pennylaneInvoiceSettings, pennylaneChart, pennylanePipe
 import { useLedgerAccounts } from '@hooks/usePennylane';
 import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
 import { grouperTypesParCategorie } from '@/lib/equipmentReferential';
+import { moduleActif } from '@/lib/modules';
 import TemplatesSection, { EMPTY_TEMPLATE } from './TemplatesSection';
 
 const SECTION_TITLE = 'text-xs font-semibold uppercase tracking-wide text-secondary-500 mb-3';
@@ -77,8 +78,22 @@ function pickForm(settings) {
     mode: inv.mode,
     ledger_by_category: byCategory,
     ledger_parts: ledgerValue(inv.ledgerAccounts.parts),
+    ledger_aide: ledgerValue(inv.ledgerAccounts.aide),
     templates_by_category: templatesByCategory,
   };
+}
+
+/**
+ * Comptes proposés : le plan comptable de gestion du contexte, sinon toute la classe 7 de Pennylane, un numéro une fois.
+ * Libellés = Pennylane.
+ */
+function optionsDeComptes(accounts, chart) {
+  const byNumber = new Map();
+  for (const a of accounts || []) {
+    if (!byNumber.has(a.number)) byNumber.set(a.number, { number: a.number, label: a.label });
+  }
+  if (chart.length > 0) return chart.map((c) => ({ number: c.number, label: byNumber.get(c.number)?.label || '' }));
+  return [...byNumber.values()].sort((a, b) => a.number.localeCompare(b.number));
 }
 
 /** Forme stockée : NUMÉROS de compte (chaînes), sans les vides. */
@@ -87,7 +102,7 @@ function ledgerAccountsForSave(form) {
   for (const [catId, num] of Object.entries(form.ledger_by_category || {})) {
     if (num) by_category[catId] = String(num);
   }
-  return { by_category, parts: form.ledger_parts ? String(form.ledger_parts) : null };
+  return { by_category, parts: form.ledger_parts ? String(form.ledger_parts) : null, aide: form.ledger_aide ? String(form.ledger_aide) : null };
 }
 
 /** Forme stockée des gabarits : seules les catégories renseignées, jamais de "undefined". */
@@ -163,16 +178,9 @@ export default function FacturationTab() {
   // Options = plan comptable de GESTION, contexte « contrat » (Settings → Plan comptable) ;
   // s'il est vide, toute la classe 7 de Pennylane, un numéro une fois. Libellés = Pennylane.
   const chart = useMemo(() => pennylaneChart(settings, 'contrat'), [settings]);
-  const accountOptions = useMemo(() => {
-    const byNumber = new Map();
-    for (const a of accounts || []) {
-      if (!byNumber.has(a.number)) byNumber.set(a.number, { number: a.number, label: a.label });
-    }
-    if (chart.length > 0) {
-      return chart.map((c) => ({ number: c.number, label: byNumber.get(c.number)?.label || '' }));
-    }
-    return [...byNumber.values()].sort((a, b) => a.number.localeCompare(b.number));
-  }, [accounts, chart]);
+  const accountOptions = useMemo(() => optionsDeComptes(accounts, chart), [accounts, chart]);
+  // La prime CEE vit dans un devis : contexte « devis » du plan comptable
+  const comptesDevis = useMemo(() => optionsDeComptes(accounts, pennylaneChart(settings, 'devis')), [accounts, settings]);
   // Anciens réglages stockés par id → convertis en numéro dès que le catalogue est là
   useEffect(() => {
     if (!accounts?.length) return;
@@ -373,6 +381,28 @@ export default function FacturationTab() {
           </div>
         </div>
       </section>
+
+      {moduleActif(settings, 'aides') && (
+        <section className={form.enabled ? '' : 'opacity-50 pointer-events-none'}>
+          <h3 className={SECTION_TITLE}>Devis — prime CEE</h3>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className={LABEL_CLASS}>Prime CEE — compte de vente</label>
+              <Combobox
+                value={form.ledger_aide || ''}
+                onChange={(v) => setForm({ ...form, ledger_aide: v })}
+                disabled={loadingAccounts}
+                libelle="Prime CEE — compte de vente"
+                options={[
+                  { value: '', label: '— Compte par défaut Pennylane —' },
+                  ...comptesDevis.map((a) => ({ value: a.number, label: `${a.number} · ${a.label}` })),
+                ]}
+              />
+              <p className={HINT_CLASS}>Appliqué à la ligne de prime des devis envoyés dans Pennylane et des factures SAV.</p>
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="flex justify-end gap-2 pt-4 border-t border-secondary-200">
         <button
