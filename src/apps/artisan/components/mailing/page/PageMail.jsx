@@ -34,6 +34,7 @@ import { ConfirmDialog } from '@components/ui/confirm-dialog';
 import { estEditable } from '@/lib/mailCorps';
 import { natureDuMail, variablesProposees, elementsPermis, texteParDefaut } from '@/lib/mailVariables';
 import { messageErreurRedaction } from '@/lib/mailRedaction';
+import { iaOuverte } from '@/lib/modules';
 import {
   cartesDuMail, etatDuNom, champsAEnregistrer, estModifie, raisonsEnregistrement, raisonsRedaction, demandeRedaction,
   appliquerRedaction, refaireAvecNouvelEditeur, revenirALAncien, rappelObjet, avertissementsTexte,
@@ -91,7 +92,8 @@ export default function PageMail({ mailId, onRetour, onCree }) {
   const nature = natureDuMail(base);
   const cartes = cartesDuMail(nature, { isOrgAdmin });
   const lecture = cartes.message === 'lecture';
-  const assistant = isOrgAdmin && !lecture;
+  // Rédaction assistée : option IA. Sans elle, le mail s'écrit à la main sur la même page.
+  const assistant = isOrgAdmin && !lecture && iaOuverte(settings, 'redaction');
 
   // Identités stables : l'éditeur lit ses étiquettes quand `version` change.
   const variables = useMemo(() => variablesProposees(base), [base]);

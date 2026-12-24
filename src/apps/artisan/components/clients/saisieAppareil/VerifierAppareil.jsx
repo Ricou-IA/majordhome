@@ -11,7 +11,7 @@ import { Search, Loader2, Globe, Package, X } from 'lucide-react';
 import { useEquipmentModelsForBrand, useArticlesForEquipment, useEquipmentEnrichment } from '@hooks/useEquipmentModels';
 import { classerAppareils, classerArticles, messageErreurAppareil, messageBaseLocale } from '@/lib/equipements/saisieAppareil';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { moduleActif } from '@/lib/modules';
+import { iaOuverte } from '@/lib/modules';
 import AppareilWebCarte from './AppareilWebCarte';
 
 const LIGNE = 'w-full flex items-center gap-3 px-3 py-2 text-left rounded-lg border border-transparent hover:bg-secondary-50 disabled:opacity-50';
@@ -23,7 +23,7 @@ const LIGNE = 'w-full flex items-center gap-3 px-3 py-2 text-left rounded-lg bor
 export default function VerifierAppareil({ brand, model, equipmentTypeId = null, typeLabel = null, champs = [], onChoisir }) {
   // La recherche web passe par un modèle : module Intelligence artificielle. La base locale reste pour tous.
   const { settings } = useOrgSettings();
-  const moduleIa = moduleActif(settings, 'ia_service');
+  const moduleIa = iaOuverte(settings, 'appareil');
   const [ouvert, setOuvert] = useState(false);
   const [web, setWeb] = useState({ etat: 'idle', appareils: [] }); // idle | cherche | resultats
   const { modeles, marqueReconnue, isLoading: chargeModeles, error: erreurModeles } = useEquipmentModelsForBrand(brand, ouvert);

@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   if (!auth.ok) return auth.response;
 
   // Appel à un modèle : module IA seulement.
-  const refus = await refusSansModuleIa(req, auth.supabase, orgId);
+  const refus = await refusSansModuleIa(req, auth.supabase, orgId, "catalogue");
   if (refus) return refus;
 
   // client au jeton de l'utilisateur : la RLS (articles.edit) protège toutes les lectures et écritures

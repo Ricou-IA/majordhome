@@ -106,7 +106,7 @@ Deno.serve(async (req: Request) => {
   const { orgId, supabase } = auth;
 
   // Appel à un modèle : module IA seulement.
-  const refus = await refusSansModuleIa(req, supabase, orgId);
+  const refus = await refusSansModuleIa(req, supabase, orgId, "documents_entreprise");
   if (refus) return refus;
 
   // Le fichier doit être dans le dossier documents de CETTE org et de CETTE nature.

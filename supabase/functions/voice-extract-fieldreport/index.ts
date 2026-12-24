@@ -427,7 +427,7 @@ Deno.serve(async (req: Request) => {
 
     // Appel à un modèle : module IA seulement (dès que N8N transmet l'entreprise).
     if (typeof org_id === "string" && org_id) {
-      const refus = await refusSansModuleIa(req, getAdminClient(), org_id);
+      const refus = await refusSansModuleIa(req, getAdminClient(), org_id, "compte_rendu_vocal");
       if (refus) return refus;
     }
 

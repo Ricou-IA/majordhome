@@ -11,7 +11,7 @@ import { useCatalogProposals, useCatalogStats, useCatalogItemMutations } from '@
 import { catalogItemsService } from '@services/catalogItems.service';
 import { useDebounce } from '@hooks/useDebounce';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { moduleActif } from '@/lib/modules';
+import { iaOuverte } from '@/lib/modules';
 import { ConfirmDialog } from '@components/ui/confirm-dialog';
 import SettingsPage from '../SettingsPage';
 import ProposalRow from './ProposalRow';
@@ -79,7 +79,7 @@ export default function HarmonisationPage() {
   const orgId = organization?.id;
   // Normalisation des modèles par l'IA : module Intelligence artificielle. Les fusions restent dans l'offre de base.
   const { settings } = useOrgSettings();
-  const moduleIa = moduleActif(settings, 'ia_service');
+  const moduleIa = iaOuverte(settings, 'catalogue');
   const [searchParams, setSearchParams] = useSearchParams();
   const itemOuvert = searchParams.get('item');
   const [onglet, setOnglet] = useState('propose');

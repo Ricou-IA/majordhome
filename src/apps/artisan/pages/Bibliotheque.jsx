@@ -18,7 +18,7 @@ import { Library, RefreshCw } from 'lucide-react';
 import { useAuth } from '@contexts/AuthContext';
 import { useBibliotheque } from '@hooks/useBibliotheque';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { moduleActif } from '@/lib/modules';
+import { iaOuverte } from '@/lib/modules';
 import { bibliothequeService } from '@services/bibliotheque.service';
 import { unwrapResult } from '@/lib/serviceHelpers';
 import { PageHeader } from '@/components/ui/page-header';
@@ -40,7 +40,7 @@ const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 export default function Bibliotheque() {
   const { organization, loading: authLoading, isOrgAdmin } = useAuth();
   const { settings } = useOrgSettings();
-  const questionsOuvertes = moduleActif(settings, 'ia_service');
+  const questionsOuvertes = iaOuverte(settings, 'documentation');
   // Modèle sur lequel la question est bornée (« Demander sur ce modèle ») ; nul = question libre.
   const [modeleQuestion, setModeleQuestion] = useState(null);
   const [questionsPosees, setQuestionsPosees] = useState(false);

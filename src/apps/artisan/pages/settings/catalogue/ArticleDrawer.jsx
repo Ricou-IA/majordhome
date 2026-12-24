@@ -21,7 +21,7 @@ import ArticleAttachModal from './ArticleAttachModal';
 import ArticleEnrichModal from './ArticleEnrichModal';
 import RepereCee from './RepereCee';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { moduleActif } from '@/lib/modules';
+import { iaOuverte } from '@/lib/modules';
 import { NATURES_FICHE } from '@/lib/catalogue/natures.js';
 
 function formDepuis(item) {
@@ -47,7 +47,7 @@ export default function ArticleDrawer({ orgId, itemId, onClose, enrichirDOffice 
   const { can } = useCanAccess();
   // « Enrichir » cherche sur le web avec un modèle : module Intelligence artificielle.
   const { settings } = useOrgSettings();
-  const moduleIa = moduleActif(settings, 'ia_service');
+  const moduleIa = iaOuverte(settings, 'catalogue');
   const { item, isLoading } = useCatalogItem(orgId, itemId);
   const { offers } = useCatalogItemOffers(orgId, itemId ? [itemId] : []);
   const { updateItem, uploadImage, attach, detach, isSaving, isLinking, proposeEnrichment, applyEnrichment, isApplyingEnrichment } = useCatalogItemMutations(orgId);

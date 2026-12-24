@@ -26,7 +26,7 @@ const VoiceLayout = lazy(() => import('@apps/voice/layouts/VoiceLayout'));
 
 // Borne d'atelier du module Maintenance (plein écran, hors AppLayout)
 import ModuleGate from '@components/ModuleGate';
-import { moduleDeRoute } from '@/lib/modules';
+import { fonctionIaDeRoute, moduleDeRoute } from '@/lib/modules';
 const MaintenanceBorne = lazy(() => import('@apps/maintenance/pages/Borne'));
 
 // Pages utilitaires
@@ -272,7 +272,7 @@ export default function App() {
               key={index}
               index={route.index}
               path={route.path}
-              element={module === 'socle' ? route.element : <ModuleGate module={module}>{route.element}</ModuleGate>}
+              element={module === 'socle' ? route.element : <ModuleGate module={module} fonctionIa={fonctionIaDeRoute(route.path)}>{route.element}</ModuleGate>}
             />
           );
         })}

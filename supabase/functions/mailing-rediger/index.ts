@@ -10,7 +10,7 @@
 // fournisseur n'atteignent le navigateur : ils sont journalisés ici (code et consommation seulement, jamais un texte).
 //
 // Sécurité :
-//   - org_admin de l'organisation du corps, module Communication ouvert ;
+//   - org_admin de l'organisation du corps, module Communication ET option IA ouverts ;
 //   - le nom de l'entreprise, son site et le catalogue d'adresses sont RELUS en base (réglages de l'organisation
 //     validée) : jamais pris de la requête ;
 //   - rien d'un destinataire (client, prospect, segment) n'est lu ni envoyé au modèle : seul part ce que renvoie
@@ -32,7 +32,7 @@ import {
   SCHEMA_REDACTION, adressesAutorisees, adressesDuTexte, construireConsigne, lireReponse, validerDemande,
 } from "../_shared/mailRedaction.js";
 import { variablesDe } from "../_shared/mailCorps.js";
-import { moduleActif } from "../_shared/modules.js";
+import { iaOuverte, moduleActif } from "../_shared/modules.js";
 
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const MODEL = Deno.env.get("ANTHROPIC_MAILING_MODEL") || "claude-sonnet-5-5";
@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
   const refus = (code: string) => jsonResponse({ data: null, error: code }, 200, req);
 
   try {
-    // 2. Module Communication ; les réglages sont ceux de l'organisation validée (lus ici, jamais reçus).
+    // 2. Module Communication et option IA ; les réglages sont ceux de l'organisation validée (lus ici, jamais reçus).
     const { data: org, error: errOrg } = await supabase
       .schema("core").from("organizations").select("settings").eq("id", orgId).single();
     if (errOrg || !org) {
@@ -86,6 +86,8 @@ Deno.serve(async (req: Request) => {
     }
     const reglages = (org.settings as Record<string, unknown> | null) ?? {};
     if (!moduleActif(reglages, "communication")) return refus("module_communication_inactif");
+    // La rédaction assistée est un supplément (Eric, 2026-12-24) : sans l'option IA, le mail s'écrit à la main.
+    if (!iaOuverte(reglages, "redaction")) return refus("module_ferme");
 
     // 3. Demande valide, puis bornée.
     const consigne = texte(body.consigne);

@@ -5,7 +5,7 @@ import BandeauAbonnement from '@components/navigation/BandeauAbonnement';
 import { useAuth } from '@contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { moduleActif, peutOuvrirParametres } from '@/lib/modules';
+import { iaOuverte, moduleActif, peutOuvrirParametres } from '@/lib/modules';
 import { grouperMenu, lirePreferencesMenu, raccourcisBarre, cleMenuReplie } from '@/lib/menuGroupes';
 import { actionsCreer } from '@/lib/rechercheGlobale';
 import { RechercheGlobale } from '@components/navigation/RechercheGlobale';
@@ -47,7 +47,7 @@ import { peutOuvrirAssistant } from '@/lib/assistant/ecran';
 // CONFIGURATION NAVIGATION
 // =============================================================================
 
-// Assistant (bêta « explorer la base ») : administrateur ET module IA (`ia_service`) ouvert, hors registre de droits.
+// Assistant (bêta « explorer la base ») : administrateur ET fonction IA `assistant` ouverte, hors registre de droits.
 const assistantVisible = (_organization, { settings, isOrgAdmin }) => peutOuvrirAssistant({ isOrgAdmin, settings });
 
 // `groupe` = clé de GROUPES_MENU (src/lib/menuGroupes.js). Au-delà de 8 entrées visibles le
@@ -60,7 +60,7 @@ const navigation = [
   { name: 'Planning',   href: '/planning',   icon: Calendar,        resource: 'planning', groupe: 'quotidien' },
   { name: 'Clients',    href: '/clients',    icon: Users,           resource: 'clients', groupe: 'ventes' },
   { name: 'Carte',      alias: 'Territoire', href: '/territoire', icon: MapPin,          resource: 'territoire', groupe: 'outils' },
-  { name: 'Bibliothèque', alias: 'Documents', href: '/bibliotheque', icon: Library,        resource: 'documents', module: 'ia_service', groupe: 'outils' },
+  { name: 'Bibliothèque', alias: 'Documents', href: '/bibliotheque', icon: Library,        resource: 'documents', module: 'ia_service', fonctionIa: 'documentation', groupe: 'outils' },
   { name: 'Leads',      alias: 'Pipeline', href: '/pipeline',   icon: Kanban,          resource: 'pipeline', groupe: 'ventes' },
   { name: 'Devis',      href: '/devis',      icon: FileSignature,   resource: 'devis', groupe: 'ventes' },
   // Catalogue (la base du devis, fournisseurs, import) : socle, ouvert au rôle qui a `articles.edit` (Eric 2026-12-20)
@@ -90,9 +90,11 @@ const navigation = [
 /**
  * Un item de navigation est-il affiché pour cette org ? Son module (catalogue
  * src/lib/modules.js, ouvert ou fermé depuis Baikal) doit être ouvert ; un item sans
- * `module` appartient au CRM artisan.
+ * `module` appartient au CRM artisan. `fonctionIa` : l'option IA ET le module qu'elle améliore.
  */
-const itemVisiblePourOrg = (item, settings) => moduleActif(settings, item.module || 'crm');
+const itemVisiblePourOrg = (item, settings) => (item.fonctionIa
+  ? iaOuverte(settings, item.fonctionIa)
+  : moduleActif(settings, item.module || 'crm'));
 
 /** Choix de repli des groupes du menu, lus sur l'appareil (aucun si le stockage est indisponible). */
 function lireReplisMenu(cle) {

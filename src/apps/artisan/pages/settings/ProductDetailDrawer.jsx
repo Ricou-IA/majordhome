@@ -42,7 +42,7 @@ import ProductArticleBlock from './product-detail/ProductArticleBlock';
 import ArticleDrawer from './catalogue/ArticleDrawer';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { moduleActif } from '@/lib/modules';
+import { iaOuverte } from '@/lib/modules';
 import { useCatalogItem } from '@hooks/useCatalogItems';
 import { photoDeLigne } from '@/lib/catalogue/articleLigne.js';
 import { Link } from 'react-router-dom';
@@ -82,7 +82,7 @@ export default function ProductDetailDrawer({ productId, supplierId, orgId, onCl
   const queryClient = useQueryClient();
   const { can } = useCanAccess();
   const { settings } = useOrgSettings();
-  const moduleIa = moduleActif(settings, 'ia_service');
+  const moduleIa = iaOuverte(settings, 'catalogue');
   const [enrichissement, setEnrichissement] = useState(false);
 
   // Sync state local avec product

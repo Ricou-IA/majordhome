@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   if (!auth.ok) return auth.response;
 
   // Appel à un modèle : module IA seulement.
-  const refus = await refusSansModuleIa(req, auth.supabase, orgId);
+  const refus = await refusSansModuleIa(req, auth.supabase, orgId, "catalogue");
   if (refus) return refus;
   const admin = auth.supabase;
 

@@ -30,10 +30,10 @@ test('gardes communes : administrateur, adhésion active relue, modules relus, a
   const service = src.slice(pos(src, 'Deno.serve('));
   const iMembre = pos(service, 'requireOrgMembership(');
   const iActive = pos(service, '"active"');
-  const iModules = pos(service, 'moduleActif(');
+  const iModules = pos(service, 'iaOuverte(');
   const iAction = pos(service, 'switch (action)');
   assert.ok(iMembre < iActive && iActive < iModules && iModules < iAction, 'ordre : rôle → adhésion active → modules → action');
-  assert.match(service, /"ia_service"/);
+  assert.match(service, /iaOuverte\(settings, "assistant"\)/);
   assert.doesNotMatch(service, /"exploration_base"/);
 });
 

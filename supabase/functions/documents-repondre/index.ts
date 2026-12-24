@@ -3,7 +3,7 @@
 // ============================================================================
 // Spec : docs/superpowers/specs/2026-12-04-recyclage-arpet-ged-design.md § 6.
 // Plan : docs/superpowers/plans/2026-12-04-interroger-documentation-tranche-1.md (tâche 6).
-// verify_jwt = true + requireOrgMembership + module IA `ia_service` + user_can(documents, view).
+// verify_jwt = true + requireOrgMembership + Entretiens et option IA (fonction `documentation`) + user_can(documents, view).
 //
 // Corps : { org_id, action, … }. Réponse HTTP 200 { data, error } où `error` est un code de CODES_QUESTION
 // (src/lib/documents/reponseQuestion.js) ; 500 seulement pour l'inattendu.
@@ -24,7 +24,7 @@
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
-import { moduleActif } from "../_shared/modules.js";
+import { iaOuverte } from "../_shared/modules.js";
 import { USAGES, coutUsd } from "../_shared/ia/credits.js";
 import { annulerCredits, appelerClaude, iaConfiguree, reglerCredits, reserverCredits } from "../_shared/ia.ts";
 import { MODELE_VECTEURS_ACTIF } from "../_shared/documents/reglages.js";
@@ -80,12 +80,12 @@ Deno.serve(async (req) => {
   try {
     if (!ACTIONS.has(action)) return refus("action_inconnue");
 
-    // Modules de l'offre (Baikal), fermés par défaut : le socle IA ET les questions à la documentation.
+    // Offre (Baikal), fermée par défaut : l'option IA ET le module Entretiens, que la documentation améliore.
     const { data: org, error: errOrg } = await admin.schema("core").from("organizations")
       .select("settings").eq("id", orgId).maybeSingle();
     if (errOrg) throw errOrg;
     const settings = ((org?.settings as Record<string, unknown> | null) ?? {});
-    if (moduleActif(settings, "ia_service") !== true) {
+    if (!iaOuverte(settings, "documentation")) {
       return refus("module_ferme");
     }
 

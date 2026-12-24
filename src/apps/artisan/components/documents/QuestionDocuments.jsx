@@ -19,7 +19,7 @@ import { inputClass } from '@/apps/artisan/components/FormFields';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useDemanderDocumentation, useEtatQuestion, usePreparerDocumentation } from '@hooks/useQuestionsDocuments';
-import { moduleActif } from '@/lib/modules';
+import { iaOuverte } from '@/lib/modules';
 import { QUESTION_MAX } from '@/lib/documents/reponseRecherche';
 import {
   CHOIX_GENRE, creerVerrou, documentsEnPreparation, etatBarre, genreAEnvoyer, messageErreurQuestion, phraseCouverture,
@@ -36,7 +36,7 @@ import { ReponseDocumentation } from './ReponseDocumentation';
 export function QuestionDocuments({ clientId = null, equipmentModel = null, onRetirerModele = null, className }) {
   const { settings } = useOrgSettings();
   const { can } = useCanAccess();
-  const moduleOuvert = moduleActif(settings, 'ia_service');
+  const moduleOuvert = iaOuverte(settings, 'documentation');
   const droit = can('documents', 'view');
 
   const idChamp = useId();

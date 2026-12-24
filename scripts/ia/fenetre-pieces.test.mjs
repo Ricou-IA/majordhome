@@ -7,10 +7,12 @@ import {
   estSurLaCarte, gestePiece, libelleAttente, relectureAutomatique, documentCite, webPayable, etapeFermeture, etatNomenclature, MESSAGE_NOMENCLATURE_INDISPONIBLE, libelleCitation, lireReponse, NOMENCLATURE_MAX,
 } from '../../src/lib/ia/fenetrePieces.js';
 
-const iaOn = { modules: { ia_service: true } };
+const iaOn = { modules: { ia_service: true, entretiens: true } };
+const iaSansEntretiens = { modules: { ia_service: true } };
 
 test('boutonRecherche : la fenêtre avec le module IA, sinon rien ; jamais sans le droit', () => {
   assert.equal(boutonRecherche(iaOn, true), 'notice');
+  assert.equal(boutonRecherche(iaSansEntretiens, true), null, 'le dépannage améliore Entretiens');
   assert.equal(boutonRecherche({ modules: { assistant: true } }, true), null);
   assert.equal(boutonRecherche({ modules: {} }, true), null);
   assert.equal(boutonRecherche(iaOn, false), null);
@@ -19,6 +21,7 @@ test('boutonRecherche : la fenêtre avec le module IA, sinon rien ; jamais sans 
 
 test('rechercheWebOuverte : module IA', () => {
   assert.equal(rechercheWebOuverte(iaOn), true);
+  assert.equal(rechercheWebOuverte(iaSansEntretiens), false);
   assert.equal(rechercheWebOuverte({ modules: { assistant: true } }), false);
   assert.equal(rechercheWebOuverte(null), false);
 });

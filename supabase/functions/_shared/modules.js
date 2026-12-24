@@ -164,12 +164,12 @@ export const CATALOGUE = [
   { key: 'maintenance', label: 'Tâches récurrentes', description: "Tâches récurrentes par unité, borne d'atelier, traçabilité, e-mail du soir.", parDefaut: false, accueil: '/maintenance' },
   // Lien MonsieurDPE (fiche client) : rien à régler, donc pas de groupe de Paramètres (`sansReglage`).
   { key: 'dpe', label: 'MonsieurDPE', description: 'Analyse complète du logement par MonsieurDPE, à ouvrir ou à envoyer au client.', parDefaut: false, accueil: null, sansReglage: true },
-  // Socle IA : `ia` = palier de l'abonnement (plus de crédits, rien à régler : `sansReglage`) ; `ia_service` = TOUTE
-  // l'IA en un module (Eric 2026-12-05) : notice, documentation et Bibliothèque (Eric 2026-12-22), Assistant (exploration de la base), recherche web,
-  // et la tuile « Utilisation de l'IA ». Les anciennes clés `assistant`, `exploration_base`, `questions_documents`
+  // Socle IA : `ia` = palier de l'abonnement (plus de crédits, rien à régler : `sansReglage`) ; `ia_service` = l'OPTION IA,
+  // un seul interrupteur (Eric 2026-12-05) qui améliore les modules ouverts, et eux seuls (FONCTIONS_IA, Eric 2026-12-24),
+  // avec la tuile « Utilisation de l'IA ». Les anciennes clés `assistant`, `exploration_base`, `questions_documents`
   // ne sont plus au catalogue : elles n'ouvrent plus rien, même si elles restent dans les réglages d'une entreprise.
   { key: 'ia', label: 'Version IA', description: "Palier de l'abonnement : beaucoup plus de crédits IA chaque mois.", parDefaut: false, accueil: null, sansReglage: true },
-  { key: 'ia_service', label: 'Intelligence artificielle', description: 'Bibliothèque des documents d’appareil, questions aux notices et à la documentation, Assistant sur les données de l’entreprise, lecture des offres fournisseurs, recherche de pièces et d’appareils sur le web, lecture automatique des documents déposés, compte-rendu vocal.', parDefaut: false, accueil: null },
+  { key: 'ia_service', label: 'Intelligence artificielle', description: 'Option qui améliore les modules ouverts. CRM : Assistant sur les données de l’entreprise, lecture des offres fournisseurs, catalogue, recherche d’appareils, compte-rendu vocal. Entretiens : notices, normes, Bibliothèque, pièces et pannes. Communication : rédaction des e-mails.', parDefaut: false, accueil: null },
 ];
 
 const PAR_CLE = new Map(CATALOGUE.map((m) => [m.key, m]));
@@ -187,6 +187,34 @@ export function moduleActif(settings, key) {
   if (!entree) return false;
   const v = settings?.modules?.[key];
   return typeof v === 'boolean' ? v : entree.parDefaut;
+}
+
+/**
+ * Fonctions IA → module qu'elles AMÉLIORENT (Eric 2026-12-24) : Arpet se vend complet sans IA, l'option IA (`ia_service`)
+ * augmente les modules déjà pris. Une fonction s'ouvre donc avec l'option ET son module, jamais l'un sans l'autre, et
+ * sans l'option le geste à la main reste. Toute nouvelle fonction IA s'inscrit ici ; écran et edge lisent `iaOuverte`.
+ */
+export const FONCTIONS_IA = Object.freeze({
+  assistant: 'crm', // questions sur les données de l'entreprise
+  offre_fournisseur: 'crm', // lecture d'une offre ou d'un tarif en PDF
+  catalogue: 'crm', // normaliser, enrichir un article, aspirer un site fournisseur
+  appareil: 'crm', // retrouver sur le web l'appareil saisi chez le client
+  compte_rendu_vocal: 'crm',
+  documents_entreprise: 'socle', // lecture des certificats et attestations de l'entreprise
+  depannage: 'entretiens', // « Trouver la pièce ou la panne » : notice du fabricant, recherche web
+  documentation: 'entretiens', // Bibliothèque, normes et DTU, classement et lecture des documents d'appareil
+  redaction: 'communication', // rédaction assistée des e-mails
+});
+
+/**
+ * Une fonction IA est-elle ouverte ? L'option IA ET le module qu'elle améliore. Fonction inconnue : fermée.
+ * @param {object|null|undefined} settings
+ * @param {string} fonction clé de FONCTIONS_IA
+ * @returns {boolean}
+ */
+export function iaOuverte(settings, fonction) {
+  if (!Object.hasOwn(FONCTIONS_IA, fonction)) return false;
+  return moduleActif(settings, 'ia_service') && moduleActif(settings, FONCTIONS_IA[fonction]);
 }
 
 // Droits qui n'ont de sens que module ouvert : contrats et SAV n'appartiennent pas à l'offre de base.
@@ -285,6 +313,18 @@ const MODULE_PAR_ROUTE = new Map(
  */
 export function moduleDeRoute(chemin) {
   return MODULE_PAR_ROUTE.get(chemin) || 'crm';
+}
+
+// Écrans qui SONT une fonction IA : ils demandent aussi le module amélioré (ModuleGate, menu).
+const FONCTION_IA_PAR_ROUTE = new Map([['assistant', 'assistant'], ['bibliotheque', 'documentation']]);
+
+/**
+ * Fonction IA portée par une route artisan, null pour toutes les autres.
+ * @param {string} chemin
+ * @returns {string|null}
+ */
+export function fonctionIaDeRoute(chemin) {
+  return FONCTION_IA_PAR_ROUTE.get(chemin) ?? null;
 }
 
 /**

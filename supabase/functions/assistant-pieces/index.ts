@@ -26,7 +26,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
-import { moduleActif } from "../_shared/modules.js";
+import { iaOuverte } from "../_shared/modules.js";
 import { appareilConnu, cheminPlaqueValide, controlerDemande, construireConsigne, nbPiecesBaseValide } from "../_shared/assistantPieces.js";
 import { demarrerRun, hermesConfigure, suivreRecherche } from "../_shared/assistantHermes.ts";
 import { annulerCredits, reserverCredits } from "../_shared/iaCredits.ts";
@@ -72,11 +72,11 @@ Deno.serve(async (req) => {
   const refus = (code: string) => jsonResponse({ data: null, error: code }, 200, req);
 
   try {
-    // Module IA de l'offre (`ia_service`), ouvert par organisation (Baikal) : fermé par défaut.
+    // Entretiens ET option IA (fonction `depannage`), ouverts par organisation (Baikal) : fermés par défaut.
     const { data: org, error: errOrg } = await admin.schema("core").from("organizations")
       .select("settings").eq("id", orgId).maybeSingle();
     if (errOrg) throw errOrg;
-    if (!moduleActif((org?.settings as Record<string, unknown> | null) ?? {}, "ia_service")) return refus("module_ferme");
+    if (!iaOuverte((org?.settings as Record<string, unknown> | null) ?? {}, "depannage")) return refus("module_ferme");
 
     // Droit au jeton de l'utilisateur (grille des droits de l'org) ; garde positive.
     const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
 
       // Tous les contrôles gratuits sont passés. Org sur les crédits IA (module ia_service) : réservation ; sinon le
       // quota journalier est consommé maintenant (comportement d'origine). Puis la ligne est ouverte.
-      const surCredits = moduleActif((org?.settings as Record<string, unknown> | null) ?? {}, "ia_service");
+      const surCredits = iaOuverte((org?.settings as Record<string, unknown> | null) ?? {}, "depannage");
       let reservation: string | null = null;
       if (surCredits) {
         let r;

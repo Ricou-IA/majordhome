@@ -34,6 +34,7 @@ export const CONSIGNES = Object.freeze(['rediger', 'court', 'chaleureux', 'refor
  */
 export const REDACTION_CODES = Object.freeze({
   module_communication_inactif: 'Le module Communication n’est pas ouvert pour votre entreprise.',
+  module_ferme: 'La rédaction assistée demande l’option Intelligence artificielle. Vous pouvez écrire le texte vous-même.',
   consigne_inconnue: 'Cette demande n’est pas reconnue. Choisissez l’une des propositions de la liste.',
   intention_requise: 'Dites en quelques mots ce que vous voulez écrire, puis relancez la rédaction.',
   texte_requis: 'Écrivez d’abord un texte : cette demande s’applique à un texte déjà écrit.',

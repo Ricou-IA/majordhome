@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FONCTIONS_IA } from '../../src/lib/modules.js';
 import { deposeSansModule, mentionDepot, mentionChangementType } from '../../src/lib/documents/sansModuleIa.js';
 import { MENTION_PARTAGE, MENTION_PARTAGE_AU_DEPOT } from '../../src/lib/documents/reglages.js';
 import { mentionClassement, typesProposes } from '../../src/lib/documents/classement.js';
@@ -36,21 +37,34 @@ test('un document déposé sans le module n’affiche aucune mention de classeme
 const EXCEPTIONS = {
   'documents-ingestion': 'cron : la base ne lui donne que les documents des entreprises dont le module est ouvert (20270102_1)',
   'ia-banc-relais': 'outil de mesure lancé depuis un poste (secret partagé), aucune entreprise',
-  'mailing-rediger': 'module Communication, contrôlé par l’edge ; hors offre de base',
   'assistant-pieces-cron': 'reprend les demandes ouvertes par assistant-pieces, qui contrôle le module',
   'fournisseur-aspirer-modele': 'relais du service : le travail est ouvert par fournisseur-aspirer, qui contrôle le module',
   'transcribe-dictation': 'partagée avec une autre application de l’instance ; aucun appel depuis Arpet',
 };
-test('chaque edge qui appelle un modèle contrôle le module IA', () => {
+// La garde nomme la fonction IA : c'est elle qui dit quel module est amélioré (FONCTIONS_IA, src/lib/modules.js).
+const GARDE = /(?:refusSansModuleIa|iaOuverte)\([^;]*?["']([a-z_]+)["']\s*\)/g;
+test('chaque edge qui appelle un modèle contrôle l’option IA et le module amélioré', () => {
   const dossier = path.join(RACINE, 'supabase', 'functions');
   const sansGarde = [];
+  const attendu = {
+    'ia-notice': 'depannage', 'assistant-pieces': 'depannage', 'documents-repondre': 'documentation', 'documents-rechercher': 'documentation',
+    'mailing-rediger': 'redaction', 'assistant-base': 'assistant', 'supplier-offer-import': 'offre_fournisseur',
+    'catalog-item-enrich': 'catalogue', 'catalog-normalize': 'catalogue', 'fournisseur-aspirer': 'catalogue',
+    'equipment-model-enrich': 'appareil', 'company-document-extract': 'documents_entreprise', 'voice-extract-fieldreport': 'compte_rendu_vocal',
+  };
+  for (const [nom, fonction] of Object.entries(attendu)) {
+    const lues = [...fs.readFileSync(path.join(dossier, nom, 'index.ts'), 'utf8').matchAll(GARDE)].map((m) => m[1]);
+    assert.ok(lues.length > 0, `${nom} : aucune garde`);
+    assert.ok(lues.every((f) => f === fonction), `${nom} : ${lues.join(', ')} au lieu de ${fonction}`);
+    assert.ok(fonction in FONCTIONS_IA, `${fonction} hors FONCTIONS_IA`);
+  }
   for (const nom of fs.readdirSync(dossier)) {
     const index = path.join(dossier, nom, 'index.ts');
     if (nom.startsWith('_') || !fs.existsSync(index)) continue;
     const code = fs.readdirSync(path.join(dossier, nom)).filter((f) => /\.(ts|js)$/.test(f) && !f.includes('.test.'))
       .map((f) => fs.readFileSync(path.join(dossier, nom, f), 'utf8')).join('\n');
     if (!/ANTHROPIC_API_KEY|OPENAI_API_KEY|api\.anthropic\.com|api\.openai\.com|_shared\/ia\.ts|vecteurs\.ts|assistantHermes\.ts/.test(code)) continue;
-    if (!/refusSansModuleIa\(|moduleActif\([\s\S]{0,120}?["']ia_service["']/.test(code) && !(nom in EXCEPTIONS)) sansGarde.push(nom);
+    if (![...code.matchAll(GARDE)].some((m) => m[1] in FONCTIONS_IA) && !(nom in EXCEPTIONS)) sansGarde.push(nom);
   }
   assert.deepEqual(sansGarde, []);
 });

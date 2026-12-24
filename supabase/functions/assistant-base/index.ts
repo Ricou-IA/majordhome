@@ -26,7 +26,7 @@
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders } from "../_shared/auth.ts";
-import { moduleActif } from "../_shared/modules.js";
+import { iaOuverte } from "../_shared/modules.js";
 import { appelerClaude, annulerCredits, iaConfiguree, reglerCredits, reserverCredits, type Jetons } from "../_shared/ia.ts";
 import { USAGES } from "../_shared/ia/credits.js";
 import {
@@ -351,7 +351,7 @@ Deno.serve(async (req) => {
     const { data: org, error: errOrg } = await admin.schema("core").from("organizations").select("settings").eq("id", orgId).maybeSingle();
     if (errOrg) throw errOrg;
     const settings = ((org?.settings as Record<string, unknown> | null) ?? {});
-    if (moduleActif(settings, "ia_service") !== true) return refus("module_ferme");
+    if (!iaOuverte(settings, "assistant")) return refus("module_ferme");
 
     // La lecture de la base se fait au jeton de l'utilisateur : la base dérive ses droits d'auth.uid().
     const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

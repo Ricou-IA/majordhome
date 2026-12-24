@@ -2,7 +2,7 @@
 // procédures, fiches techniques), réponse vérifiée et gardée. Spec : docs/superpowers/specs/2026-11-28-socle-ia-notice-sav-design.md
 // §§ 6.1 à 6.3.
 //
-// verify_jwt:true + requireOrgMembership + module `ia_service` + user_can(assistant_pieces, use) au jeton de
+// verify_jwt:true + requireOrgMembership + Entretiens et option IA (fonction `depannage`) + user_can(assistant_pieces, use) au jeton de
 // l'utilisateur. POST { org_id, action, … }, actions FERMÉES :
 //   - etat { equipment_id }                             → { palier, solde, estimation, reserve, documents: [{ id, titre, type, statut }], peutDemander, raison }
 //       (estimation = prix affiché du registre ; reserve = crédits que `demander` réservera pour ces documents)
@@ -26,7 +26,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
-import { moduleActif } from "../_shared/modules.js";
+import { iaOuverte, moduleActif } from "../_shared/modules.js";
 import { DOTATIONS, USAGES, palierDe } from "../_shared/ia/credits.js";
 import { DEMANDE_MAX } from "../_shared/assistantPieces.js";
 import { OUTIL_REPONSE, construireConsigneNotice, verifierReponse } from "../_shared/ia/reponseNotice.js";
@@ -243,8 +243,8 @@ Deno.serve(async (req) => {
       .select("settings").eq("id", orgId).maybeSingle();
     if (errOrg) throw errOrg;
     const settings = ((org?.settings as Record<string, unknown> | null) ?? {});
-    const moduleOuvert = moduleActif(settings, "ia_service");
-    if (!moduleOuvert) return refus("module_ferme");
+    // Le solde se lit dès l'option IA ouverte ; la notice améliore Entretiens et demande les deux.
+    if (!moduleActif(settings, "ia_service")) return refus("module_ferme");
 
     // ---------------------------------------------------------------- solde (administrateur, sans appareil)
     if (action === "solde") {
@@ -252,6 +252,9 @@ Deno.serve(async (req) => {
       const palier = palierDe(settings);
       return ok({ palier, dotation: DOTATIONS[palier], solde: await soldeDuMois(settings) });
     }
+
+    const moduleOuvert = iaOuverte(settings, "depannage");
+    if (!moduleOuvert) return refus("module_ferme");
 
     // Droit au jeton de l'utilisateur (grille des droits de l'org) ; garde positive.
     const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

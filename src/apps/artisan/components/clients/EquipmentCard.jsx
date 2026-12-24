@@ -15,7 +15,7 @@ import PiecesSelectionActions from '../equipements/PiecesSelectionActions';
 import TrouverPieceOuPanne from '../assistant/TrouverPieceOuPanne';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useCanAccess } from '@hooks/usePermissions';
-import { moduleActif } from '@/lib/modules';
+import { iaOuverte } from '@/lib/modules';
 import { boutonRecherche } from '@/lib/ia/fenetrePieces';
 import { indexReferentiel, libelleEquipement } from '@/lib/equipmentReferential';
 import { formatDateShortFR } from '@/lib/utils';
@@ -363,7 +363,7 @@ export const EquipmentCard = ({
           canDelete={canDeleteDocument}
           canDeposerLarge={canDeposerLarge}
           estAdmin={estAdminDocuments}
-          moduleIa={moduleActif(settings, 'ia_service')}
+          moduleIa={iaOuverte(settings, 'documentation')}
           onUpload={onUploadDocument}
           onDelete={onDeleteDocument}
           onChangerType={onChangerTypeDocument}
@@ -388,7 +388,7 @@ export const EquipmentCard = ({
           className="mt-3"
         />
 
-        {/* Recherche d'une pièce : « Trouver la pièce ou la panne » (module IA `ia_service`) */}
+        {/* Recherche d'une pièce : « Trouver la pièce ou la panne » (Entretiens et option IA) */}
         {boutonRecherche(settings, can('assistant_pieces', 'use')) === 'notice' ? (
           <TrouverPieceOuPanne
             equipment={equipment} className="mt-3" peutChoisirModele={canUploadDocument}

@@ -3,7 +3,7 @@
 // ============================================================================
 // Spec : docs/superpowers/specs/2026-11-29-outil-documents-rag-design.md § 5.5. C'est l'outil que l'assistant
 // appellera ; le banc de recherche en est le premier consommateur.
-// verify_jwt = true + requireOrgMembership + module `ia_service`.
+// verify_jwt = true + requireOrgMembership + Entretiens et option IA (fonction `documentation`).
 //
 // Corps : { org_id, question, couches?, client_id?, equipment_model_id?, nombre?, genre? }
 // Réponse (HTTP 200) : { data: { passages, termes, par_mots_seulement }, error: null } ou { data: null, error: code }
@@ -20,7 +20,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
-import { moduleActif } from "../_shared/modules.js";
+import { iaOuverte } from "../_shared/modules.js";
 import { controlerDemande } from "../_shared/assistantPieces.js";
 import { MODELE_VECTEURS_ACTIF } from "../_shared/documents/reglages.js";
 import { mettreEnForme, validerParametres } from "../_shared/documents/reponseRecherche.js";
@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
     // Module de l'offre (Baikal), fermé par défaut.
     const { data: org, error: errOrg } = await admin.schema("core").from("organizations").select("settings").eq("id", orgId).maybeSingle();
     if (errOrg) throw errOrg;
-    if (moduleActif(((org?.settings as Record<string, unknown> | null) ?? {}), "ia_service") !== true) return refus("module_ferme");
+    if (!iaOuverte((org?.settings as Record<string, unknown> | null) ?? {}, "documentation")) return refus("module_ferme");
 
     // Le reste se fait au jeton de l'utilisateur : la base dérive ses droits d'auth.uid().
     const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

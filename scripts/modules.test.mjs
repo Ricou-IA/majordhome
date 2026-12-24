@@ -7,10 +7,13 @@
 // route absente de routes.jsx (trois tuiles 404 ont vécu des mois, 2026-09-12).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import fs, { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   MODULES, CATALOGUE, tuilesParametrage, moduleActif, modulesVisibles, peutOuvrirParametres, crmActif,
   modulesEffectifs, validerModules, accueilSansCrm, moduleDeRoute, ressourceOuverte,
+  FONCTIONS_IA, iaOuverte, fonctionIaDeRoute,
 } from '../src/lib/modules.js';
 
 const routesSource = readFileSync(new URL('../src/apps/artisan/routes.jsx', import.meta.url), 'utf8');
@@ -211,6 +214,57 @@ test('Fonctions IA : tuile « Utilisation de l’IA » dans le groupe ia_service
   assert.ok(!cles({}).includes('ia'), 'tuile cachée quand ia_service est fermé');
   assert.ok(cles({ modules: { ia_service: true } }).includes('ia'), 'tuile visible quand ia_service est ouvert');
   assert.ok(!modulesVisibles({ modules: { ia_service: true } }, { isOrgAdmin: false }).flatMap((m) => m.tiles).some((t) => t.key === 'ia'), 'réservée à l’admin');
+});
+
+// Arpet se vend complet sans IA ; l'option IA augmente les modules déjà pris (Eric 2026-12-24).
+test('iaOuverte : il faut l’option IA ET le module amélioré, jamais l’un sans l’autre', () => {
+  const avec = (...cles) => ({ modules: Object.fromEntries(cles.map((k) => [k, true])) });
+  for (const f of ['depannage', 'documentation']) {
+    assert.equal(iaOuverte(avec('ia_service'), f), false, `${f} : option IA sans Entretiens`);
+    assert.equal(iaOuverte(avec('entretiens'), f), false, `${f} : Entretiens sans option IA`);
+    assert.equal(iaOuverte(avec('entretiens', 'ia_service'), f), true, f);
+  }
+  assert.equal(iaOuverte(avec('communication'), 'redaction'), false, 'la rédaction assistée est un supplément');
+  assert.equal(iaOuverte(avec('ia_service'), 'redaction'), false);
+  assert.equal(iaOuverte(avec('communication', 'ia_service'), 'redaction'), true);
+  for (const f of ['assistant', 'offre_fournisseur', 'catalogue', 'appareil', 'compte_rendu_vocal', 'documents_entreprise']) {
+    assert.equal(iaOuverte(avec('ia_service'), f), true, `${f} : l’offre de base suffit, avec l’option IA`);
+    assert.equal(iaOuverte({}, f), false, f);
+  }
+  assert.equal(iaOuverte({ modules: { ia_service: true, crm: false } }, 'assistant'), false);
+});
+
+test('iaOuverte : une fonction inconnue est fermée, une valeur non booléenne n’ouvre rien', () => {
+  const tout = { modules: Object.fromEntries(CATALOGUE.map((m) => [m.key, true])) };
+  for (const f of ['inconnue', '', undefined, 'toString', 'constructor']) assert.equal(iaOuverte(tout, f), false, String(f));
+  assert.equal(iaOuverte({ modules: { ia_service: 'true', entretiens: true } }, 'depannage'), false);
+  assert.equal(iaOuverte(null, 'assistant'), false);
+});
+
+test('FONCTIONS_IA : chaque fonction améliore le socle ou un module du catalogue, jamais l’IA elle-même', () => {
+  const cles = new Set(['socle', ...CATALOGUE.map((m) => m.key)]);
+  for (const [f, m] of Object.entries(FONCTIONS_IA)) {
+    assert.ok(cles.has(m), `${f} : module ${m} inconnu`);
+    assert.ok(!['ia', 'ia_service'].includes(m), f);
+  }
+});
+
+test('fonctionIaDeRoute : Assistant et Bibliothèque suivent leur fonction IA, les autres routes leur module', () => {
+  assert.equal(fonctionIaDeRoute('assistant'), 'assistant');
+  assert.equal(fonctionIaDeRoute('bibliotheque'), 'documentation');
+  assert.equal(fonctionIaDeRoute('settings/ia'), null, 'la consommation se lit dès l’option ouverte');
+  assert.equal(fonctionIaDeRoute('entretiens'), null);
+  const ecran = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  assert.match(ecran, /fonctionIa=\{fonctionIaDeRoute\(route\.path\)\}/, 'App.jsx passe la fonction IA à la garde');
+});
+
+// Le drapeau `ia_service` seul ne dit pas quel module il améliore : un écran demande toujours iaOuverte(settings, fonction).
+test('aucun écran ne lit le drapeau `ia_service` directement', () => {
+  const racine = fileURLToPath(new URL('../src/', import.meta.url));
+  const fautifs = fs.readdirSync(racine, { recursive: true })
+    .filter((f) => /\.jsx?$/.test(f) && path.basename(f) !== 'modules.js')
+    .filter((f) => /moduleActif\([^\n]*['"]ia_service['"]/.test(fs.readFileSync(path.join(racine, f), 'utf8')));
+  assert.deepEqual(fautifs, []);
 });
 
 // Toute l'IA en un module (Eric 2026-12-05) : `ia_service` ouvre la notice, la documentation, l'Assistant et la

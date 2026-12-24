@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@contexts/AuthContext';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { moduleActif } from '@/lib/modules';
+import { iaOuverte } from '@/lib/modules';
 import { storageService } from '@services/storage.service';
 import {
   COMPANY_DOCUMENT_KINDS, normalizeCompanyDocuments, removedDocumentPaths, qualificationsFromDocuments,
@@ -26,7 +26,7 @@ function pickDocumentFields(settings) {
 export default function DocumentsTab() {
   const { organization } = useAuth();
   const { settings } = useOrgSettings();
-  const lectureIa = moduleActif(settings, 'ia_service');
+  const lectureIa = iaOuverte(settings, 'documents_entreprise');
   const { form, setForm, initial, setInitial, isDirty, save, isSaving, isLoading } = useSettingsForm(pickDocumentFields);
   const qualifications = useMemo(() => qualificationsFromDocuments(form.company_documents), [form.company_documents]);
   const hasCertificates = form.company_documents.certifications.length > 0;

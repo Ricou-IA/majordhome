@@ -1,22 +1,22 @@
 // src/lib/assistant/ecran.js — règles de la page « Assistant » (bêta « explorer la base »). Module PUR (front).
 // La page et ses composants ne calculent rien : tout ce qui se décide est ici, testé (scripts/assistant/ecran.test.mjs).
-import { moduleActif } from '../modules.js';
+import { iaOuverte } from '../modules.js';
 import { libellePrix } from '../ia/fenetrePieces.js';
 import { ECHANGES_MAX, QUESTION_MAX } from './question.js';
 import { CODES_ASSISTANT, messageAssistant } from './codes.js';
 
 /**
- * La page s'ouvre à l'administrateur d'une entreprise dont le module IA (`ia_service`) est ouvert.
+ * La page s'ouvre à l'administrateur d'une entreprise qui a le CRM et l'option IA (`iaOuverte`).
  * @param {{ isOrgAdmin?: boolean, settings?: Record<string, unknown>|null }} qui
  * @returns {boolean}
  */
 export function peutOuvrirAssistant({ isOrgAdmin, settings } = {}) {
-  return isOrgAdmin === true && moduleActif(settings || {}, 'ia_service') === true;
+  return isOrgAdmin === true && iaOuverte(settings, 'assistant');
 }
 
 /** @param {Record<string, unknown>|null|undefined} settings @returns {boolean} les fonctions IA ne sont pas en service */
 export function iaFermee(settings) {
-  return moduleActif(settings || {}, 'ia_service') !== true;
+  return !iaOuverte(settings, 'assistant');
 }
 
 /**

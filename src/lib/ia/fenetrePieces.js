@@ -3,7 +3,7 @@
 // `components/assistant/` (TrouverPieceOuPanne, EtageNotice, ReponseNotice) ne calculent rien : tout est ici.
 // Trois étages dans l'ordre : nomenclature et catalogues (sans crédit), notice (IA), web (IA, seulement après la
 // notice ou quand elle est impossible — on ne cherche jamais dans le mauvais ordre).
-import { moduleActif } from '../modules.js';
+import { iaOuverte } from '../modules.js';
 import { USAGES } from './credits.js';
 import { messageIa } from './codes.js';
 import { DEMANDE_MAX } from '../assistantPieces.js';
@@ -17,24 +17,24 @@ const NOTICE_IMPOSSIBLE = new Set(['sans_modele', 'sans_document', 'document_ill
 export const NOMENCLATURE_MAX = 20;
 
 /**
- * Quel bouton afficher sur l'appareil : la fenêtre « Trouver la pièce ou la panne » si le module IA (`ia_service`)
- * est ouvert, sinon rien. Jamais sans le droit `assistant_pieces:use`.
+ * Quel bouton afficher sur l'appareil : la fenêtre « Trouver la pièce ou la panne » avec Entretiens et l'option IA
+ * (fonction `depannage`), sinon rien. Jamais sans le droit `assistant_pieces:use`.
  * @param {object|null|undefined} settings réglages de l'organisation
  * @param {boolean} droit `can('assistant_pieces', 'use')`
  * @returns {'notice'|'web'|null}
  */
 export function boutonRecherche(settings, droit) {
   if (droit !== true || !settings) return null;
-  return moduleActif(settings, 'ia_service') ? 'notice' : null;
+  return iaOuverte(settings, 'depannage') ? 'notice' : null;
 }
 
 /**
- * La recherche web (étage 3) est portée par l'edge `assistant-pieces`, qui exige le module IA (`ia_service`).
+ * La recherche web (étage 3) est portée par l'edge `assistant-pieces`, même règle (fonction `depannage`).
  * @param {object|null|undefined} settings
  * @returns {boolean}
  */
 export function rechercheWebOuverte(settings) {
-  return !!settings && moduleActif(settings, 'ia_service');
+  return iaOuverte(settings, 'depannage');
 }
 
 /**

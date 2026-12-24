@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
   if (!auth.ok) return auth.response;
 
   // Appel à un modèle : module IA seulement.
-  const refus = await refusSansModuleIa(req, auth.supabase, orgId);
+  const refus = await refusSansModuleIa(req, auth.supabase, orgId, "appareil");
   if (refus) return refus;
 
   // droit de saisir un équipement (grille des droits de l'org) ; garde positive

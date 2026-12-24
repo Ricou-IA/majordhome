@@ -24,7 +24,7 @@ import ImportOffreCatalogueModal from './ImportOffreCatalogueModal';
 import AspirateurFournisseur from './AspirateurFournisseur';
 import { useCatalogItemsResume } from '@hooks/useCatalogItems';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { moduleActif } from '@/lib/modules';
+import { iaOuverte } from '@/lib/modules';
 import { photoDeLigne, autresFournisseurs } from '@/lib/catalogue/articleLigne.js';
 import { logger } from '@lib/logger';
 import { useQueryClient } from '@tanstack/react-query';
@@ -65,7 +65,7 @@ export function ProductCatalog({ supplier, orgId, onBack, onEditSupplier }) {
   const [importOffre, setImportOffre] = useState(false);
   // Lecture d'un PDF fournisseur et aspiration d'un site par l'IA : module Intelligence artificielle, pas l'offre de base.
   const { settings } = useOrgSettings();
-  const moduleIa = moduleActif(settings, 'ia_service');
+  const moduleIa = iaOuverte(settings, 'catalogue');
   const [docsProduct, setDocsProduct] = useState(null);
   const fileInputRef = useRef(null);
   const searchTimerRef = useRef(null);

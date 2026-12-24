@@ -2,14 +2,14 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '@contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
 import { useOrgSettings } from '@hooks/useOrgSettings';
-import { moduleActif } from '@/lib/modules';
+import { iaOuverte } from '@/lib/modules';
 import { Lock } from 'lucide-react';
 
 /**
  * Accès à la PWA voice piloté par la permission DB
  * `voice_recorder.use` dans la matrice role_permissions
  * (org_admin bypass, autres rôles configurables via Settings → Permissions).
- * Le compte-rendu est transcrit et rédigé par un modèle : il demande aussi le module IA (`ia_service`).
+ * Le compte-rendu est transcrit et rédigé par un modèle : il demande aussi l'option IA.
  *
  * Avant P0.10 : whitelist de 2 UUIDs hardcodés (Eric + Philippe). Pas
  * multi-tenant et bloquant pour onboarding 2ème entreprise.
@@ -31,13 +31,13 @@ export default function VoiceAccessGate({ children }) {
     );
   }
 
-  if (!moduleActif(settings, 'ia_service')) {
+  if (!iaOuverte(settings, 'compte_rendu_vocal')) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
         <Lock className="w-12 h-12 text-orange-400 mb-4" />
         <h1 className="text-2xl font-semibold mb-2">Module fermé</h1>
         <p className="text-secondary-300 max-w-sm">
-          Le compte-rendu vocal demande le module Intelligence artificielle.
+          Le compte-rendu vocal demande l’option Intelligence artificielle.
         </p>
       </div>
     );

@@ -167,7 +167,7 @@ test('validerDemande', () => {
 });
 
 test('messages d\'erreur lisibles', () => {
-  for (const code of ['module_communication_inactif', 'consigne_inconnue', 'intention_requise', 'texte_requis', 'plafond_atteint', 'service_indisponible', 'reponse_illisible'])
+  for (const code of ['module_communication_inactif', 'module_ferme', 'consigne_inconnue', 'intention_requise', 'texte_requis', 'plafond_atteint', 'service_indisponible', 'reponse_illisible'])
     assert.ok(REDACTION_CODES[code] && !/html|json|modèle/i.test(REDACTION_CODES[code]), code);
   assert.ok(messageErreurRedaction('plafond_atteint').includes('demain'));
   assert.ok(messageErreurRedaction('inconnu').length > 10);
@@ -208,7 +208,7 @@ test('edge : tout code rendu est une clé de REDACTION_CODES, et les gardes atte
   const codes = [...EDGE.matchAll(/refus\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
   assert.ok(codes.length > 0);
   for (const c of codes) assert.ok(c in REDACTION_CODES, `code hors REDACTION_CODES : ${c}`);
-  for (const c of ['module_communication_inactif', 'demande_trop_longue', 'plafond_atteint', 'service_indisponible', 'reponse_illisible'])
+  for (const c of ['module_communication_inactif', 'module_ferme', 'demande_trop_longue', 'plafond_atteint', 'service_indisponible', 'reponse_illisible'])
     assert.ok(codes.includes(c), `l'edge ne rend jamais ${c}`);
   assert.match(EDGE, /validerDemande\(/); // consigne_inconnue, intention_requise, texte_requis viennent de ce contrôle
   assert.match(REDACTION_CODES.demande_trop_longue, /trop long/i);
