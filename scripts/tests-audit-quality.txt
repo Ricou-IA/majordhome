@@ -189,6 +189,7 @@ scripts/lead-welcome-email.test.mjs
 scripts/emails-automatiques.test.mjs
 scripts/expediteur.test.mjs
 scripts/adresse-application.test.mjs
+scripts/ancienne-adresse.test.mjs
 scripts/echelle-ecran.test.mjs
 scripts/mail-habillage.test.mjs
 scripts/mail-habillage-ecran.test.mjs

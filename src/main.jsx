@@ -9,6 +9,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { Toaster } from '@components/ui/sonner';
 import { initDeviceViewport } from '@lib/deviceViewport';
 import { initEchelleEcran, initTailleEcran } from '@lib/echelleEcran';
+import { adresseAJour } from '@lib/ancienneAdresse';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/figtree';
 import '@fontsource/geist-mono/400.css';
@@ -44,13 +45,19 @@ const queryClient = new QueryClient({
   },
 });
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <BrowserRouter>
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <App />
-        <Toaster />
-      </AuthProvider>
-    </QueryClientProvider>
-  </BrowserRouter>
-);
+// Poste resté sur l'ancienne adresse : il part vers la nouvelle au lieu d'afficher l'application.
+const adresseActuelle = adresseAJour(window.location);
+if (adresseActuelle) {
+  window.location.replace(adresseActuelle);
+} else {
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    <BrowserRouter>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <App />
+          <Toaster />
+        </AuthProvider>
+      </QueryClientProvider>
+    </BrowserRouter>
+  );
+}

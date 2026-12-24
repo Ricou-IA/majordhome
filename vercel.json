@@ -4,12 +4,14 @@
     {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "majordhome.vercel.app" }],
+      "missing": [{ "type": "header", "key": "sec-fetch-dest", "value": { "inc": ["serviceworker", "script", "empty", "style", "font", "image", "manifest", "worker"] } }],
       "destination": "https://app.arpet.ai/:path*",
       "permanent": false
     },
     {
       "source": "/",
       "has": [{ "type": "host", "value": "majordhome.vercel.app" }],
+      "missing": [{ "type": "header", "key": "sec-fetch-dest", "value": { "inc": ["serviceworker", "script", "empty", "style", "font", "image", "manifest", "worker"] } }],
       "destination": "https://app.arpet.ai/",
       "permanent": false
     }

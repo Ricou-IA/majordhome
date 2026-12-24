@@ -57,7 +57,8 @@ test('vercel.json : noindex réservé à app.arpet.ai, en-têtes de sécurité i
   }
   assert.deepEqual(config.rewrites, [{ source: '/(.*)', destination: '/index.html' }]);
   // Étape 5 : l'ancienne adresse renvoie vers la nouvelle, chemin et paramètres gardés ; temporaire tant qu'Eric n'a pas dit le contraire.
-  assert.deepEqual(config.redirects, [{
+  // Les fichiers de l'application, eux, restent servis (« missing » : cf. ancienne-adresse.test.mjs).
+  assert.deepEqual(config.redirects.map(({ missing: _missing, ...r }) => r), [{
     source: '/:path*',
     has: [{ type: 'host', value: 'majordhome.vercel.app' }],
     destination: 'https://app.arpet.ai/:path*',
