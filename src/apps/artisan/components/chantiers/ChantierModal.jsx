@@ -44,8 +44,8 @@ import { MODAL_PANEL_PHONE, MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
 import { logger } from '@lib/logger';
 import { MenuActions } from '@/components/ui/menu-actions';
 
-export function ChantierModal({ chantier, onClose, onUpdated, effectiveRole, canEditAll = true }) {
-  const { organization, user } = useAuth();
+export function ChantierModal({ chantier, onClose, onUpdated, effectiveRole, canEditChantier = false }) {
+  const { organization } = useAuth();
   const navigate = useNavigate();
   const orgId = organization?.id;
 
@@ -138,8 +138,6 @@ export function ChantierModal({ chantier, onClose, onUpdated, effectiveRole, can
 
   const statusConfig = getChantierStatusConfig(chantier.chantier_status);
   const isTechnicien = effectiveRole === 'technicien';
-  const isOwner = chantier.assigned_user_id === user?.id;
-  const canEditChantier = canEditAll || isOwner;
   // Réceptionné ou facturé : le chantier est terminé (Eric 2026-11-21 : appros et planification n'ont plus de sens).
   const receptionne = enApresVente(chantier);
 

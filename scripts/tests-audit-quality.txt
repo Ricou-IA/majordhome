@@ -118,6 +118,7 @@ scripts/lead-rapide.test.mjs
 scripts/lead-card-date.test.mjs
 scripts/lead-reactivation.test.mjs
 scripts/chantier-card-date.test.mjs
+scripts/chantier-perimetre.test.mjs
 scripts/jours-intervention.test.mjs
 scripts/imprevus.test.mjs
 scripts/duree-fr.test.mjs

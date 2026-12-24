@@ -380,7 +380,11 @@ export function useLeadMutations() {
       if (r?.error) throw r.error;
       return { lead: r?.data ?? null, clientCreated: r?.clientCreated ?? null };
     },
-    onSuccess: invalidateLeads,
+    onSuccess: () => {
+      invalidateLeads();
+      // « Gagné » sans Pennylane crée le chantier : l'écran Chantiers doit le montrer aussitôt.
+      queryClient.invalidateQueries({ queryKey: chantierKeys.all(orgId) });
+    },
   });
 
   // Assigner un lead

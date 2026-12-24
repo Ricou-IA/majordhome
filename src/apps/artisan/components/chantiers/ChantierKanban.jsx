@@ -16,8 +16,12 @@ import { useCanAccess } from '@hooks/usePermissions';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { moduleActif } from '@/lib/modules';
 import { useChantiers, useChantiersApresVente, useDemanderAvisPose } from '@hooks/useChantiers';
+import { useLeadCommercials } from '@hooks/useLeads';
 import { CHANTIER_STATUSES, getChantierAmount } from '@services/chantiers.service';
 import { comparerCartesChantier } from '@/lib/chantierCardDate';
+import {
+  STATUTS_TECHNICIEN, chantiersDuRole, commercialDuCompte, estMonChantier,
+} from '@/lib/chantierPerimetre';
 import {
   enApresVente, reperesApresVente, blocageAvis, messageAvisEnvoye, messageAvisRefuse,
 } from '@/lib/chantierApresVente';
@@ -30,8 +34,6 @@ import { ConfirmerAvisPose } from './ConfirmerAvisPose';
 // COMPOSANT PRINCIPAL
 // ============================================================================
 
-const TECHNICIEN_STATUSES = ['planification', 'realise'];
-
 export function ChantierKanban() {
   const { organization, user } = useAuth();
   const orgId = organization?.id;
@@ -40,6 +42,11 @@ export function ChantierKanban() {
   const entretiens = moduleActif(settings, 'entretiens');
 
   const { chantiers, isLoading, error: chantiersError, refresh } = useChantiers(orgId);
+  // Un chantier est affecté à une fiche commerciale, pas à un compte (chantierPerimetre.js).
+  const { commercials, isLoading: commercialsLoading } = useLeadCommercials(orgId);
+  const estCommercial = effectiveRole === 'commercial';
+  const monCommercialId = estCommercial ? commercialDuCompte(commercials, user?.id) : null;
+  const identiteEnAttente = estCommercial && !monCommercialId && commercialsLoading;
   // Après-vente des chantiers réceptionnés : contrats et avis déjà demandés (undefined = pas encore connus).
   const listesApresVente = useChantiersApresVente(orgId);
   const { demanderAvis, envoiEnCoursPour } = useDemanderAvisPose();
@@ -54,12 +61,13 @@ export function ChantierKanban() {
     if (!selectedChantier) return null;
     return chantiers.find((c) => c.id === selectedChantier.id) || selectedChantier;
   }, [chantiers, selectedChantier]);
-  const canEdit = can('chantiers', 'edit');
+  const canEditChantier = can('chantiers', 'edit')
+    || (can('chantiers', 'edit_own') && estMonChantier(modalChantier, monCommercialId));
 
   // Colonnes visibles selon le rôle
   const visibleColumns = useMemo(() => {
     const statuses = effectiveRole === 'technicien'
-      ? CHANTIER_STATUSES.filter((s) => TECHNICIEN_STATUSES.includes(s.value))
+      ? CHANTIER_STATUSES.filter((s) => STATUTS_TECHNICIEN.includes(s.value))
       : CHANTIER_STATUSES.filter((s) => s.value !== 'facture');
     return statuses.map((s) => ({ id: s.value, label: s.label, color: s.color, hint: s.hint }));
   }, [effectiveRole]);
@@ -67,16 +75,10 @@ export function ChantierKanban() {
   // Filtrer par rôle avant de passer au KanbanBoard, puis trier selon ce que la bande
   // de la carte affiche (règle unique : comparerCartesChantier) : à replanifier d'abord,
   // puis les cartes datées, la plus récente en haut, puis les cartes sans date.
-  const roleFilteredChantiers = useMemo(() => {
-    let result = chantiers;
-    if (effectiveRole === 'commercial' && user?.id) {
-      result = result.filter((c) => c.assigned_user_id === user.id);
-    }
-    if (effectiveRole === 'technicien') {
-      result = result.filter((c) => TECHNICIEN_STATUSES.includes(c.chantier_status));
-    }
-    return [...result].sort(comparerCartesChantier);
-  }, [chantiers, effectiveRole, user?.id]);
+  const roleFilteredChantiers = useMemo(
+    () => [...chantiersDuRole(chantiers, { role: effectiveRole, monCommercialId })].sort(comparerCartesChantier),
+    [chantiers, effectiveRole, monCommercialId],
+  );
 
   const searchFilter = useCallback((chantier, query) => {
     const term = query.toLowerCase();
@@ -124,7 +126,7 @@ export function ChantierKanban() {
     [],
   );
 
-  if (isLoading) {
+  if (isLoading || identiteEnAttente) {
     return (
       <div className="flex items-center justify-center py-16">
         <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
@@ -168,7 +170,7 @@ export function ChantierKanban() {
           onClose={() => setSelectedChantier(null)}
           onUpdated={refresh}
           effectiveRole={effectiveRole}
-          canEditAll={canEdit}
+          canEditChantier={canEditChantier}
         />
       )}
     </KanbanBoard>
