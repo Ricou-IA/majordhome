@@ -27,6 +27,7 @@ import { imprevusService } from '@services/imprevus.service';
 import { estTypeAdaptable } from '@/lib/souplesse';
 import { refusRdvFacture, CODE_RDV_FACTURE } from '@/lib/deplacementRdv';
 import { versIso } from '@/lib/datesFr';
+import { commercialAPoserSurLead } from '@/lib/planningEvents';
 
 // Buckets de type — source unique dans le module pur (re-export pour les callers
 // existants : EventModal, EventFormSections).
@@ -143,6 +144,21 @@ const CHANTIER_ORDER = { gagne: 1, commande_a_faire: 2, commande_recue: 3, plani
 const VT_TYPES = ['rdv_technical', 'rdv_agency', 'rdv_closing'];
 
 /**
+ * Commercial à poser sur un lead qui n'en a pas : celui du RDV commercial (commercials.id), sinon null.
+ * @param {{ org_id: string, assigned_user_id: string|null }} lead - org_id = org CORE
+ */
+async function commercialDuRdvPourLead(appt, lead) {
+  if (!lead || lead.assigned_user_id || !appt.assigned_commercial_id) return null;
+  const [{ data: commercials, error: comError }, { data: membre, error: membreError }] = await Promise.all([
+    leadsService.getCommercials(lead.org_id),
+    supabase.from('majordhome_team_members').select('id, user_id')
+      .eq('id', appt.assigned_commercial_id).eq('org_id', appt.org_id).maybeSingle(),
+  ]);
+  if (comError || membreError) logger.error('[appointments] commercial du RDV non résolu:', comError || membreError);
+  return commercialAPoserSurLead({ lead, appointment: appt, members: membre ? [membre] : [], commercials: commercials || [] });
+}
+
+/**
  * Prise de RDV : avance la carte liée en colonne « planifiée » (forward-only).
  * Ne descend jamais une carte plus avancée, ne touche pas une carte clôturée.
  */
@@ -187,15 +203,20 @@ async function syncCardStateOnCreate(appt) {
   }
   if (!appt.lead_id) return;
 
-  // Visite Technique -> pipeline « RDV planifié » si en amont
+  // Visite Technique -> pipeline « RDV planifié » si en amont, et commercial du RDV si le lead n'en a pas
   if (VT_TYPES.includes(appt.appointment_type)) {
-    const { data: lead } = await supabase
-      .from('majordhome_leads').select('status_id').eq('id', appt.lead_id).maybeSingle();
+    const { data: lead, error: leadError } = await supabase
+      .from('majordhome_leads').select('org_id, status_id, assigned_user_id').eq('id', appt.lead_id).maybeSingle();
+    if (leadError) logger.error('[appointments] syncCreate VT lecture lead error:', leadError);
+    const updates = {};
     const order = STATUS_DISPLAY_ORDER[lead?.status_id] ?? 99;
-    if (order < 3) {
+    if (order < 3) updates.status_id = RDV_PLANIFIE_STATUS_ID;
+    const commercialId = await commercialDuRdvPourLead(appt, lead);
+    if (commercialId) updates.assigned_user_id = commercialId;
+    if (Object.keys(updates).length > 0) {
       const { error } = await supabase.rpc('update_majordhome_lead', {
         p_lead_id: appt.lead_id,
-        p_updates: { status_id: RDV_PLANIFIE_STATUS_ID, updated_at: new Date().toISOString() },
+        p_updates: { ...updates, updated_at: new Date().toISOString() },
       });
       if (error) logger.error('[appointments] syncCreate VT lead error:', error);
     }

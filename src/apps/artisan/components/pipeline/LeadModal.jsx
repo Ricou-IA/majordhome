@@ -193,12 +193,14 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
   const emailInvalide = !contactFieldsDisabled && emailRefuse(form.email, lead?.email);
 
   // Enregistre le formulaire en cours (lead + fiche client liée) avant tout geste qui en dépend.
-  const persistForm = useCallback(async () => {
+  // `commercialDuRdv` : commercial choisi en posant le RDV, repris si la fiche n'en a pas.
+  const persistForm = useCallback(async ({ commercialDuRdv = null } = {}) => {
     if (emailInvalide) {
       toast.error(EMAIL_INVALIDE_MESSAGE);
       throw new Error(EMAIL_INVALIDE_MESSAGE);
     }
-    await updateLead(leadId, buildPayload());
+    const payload = buildPayload();
+    await updateLead(leadId, { ...payload, assigned_user_id: payload.assigned_user_id || commercialDuRdv });
     await syncClientFields();
   }, [emailInvalide, updateLead, leadId, buildPayload, syncClientFields]);
 

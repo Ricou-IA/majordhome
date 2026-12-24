@@ -4,7 +4,7 @@ import {
   appointmentKind, buildPersonColorMaps, resolveAppointmentColor,
   buildTeamList, matchesKindFilter, matchesMemberFilter, expandAppointmentBlocks,
   optionsEntonnoir, purgerFiltres, typesSelonModules,
-  resolveCommercialMemberId, INVOICED_EVENT_COLOR, FALLBACK_PERSON_COLOR, dureeImposee, VT_DURATION_MINUTES, villesDeJournee,
+  resolveCommercialMemberId, commercialAPoserSurLead, INVOICED_EVENT_COLOR, FALLBACK_PERSON_COLOR, dureeImposee, VT_DURATION_MINUTES, villesDeJournee,
 } from '../src/lib/planningEvents.js';
 
 // Fixtures inspirées des vraies données Mayer (Philippe = tech + commercial).
@@ -222,6 +222,30 @@ test('resolveCommercialMemberId: legacy — vrai technicien en technicianIds -> 
 
 test('resolveCommercialMemberId: rien -> null', () => {
   assert.equal(resolveCommercialMemberId({ assignedCommercialId: null, technicianIds: [], members: commercialMembers }), null);
+});
+
+// Vécu 2026-12-24 : 6 devis « Non assigné » au Dashboard, projets nés d'une visite posée depuis le planning.
+const visite = (assigned_commercial_id, type = 'rdv_technical') => ({ appointment_type: type, assigned_commercial_id });
+const poser = (lead, appointment) => commercialAPoserSurLead({ lead, appointment, members: commercialMembers, commercials });
+
+test('commercialAPoserSurLead: lead sans commercial, visite posée depuis le planning (team_members.id) -> fiche commerciale', () => {
+  assert.equal(poser({ assigned_user_id: null }, visite('tm-phil')), 'co-phil');
+  assert.equal(poser({ assigned_user_id: null }, visite('tm-phil', 'rdv_agency')), 'co-phil');
+});
+
+test('commercialAPoserSurLead: visite posée depuis le pipeline (commercials.id) -> tel quel', () => {
+  assert.equal(poser({ assigned_user_id: null }, visite('co-phil')), 'co-phil');
+});
+
+test('commercialAPoserSurLead: un lead qui a déjà un commercial le garde', () => {
+  assert.equal(poser({ assigned_user_id: 'co-michel' }, visite('tm-phil')), null);
+});
+
+test('commercialAPoserSurLead: personne sans fiche commerciale, sans commercial, ou RDV non commercial -> rien', () => {
+  assert.equal(poser({ assigned_user_id: null }, visite('tm-mathis')), null);
+  assert.equal(poser({ assigned_user_id: null }, visite(null)), null);
+  assert.equal(poser({ assigned_user_id: null }, visite('tm-phil', 'installation')), null);
+  assert.equal(poser(null, visite('tm-phil')), null);
 });
 
 test('dureeImposee: une VT (sur place ou agence) se pose en bloc de 1 h', () => {

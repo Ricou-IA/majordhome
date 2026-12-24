@@ -198,7 +198,8 @@ export function useLeadStatusTransitions({
   const handleVtPosee = async (slots, created) => {
     if (!pendingRdvStatusId || !slots?.length) return;
     try {
-      await persistForm();
+      // Colonnes de la fenêtre = commerciaux de la fiche : l'id du créneau est un commercials.id
+      await persistForm({ commercialDuRdv: slots[0].assignedCommercialId || null });
       await updateLeadStatus(leadId, pendingRdvStatusId, userId, {
         appointmentDate: slots[0].date,
         appointmentId: created?.[0]?.id || null,

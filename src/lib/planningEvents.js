@@ -158,6 +158,27 @@ export function resolveCommercialMemberId({ assignedCommercialId, technicianIds 
 }
 
 /**
+ * Commercial (commercials.id) à poser sur le lead d'un RDV commercial, ou null s'il n'y a rien à
+ * poser. Le Dashboard et le Kanban lisent le commercial du LEAD : un lead né d'une visite posée
+ * depuis le planning prend celui du RDV. Un lead qui a déjà son commercial le garde. L'id du RDV
+ * vient des deux référentiels (cf. resolveCommercialMemberId) ; une personne sans fiche
+ * commerciale ne peut pas porter un lead → null.
+ * @param {Object} p
+ * @param {{ assigned_user_id?: string|null }|null} p.lead
+ * @param {{ appointment_type?: string, assigned_commercial_id?: string|null }} p.appointment
+ * @param {Array} [p.members]     [{ id, user_id }]
+ * @param {Array} [p.commercials] [{ id, profile_id }]
+ * @returns {string|null} commercials.id
+ */
+export function commercialAPoserSurLead({ lead, appointment, members = [], commercials = [] }) {
+  const id = appointment?.assigned_commercial_id;
+  if (!lead || lead.assigned_user_id || !id || !COMMERCIAL_TYPES.includes(appointment.appointment_type)) return null;
+  if (commercials.some((c) => c.id === id)) return id;
+  const profileId = members.find((m) => m.id === id)?.user_id;
+  return (profileId && commercials.find((c) => c.profile_id === profileId)?.id) || null;
+}
+
+/**
  * Liste équipe unifiée par humain (profile_key) : dédoublonne les personnes
  * présentes en tech ET commercial. recordIds = ids à matcher sur les RDV.
  * Couleur = celle du team_member (source unique) ; fallback sinon.
