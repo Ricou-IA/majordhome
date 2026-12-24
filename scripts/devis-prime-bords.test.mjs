@@ -36,7 +36,8 @@ test('aperçu pendant la saisie : le total d’une ligne suit le prix saisi, pas
 test('prime supérieure au HT, remise globale : un seul signe sur la remise', () => {
   const lines = [travaux(100), titre('Aides'), prime(300)];
   const m = buildDevisDocumentModel({ quote: { global_discount_percent: 10 }, lines, totals: computeQuoteTotals(lines, 10), company: {} });
-  assert.equal(m.totaux.lignes.find((l) => /^Remise/.test(l.libelle)).valeur, '20,00 €');
+  // la remise ne porte que sur les travaux (Eric 2026-12-24) : 10 % de 100 €, la prime n'est pas remisée
+  assert.equal(m.totaux.lignes.find((l) => /^Remise/.test(l.libelle)).valeur, '-10,00 €');
   const normal = buildDevisDocumentModel({ quote: { global_discount_percent: 10 }, lines: [travaux(100)], totals: computeQuoteTotals([travaux(100)], 10), company: {} });
   assert.equal(normal.totaux.lignes.find((l) => /^Remise/.test(l.libelle)).valeur, '-10,00 €');
 });
@@ -56,8 +57,25 @@ test('synthèse : « Dont CEE déduit » juste sous le Total HT, au montant de l
   const avec = modele([travaux(20505.17), titre('Aides'), prime(4258.8)], 5);
   const ht = avec.findIndex((l) => l.libelle === 'Total HT');
   assert.deepEqual(avec[ht + 1], { libelle: 'Dont CEE déduit', valeur: '4 258,80 €', gras: false });
-  assert.equal(avec.at(-1).valeur, '16 505,45 €', 'aucun total ne change');
+  assert.equal(avec.find((l) => /^Remise/.test(l.libelle)).libelle, 'Remise (5 % des travaux)');
+  assert.equal(avec[ht].valeur, '15 221,11 €');
+  assert.equal(avec.at(-1).valeur, '16 292,51 €');
   // une remise commerciale négative n'est pas une prime, un devis sans prime garde sa synthèse
   const remiseCommerciale = { line_type: 'product', designation: 'Geste commercial', quantity: 1, unit_price_ht: -100, tva_rate: 0 };
   assert.equal(modele([travaux(1000), remiseCommerciale]).some((l) => /CEE/.test(l.libelle)), false);
+});
+
+test('remise globale : sur les travaux seuls, la prime est déduite en entier', () => {
+  const lines = [travaux(20505.17), titre('Aides'), prime(4258.8)];
+  const t = computeQuoteTotals(lines, 5);
+  assert.deepEqual([Math.round(t.subtotal_ht * 100) / 100, t.discount_amount, t.total_ht, t.total_tva, t.total_ttc], [16246.37, 1025.26, 15221.11, 1071.4, 16292.51]);
+  // le net à payer = travaux remisés TTC, moins la prime
+  assert.equal(t.total_ttc, Math.round((computeQuoteTotals([travaux(20505.17)], 5).total_ttc - 4258.8) * 100) / 100);
+  assert.deepEqual(t.tva_breakdown.find((x) => x.rate === 0), { rate: 0, base_ht: -4258.8, tva_amount: 0 });
+});
+
+test('remise globale : des travaux à 0 % de TVA à côté de la prime sont remisés, elle non', () => {
+  const t = computeQuoteTotals([travaux(1000, { tva_rate: 0 }), prime(300)], 10);
+  assert.equal(t.tva_breakdown.find((x) => x.rate === 0).base_ht, 600);
+  assert.equal(t.total_ttc, 600);
 });

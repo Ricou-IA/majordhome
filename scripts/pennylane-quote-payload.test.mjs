@@ -216,3 +216,28 @@ test('prime CEE : ligne négative exonérée de TVA, à la création comme au re
     assert.equal(l.vat_rate, 'exempt');
   }
 });
+
+test('remise globale et prime CEE : la remise passe sur chaque ligne de travaux, la prime part entière', () => {
+  const remise5 = { ...quote, global_discount_percent: 5 };
+  const pac = { line_type: 'product', designation: 'PAC', quantity: 1, unit_price_ht: 20000, tva_rate: 5.5 };
+  const pose = { line_type: 'labor', designation: 'Pose', quantity: 1, unit_price_ht: 1000, tva_rate: 5.5, discount_percent: 10 };
+  const prime = { line_type: 'product', designation: 'Prime CEE', reference: 'BAR-TH-171', quantity: 1, unit_price_ht: -4000, tva_rate: 0 };
+  const masque = { line_type: 'section_title', designation: 'Aides', hide_prices: true };
+  const remises = (ls) => ls.map((l) => l.discount?.value ?? null);
+  const post = buildPennylaneQuotePayload(remise5, [pac, pose, prime], 42, NOW);
+  assert.deepEqual(remises(post.invoice_lines), ['5.00', '14.50', null]);
+  assert.equal('discount' in post, false, 'pas de remise de devis : Pennylane l’appliquerait aussi à la prime');
+  const put = buildPennylaneQuoteUpdatePayload(remise5, [pac, pose, prime], 42, { lineIds: [], sections: [] }, NOW).payload;
+  assert.deepEqual(remises(put.invoice_lines.create), ['5.00', '14.50', null]);
+  assert.deepEqual(put.discount, { type: 'relative', value: '0.00' });
+  // chapitre à prix masqués, envoyé en une ligne : la prime y reste entière aussi
+  const cache = buildPennylaneQuotePayload(remise5, [pac, masque, prime], 42, NOW).invoice_lines;
+  assert.equal(cache.at(-1).raw_currency_unit_price, '-4000.00');
+  assert.equal('discount' in cache.at(-1), false);
+  // 7,5 % puis 5 % = 12,125 % : la valeur exacte, pas 12,13
+  assert.equal(buildPennylaneQuotePayload(remise5, [{ ...pac, discount_percent: 7.5 }, prime], 42, NOW).invoice_lines[0].discount.value, '12.125');
+  // sans prime, rien ne change : la remise reste celle du devis
+  const sans = buildPennylaneQuotePayload(remise5, [pac, pose], 42, NOW);
+  assert.deepEqual(remises(sans.invoice_lines), [null, '10.00']);
+  assert.deepEqual(sans.discount, { type: 'relative', value: '5.00' });
+});

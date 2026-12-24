@@ -12,7 +12,6 @@ import { FormField, TextInput, TextArea } from '../../components/FormFields';
 import DevisTvaSummary from './DevisTvaSummary';
 import { InfoTip } from '@components/ui/info-tip';
 import { buildDevisConfig } from '@/lib/devisConfig.js';
-import { estLigneAide } from '@/lib/devisAides.js';
 
 /** @param {{ devisConfig?: object }} p  devisConfig = buildDevisConfig(settings) : conditions et validité par défaut de l'org */
 export default function DevisConditions({ form, setField, lines, devisConfig }) {
@@ -20,7 +19,6 @@ export default function DevisConditions({ form, setField, lines, devisConfig }) 
   const cfg = devisConfig || buildDevisConfig(null);
   const DEFAULT_CONDITIONS = cfg.document.conditions;
   const totals = computeQuoteTotals(lines, form.globalDiscountPercent);
-  const remiseSurPrime = Number(form.globalDiscountPercent) > 0 && lines.some(estLigneAide);
   const resume = [
     `remise ${form.globalDiscountPercent || 0} %`,
     `validité ${form.validityDays || cfg.document.validite_jours} j`,
@@ -38,8 +36,6 @@ export default function DevisConditions({ form, setField, lines, devisConfig }) 
         </span>
         <span className="text-xs text-secondary-500">{resume}</span>
       </button>
-      {/* visible même bloc fermé : la remise peut venir d'un devis type */}
-      {remiseSurPrime && <p className="px-4 py-2 text-xs text-amber-700">La remise globale réduit aussi la prime CEE. Passez plutôt par une remise sur chaque ligne.</p>}
       {ouvert && (
         <div className="p-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">

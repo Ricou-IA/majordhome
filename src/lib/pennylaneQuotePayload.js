@@ -1,11 +1,12 @@
 // src/lib/pennylaneQuotePayload.js
-// Corps du POST /quotes de l'API Pennylane v2 depuis un devis Arpet — module PUR (aucun import), testé
+// Corps du POST /quotes de l'API Pennylane v2 depuis un devis Arpet — module PUR, testé
 // (scripts/pennylane-quote-payload.test.mjs). Le schéma Pennylane est STRICT (additionalProperties: false partout) :
 // une propriété en trop refuse le devis entier (incident 2026-10-25 : sections envoyées en { label }).
 //   - section : { title, rank } — rank entier unique, de 1 en 1 ; une ligne s'y range par section_rank = rank
 //   - ligne standard : label, quantity (NOMBRE), raw_currency_unit_price (chaîne HT avant remise), unit, vat_rate,
 //     ledger_account_id?, description? (= description libre + caractéristiques, une par ligne), section_rank?, discount? { type: 'relative' | 'absolute', value }
-//   - remise globale : discount { type, value }
+//   - remise globale : discount { type, value }. Pennylane l'applique à TOUTES les lignes : avec une prime CEE, que la
+//     remise ne touche pas, elle est reportée sur chaque ligne de travaux (remiseSansPrime)
 // Un chapitre sans ligne n'est pas envoyé (même règle que le PDF).
 // Un chapitre à prix masqués (hide_prices sur son titre) part en UNE ligne : libellé = titre du chapitre, quantité 1,
 // prix = total HT du chapitre (remises de ligne comprises), articles listés en description « désignation ·
@@ -14,6 +15,8 @@
 // Un chapitre en kit (kit_label sur son titre, Eric 2026-12-14) part de la même façon, au libellé du KIT et SANS la
 // liste des articles : le client ne doit lire que le kit.
 
+import { estLigneAide, remiseCumulee } from './devisCalculs.js';
+
 /** Taux de TVA Arpet → code Pennylane. */
 export const TVA_MAPPING = Object.freeze({ 20: 'FR_200', 10: 'FR_100', 5.5: 'FR_55', 0: 'exempt' });
 
@@ -21,6 +24,8 @@ export const TVA_MAPPING = Object.freeze({ 20: 'FR_200', 10: 'FR_100', 5.5: 'FR_
 export const UNIT_MAPPING = Object.freeze({ 'pièce': 'piece', h: 'hour', forfait: 'flat_rate', ml: 'meter', 'm²': 'square_meter' });
 
 const montant = (v) => String((Number(v) || 0).toFixed(2));
+// quatre décimales seulement si une remise cumulée en a besoin (même précision que les factures, entretienInvoiceModel.js)
+const pourcentage = (v) => (Math.abs(v * 100 - Math.round(v * 100)) < 1e-9 ? montant(v) : v.toFixed(4).replace(/0+$/, ''));
 
 /** Description Pennylane d'une ligne : texte libre puis caractéristiques figées, une par ligne ; '' si rien. */
 function descriptionPennylane(line) {
@@ -102,6 +107,19 @@ export function regrouperChapitresPrixMasques(lines) {
 }
 
 /**
+ * Remise globale à envoyer, et lignes à envoyer avec elle. Un devis avec prime CEE part sans remise globale : elle est
+ * réunie à la remise de chaque ligne de travaux, avant le regroupement des chapitres (la prime n'y serait plus reconnue).
+ */
+function remiseSansPrime(quote, lines) {
+  const globale = Number(quote.global_discount_percent) || 0;
+  if (!(globale > 0) || !(lines || []).some(estLigneAide)) return { globale, lignes: lines };
+  return {
+    globale: 0,
+    lignes: lines.map((l) => (l.line_type === 'section_title' || estLigneAide(l) ? l : { ...l, discount_percent: remiseCumulee(l.discount_percent, globale) })),
+  };
+}
+
+/**
  * @param {{ id: string, subject?: string, validity_days?: number, global_discount_percent?: number }} quote
  * @param {Array<{ line_type: string, designation: string, description?: string, caracteristiques?: string[], quantity: unknown, unit?: string,
  *   unit_price_ht: unknown, tva_rate: unknown, discount_percent?: unknown, ledger_account_pl_id?: number | null }>} lines
@@ -116,8 +134,9 @@ export function buildPennylaneQuotePayload(quote, lines, customerId, now = new D
   const invoiceLines = [];
   let titreEnAttente = null; // titre rencontré, pas encore de ligne dessous
   let rangCourant = null;
+  const { globale, lignes } = remiseSansPrime(quote, lines);
 
-  for (const line of regrouperChapitresPrixMasques(lines)) {
+  for (const line of regrouperChapitresPrixMasques(lignes)) {
     if (line.line_type === 'section_title') {
       titreEnAttente = String(line.designation || '').trim();
       rangCourant = null;
@@ -139,7 +158,7 @@ export function buildPennylaneQuotePayload(quote, lines, customerId, now = new D
     if (description) l.description = description;
     if (rangCourant != null) l.section_rank = rangCourant;
     const remise = Number(line.discount_percent) || 0;
-    if (remise > 0) l.discount = { type: 'relative', value: montant(remise) };
+    if (remise > 0) l.discount = { type: 'relative', value: pourcentage(remise) };
     invoiceLines.push(l);
   }
 
@@ -157,8 +176,7 @@ export function buildPennylaneQuotePayload(quote, lines, customerId, now = new D
   };
   if (sections.length) result.invoice_line_sections = sections;
   if (invoiceLines.length) result.invoice_lines = invoiceLines;
-  const remiseGlobale = Number(quote.global_discount_percent) || 0;
-  if (remiseGlobale > 0) result.discount = { type: 'relative', value: montant(remiseGlobale) };
+  if (globale > 0) result.discount = { type: 'relative', value: montant(globale) };
   return result;
 }
 
@@ -182,7 +200,8 @@ export function buildPennylaneQuoteUpdatePayload(quote, lines, customerId, exist
   const sansSection = [];
   const create = [];
   let titre = null;
-  for (const line of regrouperChapitresPrixMasques(lines)) {
+  const { globale, lignes } = remiseSansPrime(quote, lines);
+  for (const line of regrouperChapitresPrixMasques(lignes)) {
     if (line.line_type === 'section_title') { titre = String(line.designation || '').trim(); continue; }
     const l = {
       label: line.designation,
@@ -200,7 +219,7 @@ export function buildPennylaneQuoteUpdatePayload(quote, lines, customerId, exist
       else if (!sansSection.includes(titre)) sansSection.push(titre);
     }
     const remise = Number(line.discount_percent) || 0;
-    if (remise > 0) l.discount = { type: 'relative', value: montant(remise) };
+    if (remise > 0) l.discount = { type: 'relative', value: pourcentage(remise) };
     create.push(l);
   }
   const echeance = new Date(now);
@@ -211,7 +230,7 @@ export function buildPennylaneQuoteUpdatePayload(quote, lines, customerId, exist
       deadline: dateIso(echeance),
       pdf_invoice_subject: quote.subject || 'Devis',
       external_reference: quote.id,
-      discount: { type: 'relative', value: montant(Number(quote.global_discount_percent) || 0) },
+      discount: { type: 'relative', value: montant(globale) },
       invoice_lines: { delete: (existant?.lineIds || []).map((id) => ({ id })), create },
     },
     sansSection,

@@ -11,7 +11,7 @@
  */
 
 import { applyLineEdits } from './entretienInvoiceModel.js';
-import { estLigneAide } from './devisAides.js';
+import { estLigneAide, remiseCumulee } from './devisCalculs.js';
 import { devisDeReference } from './savDevis.js';
 
 const DEFAULT_DEADLINE_DAYS = 30;
@@ -35,13 +35,6 @@ export function devisAFacturer(quotes) {
   if (!Array.isArray(quotes) || quotes.length === 0) return null;
   const tries = [...quotes].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
   return tries.find((q) => q.status === 'accepte') || devisDeReference(quotes);
-}
-
-/** Remise de ligne et remise globale du devis réunies en un seul pourcentage. */
-function remiseCumulee(ligne, globale) {
-  const l = Math.min(Math.max(Number(ligne) || 0, 0), 100);
-  const g = Math.min(Math.max(Number(globale) || 0, 0), 100);
-  return round4(100 * (1 - (1 - l / 100) * (1 - g / 100)));
 }
 
 const ligneVierge = (p) => ({
@@ -96,7 +89,7 @@ export function preparerFactureSav({ item, quote = null, quoteLines = [], ledger
           quantity: Number(l.quantity) || 1,
           unitPriceHt: round4(l.unit_price_ht),
           vatPercent: l.tva_rate == null || l.tva_rate === '' ? TVA_DEFAUT : Number(l.tva_rate),
-          discountPercent: remiseCumulee(l.discount_percent, globale),
+          discountPercent: remiseCumulee(l.discount_percent, aide ? 0 : globale), // la prime n'est jamais remisée
           ledgerAccountId: compteLigne,
           ledgerAccountNumber: compteLigne == null && estProduit ? comptePieces : null,
         });

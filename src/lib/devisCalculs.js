@@ -1,7 +1,8 @@
 // src/lib/devisCalculs.js
 // Calculs d'un devis — module PUR (aucun import), testé (scripts/devis-calculs.test.mjs). Sorti de devis.service.js
 // (qui le ré-exporte) pour porter la remise à la ligne (demande d'Eric, 2026-10-25) : total HT d'une ligne =
-// quantité × prix unitaire × (1 − remise de ligne), puis remise globale sur le total, ventilée par taux de TVA.
+// quantité × prix unitaire × (1 − remise de ligne), puis remise globale sur les travaux, ventilée par taux de TVA.
+// La prime CEE n'est jamais remisée : elle est déduite en entier (Eric 2026-12-24).
 
 // ============================================================================
 // HELPERS CALCUL
@@ -16,6 +17,29 @@ export function remiseLigne(line) {
   const n = typeof line?.discount_percent === 'number' ? line.discount_percent : parseFloat(String(line?.discount_percent ?? '').replace(',', '.'));
   if (!Number.isFinite(n) || n <= 0) return 0;
   return Math.min(n, 100);
+}
+
+/**
+ * Une ligne de prime CEE. Une remise commerciale négative ou un article n'en est pas une. (devisAides.js la ré-exporte.)
+ * @param {any} line
+ * @returns {boolean}
+ */
+export function estLigneAide(line) {
+  return !!line && line.line_type !== 'section_title' && String(line.reference ?? '').startsWith('BAR-')
+    && Number(line.unit_price_ht) < 0 && Number(line.tva_rate) === 0;
+}
+
+/**
+ * Remise de ligne et remise globale réunies en un seul pourcentage, pour un document qui remise ligne à ligne
+ * (facture SAV, devis Pennylane avec prime).
+ * @param {unknown} ligne
+ * @param {unknown} globale
+ * @returns {number}
+ */
+export function remiseCumulee(ligne, globale) {
+  const l = Math.min(Math.max(Number(ligne) || 0, 0), 100);
+  const g = Math.min(Math.max(Number(globale) || 0, 0), 100);
+  return Math.round(100 * (1 - (1 - l / 100) * (1 - g / 100)) * 10000) / 10000;
 }
 
 /**
@@ -60,32 +84,35 @@ export function computeQuoteTotals(lines, globalDiscountPercent = 0) {
   // Somme par taux de TVA
   const tvaBreakdown = {};
   let subtotalHt = 0;
+  let travauxHt = 0; // assiette de la remise globale : tout, sauf la prime CEE
   let ligneNegative = false;
 
   for (const line of lines) {
     if (line.line_type === 'section_title') continue;
-    const { total_ht, total_tva } = computeLineTotals(line);
+    const { total_ht } = computeLineTotals(line);
+    const aide = estLigneAide(line);
     subtotalHt += total_ht;
-    if (total_ht < 0) ligneNegative = true;
+    if (!aide) travauxHt += total_ht;
+    if (!aide && total_ht < 0) ligneNegative = true;
 
     const rate = parseFloat(line.tva_rate) || 0;
     if (!tvaBreakdown[rate]) {
-      tvaBreakdown[rate] = { rate, base_ht: 0, tva_amount: 0 };
+      tvaBreakdown[rate] = { rate, travaux: 0, aide: 0 };
     }
-    tvaBreakdown[rate].base_ht += total_ht;
-    tvaBreakdown[rate].tva_amount += total_tva;
+    tvaBreakdown[rate][aide ? 'aide' : 'travaux'] += total_ht;
   }
 
-  // Remise globale
-  const discountAmount = Math.round(subtotalHt * discount / 100 * 100) / 100;
+  // Remise globale, sur les travaux seuls
+  const discountAmount = Math.round(travauxHt * discount / 100 * 100) / 100;
   const totalHtAfterDiscount = Math.round((subtotalHt - discountAmount) * 100) / 100;
 
   // Appliquer la remise proportionnellement sur chaque tranche TVA
-  // (une prime CEE peut ramener le sous-total HT près de zéro ou en dessous : la TVA des travaux reste due, au taux exact)
-  const ratio = subtotalHt > 0 && !ligneNegative ? totalHtAfterDiscount / subtotalHt : 1 - discount / 100;
+  // (une ligne négative peut ramener les travaux près de zéro ou en dessous : la TVA reste due, au taux exact)
+  const travauxRemises = Math.round((travauxHt - discountAmount) * 100) / 100;
+  const ratio = travauxHt > 0 && !ligneNegative ? travauxRemises / travauxHt : 1 - discount / 100;
   let totalTva = 0;
   const tvaDetails = Object.values(tvaBreakdown).map((t) => {
-    const adjustedBase = Math.round(t.base_ht * ratio * 100) / 100;
+    const adjustedBase = Math.round((t.travaux * ratio + t.aide) * 100) / 100;
     const adjustedTva = Math.round(adjustedBase * t.rate / 100 * 100) / 100;
     totalTva += adjustedTva;
     return { rate: t.rate, base_ht: adjustedBase, tva_amount: adjustedTva + 0 }; // + 0 : une base négative à 0 % donnerait « -0 »

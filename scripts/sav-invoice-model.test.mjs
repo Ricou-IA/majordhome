@@ -114,3 +114,14 @@ test('devis avec prime CEE : la facture la déduit, sans compte « pièces » ; 
     assert.ok(modeleFactureSav(prep.base, mauvais).errors.some((e) => e.code === 'ligne_invalide'));
   }
 });
+
+test('devis avec prime CEE et remise globale : seuls les travaux sont remisés', () => {
+  const prep = preparerFactureSav({
+    item: {}, today: '2026-12-24', quote: { quote_number: 'DEV-1', global_discount_percent: 5 },
+    quoteLines: [
+      { line_type: 'product', designation: 'PAC', quantity: 1, unit_price_ht: 20000, tva_rate: 5.5 },
+      { line_type: 'product', designation: 'Prime CEE', reference: 'BAR-TH-171', quantity: 1, unit_price_ht: -4000, tva_rate: 0 },
+    ],
+  });
+  assert.deepEqual(prep.edits.map((e) => Number(e.discountPercent) || 0), [5, 0]);
+});

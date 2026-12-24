@@ -21,7 +21,7 @@ export default function DevisTvaSummary({ totals, lines, globalDiscountPercent =
       {/* Remise */}
       {globalDiscountPercent > 0 && (
         <div className="flex justify-between text-sm text-red-600">
-          <span>Remise ({globalDiscountPercent}%)</span>
+          <span>Remise ({globalDiscountPercent}%{cee > 0 && ' des travaux'})</span>
           <span>{formatEuro(0 - totals.discount_amount)}</span>
         </div>
       )}
