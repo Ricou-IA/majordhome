@@ -22,6 +22,7 @@ import { CallModal } from './CallModal';
 import { QuoteModal } from './QuoteModal';
 import { usePennylaneEnabled } from '@hooks/useOrgSettings';
 import { MoveToLongTermModal } from './longTerm/MoveToLongTermModal';
+import { useGainAvecDevis } from './useGainAvecDevis';
 import { ALLOWED_TRANSITIONS } from './LeadStatusConfig';
 import { logger } from '@lib/logger';
 import { MonthFilterDropdown, CommercialFilterDropdown, SourceFilterDropdown } from './LeadKanbanFilters';
@@ -79,6 +80,7 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
   const { commercials } = useLeadCommercials(orgId);
   const { sources } = useLeadSources();
   const { updateLeadStatus } = useLeadMutations();
+  const { choisirDevisDuGain, enregistrerGain, fenetreGain } = useGainAvecDevis();
   const { moveToLongTerm, isMoving: isMovingToLongTerm } = useLongTermMutations();
 
   // Phase 1 — cartes Kanban multi-devis (1 lead peut produire 1-2 cartes)
@@ -461,14 +463,29 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
         return;
       }
 
+      // « Gagné » sans Pennylane : le devis accepté se choisit avant de bouger la carte.
+      let choixGain = null;
+      if (newStatusLabel === 'Gagné') {
+        try {
+          choixGain = await choisirDevisDuGain({ leadId, clientName: draggedItem.lead.last_name });
+        } catch (err) {
+          logger.error('[LeadKanban] devis du lead gagné:', err);
+          toast.error('Les devis du lead n’ont pas pu être lus');
+          return;
+        }
+        if (!choixGain) return;
+      }
+
       // Optimistic update
       setAllLeads((prev) =>
         prev.map((l) => (l.id === leadId ? { ...l, status_id: newStatusId } : l)),
       );
 
       try {
+        const devisDuGain = await enregistrerGain(choixGain);
         await updateLeadStatus(leadId, newStatusId, userId);
         fetchLeads();
+        if (devisDuGain) toast.success(`Lead passé en « Gagné », ${devisDuGain}`);
         // Perdu est terminal (aucune transition de sortie) : un dépôt malencontreux
         // doit pouvoir s'annuler, sans quoi la carte reste coincée.
         if (newStatusLabel === 'Perdu') {
@@ -496,7 +513,7 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
         );
       }
     },
-    [updateLeadStatus, userId, fetchLeads, columns, kanbanItems, allLeads, onLeadClick, pennylaneActive],
+    [updateLeadStatus, userId, fetchLeads, columns, kanbanItems, allLeads, onLeadClick, pennylaneActive, choisirDevisDuGain, enregistrerGain],
   );
 
   // Confirmer le passage en Contacte avec donnees d'appel
@@ -674,6 +691,8 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
         loading={quoteLoading}
         defaultAmount={pendingQuote?.defaultAmount}
       />
+
+      {fenetreGain}
 
       {/* Modale Projet MT-LT */}
       <MoveToLongTermModal

@@ -208,7 +208,7 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
     callModalForLog, setCallModalForLog, callLoading,
     followupModalOpen, setFollowupModalOpen, followupLoading,
     pendingQuoteStatusId, setPendingQuoteStatusId, quoteLoading,
-    showQuoteCandidates, setShowQuoteCandidates, showMarkWon, setShowMarkWon,
+    showQuoteCandidates, setShowQuoteCandidates, showMarkWon, setShowMarkWon, fenetreGain,
     handleStatusChange, handleConfirmScheduling, handleVtPosee, handleConfirmContact,
     handleConfirmQuote, handleSendDevis, handleLogCall, handleLogFollowup,
   } = useLeadStatusTransitions({
@@ -654,6 +654,9 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
           }}
         />
       )}
+
+      {/* Sans Pennylane : quel devis Arpet est accepté, au passage en Gagné */}
+      {fenetreGain}
 
       {/* PR 5 bridge — choix du devis canonique sur bascule Gagné */}
       {pennylaneActive && isEditing && leadId && (

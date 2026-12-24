@@ -16,7 +16,7 @@ import { unwrapResult } from '@/lib/serviceHelpers';
 import { pennylaneService } from '@services/pennylane.service';
 import { leadsService } from '@services/leads.service';
 import { clientsService } from '@services/clients.service';
-import { devisKeys, leadKeys, kanbanCardKeys, clientKeys } from '@hooks/cacheKeys';
+import { devisKeys, leadKeys, kanbanCardKeys, clientKeys, chantierKeys } from '@hooks/cacheKeys';
 import { useAuth } from '@contexts/AuthContext';
 import { aujourdhuiIso } from '@/lib/datesFr';
 
@@ -238,6 +238,8 @@ export function useDevisMutations(leadId) {
     mutationFn: (quoteId) => unwrapResult(devisService.acceptQuote(quoteId)),
     onSuccess: (_, quoteId) => {
       queryClient.invalidateQueries({ queryKey: devisKeys.detail(orgId, quoteId) });
+      // un devis accepté compte sur le chantier du lead
+      queryClient.invalidateQueries({ queryKey: chantierKeys.all(orgId) });
       invalidateAll();
     },
   });
@@ -247,6 +249,7 @@ export function useDevisMutations(leadId) {
     mutationFn: (quoteId) => unwrapResult(devisService.refuseQuote(quoteId)),
     onSuccess: (_, quoteId) => {
       queryClient.invalidateQueries({ queryKey: devisKeys.detail(orgId, quoteId) });
+      queryClient.invalidateQueries({ queryKey: chantierKeys.all(orgId) });
       invalidateAll();
     },
   });

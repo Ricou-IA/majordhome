@@ -18,7 +18,8 @@
  *
  * Les devis Pennylane rattachés restent affichés en référence (n° · montant · PDF),
  * avec le ✕ d'éjection conservé : c'est le seul endroit de l'app où retirer un
- * devis mal rattaché par le cron pennylane-sync-quote-status.
+ * devis mal rattaché par le cron pennylane-sync-quote-status. Sans devis Pennylane, la
+ * section montre le devis fait dans Arpet et accepté (`ChantierDevisArpet`).
  *
  * @version 4.0.0 — appro simplifiée (Équipement / Matériaux)
  * ============================================================================
@@ -33,6 +34,7 @@ import { ORDER_STATUSES } from '@services/chantiers.service';
 import { useChantierMutations } from '@hooks/useChantiers';
 import { useCanAccess } from '@hooks/usePermissions';
 import { DetachChantierDialog } from './DetachChantierDialog';
+import { ChantierDevisArpet } from './ChantierDevisArpet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   useLinkedPennylaneQuotes,
@@ -109,7 +111,7 @@ export function ChantierReceptionSection({ chantier, onUpdated, disabled = false
 
   // Devis Pennylane rattachés (référence + éjection). Léger : pas de chargement
   // des lignes, juste le pivot lead_pennylane_quotes.
-  const { linkedQuotes } = useLinkedPennylaneQuotes(chantier?.lead_id, { chantierId: chantier?.id });
+  const { linkedQuotes, isLoading: devisEnLecture, error: devisIllisibles } = useLinkedPennylaneQuotes(chantier?.lead_id, { chantierId: chantier?.id });
   const { ejectQuote, isEjecting } = useLinkedPennylaneQuotesMutations(orgId, chantier?.lead_id);
 
   // Validés d'abord, puis les autres
@@ -262,6 +264,10 @@ export function ChantierReceptionSection({ chantier, onUpdated, disabled = false
             </button>
           )}
         </div>
+      )}
+
+      {!devisEnLecture && !devisIllisibles && quotes.length === 0 && (
+        <ChantierDevisArpet chantier={chantier} disabled={disabled} onUpdated={onUpdated} />
       )}
 
       <ConfirmDialog

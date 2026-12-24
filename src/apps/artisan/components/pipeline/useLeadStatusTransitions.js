@@ -4,7 +4,8 @@
  * passe par la modale propre à la cible : appel (Contacté), assistant (RDV planifié),
  * devis MDH ou rattachement Pennylane (Devis envoyé), devis canonique Pennylane (Gagné).
  * Perdu est direct, sans motif (Eric 2026-11-17), avec « Annuler » sur la confirmation :
- * le statut est terminal. Garde Pennylane : sur une org PL, Gagné exige un devis rattaché.
+ * le statut est terminal. Garde Pennylane : sur une org PL, Gagné exige un devis rattaché ;
+ * sans Pennylane, Gagné accepte le devis Arpet du lead (`useGainAvecDevis`).
  */
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -14,6 +15,7 @@ import { devisService } from '@services/devis.service';
 import { logger } from '@lib/logger';
 import { hasPhoneNumber } from '@/lib/phoneUtils';
 import { aujourdhuiIso } from '@/lib/datesFr';
+import { useGainAvecDevis } from './useGainAvecDevis';
 
 // Une visite technique sans numéro = un commercial qui ne peut ni confirmer ni
 // prévenir d'un retard (vécu : lead LOLLENFANT, 2026-09-14).
@@ -35,6 +37,7 @@ export function useLeadStatusTransitions({
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [showQuoteCandidates, setShowQuoteCandidates] = useState(false);
   const [showMarkWon, setShowMarkWon] = useState(false);
+  const { choisirDevisDuGain, enregistrerGain, fenetreGain } = useGainAvecDevis();
 
   const currentStatus = statuses.find((s) => s.id === form.status_id);
 
@@ -92,13 +95,26 @@ export function useLeadStatusTransitions({
       setShowMarkWon(true);
       return;
     }
+    let choixGain = null;
+    if (targetStatus?.label === 'Gagné') {
+      try {
+        choixGain = await choisirDevisDuGain({ leadId, clientName: form.last_name });
+      } catch (err) {
+        logger.error('[LeadModal] devis du lead gagné:', err);
+        toast.error('Les devis du lead n’ont pas pu être lus');
+        return;
+      }
+      if (!choixGain) return;
+    }
     try {
       await persistForm();
+      // le devis d'abord : un refus laisse le lead à sa place, et le geste se refait
+      const devisDuGain = await enregistrerGain(choixGain);
       const result = await updateLeadStatus(leadId, newStatusId, userId);
       const targetLabel = statuses.find((s) => s.id === newStatusId)?.label;
       if (result?.clientCreated) {
         const clientName = result.clientCreated.display_name || result.clientCreated.client_number;
-        toast.success(`Lead passé en "${targetLabel}" — Fiche client créée : ${clientName}`, { duration: 5000 });
+        toast.success(`Lead passé en "${targetLabel}"${devisDuGain && `, ${devisDuGain}`} — Fiche client créée : ${clientName}`, { duration: 5000 });
       } else if (targetLabel === 'Perdu') {
         // Perdu est terminal : la fiche se ferme, l'annulation reste offerte quelques secondes.
         toast.success('Lead passé en « Perdu »', {
@@ -117,7 +133,7 @@ export function useLeadStatusTransitions({
           },
         });
       } else {
-        toast.success(`Lead passé en "${targetLabel}"`);
+        toast.success(`Lead passé en "${targetLabel}"${devisDuGain && `, ${devisDuGain}`}`);
       }
       done();
     } catch (err) {
@@ -365,7 +381,7 @@ export function useLeadStatusTransitions({
     callModalForLog, setCallModalForLog, callLoading,
     followupModalOpen, setFollowupModalOpen, followupLoading,
     pendingQuoteStatusId, setPendingQuoteStatusId, quoteLoading,
-    showQuoteCandidates, setShowQuoteCandidates, showMarkWon, setShowMarkWon,
+    showQuoteCandidates, setShowQuoteCandidates, showMarkWon, setShowMarkWon, fenetreGain,
     handleStatusChange, handleConfirmScheduling, handleVtPosee, handleConfirmContact,
     handleConfirmQuote, handleSendDevis, handleLogCall, handleLogFollowup, handleConvert,
   };
