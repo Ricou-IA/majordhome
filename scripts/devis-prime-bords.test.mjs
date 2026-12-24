@@ -50,3 +50,14 @@ test('la TVA de la prime vaut 0, jamais « -0 »', () => {
   const t = computeQuoteTotals([travaux(1000), prime(300)], 0);
   assert.equal(Object.is(t.tva_breakdown.find((x) => x.rate === 0).tva_amount, 0), true);
 });
+
+test('synthèse : « Dont CEE déduit » juste sous le Total HT, au montant de la ligne de prime', () => {
+  const modele = (lines, remise = 0) => buildDevisDocumentModel({ quote: { global_discount_percent: remise }, lines, totals: computeQuoteTotals(lines, remise), company: {} }).totaux.lignes;
+  const avec = modele([travaux(20505.17), titre('Aides'), prime(4258.8)], 5);
+  const ht = avec.findIndex((l) => l.libelle === 'Total HT');
+  assert.deepEqual(avec[ht + 1], { libelle: 'Dont CEE déduit', valeur: '4 258,80 €', gras: false });
+  assert.equal(avec.at(-1).valeur, '16 505,45 €', 'aucun total ne change');
+  // une remise commerciale négative n'est pas une prime, un devis sans prime garde sa synthèse
+  const remiseCommerciale = { line_type: 'product', designation: 'Geste commercial', quantity: 1, unit_price_ht: -100, tva_rate: 0 };
+  assert.equal(modele([travaux(1000), remiseCommerciale]).some((l) => /CEE/.test(l.libelle)), false);
+});

@@ -12,6 +12,7 @@ import { computeLineTotals, remiseLigne } from './devisCalculs.js';
 import { kitDe } from './devisKit.js';
 import { finsImprimees } from './devisMiseEnPage.js';
 import { teintesDuDevis } from './devisTeintes.js';
+import { montantAideDeduit } from './devisAides.js';
 
 /**
  * Zones du document et le réglage qui les gouverne (accordéon + champ). `reglage: null` = zone portée
@@ -168,6 +169,9 @@ export function buildDevisDocumentModel({ quote, lines, totals, company, config,
   const totaux = [{ libelle: 'Sous-total HT', valeur: fmtEur(t.subtotal_ht), gras: false }];
   if (remise > 0) totaux.push({ libelle: `Remise (${String(remise).replace('.', ',')} %)`, valeur: fmtEur(-t.discount_amount), gras: false });
   totaux.push({ libelle: 'Total HT', valeur: fmtEur(t.total_ht), gras: true });
+  // la prime est déjà dans le Total HT : la synthèse la rappelle, elle ne la retire pas une seconde fois
+  const cee = montantAideDeduit(lines);
+  if (cee > 0) totaux.push({ libelle: 'Dont CEE déduit', valeur: fmtEur(cee), gras: false });
   for (const v of t.tva_breakdown || []) totaux.push({ libelle: `TVA ${fmtTaux(v.rate)}`, valeur: fmtEur(v.tva_amount), gras: false });
   totaux.push({ libelle: 'Total TTC', valeur: fmtEur(t.total_ttc), gras: true });
 

@@ -122,7 +122,7 @@ export function DevisLecture({ quote, lines, totals }) {
     </div>
 
     {/* Totals */}
-    <DevisTvaSummary totals={totals} globalDiscountPercent={quote.global_discount_percent} />
+    <DevisTvaSummary totals={totals} lines={lines} globalDiscountPercent={quote.global_discount_percent} />
 
     {/* Dates */}
     <div className="flex gap-6 text-sm text-secondary-500">

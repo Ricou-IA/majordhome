@@ -50,7 +50,7 @@ export default function DevisConditions({ form, setField, lines, devisConfig }) 
               <TextInput value={form.validityDays} onChange={(v) => setField('validityDays', v)} type="number" min="1" placeholder={String(cfg.document.validite_jours)} />
             </FormField>
           </div>
-          <DevisTvaSummary totals={totals} globalDiscountPercent={form.globalDiscountPercent} />
+          <DevisTvaSummary totals={totals} lines={lines} globalDiscountPercent={form.globalDiscountPercent} />
           <FormField label="Commentaire sur le devis (visible par le client)">
             <TextArea value={form.commentaire} onChange={(v) => setField('commentaire', v)} rows={3} placeholder="Imprimé sous le tableau du devis : accès, délai, précision sur la pose… Vide = rien." />
           </FormField>

@@ -3,9 +3,12 @@
  */
 
 import { formatEuro } from '@/lib/utils';
+import { montantAideDeduit } from '@/lib/devisAides.js';
 
-export default function DevisTvaSummary({ totals, globalDiscountPercent = 0 }) {
+/** @param {{ totals: object, lines: object[], globalDiscountPercent?: number|string }} p */
+export default function DevisTvaSummary({ totals, lines, globalDiscountPercent = 0 }) {
   if (!totals) return null;
+  const cee = montantAideDeduit(lines);
 
   return (
     <div className="bg-secondary-50 rounded-lg p-4 space-y-2">
@@ -28,6 +31,14 @@ export default function DevisTvaSummary({ totals, globalDiscountPercent = 0 }) {
         <span>Total HT</span>
         <span>{formatEuro(totals.total_ht)}</span>
       </div>
+
+      {/* Prime CEE, déjà comptée dans le Total HT */}
+      {cee > 0 && (
+        <div className="flex justify-between text-sm text-secondary-600">
+          <span>Dont CEE déduit</span>
+          <span>{formatEuro(cee)}</span>
+        </div>
+      )}
 
       {/* Ventilation TVA */}
       {totals.tva_breakdown?.map((t) => (

@@ -3,7 +3,7 @@
 // se présente « en ligne négative », à 0 % de TVA, dans un chapitre « Aides » en fin de devis. Un devis n'en porte qu'une.
 // Rien n'est ajouté en base : la ligne se reconnaît à sa référence (la fiche BAR), son montant négatif et sa TVA nulle.
 // Spec : docs/superpowers/specs/2026-12-22-aides-cee-devis-design.md.
-import { computeQuoteTotals } from './devisCalculs.js';
+import { computeLineTotals, computeQuoteTotals } from './devisCalculs.js';
 import { fmtEur } from './invoiceDocumentModel.js';
 
 export const TITRE_CHAPITRE_AIDES = 'Aides';
@@ -37,6 +37,16 @@ export function nombreSaisi(saisie) {
 export function estLigneAide(line) {
   return !!line && !estTitre(line) && String(line.reference ?? '').startsWith('BAR-')
     && Number(line.unit_price_ht) < 0 && Number(line.tva_rate) === 0;
+}
+
+/**
+ * Montant de la prime déduit du devis, positif ; 0 sans prime. C'est celui de la ligne, que le client lit aussi dans le
+ * texte du délégataire : la remise globale, elle, se calcule ensuite sur le net.
+ * @param {object[]} lines
+ * @returns {number}
+ */
+export function montantAideDeduit(lines) {
+  return Math.round((lines || []).filter(estLigneAide).reduce((s, l) => s - computeLineTotals(l).total_ht, 0) * 100) / 100;
 }
 
 /**
