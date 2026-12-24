@@ -44,6 +44,7 @@ Vérifié le 2026-12-22 :
   Vérification : une seule ligne `BAR-…` en base, et une ligne dans `quote_aides_saisies` pour ce devis (présence seule, sans lire le revenu).
   _Partiel, 2026-12-22_ : montant forcé à 6 000 €, le texte suit (« 6 000,00 € », capture d'Eric), devis non enregistré à ce stade. Reste le recalcul, à refaire après A5.
   _Partiel, 2026-12-23_ : après recalcul, DEV-2026-0144 relu en base : une seule prime, −8 227,20 €, texte terminé par « 8 227,20 € », total 6 542,80 € TTC. Saisie non gardée (`quote_aides_saisies` vide) : d'après les journaux, un calcul à 9 h 33 puis un rechargement de la page à 9 h 34, sans enregistrement du devis entre les deux ; aucune erreur, `quote_aides_enregistrer` jamais appelée. Reste : ajouter la prime, enregistrer, rouvrir. Proposé, non fait : garder la saisie dès « Ajouter au devis » quand le devis existe déjà.
+  _Partiel, 2026-12-24_ : Eric « C'est enregistré », mais DEV-2026-0144 n'a été ni ouvert ni enregistré depuis le 2026-12-23 à 9 h 35 (base et journaux) : saisie toujours absente. À refaire depuis `app.arpet.ai` (voir R2).
 
 - [ ] **C5. Devis de poêle.**
   Où : un devis d'essai de type poêle à granulés.
@@ -63,6 +64,7 @@ Vérifié le 2026-12-22 :
 ## Anomalies
 
 - [!] 2026-12-22 **R1. Texte collé depuis un PDF : lettres perdues et lignes coupées.** Trois mots abîmés (« ff » et « tt » devenus des caractères privés U+E007 et U+E009, illisibles dans le PDF du devis) et retours à la ligne au milieu des phrases. Vient de la police du PDF source, pas d'Arpet, mais rien ne le signale à l'écran. Contournement : texte propre fourni à Eric. Correctif proposé, non fait : avertir quand un texte contient un caractère illisible, et rejoindre les lignes coupées au collage.
+- [!] 2026-12-24 **R2. L'ancienne adresse sert encore une vieille version d'Arpet.** `majordhome.vercel.app` renvoie vers `app.arpet.ai` depuis le 2026-12-13, `sw.js` compris ; or un navigateur refuse un service worker servi par une redirection. Un poste qui l'avait installé garde donc l'ancien code et ne se met plus à jour. Vu dans les journaux du 2026-12-24 : trois comptes, et un devis (DEV-2026-0130) enregistré sans `kit_label`, `page_break_after` ni `subtotal_after`. Conséquence : un enregistrement depuis cette adresse efface le mode kit, les sauts de page et les sous-totaux. Proposé, non fait : ne plus rediriger `sw.js` sur l'ancienne adresse et y servir un service worker qui se retire. En attendant : ouvrir `app.arpet.ai`.
 
 ## Remarques
 
