@@ -59,6 +59,9 @@ test('catalogue : clés uniques, CRM en tête, chaque module activable a un grou
     if (m.key !== 'crm' && !m.sansReglage) assert.ok(MODULES.some((g) => g.key === m.key), `${m.key} sans groupe de Paramètres`);
   }
   assert.ok(!cles.includes('socle'), 'le socle n’est pas activable');
+  // sous-module de Devis (Eric 2026-12-24) : Baikal n'a que l'ordre et le libellé pour le montrer
+  assert.equal(cles[1], 'aides');
+  assert.match(CATALOGUE[1].label, /^Devis/);
 });
 
 test('moduleActif : drapeau booléen explicite, sinon défaut du catalogue ; socle toujours ouvert', () => {
