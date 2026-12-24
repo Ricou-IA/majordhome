@@ -521,12 +521,15 @@ export const devisService = {
     try {
       if (!quoteId) throw new Error('[devisService] quoteId requis');
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('majordhome_quotes_write')
         .delete()
-        .eq('id', quoteId);
+        .eq('id', quoteId)
+        .select('id');
 
       if (error) throw error;
+      // sans le droit, la base ne supprime rien et ne signale rien
+      if (!data?.length) throw new Error('Devis non supprimé : vous n’avez pas ce droit');
       return { data: true, error: null };
     } catch (error) {
       logger.error('[devisService] deleteQuote:', error);

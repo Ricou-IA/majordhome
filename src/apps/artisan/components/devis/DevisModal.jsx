@@ -335,8 +335,8 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
             actions={[
               { label: 'Dupliquer', icon: Copy, onClick: handleDuplicate },
               { label: 'Enregistrer en devis type', icon: BookmarkPlus, onClick: () => setShowTemplateForm(!showTemplateForm) },
-              // Un devis qui porte la réponse du client ne se supprime plus (la base le refuse aussi).
-              ...(repondu ? [] : [
+              // Un devis qui porte la réponse du client ne se supprime plus ; sinon, droit de suppression (la base refuse aussi).
+              ...(repondu || !can('devis', 'delete') ? [] : [
                 { separateur: true },
                 { label: 'Supprimer le devis', icon: Trash2, danger: true, disabled: isDeleting, onClick: () => setShowDeleteConfirm(true) },
               ]),
