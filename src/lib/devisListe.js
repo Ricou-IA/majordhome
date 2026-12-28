@@ -4,7 +4,7 @@
  * La page lit TOUS les devis de l'entreprise (lecture paginée en entier, jamais un plafond
  * silencieux), puis filtre ici : statut ET recherche se cumulent, les compteurs des pastilles
  * se comptent sur la recherche en cours (une pastille ne contredit jamais la liste affichée).
- * La recherche ignore casse et accents (numéro, client, objet, ville).
+ * La recherche ignore casse et accents (numéro, client, contact d'une société, objet, ville).
  * Les devis Pennylane jamais créés ici restent dans l'onglet « Orphelins Pennylane ».
  * Testé : scripts/devis-liste.test.mjs.
  * ============================================================================
@@ -32,7 +32,8 @@ export function normaliserRecherche(texte) {
 
 function correspond(devis, terme) {
   if (!terme) return true;
-  const champs = [devis.quote_number, devis.client_display_name, devis.subject, devis.client_city];
+  const contact = [devis.client_first_name, devis.client_last_name].filter(Boolean).join(' ');
+  const champs = [devis.quote_number, devis.client_display_name, contact, devis.subject, devis.client_city];
   return champs.some((c) => normaliserRecherche(c).includes(terme));
 }
 

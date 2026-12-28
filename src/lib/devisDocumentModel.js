@@ -13,6 +13,7 @@ import { kitDe } from './devisKit.js';
 import { finsImprimees } from './devisMiseEnPage.js';
 import { teintesDuDevis } from './devisTeintes.js';
 import { montantAideDeduit } from './devisAides.js';
+import { contactDuDevis } from './devisClient.js';
 
 /**
  * Zones du document et le réglage qui les gouverne (accordéon + champ). `reglage: null` = zone portée
@@ -106,8 +107,9 @@ export function chapitres(lines) {
 /**
  * Construit toutes les zones du document.
  * @param {object} p
- * @param {object} p.quote  { quote_number, created_at|date, validity_date, subject, client_display_name, client_address,
- *   client_postal_code, client_city, client_phone, client_email, global_discount_percent, conditions }
+ * @param {object} p.quote  { quote_number, created_at|date, validity_date, subject, client_display_name, client_company_name,
+ *   client_first_name, client_last_name (contact d'une société, devisClient.js), client_address, client_postal_code,
+ *   client_city, client_phone, client_email, global_discount_percent, conditions }
  * @param {Array<object>} p.lines  lignes du devis (section_title / product / labor / freeform)
  * @param {object} p.totals  computeQuoteTotals(lines, remise) : { subtotal_ht, discount_amount, total_ht, tva_breakdown[], total_ttc }
  * @param {object} p.company  buildCompanyInfo(settings)
@@ -121,7 +123,7 @@ export function buildDevisDocumentModel({ quote, lines, totals, company, config,
   const remise = Number(q.global_discount_percent) || 0;
   const adresse = formatFullAddress(comp);
   const emetteurLignes = [adresse, [comp.phone ? `Tél. ${comp.phone}` : null, comp.email].filter(Boolean).join('  ·  '), comp.siret ? `SIRET : ${comp.siret}` : null, comp.tvaIntra ? `TVA : ${comp.tvaIntra}` : null].filter(Boolean);
-  const clientLignes = [q.client_display_name || '', q.client_address || '', [q.client_postal_code, q.client_city].filter(Boolean).join(' '), q.client_phone ? `Tél. ${q.client_phone}` : '', q.client_email || ''].filter(Boolean);
+  const clientLignes = [q.client_display_name || '', contactDuDevis(q), q.client_address || '', [q.client_postal_code, q.client_city].filter(Boolean).join(' '), q.client_phone ? `Tél. ${q.client_phone}` : '', q.client_email || ''].filter(Boolean);
 
   // colonne remise : seulement si une ligne en porte une (un devis sans remise garde sa mise en page)
   // (les lignes d'un chapitre en kit ne sont pas imprimées : leurs remises n'ouvrent pas la colonne)

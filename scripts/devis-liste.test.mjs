@@ -15,6 +15,12 @@ test('la recherche ignore casse et accents, sur numéro, client, objet et ville'
   assert.deepEqual(filtrerDevis(rows, { q: 'albi' }).map((d) => d.id), [2]);
 });
 
+test('devis d\'une société : trouvé par la société comme par son contact', () => {
+  const sci = [{ id: 9, client_display_name: 'SCI TEST', client_first_name: 'Anne', client_last_name: 'BERTRAND', status: 'envoye' }];
+  assert.equal(filtrerDevis(sci, { q: 'sci test' }).length, 1);
+  assert.equal(filtrerDevis(sci, { q: 'anne bertrand' }).length, 1);
+});
+
 test('statut et recherche se cumulent', () => {
   assert.deepEqual(filtrerDevis(rows, { statut: 'envoye', q: 'élise' }).map((d) => d.id), [3]);
   assert.deepEqual(filtrerDevis(rows, { statut: 'envoye' }).map((d) => d.id), [2, 3]);

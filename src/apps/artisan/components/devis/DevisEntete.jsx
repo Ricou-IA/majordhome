@@ -13,10 +13,14 @@ import { QUOTE_TEMPLATE_FAMILIES } from '@services/devis.service';
 /** `familles` = labels des familles actives de l'org (famillesActives(devisConfig)) ; défauts si absent. */
 import { inputClass } from '../FormFields';
 import { cn } from '@/lib/utils';
+import { societeDuLead } from '@/lib/devisClient';
 
 export default function DevisEntete({ lead, form, setField, selectedFamily, onSelectFamily, templates, selectedTemplateId, onSelectTemplate, familles, onImportOffre, erreurObjet = null, onObjetQuitte }) {
   const listeFamilles = familles?.length ? familles : QUOTE_TEMPLATE_FAMILIES;
-  const clientName = [lead?.first_name, lead?.last_name].filter(Boolean).join(' ') || '—';
+  const contact = [lead?.first_name, lead?.last_name].filter(Boolean).join(' ');
+  // Société d'abord, contact ensuite, comme sur le devis
+  const societe = societeDuLead(lead);
+  const clientName = [...new Set([societe, contact])].filter(Boolean).join(' · ') || '—';
   const clientAddress = [lead?.address, lead?.postal_code, lead?.city].filter(Boolean).join(', ');
   const familyTemplates = selectedFamily ? templates.filter((t) => t.family === selectedFamily) : [];
   // Des modèles existent pour la famille choisie (ou pour une famille, tant qu'aucune n'est choisie).

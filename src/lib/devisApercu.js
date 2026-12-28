@@ -9,9 +9,12 @@
  * Testé : scripts/devis-apercu.test.mjs.
  * ============================================================================
  */
+import { societeDuLead } from './devisClient.js';
 
 const nomDuLead = (lead) => {
   if (!lead) return '';
+  const societe = societeDuLead(lead);
+  if (societe) return societe;
   if (lead.client_display_name) return lead.client_display_name;
   return [lead.first_name, lead.last_name].filter(Boolean).join(' ');
 };
@@ -39,6 +42,9 @@ export function quoteApercu({ lead, form, quote = null, aujourdhui = new Date() 
     : null;
   const client = quote || {
     client_display_name: nomDuLead(lead),
+    client_company_name: societeDuLead(lead),
+    client_first_name: lead?.first_name || '',
+    client_last_name: lead?.last_name || '',
     client_address: lead?.address || '',
     client_postal_code: lead?.postal_code || '',
     client_city: lead?.city || '',
@@ -54,6 +60,9 @@ export function quoteApercu({ lead, form, quote = null, aujourdhui = new Date() 
     commentaire: f.commentaire || '',
     global_discount_percent: Number(String(f.globalDiscountPercent ?? 0).replace(',', '.')) || 0,
     client_display_name: client.client_display_name || '',
+    client_company_name: client.client_company_name || '',
+    client_first_name: client.client_first_name || '',
+    client_last_name: client.client_last_name || '',
     client_address: client.client_address || '',
     client_postal_code: client.client_postal_code || '',
     client_city: client.client_city || '',

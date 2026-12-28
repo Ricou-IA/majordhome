@@ -125,7 +125,7 @@ export const devisService = {
       if (!orgId) throw new Error('[devisService] orgId requis');
       const data = await fetchAllPages((from, to) => supabase
         .from('majordhome_quotes')
-        .select('id, org_id, quote_number, lead_id, client_id, intervention_id, status, subject, total_ht, total_ttc, created_at, sent_at, accepted_at, refused_at, validity_date, pennylane_quote_id, client_display_name, client_city')
+        .select('id, org_id, quote_number, lead_id, client_id, intervention_id, status, subject, total_ht, total_ttc, created_at, sent_at, accepted_at, refused_at, validity_date, pennylane_quote_id, client_display_name, client_first_name, client_last_name, client_city')
         .eq('org_id', orgId)
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })

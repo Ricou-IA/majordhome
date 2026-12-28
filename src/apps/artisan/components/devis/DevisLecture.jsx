@@ -7,6 +7,7 @@ import { User, MapPin, Phone, Mail } from 'lucide-react';
 import { formatEuro, formatDateFR } from '@/lib/utils';
 import { kitDe } from '@/lib/devisKit.js';
 import { ligneAChiffrer } from '@/lib/devisAccord.js';
+import { contactDuDevis } from '@/lib/devisClient.js';
 import { chapitres } from '@/lib/devisDocumentModel.js';
 import { finsImprimees } from '@/lib/devisMiseEnPage.js';
 import DevisTvaSummary from './DevisTvaSummary';
@@ -15,6 +16,7 @@ import DevisTvaSummary from './DevisTvaSummary';
  * @param {{ quote: object, lines: object[], totals: object }} props
  */
 export function DevisLecture({ quote, lines, totals }) {
+  const contact = contactDuDevis(quote); // contact d'une société, vide pour un particulier
   // sous-total et saut de page imprimés après la dernière ligne d'un chapitre
   const groupes = chapitres(lines);
   const fins = finsImprimees(groupes);
@@ -28,6 +30,7 @@ export function DevisLecture({ quote, lines, totals }) {
         <div className="flex items-center gap-2">
           <User className="w-4 h-4 text-secondary-400" />
           <span className="font-medium">{quote.client_display_name || '—'}</span>
+          {contact && <span className="text-secondary-600">{contact}</span>}
         </div>
         {quote.client_address && (
           <div className="flex items-center gap-2">
