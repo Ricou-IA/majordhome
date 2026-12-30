@@ -11,7 +11,7 @@ import { MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
  * En-tête : titre, statut courant, retour depuis le mode planification RDV.
  * `onBack` est fourni seulement en mode planification (sinon la croix ferme la modale).
  */
-export function LeadModalHeader({ isEditing, currentStatus, pennylaneActive, onAttachQuotes, onNouveauDevis = null, scheduling, contactName, onBack, onClose }) {
+export function LeadModalHeader({ isEditing, lectureSeule = false, currentStatus, pennylaneActive, onAttachQuotes, onNouveauDevis = null, scheduling, contactName, onBack, onClose }) {
   return (
     <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 border-b bg-white sticky top-0 z-10 shrink-0">
       <div className="flex items-center gap-3 min-w-0">
@@ -27,7 +27,7 @@ export function LeadModalHeader({ isEditing, currentStatus, pennylaneActive, onA
           <h2 className="text-lg font-semibold text-secondary-900 truncate">
             {scheduling
               ? 'Planifier le RDV'
-              : isEditing ? 'Modifier le lead' : 'Nouveau lead'
+              : lectureSeule ? 'Lead' : isEditing ? 'Modifier le lead' : 'Nouveau lead'
             }
           </h2>
           {!scheduling && isEditing && currentStatus && (
@@ -83,7 +83,7 @@ export function LeadModalHeader({ isEditing, currentStatus, pennylaneActive, onA
 /**
  * Pied : Fermer (Annuler pour une demande pas encore créée) et Enregistrer. Fusionner et
  * Supprimer (org_admin) sont dans le menu « … » à gauche, jamais à côté d'Enregistrer ;
- * la suppression se confirme en retapant le nom (LeadHardDeleteDialog).
+ * la suppression se confirme en retapant le nom (LeadHardDeleteDialog). `onSave` nul = lecture seule.
  */
 export function LeadModalFooter({ isEditing, isAdmin, isSaving, isHardDeleting, onCancel, onMerge, onHardDelete, onSave }) {
   const actions = isEditing && isAdmin ? [
@@ -100,7 +100,7 @@ export function LeadModalFooter({ isEditing, isAdmin, isSaving, isHardDeleting, 
         <Button variant="outline" onClick={onCancel} className="min-h-[44px]">
           {isEditing ? 'Fermer' : 'Annuler'}
         </Button>
-        <Button
+        {onSave && <Button
           onClick={onSave}
           disabled={isSaving}
           className="gap-2 min-h-[44px] bg-primary-600 hover:bg-primary-700"
@@ -111,7 +111,7 @@ export function LeadModalFooter({ isEditing, isAdmin, isSaving, isHardDeleting, 
             <Save className="h-4 w-4" />
           )}
           {isEditing ? 'Enregistrer' : 'Créer le lead'}
-        </Button>
+        </Button>}
       </div>
     </div>
   );

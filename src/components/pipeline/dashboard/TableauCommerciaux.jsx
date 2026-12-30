@@ -96,8 +96,8 @@ function EnTete({ premiere }) {
   );
 }
 
-export function TableauCommerciaux({ dashboard, estCommercial }) {
-  const [lecture, setLecture] = useState(estCommercial ? 'mois' : 'commercial');
+export function TableauCommerciaux({ dashboard, perimetreReduit }) {
+  const [lecture, setLecture] = useState(perimetreReduit ? 'mois' : 'commercial');
   const [qui, setQui] = useState(TOUS);
 
   const { commerciaux, entreprise, parMois, periode } = dashboard;
@@ -114,7 +114,7 @@ export function TableauCommerciaux({ dashboard, estCommercial }) {
       }
       actions={
         <>
-          {lecture === 'mois' && !estCommercial && (
+          {lecture === 'mois' && !perimetreReduit && (
             <div className="w-52">
               <ListeChoix
                 value={qui}

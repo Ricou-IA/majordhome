@@ -429,13 +429,10 @@ export function AuthProvider({ children }) {
   const businessRole = profile?.business_role || null;
 
   const isOrgAdminFromProfile = appRole === 'org_admin';
-  const isCommercialBusiness =
-    businessRole && typeof businessRole === 'string' && businessRole.toLowerCase() === 'commercial';
 
   const isOrgAdmin = isOrgAdminFromProfile || authService.isOrgAdmin(membership);
   const isTeamLeader = authService.hasRole(membership, 'team_leader');
   const isTeamLeaderOrAbove = authService.isTeamLeaderOrAbove(membership);
-  const canAccessPipeline = isOrgAdminFromProfile || isCommercialBusiness;
 
   // Sprint 7 : rôle effectif unique (org_admin | team_leader | commercial | technicien).
   // Reste le rôle STANDARD même quand l'utilisateur porte un profil maison (= son modèle) ;
@@ -456,7 +453,7 @@ export function AuthProvider({ children }) {
     loading, initialized, chargementEchoue, inscription,
     isAuthenticated, hasOrganization,
     isOrgAdmin, isTeamLeader, isTeamLeaderOrAbove,
-    appRole, businessRole, isOrgAdminFromProfile, isCommercialBusiness, canAccessPipeline,
+    appRole, businessRole, isOrgAdminFromProfile,
     effectiveRole, orgRole,
     isClient, clientId, clientProjectId, clientRecord,
     signIn, signUp, signOut, signInWithGoogle,

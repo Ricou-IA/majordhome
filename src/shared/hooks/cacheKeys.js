@@ -268,6 +268,12 @@ export const permissionKeys = {
   members: (orgId) => [...permissionKeys.all(orgId), 'members'],
 };
 
+// « Moi » : mes fiches commerciales et mes poses au planning (mon_perimetre) — 20270108_1
+export const perimetreKeys = {
+  all: (orgId) => ['perimetre', orgId],
+  moi: (orgId, userId) => [...perimetreKeys.all(orgId), userId],
+};
+
 // Profils maison (org_roles / member_org_roles) — 20261006_1
 export const orgRoleKeys = {
   all: (orgId) => ['orgRoles', orgId],

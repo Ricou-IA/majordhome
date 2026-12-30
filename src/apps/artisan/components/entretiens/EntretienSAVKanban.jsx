@@ -15,6 +15,8 @@ import { Loader2, RefreshCw, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
+import { useDroits } from '@hooks/useDroits';
+import { filtrerParPortee, interventionEstLaMienne, phrasePortee } from '@/lib/perimetre';
 import { useEntretienSAV, useEntretienSAVMutations } from '@hooks/useEntretienSAV';
 import { useInvitationsDuMois } from '@hooks/useTournees';
 import { KANBAN_COLUMNS, ENCAISSEES_DEPUIS_JOURS, getTransitions, savService } from '@services/sav.service';
@@ -50,9 +52,12 @@ import { QUOTE_STATUSES } from '@services/devis.service';
  */
 export function EntretienSAVKanban({ zone = 'sav' }) {
   const estSav = zone === 'sav';
-  const { organization, user } = useAuth();
+  const { organization } = useAuth();
   const orgId = organization?.id;
   const { can, effectiveRole } = useCanAccess();
+  // Droit de CE kanban : « SAV : voir » ou « Entretiens : voir » (tous, ou les siens).
+  const { voir, moi, enAttente: droitsEnAttente, inconnu: perimetreInconnu } = useDroits(estSav ? 'sav' : 'entretiens');
+  const phraseDroits = phrasePortee(estSav ? 'sav' : 'entretiens', { portee: voir, moi, inconnu: perimetreInconnu });
   const { settings: orgSettings } = useOrgSettings();
   const souplesseDefaut = construireReglages(orgSettings).souplesse_defaut_minutes;
 
@@ -94,17 +99,14 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
     return cols.map(c => ({ id: c.value, label: libelle(c), color: c.color }));
   }, [effectiveRole, zone]);
 
-  // Cartes de ce kanban, filtrées par rôle avant de passer au KanbanBoard
+  // Cartes de ce kanban que la personne voit, avant de passer au KanbanBoard
   const roleFilteredItems = useMemo(() => {
     // Un SAV se suit dans le SAV ; dès qu'on lui ajoute l'entretien, côté Entretiens.
-    let result = items.filter(i => zoneDeCarte(i) === zone);
+    let result = filtrerParPortee(items.filter(i => zoneDeCarte(i) === zone), voir, i => interventionEstLaMienne(i, moi));
     if (effectiveRole === 'technicien') {
       // Son planning, plus les demandes SAV en attente qu'il peut clôturer lui-même
       // (jamais les entretiens « À planifier » : la programmation reste au bureau).
       result = result.filter(carteVisibleParTechnicien);
-    }
-    if (effectiveRole === 'commercial' && user?.id) {
-      result = result.filter(i => i.created_by === user.id || i.technician_id === user.id);
     }
     // SAV urgents à traiter en tête de colonne, puis date ascendante — même date que celle
     // affichée sur la carte : next_rdv_date > scheduled_date > created_at (src/lib/savUrgency.js).
@@ -112,7 +114,7 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
     return trierCartes(result)
       .map(i => ({ ...i, colonne: colonneDeCarte(i, zone) }))
       .filter(i => i.colonne);
-  }, [items, effectiveRole, user?.id, zone]);
+  }, [items, effectiveRole, voir, moi, zone]);
 
   // =========================================================================
   // SEARCH FILTER
@@ -190,9 +192,9 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
       return;
     }
 
-    // Technicien sur une demande SAV en attente : un seul geste, la clôture (ci-dessus).
+    // Qui clôture sans modifier (le technicien) : un seul geste sur une demande en attente (ci-dessus).
     // Planifier, envoyer un devis ou déplacer la carte restent au bureau.
-    if (limiteALaCloture(item, effectiveRole)) {
+    if (limiteALaCloture(item, { canEditSav: can('sav', 'edit'), peutCloturer: can('sav', 'cloturer') })) {
       toast.error('Pour une demande SAV, utilisez « Intervention faite » : le reste se fait au bureau');
       return;
     }
@@ -234,7 +236,7 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
     } else {
       handleDirectTransition(item, newStatus);
     }
-  }, [roleFilteredItems, handleDirectTransition, handleUnschedule, effectiveRole]);
+  }, [roleFilteredItems, handleDirectTransition, handleUnschedule, can]);
 
   const handleCancelTransition = useCallback(() => {
     setPendingTransition(null);
@@ -321,7 +323,7 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
     />
   ), [refresh, orgId, invitationsParContrat, effectiveRole, zone]);
 
-  if (isLoading) {
+  if (isLoading || droitsEnAttente) {
     return (
       <div className="flex items-center justify-center py-16">
         <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
@@ -344,6 +346,7 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
       searchPlaceholder="Rechercher..."
       searchFilter={searchFilter}
       emptyMessage="Aucun élément"
+      precision={phraseDroits}
       // « Encaissé » = filet (cartes encaissées depuis 30 jours) : repliée par défaut,
       // une carte s'y ramène en « Réalisé » par glisser-déposer.
       colonnesRepliables={['facture']}

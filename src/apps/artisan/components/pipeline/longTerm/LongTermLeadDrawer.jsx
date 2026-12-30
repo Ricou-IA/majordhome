@@ -46,7 +46,7 @@ import { InteractionTimeline } from './InteractionTimeline';
 import { computeFreshness, formatShortDate } from './longTermUtils';
 import { logger } from '@lib/logger';
 
-function NotesEditor({ leadId, initialNotes, onSaved }) {
+function NotesEditor({ leadId, initialNotes, onSaved, disabled = false }) {
   const [value, setValue] = useState(initialNotes || '');
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
@@ -90,7 +90,8 @@ function NotesEditor({ leadId, initialNotes, onSaved }) {
         onBlur={handleSave}
         placeholder="Ex: client doit boucler son financement, attente fin de chantier voisin, décision en famille…"
         rows={4}
-        className="w-full px-3 py-2 border border-secondary-200 rounded-lg text-sm focus:shadow-ring focus:border-primary-600 outline-none resize-none"
+        disabled={disabled}
+        className="w-full px-3 py-2 border border-secondary-200 rounded-lg text-sm disabled:bg-secondary-50 focus:shadow-ring focus:border-primary-600 outline-none resize-none"
       />
     </div>
   );
@@ -101,6 +102,7 @@ export function LongTermLeadDrawer({
   isOpen,
   onClose,
   onLeadUpdated,
+  lectureSeule = false, // lead d'un autre commercial : on lit, la base refuserait d'écrire
 }) {
   const { organization } = useAuth();
   const orgId = organization?.id;
@@ -193,7 +195,7 @@ export function LongTermLeadDrawer({
                   <span className={`h-1.5 w-1.5 rounded-full ${freshness.dot}`} />
                   {freshness.label}
                 </span>
-                {pennylaneActive && (
+                {pennylaneActive && !lectureSeule && (
                   <button
                     type="button"
                     onClick={() => setShowQuoteCandidates(true)}
@@ -269,6 +271,7 @@ export function LongTermLeadDrawer({
             leadId={leadId}
             initialNotes={lead.long_term_notes}
             onSaved={onLeadUpdated}
+            disabled={lectureSeule}
           />
 
           {/* Timeline interactions */}
@@ -277,20 +280,20 @@ export function LongTermLeadDrawer({
               <h3 className="text-sm font-semibold text-secondary-700">
                 Interactions ({interactions.length})
               </h3>
-              <button
+              {!lectureSeule && <button
                 type="button"
                 onClick={() => setAddOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Ajouter une interaction
-              </button>
+              </button>}
             </div>
 
             <InteractionTimeline
               interactions={interactions}
               isLoading={loadingInteractions}
-              onDelete={handleDeleteInteraction}
+              onDelete={lectureSeule ? undefined : handleDeleteInteraction}
               isDeletingId={deletingId}
             />
           </div>
@@ -303,7 +306,7 @@ export function LongTermLeadDrawer({
             <p className="text-xs text-secondary-500">
               Gagné / Perdu se décident dans Pennylane (devis accepté ou refusé).
             </p>
-            <button
+            {!lectureSeule && <button
               type="button"
               onClick={handleReactivate}
               disabled={isBusy}
@@ -312,7 +315,7 @@ export function LongTermLeadDrawer({
             >
               {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
               Réactiver
-            </button>
+            </button>}
           </div>
         </div>
       </div>

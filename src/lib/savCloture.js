@@ -73,33 +73,33 @@ export function carteVisibleParTechnicien(item) {
 }
 
 /**
- * Sur une demande SAV en attente, un technicien n'a qu'un geste : « Intervention faite ».
- * Planifier, envoyer un devis ou déplacer la carte restent au bureau.
+ * Sur une demande SAV en attente, qui peut clôturer sans pouvoir modifier le SAV (le technicien) n'a
+ * qu'un geste : « Intervention faite ». Planifier, envoyer un devis ou déplacer la carte restent au bureau.
  * @param {{ intervention_type?: string, workflow_status?: string } | null | undefined} item
- * @param {string | null | undefined} role rôle effectif (`useCanAccess().effectiveRole`)
+ * @param {{ canEditSav?: boolean, peutCloturer?: boolean }} droits  `can('sav', 'edit')`, `can('sav', 'cloturer')`
  * @returns {boolean}
  */
-export function limiteALaCloture(item, role) {
-  return role === 'technicien' && peutCloturerSansPlanifier(item);
+export function limiteALaCloture(item, { canEditSav = false, peutCloturer = false } = {}) {
+  return peutCloturer && !canEditSav && peutCloturerSansPlanifier(item);
 }
 
 /**
  * Peut-on identifier les pièces d'une carte SAV (module « Pièces identifiées ») ? Garde d'écran
  * alignée sur la base : la RLS des pièces identifiées exige `clients.edit`, donc on n'autorise
  * QUE si `canEditClient === true` (autorisation positive : indéfini = refus), ET si l'on gère le
- * SAV ou si l'on est le technicien qui se rend chez le client, ET si la carte SAV n'est ni
+ * SAV ou si l'on clôture ses interventions (celui qui se rend chez le client), ET si la carte SAV n'est ni
  * Réalisée ni facturée.
  * @param {{ intervention_type?: string, workflow_status?: string } | null | undefined} item
- * @param {{ role?: string | null, canEditSAV?: boolean, canEditClient?: boolean }} droits
- *   `role` = `useCanAccess().effectiveRole`, `canEditSAV` = droit d'édition SAV,
+ * @param {{ peutCloturer?: boolean, canEditSAV?: boolean, canEditClient?: boolean }} droits
+ *   `peutCloturer` = `can('sav', 'cloturer')`, `canEditSAV` = droit d'édition SAV,
  *   `canEditClient` = `can('clients', 'edit')`
  * @returns {boolean}
  */
-export function peutIdentifierPieces(item, { role, canEditSAV, canEditClient } = {}) {
+export function peutIdentifierPieces(item, { peutCloturer, canEditSAV, canEditClient } = {}) {
   if (canEditClient !== true) return false;
   if (!item || item.intervention_type !== 'sav') return false;
   if (item.workflow_status === 'realise' || item.workflow_status === 'facture') return false;
-  return canEditSAV === true || role === 'technicien';
+  return canEditSAV === true || peutCloturer === true;
 }
 
 /**

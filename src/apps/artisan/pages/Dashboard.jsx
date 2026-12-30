@@ -67,13 +67,13 @@ function useChantiersEnAttente(orgId, enabled) {
 
 export default function Dashboard() {
   const { profile, organization, effectiveRole, isOrgAdmin } = useAuth();
-  const { can } = useCanAccess();
+  const { can, portee } = useCanAccess();
   const orgId = organization?.id;
 
   const peutPlanning = can('planning', 'view');
   const peutPipeline = can('pipeline', 'view');
-  // Commandes et poses à dater : affaire des responsables, pas des commerciaux.
-  const peutChantiers = can('chantiers', 'view') && effectiveRole !== 'commercial';
+  // Commandes et poses à dater : à qui voit les chantiers de toute l'entreprise.
+  const peutChantiers = portee('chantiers', 'view') === 'tous';
   // Le chiffre du planning est un outil de pilotage (même règle que le Planning).
   const pilote = effectiveRole === 'org_admin' || effectiveRole === 'team_leader';
 

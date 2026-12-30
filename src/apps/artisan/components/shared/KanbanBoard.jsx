@@ -168,6 +168,7 @@ function ColumnContent({
  * @param {string}   [props.emptyMessage]  - Message when a column is empty
  * @param {React.ReactNode} [props.children] - Extra content rendered after the board (modals, etc.)
  * @param {React.ReactNode} [props.headerLeft] - Content on the left of the header bar
+ * @param {string|null} [props.precision] - Phrase sous le compte (ex. « Vous voyez les leads qui vous sont attribués »)
  * @param {React.ReactNode} [props.headerRight] - Extra buttons on the right of the header bar (before search)
  * @param {string[]} [props.colonnesRepliables] - Column ids collapsed by default (still drop zones)
  * @param {{ icon?: React.ComponentType, message: string, detail?: string, action?: { label: string, onClick: Function } }} [props.vide]
@@ -188,6 +189,7 @@ export function KanbanBoard({
   emptyMessage = 'Aucun élément',
   children,
   headerLeft,
+  precision = null,
   headerRight,
   colonnesRepliables,
   vide,
@@ -297,7 +299,7 @@ export function KanbanBoard({
       {/* Header bar */}
       {(searchFilter || headerLeft || headerRight) && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex items-center gap-2">
+          <div>
             {headerLeft ?? (
               <p className="text-sm text-secondary-500">
                 {searchTerm.trim()
@@ -305,6 +307,7 @@ export function KanbanBoard({
                   : `${items.length} élément${items.length > 1 ? 's' : ''}`}
               </p>
             )}
+            {precision && <p className="text-xs text-secondary-500">{precision}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {headerRight}

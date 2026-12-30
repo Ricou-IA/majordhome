@@ -12,6 +12,9 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Loader2, Plus, RefreshCw, FileText, Kanban, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { useDroits } from '@hooks/useDroits';
+import { leadEstLeMien, phrasePortee } from '@/lib/perimetre';
+import { messageRefusDroit } from '@/lib/refusDroit';
 import { useLeadStatuses, useLeadCommercials, useLeadSources, useLeadMutations } from '@hooks/useLeads';
 import { useLongTermMutations } from '@hooks/useLeadInteractions';
 import { useKanbanCards } from '@hooks/useKanbanCards';
@@ -72,7 +75,7 @@ function monthToDateRange(monthValue) {
  * @param {string} [props.initialCommercialId] - Filtre commercial posé à l'ouverture (venue du Dashboard)
  */
 export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger, initialCommercialId = '' }) {
-  const { organization, user, effectiveRole } = useAuth();
+  const { organization, user } = useAuth();
   const orgId = organization?.id;
   const userId = user?.id;
 
@@ -99,11 +102,9 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
     return map;
   }, [commercials]);
 
-  // Resoudre l'ID commercial depuis l'ID auth (dual ID bridge)
-  const myCommercialId = useMemo(() => {
-    if (effectiveRole !== 'commercial' || !userId) return null;
-    return commercials.find(c => c.profile_id === userId)?.id || null;
-  }, [effectiveRole, userId, commercials]);
+  // Ce que la personne voit : tous les leads, ou les siens (droit « Leads : voir », src/lib/perimetre.js).
+  const { voir, peut, moi, enAttente: droitsEnAttente, inconnu: perimetreInconnu } = useDroits('pipeline');
+  const phraseDroits = phrasePortee('leads', { portee: voir, moi, inconnu: perimetreInconnu });
 
   const [allLeads, setAllLeads] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -113,34 +114,35 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
   const [selectedCommercialId, setSelectedCommercialId] = useState(initialCommercialId);
   const [selectedSourceId, setSelectedSourceId] = useState('');
 
-  const canFilterCommercial = effectiveRole === 'org_admin' || effectiveRole === 'team_leader';
+  const canFilterCommercial = voir === 'tous';
 
-  // Charger les leads (commercial = les siens uniquement)
+  // Filtres de lecture. null = rien à lire (aucun droit, ou « les siens » sans fiche commerciale).
+  const filtres = useMemo(() => {
+    if (voir === 'aucun' || (voir === 'siens' && moi.fiches.length === 0)) return null;
+    return {
+      ...monthToDateRange(selectedMonth),
+      ...(voir === 'siens' ? { assignedUserIds: moi.fiches } : {}),
+      ...(canFilterCommercial && selectedCommercialId ? { assignedUserId: selectedCommercialId } : {}),
+      ...(selectedSourceId ? { sourceId: selectedSourceId } : {}),
+    };
+  }, [voir, moi.fiches, selectedMonth, canFilterCommercial, selectedCommercialId, selectedSourceId]);
+
+  // Charger les leads que la personne a le droit de voir
   const fetchLeads = useCallback(async () => {
-    if (!orgId) return;
-    // Attendre la resolution de l'ID commercial avant de filtrer
-    if (effectiveRole === 'commercial' && !myCommercialId) return;
+    if (!orgId || droitsEnAttente) return;
+    if (!filtres) {
+      setAllLeads([]);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
-      const dateFilters = monthToDateRange(selectedMonth);
-      // Commercial : filtrer sur ses propres leads via l'ID commercial (pas l'ID auth)
-      if (effectiveRole === 'commercial' && myCommercialId) {
-        dateFilters.assignedUserId = myCommercialId;
-      }
-      // Admin/team_leader : filtre commercial optionnel
-      if (canFilterCommercial && selectedCommercialId) {
-        dateFilters.assignedUserId = selectedCommercialId;
-      }
-      // Filtre source (tous rôles)
-      if (selectedSourceId) {
-        dateFilters.sourceId = selectedSourceId;
-      }
       // Les leads MT-LT restent dans la liste : ils sont masqués des colonnes
       // amont à la fusion cartes/leads (kanbanItems), mais s'affichent en
       // Gagné / Perdu dès que Pennylane les y place (2026-09-16).
       // Lecture complète : une liste coupée à N leads retire du board les cartes
       // des leads les plus anciens, sans rien signaler.
-      const { data, error } = await leadsService.getAllLeads({ orgId, filters: dateFilters });
+      const { data, error } = await leadsService.getAllLeads({ orgId, filters: filtres });
       if (error) throw error;
       setAllLeads(data || []);
       setLeadsError(false);
@@ -151,7 +153,7 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
     } finally {
       setIsLoading(false);
     }
-  }, [orgId, selectedMonth, effectiveRole, myCommercialId, canFilterCommercial, selectedCommercialId, selectedSourceId]);
+  }, [orgId, droitsEnAttente, filtres]);
 
   useEffect(() => {
     fetchLeads();
@@ -161,19 +163,9 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
   useEffect(() => {
     if (refreshTrigger === 0) return;
     const refetch = async () => {
-      if (!orgId) return;
+      if (!orgId || droitsEnAttente || !filtres) return;
       try {
-        const dateFilters = monthToDateRange(selectedMonth);
-        if (effectiveRole === 'commercial' && myCommercialId) {
-          dateFilters.assignedUserId = myCommercialId;
-        }
-        if (canFilterCommercial && selectedCommercialId) {
-          dateFilters.assignedUserId = selectedCommercialId;
-        }
-        if (selectedSourceId) {
-          dateFilters.sourceId = selectedSourceId;
-        }
-        const { data, error } = await leadsService.getAllLeads({ orgId, filters: dateFilters });
+        const { data, error } = await leadsService.getAllLeads({ orgId, filters: filtres });
         if (error) throw error;
         setAllLeads(data || []);
         setLeadsError(false);
@@ -183,7 +175,7 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
       }
     };
     refetch();
-  }, [refreshTrigger, orgId, selectedMonth, effectiveRole, myCommercialId, canFilterCommercial, selectedCommercialId, selectedSourceId]);
+  }, [refreshTrigger, orgId, droitsEnAttente, filtres]);
 
   // Map leadId → lead (pour jointure rapide dans kanbanItems)
   const leadsById = useMemo(() => {
@@ -341,7 +333,7 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
       fetchLeads();
     } catch (err) {
       logger.error('[LeadKanban] moveToLongTerm error:', err);
-      toast.error('Erreur lors du basculement');
+      toast.error(messageRefusDroit(err, 'Erreur lors du basculement'));
       fetchLeads();
       throw err;
     }
@@ -362,6 +354,11 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
       const draggedItem = kanbanItems.find((it) => it.id === draggableId);
       if (!draggedItem) return;
       const leadId = draggedItem.lead.id;
+      // La base refuserait : on le dit avant de bouger la carte.
+      if (!peut('edit', leadEstLeMien(draggedItem.lead, moi))) {
+        toast.error('Ce lead est suivi par un autre commercial : vous ne pouvez pas le déplacer.');
+        return;
+      }
 
       const oldColKey = source.droppableId;       // column_key source
       const newColKey = destination.droppableId;  // column_key destination
@@ -507,13 +504,13 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
         }
       } catch (err) {
         logger.error('[LeadKanban] drag status error:', err);
-        toast.error('Erreur lors du deplacement');
+        toast.error(messageRefusDroit(err, 'Erreur lors du deplacement'));
         setAllLeads((prev) =>
           prev.map((l) => (l.id === leadId ? { ...l, status_id: oldStatusId } : l)),
         );
       }
     },
-    [updateLeadStatus, userId, fetchLeads, columns, kanbanItems, allLeads, onLeadClick, pennylaneActive, choisirDevisDuGain, enregistrerGain],
+    [updateLeadStatus, userId, fetchLeads, columns, kanbanItems, allLeads, onLeadClick, pennylaneActive, choisirDevisDuGain, enregistrerGain, peut, moi],
   );
 
   // Confirmer le passage en Contacte avec donnees d'appel
@@ -544,7 +541,7 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
       toast.success('Lead passe en "Contacte"');
     } catch (err) {
       logger.error('[LeadKanban] contact status error:', err);
-      toast.error('Erreur lors du changement de statut');
+      toast.error(messageRefusDroit(err, 'Erreur lors du changement de statut'));
       setAllLeads((prev) =>
         prev.map((l) => (l.id === leadId ? { ...l, status_id: oldStatusId } : l)),
       );
@@ -581,7 +578,7 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
       toast.success('Lead passe en "Devis envoye"');
     } catch (err) {
       logger.error('[LeadKanban] quote status error:', err);
-      toast.error('Erreur lors du changement de statut');
+      toast.error(messageRefusDroit(err, 'Erreur lors du changement de statut'));
       setAllLeads((prev) =>
         prev.map((l) => (l.id === leadId ? { ...l, status_id: oldStatusId } : l)),
       );
@@ -590,7 +587,7 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
     }
   }, [pendingQuote, updateLeadStatus, userId, fetchLeads]);
 
-  if (isLoading || cardsLoading) {
+  if (isLoading || cardsLoading || droitsEnAttente) {
     return (
       <div className="flex items-center justify-center py-16">
         <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
@@ -610,7 +607,7 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
           columnKey={item.column_key}
           onClick={onLeadClick}
           commercialsMap={commercialsMap}
-          onMoveToLongTerm={handleOpenLongTerm}
+          onMoveToLongTerm={peut('edit', leadEstLeMien(item.lead, moi)) ? handleOpenLongTerm : undefined}
         />
       )}
       onDragEnd={handleDragEnd}
@@ -624,6 +621,8 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
           ? { icon: AlertTriangle, message: 'Les leads n’ont pas pu être chargés.', action: { label: 'Réessayer', icon: RefreshCw, onClick: () => { fetchLeads(); refetchCards(); } } }
           : selectedMonth || selectedCommercialId || selectedSourceId
             ? { icon: Kanban, message: 'Aucun lead pour ces filtres.', detail: 'Changez le mois, le commercial ou la source.' }
+            : phraseDroits
+              ? { icon: Kanban, message: 'Aucun lead à votre nom.', detail: phraseDroits, action: onNewLead ? { label: 'Nouveau lead', icon: Plus, onClick: onNewLead } : undefined }
             : { icon: Kanban, message: 'Aucun lead dans le tableau.', action: onNewLead ? { label: 'Nouveau lead', icon: Plus, onClick: onNewLead } : undefined }
       }
       headerLeft={
@@ -631,6 +630,7 @@ export function LeadKanban({ onLeadClick, onNewLead, onNewQuote, refreshTrigger,
           {allLeads.length} lead{allLeads.length !== 1 ? 's' : ''} actif{allLeads.length !== 1 ? 's' : ''}
         </p>
       }
+      precision={phraseDroits}
       headerRight={
         <>
           {canFilterCommercial && (

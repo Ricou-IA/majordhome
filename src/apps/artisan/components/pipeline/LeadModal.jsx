@@ -13,6 +13,7 @@
  *   ./useLeadClientLinking.js     — liaison à une fiche client (MDH / Pennylane)
  *   ./LeadHardDeleteDialog.jsx    — suppression définitive (org_admin)
  *   ./LeadModalFrame.jsx          — en-tête et pied du slide-over
+ *   ./LeadModalAcces.jsx          — lead d'un autre commercial : lecture seule, ou fiche fermée
  * ============================================================================
  */
 
@@ -22,6 +23,9 @@ import { toast } from 'sonner';
 import { MergeLeadDialog } from './MergeLeadDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
+import { useDroits } from '@hooks/useDroits';
+import { leadEstLeMien } from '@/lib/perimetre';
+import { messageRefusDroit } from '@/lib/refusDroit';
 import {
   useLead,
   useLeadActivities,
@@ -63,6 +67,7 @@ import { useLeadRequalification } from './useLeadRequalification';
 import { useLeadClientLinking } from './useLeadClientLinking';
 import { LeadHardDeleteDialog } from './LeadHardDeleteDialog';
 import { LeadModalHeader, LeadModalFooter } from './LeadModalFrame';
+import { BandeauLectureSeule, LeadNonVisible } from './LeadModalAcces';
 import SectionDevis from '../devis/SectionDevis';
 import { PoserRdvModal } from '@apps/artisan/components/planning/PoserRdvModal';
 import { FicheTechniqueModal } from './FicheTechniqueModal';
@@ -125,6 +130,15 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
   // invalide le cache devis — un appel direct au service masquerait le refus.
   const { sendQuote } = useDevisMutations(isEditing ? leadId : null);
   const isAdmin = effectiveRole === 'org_admin';
+  // Droits sur CE lead (« Leads : voir », « Leads : modifier ») ; un lead qu'on crée n'est pas concerné.
+  const { peut: peutSurLeads, moi, enAttente: droitsEnAttente } = useDroits('pipeline');
+  const estLeMien = leadEstLeMien(lead, moi);
+  const leadConnu = isEditing && !!lead && !droitsEnAttente;
+  const nonVisible = leadConnu && !peutSurLeads('view', estLeMien);
+  const lectureSeule = leadConnu && !peutSurLeads('edit', estLeMien);
+  const suiviPar = lead?.assigned_user_id
+    ? commercials.find((c) => c.id === lead.assigned_user_id)?.full_name || 'un autre commercial'
+    : null;
 
   // État formulaire
   const [form, setForm] = useState(() => ({ ...EMPTY_LEAD_FORM }));
@@ -374,7 +388,7 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
       onClose();
     } catch (err) {
       logger.error('[LeadModal] Erreur sauvegarde:', err);
-      toast.error('Erreur lors de la sauvegarde');
+      toast.error(messageRefusDroit(err, 'Erreur lors de la sauvegarde'));
     }
   };
 
@@ -434,11 +448,12 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
       onClose();
     } catch (err) {
       logger.error('[LeadModal] réactivation:', err);
-      toast.error('Le lead n’a pas pu être réactivé');
+      toast.error(messageRefusDroit(err, 'Le lead n’a pas pu être réactivé'));
     }
   };
 
   if (!isOpen) return null;
+  if (nonVisible) return <LeadNonVisible suiviPar={suiviPar} onClose={onClose} />;
 
   // ========== RENDER ==========
 
@@ -452,8 +467,9 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
       <div className={`fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-white shadow-xl flex flex-col animate-in slide-in-from-right duration-200 ${MODAL_PANEL_PHONE}`}>
         <LeadModalHeader
           isEditing={isEditing}
+          lectureSeule={lectureSeule}
           currentStatus={currentStatus}
-          pennylaneActive={pennylaneActive}
+          pennylaneActive={pennylaneActive && !lectureSeule}
           onAttachQuotes={() => setShowQuoteCandidates(true)}
           onNouveauDevis={isEditing && can('devis', 'create') ? () => setShowCreateDevis(true) : null}
           scheduling={false}
@@ -464,12 +480,14 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
 
         {/* Body (scroll) */}
         <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-1">
-          {loadingLead ? (
+          {loadingLead || (isEditing && droitsEnAttente) ? (
             <div className="flex items-center justify-center py-16">
               <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
             </div>
           ) : (
-            <>
+            // `fieldset disabled` ferme tous les champs et boutons de la fiche d'un coup.
+            <fieldset disabled={lectureSeule} className="m-0 min-w-0 space-y-1 border-0 p-0">
+              {lectureSeule && <BandeauLectureSeule suiviPar={suiviPar} />}
               {/* PR 4/5 bridge — devis Pennylane attachés (read-only) */}
               {pennylaneActive && linkedQuotes && linkedQuotes.length > 0 && (
                 <LinkedQuotesPanel quotes={linkedQuotes} />
@@ -562,12 +580,12 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
                   />
                 }
               />
-            </>
+            </fieldset>
           )}
         </div>
 
         {/* Action suivante : toujours visible, juste au-dessus du pied (plus en bas du défilement) */}
-        {!pendingRdvStatusId && !loadingLead && (
+        {!pendingRdvStatusId && !loadingLead && !droitsEnAttente && !lectureSeule && (
           <SectionActions
             isEditing={isEditing}
             allowedNext={allowedNext}
@@ -594,7 +612,7 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
             onCancel={onClose}
             onMerge={() => setShowMerge(true)}
             onHardDelete={() => setShowHardDelete(true)}
-            onSave={handleSave}
+            onSave={lectureSeule ? null : handleSave}
           />
         )}
       </div>
@@ -739,6 +757,7 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
       <DuplicateLeadDialog
         open={!!duplicateCandidates}
         candidates={duplicateCandidates || []}
+        ouvreLaFiche
         primaryActionLabel={onOpenLead ? 'Ouvrir ce lead' : null}
         onPrimaryAction={onOpenLead ? (c) => {
           setDuplicateCandidates(null);

@@ -5,13 +5,13 @@
  * - computeEffectiveRole : calcule le rôle effectif depuis profile + membership
  * - buildPermissionMap : transforme les rows DB en lookup map
  * - hasPermission : check d'accès rapide
- * - Constantes RESOURCES / ACTIONS pour l'UI éditeur
+ * - Constantes ACTIONS / ROLE_LABELS pour l'écran des droits
  *
  * @version 1.0.0 - Sprint 7 — Droits & Accès
  * ============================================================================
  */
 
-import { resolvePermission } from './permissionsRegistry.js';
+import { lirePortee, resolvePermission } from './permissionsRegistry.js';
 
 // =============================================================================
 // CONSTANTES
@@ -23,38 +23,18 @@ export const EFFECTIVE_ROLES = ['org_admin', 'team_leader', 'commercial', 'techn
 /** Rôles éditables dans la matrice (org_admin a toujours tout) */
 export const EDITABLE_ROLES = ['team_leader', 'commercial', 'technicien'];
 
-/** Ressources disponibles avec labels FR */
-export const RESOURCES = [
-  { key: 'dashboard',  label: 'Dashboard' },
-  { key: 'clients',    label: 'Clients' },
-  { key: 'pipeline',   label: 'Pipeline' },
-  { key: 'chantiers',  label: 'Chantiers' },
-  { key: 'planning',   label: 'Planning' },
-  { key: 'entretiens', label: 'Entretiens' },
-  { key: 'territoire', label: 'Territoire' },
-  { key: 'cedants',    label: 'Cédants' },
-  { key: 'prospection_commerciale', label: 'Prospection' },
-  { key: 'devis',      label: 'Devis' },
-  { key: 'meta_ads',   label: 'Meta Ads' },
-  { key: 'voice_recorder', label: 'Compte-rendu vocal (PWA)' },
-  { key: 'pv_calculator', label: 'Calculateur solaire' },
-  { key: 'thermal_study', label: 'Étude thermique' },
-  { key: 'assistant_pieces', label: 'Assistant pièces' },
-  { key: 'documents', label: "Documents d'appareil" },
-  { key: 'maintenance', label: 'Maintenance' },
-  { key: 'settings',   label: 'Paramètres' },
-];
-
-/** Actions disponibles avec labels FR */
+/** Libellés des actions de la grille (les ressources portent le leur dans le registre). */
 export const ACTIONS = [
   { key: 'view',     label: 'Voir' },
   { key: 'create',   label: 'Créer' },
   { key: 'edit',     label: 'Modifier' },
-  { key: 'edit_own', label: 'Modifier (les siens)' },
-  { key: 'delete',   label: 'Supprimer' },
-  { key: 'assign',   label: 'Assigner' },
+  { key: 'use',      label: 'Utiliser' },
+  { key: 'assign',   label: 'Attribuer à un commercial' },
+  { key: 'receptionner', label: 'Passer en « Réceptionné »' },
+  { key: 'cloturer', label: 'Clôturer une intervention faite' },
   { key: 'marges',   label: 'Voir les marges' },
   { key: 'deposer_large', label: 'Déposer pour un modèle ou une marque' },
+  { key: 'delete',   label: 'Supprimer' },
 ];
 
 /** Labels FR pour les rôles effectifs */
@@ -119,16 +99,16 @@ export function computeEffectiveRole(profile, membership) {
 
 /**
  * Transforme un array de rows DB en lookup map.
- * Clé : "role:resource:action" → boolean
+ * Clé : "role:resource:action" → portée ('aucun' | 'siens' | 'tous')
  *
  * @param {Array} rows - Rows depuis majordhome.role_permissions
- * @returns {Object} - Ex: { 'commercial:pipeline:view': true, ... }
+ * @returns {Object} - Ex: { 'commercial:pipeline:view': 'siens', ... }
  */
 export function buildPermissionMap(rows) {
   const map = {};
   for (const row of rows) {
     const key = `${row.role}:${row.resource}:${row.action}`;
-    map[key] = row.allowed;
+    map[key] = lirePortee(row);
   }
   return map;
 }

@@ -324,12 +324,12 @@ const aQuelqueChoseATraiter = (p) => p.aContacter + p.rdvAReplanifier + p.devisE
  * @param {string[]} p.mois              mois sélectionnés (`YYYY-MM`)
  * @param {string} p.aujourdhui          `YYYY-MM-DD`
  * @param {string[]} [p.sourceIds]       filtre sources (vide = toutes)
- * @param {string|null} [p.seulCommercialId]  restreint tout au portefeuille d'un commercial (rôle commercial)
+ * @param {string[]|null} [p.seulsCommerciaux]  restreint tout au portefeuille de ces fiches (null = toute l'entreprise)
  * @param {number} [p.nbMois]            profondeur de la vue par mois
  */
 export function buildPipelineDashboard({
   leads, cards, rdvs, devis, commercials = [], sources = [],
-  mois, aujourdhui, sourceIds = [], seulCommercialId = null, nbMois = 6,
+  mois, aujourdhui, sourceIds = [], seulsCommerciaux = null, nbMois = 6,
 }) {
   const periode = [...mois].sort();
   const precedente = periodePrecedente(periode);
@@ -338,7 +338,7 @@ export function buildPipelineDashboard({
   const sourcesGardees = new Set(sourceIds);
   const dansLePerimetre = (l) =>
     (sourcesGardees.size === 0 || sourcesGardees.has(l.lead.source_id))
-    && (seulCommercialId === null || l.commercialId === seulCommercialId);
+    && (seulsCommerciaux === null || seulsCommerciaux.includes(l.commercialId));
 
   const base = { index, rdvs, devis, aujourdhui };
   const mesure = (m, garder) => mesurer({ ...base, mois: m, garder: (l) => dansLePerimetre(l) && garder(l) });

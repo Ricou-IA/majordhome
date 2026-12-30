@@ -547,7 +547,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   // --- Transitions ---
   // Technicien sur une demande SAV en attente : un seul geste, « Intervention faite ».
   // Planifier, envoyer un devis, ranger ou déplacer la carte restent au bureau.
-  const clotureSeule = limiteALaCloture(item, effectiveRole);
+  const clotureSeule = limiteALaCloture(item, { canEditSav: can('sav', 'edit'), peutCloturer: can('sav', 'cloturer') });
   const allTransitions = clotureSeule ? [] : getTransitions(type, item.workflow_status);
 
   // Boutons = les gestes qui font avancer ; retours et statuts automatiques = menu « … ».
@@ -870,7 +870,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                       equipements={equipementsClient}
                       referentiel={referentiel}
                       canEdit={canEditSAV && !clotureSeule}
-                      peutIdentifier={peutIdentifierPieces(item, { role: effectiveRole, canEditSAV, canEditClient: can('clients', 'edit') })}
+                      peutIdentifier={peutIdentifierPieces(item, { peutCloturer: can('sav', 'cloturer'), canEditSAV, canEditClient: can('clients', 'edit') })}
                       membres={teamMembers}
                       onUpdated={onUpdated}
                       onAtelierChange={setAtelierOuvert}

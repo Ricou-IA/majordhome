@@ -6,7 +6,10 @@
  * findPotentialDuplicates trouve des leads actifs partageant téléphone / email
  * / nom+prénom.
  *
- * Présentationnel pur — les décisions remontent via callbacks :
+ * Les doublons se cherchent dans toute l'entreprise : un lead que la personne ne voit pas dit
+ * seulement qui le suit, et `ouvreLaFiche` (l'action principale ouvre le lead) ne lui est pas proposé.
+ *
+ * Les décisions remontent via callbacks :
  *   - onPrimaryAction(candidate) : lier/ouvrir la carte existante (CTA principal)
  *   - onCreateAnyway()           : créer malgré tout (jamais bloquant)
  *   - onCancel()                 : revenir au formulaire
@@ -15,6 +18,10 @@
 
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { formatDateShortFR } from '@/lib/utils';
+import { useAuth } from '@contexts/AuthContext';
+import { useDroits } from '@hooks/useDroits';
+import { useLeadCommercials } from '@hooks/useLeads';
+import { leadEstLeMien } from '@/lib/perimetre';
 
 const REASON_LABELS = {
   client: 'même client',
@@ -28,10 +35,17 @@ export function DuplicateLeadDialog({
   candidates = [],
   primaryActionLabel = null,
   onPrimaryAction = null,
+  ouvreLaFiche = false,
   onCreateAnyway,
   onCancel,
 }) {
+  const { organization } = useAuth();
+  const { peut, moi } = useDroits('pipeline');
+  const { commercials } = useLeadCommercials(open ? organization?.id : null);
   if (!open) return null;
+
+  const visible = (c) => peut('view', leadEstLeMien(c, moi));
+  const suiviPar = (c) => c.suivi_par || commercials.find((x) => x.id === c.assigned_user_id)?.full_name || null;
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
@@ -60,7 +74,7 @@ export function DuplicateLeadDialog({
                 </p>
                 <p className="text-xs text-secondary-500 truncate">
                   {[
-                    c.status_label,
+                    visible(c) ? c.status_label : `déjà suivi par ${suiviPar(c) || 'l’entreprise'}`,
                     c.city,
                     c.created_at ? `créé le ${formatDateShortFR(c.created_at)}` : null,
                   ].filter(Boolean).join(' · ')}
@@ -69,7 +83,7 @@ export function DuplicateLeadDialog({
                   {(c.matchReasons || []).map((r) => REASON_LABELS[r] || r).join(', ')}
                 </p>
               </div>
-              {primaryActionLabel && onPrimaryAction && (
+              {primaryActionLabel && onPrimaryAction && (visible(c) || !ouvreLaFiche) && (
                 <button
                   type="button"
                   onClick={() => onPrimaryAction(c)}

@@ -231,8 +231,14 @@ test('filtre sources : tout le tableau de bord se restreint aux leads de ces sou
   assert.deepEqual(d.commerciaux.map((c) => c.nom), ['Michel']);
 });
 
-test('rôle commercial : il ne voit que ses leads', () => {
-  const d = dash({ seulCommercialId: MICH });
+test('« les siens » sans fiche commerciale : aucun lead, jamais toute l’entreprise', () => {
+  const d = dash({ seulsCommerciaux: [] });
+  assert.equal(d.entreprise.actuel.ca, 0);
+  assert.deepEqual(d.commerciaux, []);
+});
+
+test('« les siens » : il ne voit que ses leads', () => {
+  const d = dash({ seulsCommerciaux: [MICH] });
   assert.deepEqual(d.commerciaux.map((c) => c.nom), ['Michel']);
   assert.equal(d.entreprise.actuel.ca, 7000);
   assert.deepEqual(d.portefeuille.lignes.map((l) => l.nom), ['Michel']);

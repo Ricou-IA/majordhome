@@ -136,6 +136,10 @@ function requeteLeads(orgId, filters = {}, selectOptions = undefined) {
   if (filters.assignedUserId) {
     query = query.eq('assigned_user_id', filters.assignedUserId);
   }
+  // Leads d'une personne : toutes ses fiches commerciales (l'appelant n'appelle pas sans fiche)
+  if (filters.assignedUserIds) {
+    query = query.in('assigned_user_id', filters.assignedUserIds);
+  }
 
   // Filtre Long Term Project (3 modes : true / false / null=pas de filtre)
   if (filters.isLongTermProject === true) {
@@ -909,7 +913,8 @@ export const leadsService = {
   // nom / email / téléphone (avec ou sans espaces) / ville, tous les mots saisis
   // requis, filtre statuts optionnel. Un ILIKE PostgREST ne trouvait pas la carte
   // « ROZIÈRES » depuis « rozieres » (incident 2026-10-12). SECURITY INVOKER :
-  // la RLS de leads s'applique, filtre org_id côté RPC.
+  // la RLS de leads s'applique, filtre org_id côté RPC. Elle suit le droit « Leads : voir »
+  // (20270108_2) : les siens pour qui n'en voit que les siens.
   // ============================================================================
   async searchLeads(orgId, query, limit = 10, statusIds = null) {
     if (!orgId || !query || query.length < 2) {
@@ -944,11 +949,12 @@ export const leadsService = {
   // (RDV planifié / Devis envoyé / Gagné). Ordre = activité la plus récente
   // (updated_at). Même shape que searchLeads.
   // ============================================================================
-  async getRecentPipelineCards(orgId, limit = 30) {
-    if (!orgId) return { data: [], error: null };
+  /** `fiches` = mes fiches commerciales quand je n'en vois que les miennes ; null = toute l'entreprise. */
+  async getRecentPipelineCards(orgId, limit = 30, fiches = null) {
+    if (!orgId || (fiches && fiches.length === 0)) return { data: [], error: null };
 
     return withErrorHandling(async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from('majordhome_leads')
         .select('id, first_name, last_name, email, phone, city, postal_code, address, client_id, status_label, source_name, status_color')
         .eq('org_id', orgId)
@@ -956,6 +962,8 @@ export const leadsService = {
         .in('status_id', BOUCLABLE_STATUS_IDS)
         .order('updated_at', { ascending: false, nullsFirst: false })
         .limit(limit);
+      if (fiches) query = query.in('assigned_user_id', fiches);
+      const { data, error } = await query;
 
       if (error) throw error;
 
@@ -1008,12 +1016,13 @@ export const leadsService = {
           p_term: `${probe.nameKey.first} ${probe.nameKey.last}`,
           p_status_ids: null,
           p_limit: 8,
+          p_tous: true, // un doublon se cherche dans toute l'entreprise (« déjà suivi par … »)
         })
         : Promise.resolve({ data: [], error: null });
       const contactSearch = orClauses.length
         ? supabase
           .from('majordhome_leads')
-          .select('id, first_name, last_name, email, phone, city, client_id, status_label, status_color, source_name, created_at')
+          .select('id, first_name, last_name, email, phone, city, client_id, status_label, status_color, source_name, created_at, assigned_user_id')
           .eq('org_id', orgId)
           .eq('is_deleted', false)
           .or(orClauses.join(','))

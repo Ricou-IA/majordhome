@@ -15,6 +15,7 @@ import { devisService } from '@services/devis.service';
 import { logger } from '@lib/logger';
 import { hasPhoneNumber } from '@/lib/phoneUtils';
 import { aujourdhuiIso } from '@/lib/datesFr';
+import { messageRefusDroit } from '@/lib/refusDroit';
 import { useGainAvecDevis } from './useGainAvecDevis';
 
 // Une visite technique sans numéro = un commercial qui ne peut ni confirmer ni
@@ -138,7 +139,7 @@ export function useLeadStatusTransitions({
       done();
     } catch (err) {
       logger.error('[LeadModal] Erreur statut:', err);
-      toast.error('Erreur lors du changement de statut');
+      toast.error(messageRefusDroit(err, 'Erreur lors du changement de statut'));
     }
   };
 
@@ -186,7 +187,7 @@ export function useLeadStatusTransitions({
       done();
     } catch (err) {
       logger.error('[LeadModal] Erreur planification RDV:', err);
-      toast.error('Erreur lors de la planification du RDV');
+      toast.error(messageRefusDroit(err, 'Erreur lors de la planification du RDV'));
     } finally {
       setSchedulingLoading(false);
     }
@@ -208,7 +209,7 @@ export function useLeadStatusTransitions({
       done();
     } catch (err) {
       logger.error('[LeadModal] Erreur passage RDV planifié:', err);
-      toast.error('RDV posé, mais le lead n’a pas pu passer en « RDV planifié »');
+      toast.error(messageRefusDroit(err, 'RDV posé, mais le lead n’a pas pu passer en « RDV planifié »'));
     }
   };
 
@@ -227,7 +228,7 @@ export function useLeadStatusTransitions({
       done();
     } catch (err) {
       logger.error('[LeadModal] Erreur passage contacté:', err);
-      toast.error('Erreur lors du changement de statut');
+      toast.error(messageRefusDroit(err, 'Erreur lors du changement de statut'));
     } finally {
       setCallLoading(false);
     }
@@ -253,7 +254,7 @@ export function useLeadStatusTransitions({
       done();
     } catch (err) {
       logger.error('[LeadModal] Erreur passage devis:', err);
-      toast.error('Erreur lors du changement de statut');
+      toast.error(messageRefusDroit(err, 'Erreur lors du changement de statut'));
     } finally {
       setQuoteLoading(false);
     }
@@ -296,7 +297,7 @@ export function useLeadStatusTransitions({
       done();
     } catch (err) {
       logger.error('[LeadModal] handleSendDevis:', err);
-      toast.error('Erreur lors de l\'envoi du devis');
+      toast.error(messageRefusDroit(err, 'Erreur lors de l\'envoi du devis'));
     }
   };
 
@@ -323,7 +324,7 @@ export function useLeadStatusTransitions({
       onSaved?.();
     } catch (err) {
       logger.error('[LeadModal] Erreur logCall:', err);
-      toast.error('Erreur lors de l\'enregistrement de l\'appel');
+      toast.error(messageRefusDroit(err, 'Erreur lors de l\'enregistrement de l\'appel'));
     } finally {
       setCallLoading(false);
     }

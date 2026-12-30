@@ -25,7 +25,7 @@ import { TableauSources } from './TableauSources';
 export function PipelineDashboard({ onOuvrirKanban }) {
   const { filters, updateMonths, updateSourceIds, resetFilters } = useDashboardFilters();
   const { sources } = useLeadSources();
-  const { dashboard, isLoading, error, refetch, estCommercial } = usePipelineDashboard({
+  const { dashboard, isLoading, error, refetch, perimetreReduit, phraseDroits } = usePipelineDashboard({
     mois: filters.months,
     sourceIds: filters.sourceIds,
   });
@@ -51,6 +51,8 @@ export function PipelineDashboard({ onOuvrirKanban }) {
         </button>
       </div>
 
+      {phraseDroits && <p className="text-xs text-secondary-500">{phraseDroits}</p>}
+
       {error ? (
         // Des chiffres inconnus ne s'affichent pas à zéro : on dit que la lecture a échoué.
         <div className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -70,7 +72,7 @@ export function PipelineDashboard({ onOuvrirKanban }) {
         <>
           <MoisEntreprise entreprise={dashboard.entreprise} precedente={dashboard.periode.precedente} />
 
-          <TableauCommerciaux dashboard={dashboard} estCommercial={estCommercial} />
+          <TableauCommerciaux dashboard={dashboard} perimetreReduit={perimetreReduit} />
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
             <div className="xl:col-span-3">

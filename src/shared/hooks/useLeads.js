@@ -17,6 +17,7 @@ import { auditService } from '@services/audit.service';
 import { unwrapResult } from '@/lib/serviceHelpers';
 import { leadKeys, clientKeys, appointmentKeys, kanbanCardKeys, chantierKeys, interventionKeys, metaAdsKeys } from '@hooks/cacheKeys';
 import { useAuth } from '@contexts/AuthContext';
+import { useDroits } from '@hooks/useDroits';
 
 // Re-export for backward compatibility
 export { leadKeys } from '@hooks/cacheKeys';
@@ -504,14 +505,13 @@ export function useLeadSearch(orgId, { debounceMs = 300, minChars = 2, statusIds
 // terme de recherche). `enabled` évite tout fetch tant que le mode R2 est inactif.
 // ============================================================================
 export function useRecentPipelineCards(orgId, { enabled = true, limit = 30 } = {}) {
+  // Même portée que la recherche : les siens pour qui n'en voit que les siens.
+  const { voir, moi, enAttente } = useDroits('pipeline');
+  const fiches = voir === 'tous' ? null : moi.fiches;
   const { data, isLoading } = useQuery({
-    queryKey: leadKeys.recentCards(orgId),
-    queryFn: async () => {
-      const { data: rows, error } = await leadsService.getRecentPipelineCards(orgId, limit);
-      if (error) throw error;
-      return rows || [];
-    },
-    enabled: !!orgId && enabled,
+    queryKey: [...leadKeys.recentCards(orgId), voir, fiches],
+    queryFn: () => unwrapResult(leadsService.getRecentPipelineCards(orgId, limit, fiches)),
+    enabled: !!orgId && enabled && !enAttente && voir !== 'aucun',
     staleTime: 30_000,
   });
 

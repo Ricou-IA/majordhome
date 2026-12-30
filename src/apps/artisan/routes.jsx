@@ -164,16 +164,11 @@ function RouteGuard({ resource, action = 'view', anyOf, children }) {
 //   authentifié, (b) une organization assignée via core.organization_members
 //   (garde réactivée en P0.7 — 2026-05-21).
 // - Pas de route artisan accessible sans auth + org.
-// - Le <RouteGuard resource="..."> ajoute une couche de permission fine
-//   (consume `majordhome.role_permissions` via useCanAccess). Posé sur
-//   pipeline / settings / chantiers / tasks / cedants / prospection_commerciale /
-//   mailing / meta_ads / geogrid. Les routes "core métier" (clients, planning,
-//   entretiens, contrats, profile, territoire, intervention/:id, certificat/:id,
-//   contrat/signer) sont accessibles à tout user authentifié de l'org, et la
-//   RLS DB scope ce qu'ils voient — pas un trou de sécurité.
-// - Dette résiduelle : on pourrait ajouter RouteGuard fin (par resource) sur
-//   les routes métier pour blocer en amont l'accès UI (UX). À faire si on
-//   définit des resources granulaires côté permissions DB.
+// - Le <RouteGuard resource="..."> ferme l'adresse d'une page à qui n'a pas le droit de
+//   la voir (« Voir » de la grille) : le menu la cache, la route la refuse. Toute page
+//   métier en porte un. Restent ouvertes à tout membre les pages d'un geste précis
+//   (profil, intervention/:id, certificat/:id, contrat à signer), atteintes depuis une
+//   page gardée.
 //
 // =============================================================================
 
@@ -202,7 +197,9 @@ export const artisanRoutes = [
     path: 'planning',
     element: (
       <SuspenseWrapper>
-        <Planning />
+        <RouteGuard resource="planning">
+          <Planning />
+        </RouteGuard>
       </SuspenseWrapper>
     ),
   },
@@ -210,7 +207,9 @@ export const artisanRoutes = [
     path: 'clients',
     element: (
       <SuspenseWrapper>
-        <Clients />
+        <RouteGuard resource="clients">
+          <Clients />
+        </RouteGuard>
       </SuspenseWrapper>
     ),
   },
@@ -227,7 +226,9 @@ export const artisanRoutes = [
     path: 'clients/:id',
     element: (
       <SuspenseWrapper>
-        <ClientDetail />
+        <RouteGuard resource="clients">
+          <ClientDetail />
+        </RouteGuard>
       </SuspenseWrapper>
     ),
   },
@@ -245,7 +246,9 @@ export const artisanRoutes = [
     path: 'contrats',
     element: (
       <SuspenseWrapper>
-        <PipelineContrats />
+        <RouteGuard resource="entretiens">
+          <PipelineContrats />
+        </RouteGuard>
       </SuspenseWrapper>
     ),
   },
@@ -286,7 +289,9 @@ export const artisanRoutes = [
     path: 'entretiens',
     element: (
       <SuspenseWrapper>
-        <Entretiens />
+        <RouteGuard resource="entretiens">
+          <Entretiens />
+        </RouteGuard>
       </SuspenseWrapper>
     ),
   },
@@ -626,7 +631,9 @@ export const artisanRoutes = [
     path: 'territoire',
     element: (
       <SuspenseWrapper>
-        <Territoire />
+        <RouteGuard resource="territoire">
+          <Territoire />
+        </RouteGuard>
       </SuspenseWrapper>
     ),
   },

@@ -44,7 +44,12 @@ import { MODAL_PANEL_PHONE, MODAL_FOOTER_PHONE } from '@/lib/modalClasses';
 import { logger } from '@lib/logger';
 import { MenuActions } from '@/components/ui/menu-actions';
 
-export function ChantierModal({ chantier, onClose, onUpdated, effectiveRole, canEditChantier = false }) {
+/**
+ * @param {boolean} p.canEditChantier   droit « Chantiers : modifier » sur ce chantier
+ * @param {boolean} p.peutReceptionner  droit « Passer en Réceptionné » sur ce chantier
+ * @param {boolean} [p.vueTechnicien]   affichage du terrain (sans appros ni après-vente)
+ */
+export function ChantierModal({ chantier, onClose, onUpdated, vueTechnicien: isTechnicien = false, canEditChantier = false, peutReceptionner = false }) {
   const { organization } = useAuth();
   const navigate = useNavigate();
   const orgId = organization?.id;
@@ -137,19 +142,14 @@ export function ChantierModal({ chantier, onClose, onUpdated, effectiveRole, can
   const pvSigne = Boolean(chantier.pv_reception_path || chantier.pv_signed_at);
 
   const statusConfig = getChantierStatusConfig(chantier.chantier_status);
-  const isTechnicien = effectiveRole === 'technicien';
   // Réceptionné ou facturé : le chantier est terminé (Eric 2026-11-21 : appros et planification n'ont plus de sens).
   const receptionne = enApresVente(chantier);
 
-  // Technicien : seulement planification → réalisé
+  // Sans le droit de modifier : réceptionner seulement, et seulement une pose planifiée.
   const allTransitions = CHANTIER_TRANSITIONS[chantier.chantier_status] || [];
-  const allowedTransitions = isTechnicien
-    ? allTransitions.filter(
-        (t) => chantier.chantier_status === 'planification' && t === 'realise',
-      )
-    : canEditChantier
-      ? allTransitions
-      : [];
+  const allowedTransitions = canEditChantier
+    ? allTransitions
+    : allTransitions.filter((t) => peutReceptionner && chantier.chantier_status === 'planification' && t === 'realise');
   // Grouper (≥ 2 chantiers sur le lead) / supprimer (chantier vide : ni devis validé, ni RDV, ni PV)
   const canGroup = can('chantiers', 'edit') && Number(chantier.lead_chantiers_count) >= 2;
   const canDelete = can('chantiers', 'edit') && Number(chantier.validated_quotes_count) === 0

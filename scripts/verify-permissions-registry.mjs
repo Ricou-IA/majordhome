@@ -1,19 +1,19 @@
 // scripts/verify-permissions-registry.mjs
 // Vérifie la structure du registre + des cas de résolution clés.
 // Lancement : node scripts/verify-permissions-registry.mjs
-import { REGISTRY, EDITABLE_ROLES, resolvePermission, tableScope, iterAppDefaults }
+import { REGISTRY, EDITABLE_ROLES, PORTEES, resolvePermission, tableScope, iterAppDefaults }
   from '../src/lib/permissionsRegistry.js';
 import { hasPermission } from '../src/lib/permissions.js';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { console.error('❌', msg); failures++; } };
 
-// 1. Structure : chaque action a un défaut booléen pour chaque rôle éditable
+// 1. Structure : chaque action a une portée par défaut pour chaque rôle éditable
 for (const [resource, def] of Object.entries(REGISTRY)) {
   for (const [action, spec] of Object.entries(def.actions)) {
     for (const role of EDITABLE_ROLES) {
-      assert(typeof spec.default[role] === 'boolean',
-        `${resource}.${action}.${role} doit être booléen`);
+      assert(PORTEES.includes(spec.default[role]),
+        `${resource}.${action}.${role} doit être une portée`);
     }
   }
 }
@@ -24,7 +24,7 @@ assert(resolvePermission({}, 'technicien', 'clients', 'edit')   === true,  'tech
 assert(resolvePermission({}, 'commercial', 'pipeline', 'create') === true, 'com pipeline.create = true');
 assert(resolvePermission({}, 'technicien', 'clients', 'delete') === false, 'tech clients.delete = false');
 assert(resolvePermission({}, 'team_leader', 'devis', 'delete')  === false, 'TL devis.delete = false (delta)');
-assert(resolvePermission({}, 'org_admin', 'settings', 'edit')   === true,  'admin bypass');
+assert(resolvePermission({}, 'org_admin', 'settings', 'view')   === true,  'admin bypass');
 // Outils d'aide à la vente : défauts app (plus seulement des surcharges Mayer/Cimaj)
 assert(resolvePermission({}, 'commercial', 'pv_calculator', 'view') === true, 'com pv_calculator.view = true');
 assert(resolvePermission({}, 'technicien', 'pv_calculator', 'view') === false, 'tech pv_calculator.view = false');
@@ -68,7 +68,7 @@ for (const [res, def] of Object.entries(REGISTRY)) {
 assert(hasPermission({}, 'technicien', 'clients', 'create') === false, 'hasPermission tech clients.create = false');
 assert(hasPermission({}, 'technicien', 'clients', 'edit') === true, 'hasPermission tech clients.edit = true');
 assert(hasPermission({ 'technicien:clients:create': true }, 'technicien', 'clients', 'create') === true, 'hasPermission respecte override');
-assert(hasPermission({}, 'org_admin', 'settings', 'edit') === true, 'hasPermission admin bypass');
+assert(hasPermission({}, 'org_admin', 'settings', 'view') === true, 'hasPermission admin bypass');
 
 if (failures) { console.error(`\n${failures} échec(s)`); process.exit(1); }
 console.log('✅ Registre OK');

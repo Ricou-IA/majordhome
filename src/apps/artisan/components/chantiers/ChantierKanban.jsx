@@ -12,16 +12,13 @@ import { useState, useMemo, useCallback } from 'react';
 import { Loader2, RefreshCw, HardHat, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
-import { useCanAccess } from '@hooks/usePermissions';
+import { useDroits } from '@hooks/useDroits';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { moduleActif } from '@/lib/modules';
 import { useChantiers, useChantiersApresVente, useDemanderAvisPose } from '@hooks/useChantiers';
-import { useLeadCommercials } from '@hooks/useLeads';
 import { CHANTIER_STATUSES, getChantierAmount } from '@services/chantiers.service';
 import { comparerCartesChantier } from '@/lib/chantierCardDate';
-import {
-  STATUTS_TECHNICIEN, chantiersDuRole, commercialDuCompte, estMonChantier,
-} from '@/lib/chantierPerimetre';
+import { STATUTS_TECHNICIEN, chantierEstLeMien, chantiersVisibles, phrasePortee } from '@/lib/perimetre';
 import {
   enApresVente, reperesApresVente, blocageAvis, messageAvisEnvoye, messageAvisRefuse,
 } from '@/lib/chantierApresVente';
@@ -35,18 +32,17 @@ import { ConfirmerAvisPose } from './ConfirmerAvisPose';
 // ============================================================================
 
 export function ChantierKanban() {
-  const { organization, user } = useAuth();
+  const { organization, effectiveRole } = useAuth();
   const orgId = organization?.id;
-  const { can, effectiveRole } = useCanAccess();
+  // Ce que la personne voit et modifie : tous les chantiers, ou les siens (src/lib/perimetre.js).
+  const { voir, peut, moi, enAttente: droitsEnAttente, inconnu: perimetreInconnu } = useDroits('chantiers');
+  const phraseDroits = phrasePortee('chantiers', { portee: voir, moi, inconnu: perimetreInconnu });
+  // Étapes affichées au technicien : un affichage lié au métier, pas un droit (lot 3 de la refonte des droits).
+  const etapesTechnicien = effectiveRole === 'technicien';
   const { settings } = useOrgSettings();
   const entretiens = moduleActif(settings, 'entretiens');
 
   const { chantiers, isLoading, error: chantiersError, refresh } = useChantiers(orgId);
-  // Un chantier est affecté à une fiche commerciale, pas à un compte (chantierPerimetre.js).
-  const { commercials, isLoading: commercialsLoading } = useLeadCommercials(orgId);
-  const estCommercial = effectiveRole === 'commercial';
-  const monCommercialId = estCommercial ? commercialDuCompte(commercials, user?.id) : null;
-  const identiteEnAttente = estCommercial && !monCommercialId && commercialsLoading;
   // Après-vente des chantiers réceptionnés : contrats et avis déjà demandés (undefined = pas encore connus).
   const listesApresVente = useChantiersApresVente(orgId);
   const { demanderAvis, envoiEnCoursPour } = useDemanderAvisPose();
@@ -61,23 +57,22 @@ export function ChantierKanban() {
     if (!selectedChantier) return null;
     return chantiers.find((c) => c.id === selectedChantier.id) || selectedChantier;
   }, [chantiers, selectedChantier]);
-  const canEditChantier = can('chantiers', 'edit')
-    || (can('chantiers', 'edit_own') && estMonChantier(modalChantier, monCommercialId));
+  const estLeMien = chantierEstLeMien(modalChantier, moi);
 
-  // Colonnes visibles selon le rôle
+  // Colonnes affichées
   const visibleColumns = useMemo(() => {
-    const statuses = effectiveRole === 'technicien'
+    const statuses = etapesTechnicien
       ? CHANTIER_STATUSES.filter((s) => STATUTS_TECHNICIEN.includes(s.value))
       : CHANTIER_STATUSES.filter((s) => s.value !== 'facture');
     return statuses.map((s) => ({ id: s.value, label: s.label, color: s.color, hint: s.hint }));
-  }, [effectiveRole]);
+  }, [etapesTechnicien]);
 
-  // Filtrer par rôle avant de passer au KanbanBoard, puis trier selon ce que la bande
+  // Garder ce que la personne voit avant de passer au KanbanBoard, puis trier selon ce que la bande
   // de la carte affiche (règle unique : comparerCartesChantier) : à replanifier d'abord,
   // puis les cartes datées, la plus récente en haut, puis les cartes sans date.
-  const roleFilteredChantiers = useMemo(
-    () => [...chantiersDuRole(chantiers, { role: effectiveRole, monCommercialId })].sort(comparerCartesChantier),
-    [chantiers, effectiveRole, monCommercialId],
+  const mesChantiers = useMemo(
+    () => [...chantiersVisibles(chantiers, { portee: voir, moi, etapesTechnicien })].sort(comparerCartesChantier),
+    [chantiers, voir, moi, etapesTechnicien],
   );
 
   const searchFilter = useCallback((chantier, query) => {
@@ -96,7 +91,7 @@ export function ChantierKanban() {
   );
 
   // Demande d'avis par SMS depuis la carte, comme sur les entretiens. Le technicien ne l'envoie pas.
-  const peutDemanderAvis = effectiveRole !== 'technicien';
+  const peutDemanderAvis = !etapesTechnicien;
   const handleDemanderAvis = useCallback(async (chantier) => {
     try {
       toast.success(messageAvisEnvoye(await demanderAvis(chantier)));
@@ -126,7 +121,7 @@ export function ChantierKanban() {
     [],
   );
 
-  if (isLoading || identiteEnAttente) {
+  if (isLoading || droitsEnAttente) {
     return (
       <div className="flex items-center justify-center py-16">
         <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
@@ -136,7 +131,7 @@ export function ChantierKanban() {
 
   return (
     <KanbanBoard
-      items={roleFilteredChantiers}
+      items={mesChantiers}
       columns={visibleColumns}
       groupBy="chantier_status"
       renderCard={renderCard}
@@ -150,9 +145,10 @@ export function ChantierKanban() {
         chantiersError
           ? { icon: AlertTriangle, message: 'Les chantiers n’ont pas pu être chargés.', action: { label: 'Réessayer', icon: RefreshCw, onClick: refresh } }
           : (chantiers?.length || 0) > 0
-            ? { icon: HardHat, message: 'Aucun chantier à afficher pour votre rôle.' }
+            ? { icon: HardHat, message: 'Aucun chantier à afficher avec vos droits.', detail: phraseDroits || undefined }
             : { icon: HardHat, message: 'Aucun chantier en cours.', detail: 'Un chantier naît d’un devis signé dans le pipeline.' }
       }
+      precision={phraseDroits}
       headerRight={
         <button
           onClick={refresh}
@@ -169,8 +165,9 @@ export function ChantierKanban() {
           chantier={modalChantier}
           onClose={() => setSelectedChantier(null)}
           onUpdated={refresh}
-          effectiveRole={effectiveRole}
-          canEditChantier={canEditChantier}
+          vueTechnicien={etapesTechnicien}
+          canEditChantier={peut('edit', estLeMien)}
+          peutReceptionner={peut('receptionner', estLeMien)}
         />
       )}
     </KanbanBoard>

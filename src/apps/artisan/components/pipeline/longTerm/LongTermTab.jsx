@@ -19,7 +19,9 @@ import { useState, useMemo, useEffect } from 'react';
 import { Loader2, Search, X, RefreshCw, Hourglass, ChevronDown, Check, UserCircle, Plus, Clock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLongTermLeads, useLeadInteractionMutations } from '@hooks/useLeadInteractions';
+import { useDroits } from '@hooks/useDroits';
 import { useLeadCommercials } from '@hooks/useLeads';
+import { filtrerParPortee, leadEstLeMien, phrasePortee } from '@/lib/perimetre';
 import { useKanbanCards } from '@hooks/useKanbanCards';
 import { formatEuroCeil, cn } from '@/lib/utils';
 import { StatStrip } from '@/apps/artisan/components/shared/StatStrip';
@@ -105,20 +107,16 @@ function DernierContact({ lead }) {
 }
 
 export function LongTermTab() {
-  const { organization, user, effectiveRole } = useAuth();
+  const { organization } = useAuth();
   const orgId = organization?.id;
-  const userId = user?.id;
-  const canFilterCommercial = effectiveRole === 'org_admin' || effectiveRole === 'team_leader';
+  // Même droit que le tableau des leads : « Leads : voir » et « Leads : modifier ».
+  const { voir, peut, moi, enAttente: droitsEnAttente, inconnu: perimetreInconnu } = useDroits('pipeline');
+  const canFilterCommercial = voir === 'tous';
+  const phraseDroits = phrasePortee('leads', { portee: voir, moi, inconnu: perimetreInconnu });
 
   const { commercials } = useLeadCommercials(orgId);
   const { leads, isLoading, refresh } = useLongTermLeads({ orgId });
   const { createInteraction, isCreating } = useLeadInteractionMutations();
-
-  // Resoudre l'ID commercial du user connecté pour les filtres par défaut commercial
-  const myCommercialId = useMemo(() => {
-    if (effectiveRole !== 'commercial' || !userId) return null;
-    return commercials.find((c) => c.profile_id === userId)?.id || null;
-  }, [effectiveRole, userId, commercials]);
 
   const commercialNames = useMemo(() => new Map(commercials.map((c) => [c.id, c.full_name])), [commercials]);
 
@@ -153,16 +151,13 @@ export function LongTermTab() {
       }));
   }, [leads, classifiedLeadIds]);
 
-  // Le périmètre de l'utilisateur : un commercial ne voit que ses projets
+  // Le périmètre de la personne : tous les projets, ou les siens
   const scopedLeads = useMemo(() => {
-    if (effectiveRole === 'commercial' && myCommercialId) {
-      return enrichedLeads.filter((l) => l.assigned_user_id === myCommercialId);
-    }
-    if (canFilterCommercial && commercialFilter) {
-      return enrichedLeads.filter((l) => l.assigned_user_id === commercialFilter);
-    }
-    return enrichedLeads;
-  }, [enrichedLeads, effectiveRole, myCommercialId, canFilterCommercial, commercialFilter]);
+    const visibles = filtrerParPortee(enrichedLeads, voir, (l) => leadEstLeMien(l, moi));
+    return canFilterCommercial && commercialFilter
+      ? visibles.filter((l) => l.assigned_user_id === commercialFilter)
+      : visibles;
+  }, [enrichedLeads, voir, moi, canFilterCommercial, commercialFilter]);
 
   const filteredLeads = useMemo(() => {
     let out = scopedLeads;
@@ -210,8 +205,8 @@ export function LongTermTab() {
   }), [scopedLeads]);
 
   const drawerLead = useMemo(
-    () => filteredLeads.find((l) => l.id === drawerLeadId) || enrichedLeads.find((l) => l.id === drawerLeadId) || null,
-    [drawerLeadId, filteredLeads, enrichedLeads],
+    () => scopedLeads.find((l) => l.id === drawerLeadId) || null,
+    [drawerLeadId, scopedLeads],
   );
 
   // Si le lead actif n'est plus dans la liste (devenu Gagné/Perdu/Réactivé), on ferme le drawer
@@ -235,7 +230,7 @@ export function LongTermTab() {
     [commercials],
   );
 
-  if (isLoading) {
+  if (isLoading || droitsEnAttente) {
     return (
       <div className="flex items-center justify-center py-16">
         <Loader2 className="h-6 w-6 animate-spin text-secondary-400" />
@@ -258,6 +253,8 @@ export function LongTermTab() {
           { key: 'montant', label: 'Montant suivi HT', value: formatEuroCeil(stats.montant) },
         ]}
       />
+
+      {phraseDroits && <p className="text-xs text-secondary-500">{phraseDroits}</p>}
 
       {/* Filtres */}
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -317,10 +314,10 @@ export function LongTermTab() {
         <div className="rounded-lg border border-secondary-200 bg-white px-6 py-12 text-center">
           <Hourglass className="mx-auto h-8 w-8 text-secondary-300" />
           <h3 className="mt-3 text-sm font-semibold text-secondary-900">
-            {enrichedLeads.length === 0 ? 'Aucun projet en suivi des objectifs' : 'Aucun projet ne correspond'}
+            {scopedLeads.length === 0 ? 'Aucun projet en suivi des objectifs' : 'Aucun projet ne correspond'}
           </h3>
           <p className="mx-auto mt-1 max-w-md text-sm text-secondary-500">
-            {enrichedLeads.length === 0
+            {scopedLeads.length === 0
               ? 'Le sablier d’une carte du tableau (Nouveau, Contacté, RDV planifié ou Devis envoyé) fait passer un lead en suivi des objectifs.'
               : 'Modifiez la recherche ou les filtres pour voir d’autres projets.'}
           </p>
@@ -368,7 +365,7 @@ export function LongTermTab() {
                         </p>
                       </Td>
                       <Td>
-                        <button
+                        {peut('edit', leadEstLeMien(l, moi)) && <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); setAddInteractionLead(l); }}
                           className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
@@ -376,7 +373,7 @@ export function LongTermTab() {
                         >
                           <Plus className="h-3.5 w-3.5" />
                           Interaction
-                        </button>
+                        </button>}
                       </Td>
                     </tr>
                   );
@@ -393,6 +390,7 @@ export function LongTermTab() {
         isOpen={!!drawerLeadId && !!drawerLead}
         onClose={() => setDrawerLeadId(null)}
         onLeadUpdated={refresh}
+        lectureSeule={!!drawerLead && !peut('edit', leadEstLeMien(drawerLead, moi))}
       />
 
       {/* Modale ajout interaction rapide depuis la table */}
