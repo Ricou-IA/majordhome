@@ -486,7 +486,10 @@ export function LeadModal({ leadId, isOpen, onClose, onSaved, autoSchedule = fal
             </div>
           ) : (
             // `fieldset disabled` ferme tous les champs et boutons de la fiche d'un coup.
-            <fieldset disabled={lectureSeule} className="m-0 min-w-0 space-y-1 border-0 p-0">
+            <fieldset
+              disabled={lectureSeule}
+              className="m-0 min-w-0 space-y-1 border-0 p-0 [&:disabled_button]:cursor-not-allowed [&:disabled_button]:opacity-50 [&:disabled_input]:bg-secondary-50"
+            >
               {lectureSeule && <BandeauLectureSeule suiviPar={suiviPar} />}
               {/* PR 4/5 bridge — devis Pennylane attachés (read-only) */}
               {pennylaneActive && linkedQuotes && linkedQuotes.length > 0 && (

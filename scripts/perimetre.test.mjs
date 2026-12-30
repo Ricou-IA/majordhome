@@ -74,7 +74,7 @@ test('un écran réduit le dit, un écran complet ne dit rien', () => {
   assert.equal(phrasePortee('leads', { portee: 'tous', moi }), null);
   assert.equal(phrasePortee('leads', { portee: 'aucun', moi }), null);
   assert.match(phrasePortee('leads', { portee: 'siens', moi }), /vous sont attribués/);
-  assert.match(phrasePortee('leads', { portee: 'siens', moi: PERSONNE }), /aucun pour l’instant/);
+  assert.match(phrasePortee('leads', { portee: 'siens', moi: PERSONNE }), /cocher « Suit des leads »/);
   assert.match(phrasePortee('leads', { portee: 'siens', moi: PERSONNE, inconnu: true }), /n’ont pas pu être lus/);
   for (const quoi of ['chantiers', 'entretiens', 'sav']) assert.match(phrasePortee(quoi, { portee: 'siens', moi }), /au planning/);
 });

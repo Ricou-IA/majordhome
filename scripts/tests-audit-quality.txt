@@ -243,3 +243,5 @@ scripts/abonnement.test.mjs
 scripts/abonnement-rappels.test.mjs
 scripts/export-entreprise/regles.test.mjs
 scripts/devis-au-gain.test.mjs
+scripts/refus-droit.test.mjs
+scripts/grille-droits.test.mjs

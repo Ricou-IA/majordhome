@@ -87,6 +87,51 @@ export function useCanAccess() {
 }
 
 /**
+ * Régler les droits d'un profil (écran « Droits d'accès »). L'affichage suit tout de suite ;
+ * un refus de la base remet l'état réel et rejette (l'appelant fait try/catch + toast).
+ * @param {string} orgId
+ */
+export function useReglerDroits(orgId) {
+  const queryClient = useQueryClient();
+  const cle = permissionKeys.org(orgId);
+  const cleRegler = [...cle, 'regler'];
+  const relire = () => queryClient.invalidateQueries({ queryKey: cle });
+
+  const reglerMutation = useMutation({
+    // Deux clics rapprochés : affichés aussitôt, écrits l'un après l'autre, relus une fois à la fin.
+    mutationKey: cleRegler,
+    scope: { id: cleRegler.join(':') },
+    mutationFn: ({ role, reglages }) => unwrapResult(permissionsService.reglerDroits(orgId, role, reglages)),
+    onMutate: async ({ role, reglages }) => {
+      await queryClient.cancelQueries({ queryKey: cle });
+      queryClient.setQueryData(cle, (avant) => {
+        if (!avant) return avant;
+        const touche = (l) => l.role === role && reglages.some((r) => r.resource === l.resource && r.action === l.action);
+        const rows = [
+          ...avant.rows.filter((l) => !touche(l)),
+          ...reglages.map((r) => ({
+            org_id: orgId, role, resource: r.resource, action: r.action,
+            allowed: r.portee !== 'aucun', portee: r.portees && r.portee !== 'aucun' ? r.portee : null,
+          })),
+        ];
+        return { rows, map: buildPermissionMap(rows) };
+      });
+    },
+    onSettled: () => (queryClient.isMutating({ mutationKey: cleRegler }) === 1 ? relire() : undefined),
+  });
+  const origineMutation = useMutation({
+    mutationFn: (role) => unwrapResult(permissionsService.remettreOrigine(orgId, role)),
+    onSettled: relire,
+  });
+
+  return {
+    regler: reglerMutation.mutateAsync,
+    remettreOrigine: origineMutation.mutateAsync,
+    remiseEnCours: origineMutation.isPending,
+  };
+}
+
+/**
  * Charge les membres Auth de l'organisation (core.organization_members + profils).
  *
  * @param {string} orgId - core.organizations.id

@@ -100,9 +100,9 @@ Détail et pièges : `docs/regles/base-de-donnees.md` (à lire avant toute migra
 
 Détail : `docs/regles/roles-permissions.md` (à lire avant d'ajouter une ressource, une policy ou un rôle). L'essentiel :
 
-- `org_admin` (tout), `team_leader`, commercial, technicien. Écran : `useCanAccess().can(ressource, action)` ; base : `majordhome.role_can(org, ressource, action)`, même verdict.
+- `org_admin` (tout), `team_leader`, commercial, technicien. Un droit a une portée : aucun, les siens, tous. Écran : `useCanAccess().can(ressource, action)`, `useDroits(ressource).peut(action, estLeMien)` pour un objet ; base : `majordhome.role_can`, `role_can_sur`, même verdict. Jamais un nom de rôle testé dans un écran (`audit-droits.mjs`).
 - Source unique des défauts : `src/lib/permissionsRegistry.js` → défauts en base générés (`gen-app-role-permissions-sql.mjs`), surcharges par organisation, profils maison.
-- Supprimer = `org_admin` seul. Nouvelle ressource : registre → défauts régénérés → policies `role_can`, jamais « tout membre ».
+- Supprimer = `org_admin` seul (un devis : réglable). Nouvelle ressource : registre → défauts régénérés → policies `role_can`, jamais « tout membre ».
 - Mesure : `node scripts/permissions-coherence.mjs --env .env.local`.
 
 ## Conventions de code

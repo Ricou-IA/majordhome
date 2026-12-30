@@ -15,7 +15,7 @@
     "audit:assistant": "node --test \"scripts/assistant/*.test.mjs\"",
     "audit:socle-ia": "npm run audit:ia && npm run audit:documents && npm run audit:assistant",
         "audit:clients": "node --test scripts/client-duplicate-match.test.mjs scripts/client-merge.test.mjs scripts/import-clients/champs.test.mjs scripts/import-clients/normaliser.test.mjs scripts/import-clients/lire-fichier.test.mjs scripts/import-clients/correspondance.test.mjs scripts/import-clients/controles.test.mjs scripts/import-clients/lots.test.mjs scripts/import-clients/fichier-type.test.mjs scripts/import-clients/libelles.test.mjs",
-        "audit:quality": "npm run lint:errors && node scripts/run-tests.mjs scripts/tests-audit-quality.txt && npm run audit:clients && npm run audit:socle-ia && npm run audit:dead-code && node scripts/verify-permissions-registry.mjs && node scripts/audit-ui.mjs",
+        "audit:quality": "npm run lint:errors && node scripts/run-tests.mjs scripts/tests-audit-quality.txt && npm run audit:clients && npm run audit:socle-ia && npm run audit:dead-code && node scripts/verify-permissions-registry.mjs && node scripts/audit-droits.mjs && node scripts/audit-ui.mjs",
         "sync:tournee-engine": "node scripts/sync-tournee-engine.mjs",
         "sync:identite": "node scripts/sync-identite.mjs",
         "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"

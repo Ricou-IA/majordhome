@@ -11,19 +11,25 @@ import { FormField, TextInput, SelectInput } from '@apps/artisan/components/Form
 // COMPOSANT — InviteModal
 // =============================================================================
 
-export function InviteModal({ open, onClose, onInvite, isInviting, roleOptions }) {
+/**
+ * @param {(roleChoisi: string) => boolean} props.suitDesLeadsParDefaut  proposé d'après le rôle, modifiable
+ */
+export function InviteModal({ open, onClose, onInvite, isInviting, roleOptions, suitDesLeadsParDefaut = () => false }) {
   const [form, setForm] = useState({
     fullName: '',
     email: '',
     password: '',
     effectiveRole: 'technicien',
   });
+  const [suitDesLeads, setSuitDesLeads] = useState(null); // null = la proposition du rôle
+  const suit = suitDesLeads ?? suitDesLeadsParDefaut(form.effectiveRole);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
 
   const updateField = (field) => (value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: null }));
+    if (field === 'effectiveRole') setSuitDesLeads(null); // autre rôle : on repart de sa proposition
   };
 
   const validate = () => {
@@ -43,12 +49,13 @@ export function InviteModal({ open, onClose, onInvite, isInviting, roleOptions }
     e.preventDefault();
     if (!validate()) return;
 
-    const result = await onInvite(form);
+    const result = await onInvite({ ...form, suitDesLeads: suit });
     if (result?.error) {
       toast.error(result.error.message || "Erreur lors de l'invitation");
     } else {
       toast.success(`${form.fullName.trim()} a été invité avec succès`);
       setForm({ fullName: '', email: '', password: '', effectiveRole: 'technicien' });
+      setSuitDesLeads(null);
       setErrors({});
       onClose();
     }
@@ -126,6 +133,20 @@ export function InviteModal({ open, onClose, onInvite, isInviting, roleOptions }
               options={roleOptions}
             />
           </FormField>
+
+          <label className="flex items-start gap-2 text-sm text-secondary-800">
+            <input
+              type="checkbox"
+              checked={suit}
+              onChange={(e) => setSuitDesLeads(e.target.checked)}
+              disabled={isInviting}
+              className="mt-0.5 h-4 w-4 rounded border-secondary-300 text-primary-600 focus:ring-primary-500"
+            />
+            <span>
+              Suit des leads
+              <span className="block text-xs text-secondary-500">On peut lui en attribuer. Un commercial qui n’en suit aucun ne voit aucun lead.</span>
+            </span>
+          </label>
 
           <div className="flex items-center justify-end gap-3 pt-2">
             <button

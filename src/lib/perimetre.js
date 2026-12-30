@@ -75,7 +75,7 @@ export function phrasePortee(quoi, { portee, moi, inconnu = false }) {
   if (quoi === 'leads') {
     return moi.fiches.length > 0
       ? 'Vous voyez les leads qui vous sont attribués.'
-      : 'Vous voyez les leads qui vous sont attribués, et vous n’en suivez aucun pour l’instant : l’administrateur peut l’ouvrir dans votre fiche.';
+      : 'Vous voyez les leads qui vous sont attribués, et on ne peut pas encore vous en attribuer : l’administrateur doit cocher « Suit des leads » dans votre fiche.';
   }
   if (quoi === 'chantiers') return 'Vous voyez les chantiers de vos leads et ceux où vous êtes au planning.';
   if (quoi === 'entretiens') return 'Vous voyez les entretiens que vous avez créés et ceux où vous êtes au planning.';

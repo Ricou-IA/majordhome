@@ -24,7 +24,7 @@ src/
 ├── contexts/
 │   └── AuthContext.jsx                   # Provider + useAuth()
 │       Expose: user, profile, organization, membership
-│       Computed: isOrgAdmin, isTeamLeader, isTeamLeaderOrAbove, canAccessPipeline
+│       Computed: isOrgAdmin, isTeamLeader, isTeamLeaderOrAbove (droits : useCanAccess / useDroits)
 │       Actions: signIn, signUp, signOut, signInWithGoogle, resetPassword, updateProfile, joinOrganization
 │
 ├── pages/                                # Pages publiques (hors layout)

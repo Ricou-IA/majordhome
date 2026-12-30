@@ -114,6 +114,7 @@ function PlanningPending() {
  * @param {boolean} props.isCommercial
  * @param {Function} props.onCommercialChange (member, active)
  * @param {boolean} props.isCommercialSaving
+ * @param {boolean} [props.neVoitQueSesLeads] son profil ne montre que « ses » leads : sans fiche commerciale, il n'en voit aucun
  * @param {Function} props.onColorChange      (teamMemberId, hex)
  * @param {boolean} props.isColorSaving
  * @param {Function} props.onDailyBudgetChange (teamMemberId, minutes)
@@ -127,7 +128,7 @@ function PlanningPending() {
  */
 export function MemberModal({
   member, teamMember, orgRole, roleOptions, canEdit, isCurrentUser, isUpdatingRole,
-  onRoleChangeRequest, isCommercial, onCommercialChange, isCommercialSaving,
+  onRoleChangeRequest, isCommercial, onCommercialChange, isCommercialSaving, neVoitQueSesLeads = false,
   onColorChange, isColorSaving, onDailyBudgetChange, onIncludeInRoutingChange, onEndpointsChange, isRoutingSaving,
   onPasswordReset, isResettingPassword,
   colorOwners, onClose,
@@ -177,7 +178,7 @@ export function MemberModal({
                 </span>
                 {roleDisplay.sub && <span className="text-[11px] text-secondary-400">{roleDisplay.sub}</span>}
                 {isCommercial && (
-                  <span className="inline-flex px-2 py-0.5 text-[11px] font-medium rounded-full bg-secondary-100 text-secondary-700">Assignable aux leads</span>
+                  <span className="inline-flex px-2 py-0.5 text-[11px] font-medium rounded-full bg-secondary-100 text-secondary-700">Suit des leads</span>
                 )}
               </div>
             </div>
@@ -230,7 +231,7 @@ export function MemberModal({
                 </Section>
               )}
 
-              <Section title="Commercial" help="Figure dans la liste « Commercial assigné » des leads. Retirer ne désassigne rien : les leads déjà attribués gardent leur commercial.">
+              <Section title="Leads" help="Figure dans la liste « Commercial assigné » des leads. Retirer ne désassigne rien : les leads déjà attribués gardent leur commercial.">
                 <label className="inline-flex items-center gap-2 text-sm text-secondary-800">
                   <input
                     type="checkbox"
@@ -239,9 +240,14 @@ export function MemberModal({
                     disabled={!canEdit || isCommercialSaving}
                     className="h-4 w-4 rounded border-secondary-300 text-primary-600 focus:ring-primary-500 disabled:opacity-50"
                   />
-                  Assignable aux leads
+                  Suit des leads
                   {isCommercialSaving && <Loader2 className="w-4 h-4 text-primary-600 animate-spin" />}
                 </label>
+                {neVoitQueSesLeads && !isCommercial && (
+                  <p className="mt-1 text-xs text-st-attente">
+                    Son profil ne montre que ses leads, et il n’en suit aucun : son écran Leads est vide.
+                  </p>
+                )}
               </Section>
 
               <Section title="Couleur planning" help="La couleur de la personne sur le calendrier (le violet est réservé aux rendez-vous facturés).">

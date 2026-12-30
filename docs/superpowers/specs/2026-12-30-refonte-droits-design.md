@@ -1,6 +1,6 @@
 # Refonte des droits d'accès — conception
 
-> **Statut** : proposition à valider par Eric (§ 11). Aucun code écrit.
+> **Statut** : validée par Eric le 2026-12-30, avec les trois recommandations du § 11. Lots 1 et 2 écrits ; migrations `20270108_1` et `20270108_2` **non appliquées en production**, site non mis en ligne. Écarts au § 14.
 > **Date** : 2026-12-30
 > **Déclencheur** : chez Cimaj, un commercial arrivé la veille ne voit aucun lead. La grille l'y autorise, l'écran l'en empêche. Eric : « je veux qu'on repense l'ensemble du système de droit, pas juste le problème décrit ».
 > **Remplace en partie** : `2026-06-02-permissions-app-level-canonical-design.md` (lecture ouverte à toute l'entreprise) et `2026-10-06-profils-maison-par-org-design.md` (le profil suit son « modèle » hors de la grille).
@@ -218,3 +218,13 @@ Le lot 4 est le plus délicat : une vue mal fermée vide un écran sans erreur. 
 ## 13. En attendant, chez Cimaj
 
 Sans code : créer un profil « Stagiaire » sur le modèle Responsable et y retirer ce qu'on ne veut pas ouvrir (marges, suppression…). Il verra tous les leads. Il gardera les gestes de responsable absents de la grille : factures, avoirs, certificats.
+
+## 14. Lots 1 et 2 tels que livrés : écarts à la conception
+
+- **Devis** : oui ou non, pas encore « les siens ». La liste des devis ne connaît pas la personne à qui le lead est attribué ; à faire avec le lot 3.
+- **`allowed` n'est pas une copie à synchroniser** : c'est le oui / non, `portee` le précise. Rien à supprimer au lot 5.
+- **Écritures de `interventions`** (entretiens, SAV) : toujours sous « Clients : modifier » en base. Lot 3.
+- **Gestes du technicien et du responsable** sans ligne dans la grille : 31 tests de rôle restent en dur (`node scripts/audit-droits.mjs --liste`). Lot 3.
+- **Garde d'écriture par déclencheur**, et non par policy seule : `update_majordhome_lead` écrit en propriétaire et ne passe pas par les policies. Le déclencheur voit la ligne avant et après, donc aussi les ricochets permis.
+- **`role_can_ligne` s'appelle `role_can_sur`** ; `peut` vient de `useDroits(ressource)`, pas de `useCanAccess()`.
+- **Avant / après** sur les 25 membres réels, 1 000 droits comparés : aucun écart le 2026-12-30.

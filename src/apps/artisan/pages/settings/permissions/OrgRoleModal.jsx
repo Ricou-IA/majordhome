@@ -93,8 +93,8 @@ export function OrgRoleModal({ open, onClose, onSubmit, initial = null, isSaving
                   </label>
                 ))}
                 <p className="text-xs text-secondary-500">
-                  Le profil démarre avec les droits de son modèle ; vous ajustez ensuite ses cases dans la grille.
-                  Hors de la grille, l’application le traite comme son modèle.
+                  Le profil démarre avec les droits de son modèle ; vous les ajustez ensuite un par un.
+                  Pour le planning, les factures et la boutique, l’application le traite comme son modèle.
                 </p>
               </div>
             )}

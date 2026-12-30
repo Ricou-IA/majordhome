@@ -26,6 +26,14 @@ import { REGISTRY, iterAppDefaults } from '../src/lib/permissionsRegistry.js';
 
 // Tables dont les écritures passent par role_can. Étendre à chaque bascule.
 const GOVERNED = ['clients', 'equipments', 'interventions', 'contracts', 'leads', 'quotes', 'catalog_items'];
+// Tables dont le « c'est le mien » est tenu par un déclencheur (20270108_2) : la policy dit oui / non,
+// la garde compare la ligne avant et après. Sans elle, « modifier les siens » modifierait tout.
+const GARDES = {
+  leads: 'aa_leads_garde_droits',
+  lead_interactions: 'aa_lead_interactions_garde_droits',
+  lead_pennylane_quotes: 'aa_lead_pennylane_quotes_garde_droits',
+  chantiers: 'aa_chantiers_garde_droits',
+};
 // § 5 : catalog_items porte en plus des privilèges PAR COLONNE (20261028_4).
 // Resource réellement citée par les policies quand elle diffère du registre.
 // interventions : le registre (spec § 9) la range sous `entretiens` (double propriétaire
@@ -33,8 +41,7 @@ const GOVERNED = ['clients', 'equipments', 'interventions', 'contracts', 'leads'
 // admin — même verdict que l'union prévue). Écart connu, à résorber en basculant les policies,
 // pas en éditant le registre.
 const POLICY_RESOURCE = { interventions: 'clients' };
-// Actions UPDATE acceptées : edit OU edit_own (le « c'est le mien » est tenu par l'écran).
-const SQL_ACTIONS = { INSERT: ['create', 'edit'], UPDATE: ['edit', 'edit_own'], DELETE: ['delete'] };
+const SQL_ACTIONS = { INSERT: ['create', 'edit'], UPDATE: ['edit'], DELETE: ['delete'] };
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i !== -1 ? args[i + 1] : null; };
@@ -82,15 +89,27 @@ async function main() {
   const sql = await requeteur();
 
   // 1. Défauts DB == registre (exactement : ni ligne en plus, ni en moins, ni valeur différente)
-  const dbRows = await sql('SELECT role, resource, action, allowed FROM majordhome.app_role_permissions');
+  const dbRows = await sql('SELECT role, resource, action, allowed, portee, portees, verrou FROM majordhome.app_role_permissions');
   const cle = (r) => `${r.role}:${r.resource}:${r.action}`;
-  const db = new Map(dbRows.map((r) => [cle(r), r.allowed === true]));
-  const reg = new Map([...iterAppDefaults()].map((r) => [cle(r), r.allowed]));
+  const dit = (r) => `${r.allowed ? r.portee || 'oui' : 'non'}${r.portees ? ' (à portée)' : ''}${r.verrou ? ' (administrateur)' : ''}`;
+  const db = new Map(dbRows.map((r) => [cle(r), dit(r)]));
+  const reg = new Map([...iterAppDefaults()].map((r) => [cle(r), dit(r)]));
   for (const [k, v] of reg) {
     if (!db.has(k)) erreurs.push(`défaut absent en base : ${k} (attendu ${v})`);
     else if (db.get(k) !== v) erreurs.push(`défaut divergent : ${k} base=${db.get(k)} registre=${v}`);
   }
   for (const k of db.keys()) if (!reg.has(k)) erreurs.push(`défaut en base hors registre : ${k}`);
+
+  // 1 bis. Réglages des entreprises : droit connu, portée admise, rien sur un droit d'administrateur
+  const reglages = await sql('SELECT org_id, role, resource, action, allowed, portee FROM majordhome.role_permissions');
+  for (const r of reglages) {
+    const spec = REGISTRY[r.resource]?.actions[r.action];
+    const ou = `réglage ${cle(r)} (${r.org_id})`;
+    if (!spec) erreurs.push(`${ou} : droit inconnu du registre, sans effet`);
+    else if (spec.verrou) erreurs.push(`${ou} : droit réservé à l'administrateur, sans effet`);
+    else if (spec.portees && r.allowed && !r.portee) erreurs.push(`${ou} : portée manquante`);
+    else if (r.portee && (!spec.portees || !r.allowed)) erreurs.push(`${ou} : portée « ${r.portee} » sans objet`);
+  }
 
   // 2. Policies d'écriture des tables du registre
   const pols = await sql(`SELECT tablename, policyname, cmd, coalesce(qual, '') || ' ' || coalesce(with_check, '') AS expr
@@ -127,13 +146,22 @@ async function main() {
   }
   for (const t of GOVERNED) if (!tablesRegistre.some((x) => x.table === t)) erreurs.push(`table gouvernée ${t} absente du registre`);
 
+  // 2 bis. Gardes « les siens » : présentes et actives
+  const gardes = await sql(`SELECT c.relname AS tablename, t.tgname, t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'majordhome' AND NOT t.tgisinternal AND t.tgname LIKE 'aa\\_%\\_garde\\_droits'`);
+  for (const [table, nom] of Object.entries(GARDES)) {
+    const g = gardes.find((x) => x.tablename === table && x.tgname === nom);
+    if (!g) erreurs.push(`${table} : garde ${nom} absente (« modifier les siens » modifierait tout)`);
+    else if (g.tgenabled === 'D') erreurs.push(`${table} : garde ${nom} désactivée`);
+  }
+
   // 3. Arbitre : jamais exécutable par anon
   const priv = await sql(`SELECT has_function_privilege('anon', 'majordhome.role_can(uuid, text, text)', 'EXECUTE') AS anon,
     has_function_privilege('authenticated', 'majordhome.role_can(uuid, text, text)', 'EXECUTE') AS auth`);
   if (priv[0]?.anon) erreurs.push('anon a EXECUTE sur majordhome.role_can');
   if (!priv[0]?.auth) erreurs.push('authenticated sans EXECUTE sur majordhome.role_can');
 
-  // 4. Profils maison (20261006_1..2) : intégrité + role_can les consulte + ACL
+  // 4. Profils maison (20261006_1..2) : intégrité + la portée les consulte + ACL
   const present = await sql(`SELECT to_regclass('majordhome.org_roles') IS NOT NULL AS ok`);
   if (!present[0]?.ok) {
     erreurs.push('majordhome.org_roles absente : migration 20261006_1_org_roles non appliquée');
@@ -150,10 +178,15 @@ async function main() {
   for (const o of overrides) {
     if (!codesParOrg.get(o.org_id)?.has(o.role)) erreurs.push(`surcharge orpheline : role=${o.role} org=${o.org_id} (aucun profil maison de cette org)`);
   }
-  const roleCanSrc = !present[0]?.ok ? [] : await sql(`SELECT prosrc FROM pg_proc WHERE oid = 'majordhome.role_can(uuid, text, text)'::regprocedure`);
-  if (!/user_org_role_code/.test(roleCanSrc[0]?.prosrc || '')) erreurs.push('majordhome.role_can ne consulte pas user_org_role_code (profils maison ignorés en base)');
+  const porteeSrc = !present[0]?.ok ? [] : await sql(`SELECT prosrc FROM pg_proc WHERE oid = 'majordhome.portee(uuid, text, text)'::regprocedure`);
+  if (!/user_org_role_code/.test(porteeSrc[0]?.prosrc || '')) erreurs.push('majordhome.portee ne consulte pas user_org_role_code (profils maison ignorés en base)');
   const fnsMaison = ['majordhome.user_org_role_code(uuid)', 'public.org_role_create(uuid, text, text)', 'public.org_role_update(uuid, text, boolean)',
-    'public.org_role_delete(uuid)', 'public.member_set_org_role(uuid, uuid, uuid)'];
+    'public.org_role_delete(uuid)', 'public.member_set_org_role(uuid, uuid, uuid)',
+    // Portée (20270108_1 et _2)
+    'majordhome.portee(uuid, text, text)', 'majordhome.role_can_sur(uuid, text, text, boolean)', 'majordhome.mes_fiches_commerciales(uuid)',
+    'majordhome.mes_poses_au_planning(uuid)', 'majordhome.lead_modifiable(uuid, uuid)', 'majordhome.chantier_est_le_mien(uuid, uuid, uuid)',
+    'majordhome.quote_lignes_modifiables(uuid)', 'public.mon_perimetre(uuid)', 'public.org_role_permissions_reset(uuid, text)',
+    'public.org_upsert_role_permission(uuid, text, text, text, boolean, text)', 'public.lead_search(uuid, text, uuid[], integer, boolean)'];
   for (const f of fnsMaison) {
     const p = await sql(`SELECT has_function_privilege('anon', '${f}', 'EXECUTE') AS anon`);
     if (p[0]?.anon) erreurs.push(`anon a EXECUTE sur ${f}`);

@@ -227,9 +227,8 @@ Trois rôles d'organisation :
 | `team_leader` | Clients, planning, assignation |
 | `user` (technicien) | Vue projets, rapports terrain |
 
-- Un **rôle métier** complémentaire (ex. `business_role = 'Commercial'`) débloque l'accès au pipeline.
-- Pattern : `const { isOrgAdmin, isTeamLeaderOrAbove, canAccessPipeline } = useAuth();`
-- **Permissions granulaires** stockées en base (`role_permissions` : rôle × ressource × action × `allowed`), éditables via une UI "Droits d'accès" (`org_admin` only). `org_admin` bypasse tout.
+- Un **rôle métier** complémentaire (`business_role = 'Commercial'`) donne le profil Commercial.
+- **Permissions granulaires** stockées en base (`role_permissions` : rôle × ressource × action × `allowed` et `portee`, « les siens » ou « tous »), éditables via une UI "Droits d'accès" (`org_admin` only). `org_admin` bypasse tout.
 - Pattern de garde composant : `const { can } = useCanAccess(); if (!can('resource','action')) return <AccessDenied />;`
 - **Provisioning nouvelle org** : RPC qui copie les permissions d'une org template (idempotent, `service_role` only).
 

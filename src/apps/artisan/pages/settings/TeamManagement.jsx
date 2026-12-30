@@ -2,7 +2,7 @@
  * TeamManagement.jsx - Arpet
  * ============================================================================
  * Page « Administration utilisateurs » (org_admin uniquement) : onglet Membres
- * + onglet Droits d'accès et profils (`PermissionsEditor embedded`, ?tab=droits).
+ * + onglet Droits d'accès et profils (`PermissionsEditor`, ?tab=droits&profil=).
  *
  * Source unique : core.organization_members + profiles
  * Synthèse en lecture seule (une ligne par membre, cliquable) ; toute l'édition
@@ -20,13 +20,14 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import PermissionsEditor from './PermissionsEditor';
 import { useAuth } from '@contexts/AuthContext';
-import { useOrgMembers } from '@hooks/usePermissions';
+import { useOrgMembers, usePermissions } from '@hooks/usePermissions';
 import { useLeadCommercials, useSetLeadCommercial } from '@hooks/useLeads';
 import { useOrgRoles } from '@hooks/useOrgRoles';
 import { buildRoleOptions, parseRoleChoice } from '@/lib/orgRoles';
 import { useTeamMembers, useSetTeamMemberColor, useSetTeamMemberRouting, useEnsureTeamMember } from '@hooks/useAppointments';
 import { logger } from '@lib/logger';
-import { EFFECTIVE_ROLES, ROLE_LABELS, ROLE_DB_MAPPING } from '@lib/permissions';
+import { EFFECTIVE_ROLES, ROLE_LABELS, ROLE_DB_MAPPING, computeEffectiveRole } from '@lib/permissions';
+import { resoudrePortee } from '@lib/permissionsRegistry';
 import { Users, Shield, Loader2, AlertCircle, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@components/ui/confirm-dialog';
@@ -91,6 +92,21 @@ export default function TeamManagement() {
     [commercials],
   );
   const [savingCommercialId, setSavingCommercialId] = useState(null);
+  // Modèle (rôle standard) d'un choix de menu : « Suit des leads » se propose d'après lui.
+  const modeleDuChoix = (value) => {
+    const choice = parseRoleChoice(value);
+    if (choice?.kind === 'org') return activeOrgRoles.find((r) => r.id === choice.orgRoleId)?.base_role || null;
+    return choice?.role || null;
+  };
+  // Un membre qui ne voit que « ses » leads et n'en suit aucun a un écran vide : sa fiche le signale.
+  const { permissionMap } = usePermissions(orgId);
+  const neVoitQueSesLeads = (member) => {
+    const maison = memberOrgRoleByUser.get(member.user_id);
+    return resoudrePortee(
+      permissionMap, computeEffectiveRole(member.profile, { role: member.role }),
+      'pipeline', 'view', maison?.is_active ? maison.code : null,
+    ) === 'siens';
+  };
   // Compétences (type × rôle) des techniciens : compteurs sur la ligne, grille dans la modale.
   const technicianIds = useMemo(
     () => (teamMembers || []).filter((t) => t.role === 'technician').map((t) => t.id),
@@ -178,6 +194,10 @@ export default function TeamManagement() {
   /**
    * Exécute le changement de rôle après confirmation
    */
+  // Devenir commercial sans fiche commerciale, c'est ne voir aucun lead (Cimaj, 2026-12-29) : elle suit le rôle.
+  const suivraDesLeads = (member, newRole) =>
+    modeleDuChoix(newRole) === 'commercial' && !commercialUserIds.has(member.user_id);
+
   const handleRoleChangeConfirm = async () => {
     if (!roleChangeConfirm) return;
 
@@ -214,6 +234,14 @@ export default function TeamManagement() {
           toast.success(`Rôle de ${name} changé en ${ROLE_LABELS[choice.role]}`);
         }
       }
+      if (suivraDesLeads(member, newRole)) {
+        try {
+          await setCommercial({ userId: member.user_id, active: true });
+        } catch (err) {
+          logger.error('[TeamManagement] fiche commerciale non créée', err);
+          toast.error(`${name} ne suit pas encore de leads : cochez « Suit des leads » dans sa fiche`);
+        }
+      }
     } catch (err) {
       toast.error(err?.code === '42501' ? 'Réservé à l’administrateur' : (err.message || 'Erreur inattendue'));
     } finally {
@@ -236,16 +264,21 @@ export default function TeamManagement() {
       fullName: form.fullName,
       effectiveRole,
     });
-    if (result?.error || !orgRole) return result;
+    if (result?.error || (!orgRole && !form.suitDesLeads)) return result;
 
     const userId = result?.data?.user?.id;
     if (!userId) {
       return { error: new Error('Compte créé, mais profil non posé (identifiant manquant) — réglez-le dans la liste') };
     }
     try {
-      await setMemberOrgRole({ userId, orgRoleId: orgRole.id });
+      if (orgRole) await setMemberOrgRole({ userId, orgRoleId: orgRole.id });
     } catch (err) {
       return { error: new Error(`Compte créé, mais profil non posé : ${err?.message || 'erreur'} — réglez-le dans la liste`) };
+    }
+    try {
+      if (form.suitDesLeads) await setCommercial({ userId, active: true });
+    } catch (err) {
+      return { error: new Error(`Compte créé, mais il ne suit pas encore de leads : ${err?.message || 'erreur'} — cochez « Suit des leads » dans sa fiche`) };
     }
     return result;
   };
@@ -261,8 +294,8 @@ export default function TeamManagement() {
       await setCommercial({ userId: member.user_id, active });
       toast.success(
         active
-          ? `${name} est assignable aux leads`
-          : `${name} n'est plus proposé à l'assignation des leads`
+          ? `${name} suit des leads : on peut lui en attribuer`
+          : `${name} n'est plus proposé pour suivre un lead`
       );
     } catch (err) {
       logger.error('[TeamManagement] setCommercial failed', err);
@@ -426,7 +459,7 @@ export default function TeamManagement() {
         ))}
       </div>
 
-      {tab === 'droits' && <PermissionsEditor embedded />}
+      {tab === 'droits' && <PermissionsEditor />}
 
       {/* Loading */}
       {tab === 'membres' && isLoading && (
@@ -506,11 +539,11 @@ export default function TeamManagement() {
           <div className="text-sm text-blue-800">
             <p className="font-medium">À propos des rôles</p>
             <ul className="mt-1 space-y-1 text-blue-700">
-              <li><strong>Administrateur</strong> — Accès complet, gestion des paramètres et de l&apos;équipe</li>
-              <li><strong>Responsable</strong> — Vision globale, supervision de l&apos;équipe</li>
-              <li><strong>Commercial</strong> — Pipeline, ses leads et chantiers, planning</li>
-              <li><strong>Technicien</strong> — Clients, chantiers planifiés, entretiens, planning</li>
-              <li><strong>Profil maison</strong> — créé dans l&apos;onglet Droits d&apos;accès à partir d&apos;un modèle ; hors de la grille des droits, l&apos;application le traite comme son modèle</li>
+              <li><strong>Administrateur</strong> : a tous les droits, règle l&apos;entreprise et l&apos;équipe</li>
+              <li><strong>Responsable</strong> : voit et modifie tout, sauf les réglages</li>
+              <li><strong>Commercial</strong> : ses leads et ses chantiers, les devis, le planning</li>
+              <li><strong>Technicien</strong> : clients, chantiers planifiés, entretiens, planning</li>
+              <li>Ce que chacun voit et fait se règle, et de nouveaux profils se créent, dans l&apos;onglet Droits d&apos;accès.</li>
             </ul>
           </div>
         </div>
@@ -528,6 +561,7 @@ export default function TeamManagement() {
         onInvite={handleInvite}
         isInviting={isInviting}
         roleOptions={roleOptions}
+        suitDesLeadsParDefaut={(value) => modeleDuChoix(value) === 'commercial'}
       />
 
       {/* Fiche membre (édition) */}
@@ -544,6 +578,7 @@ export default function TeamManagement() {
           isCommercial={commercialUserIds.has(editingMember.user_id)}
           onCommercialChange={handleCommercialChange}
           isCommercialSaving={savingCommercialId === editingMember.user_id}
+          neVoitQueSesLeads={neVoitQueSesLeads(editingMember)}
           onColorChange={handleColorChange}
           isColorSaving={!!editingTeamMember && savingColorId === editingTeamMember.id}
           onDailyBudgetChange={handleDailyBudgetChange}
@@ -564,7 +599,7 @@ export default function TeamManagement() {
         title="Changer le rôle"
         description={
           roleChangeConfirm
-            ? `Voulez-vous changer le rôle de ${roleChangeConfirm.member.profile?.full_name || "l'utilisateur"} de "${roleOptionLabel(roleChangeConfirm.oldRole)}" en "${roleOptionLabel(roleChangeConfirm.newRole)}" ?`
+            ? `Voulez-vous changer le rôle de ${roleChangeConfirm.member.profile?.full_name || "l'utilisateur"} de "${roleOptionLabel(roleChangeConfirm.oldRole)}" en "${roleOptionLabel(roleChangeConfirm.newRole)}" ?${suivraDesLeads(roleChangeConfirm.member, roleChangeConfirm.newRole) ? ' On pourra lui attribuer des leads.' : ''}`
             : ''
         }
         confirmLabel="Confirmer le changement"

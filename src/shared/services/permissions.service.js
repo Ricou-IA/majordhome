@@ -39,42 +39,34 @@ export const permissionsService = {
   },
 
   /**
-   * Met à jour une permission (upsert)
+   * Règle un ou plusieurs droits d'un profil (administrateur seul, contrôlé par la base).
    * @param {string} orgId
-   * @param {string} role
-   * @param {string} resource
-   * @param {string} action
-   * @param {boolean} allowed
-   * @returns {Promise<{data: Object|null, error: Error|null}>}
+   * @param {string} role rôle standard ou code d'un profil maison
+   * @param {Array<{ resource: string, action: string, portee: 'aucun'|'siens'|'tous', portees: boolean }>} reglages
+   *   `portees` = l'action accepte « les siens » (sinon la portée ne s'enregistre pas)
    */
-  async updatePermission(orgId, role, resource, action, allowed) {
+  async reglerDroits(orgId, role, reglages) {
     return withErrorHandling(async () => {
-      // majordhome non exposé via PostgREST → écriture par RPC SECURITY DEFINER (org_admin only)
-      const { error } = await supabase.rpc('org_upsert_role_permission', {
-        p_org_id: orgId, p_role: role, p_resource: resource, p_action: action, p_allowed: allowed,
-      });
-      if (error) throw error;
-      return { org_id: orgId, role, resource, action, allowed };
-    }, 'permissions.updatePermission');
-  },
-
-  /**
-   * Met à jour plusieurs permissions d'un coup
-   * @param {string} orgId
-   * @param {Array<{role, resource, action, allowed}>} updates
-   * @returns {Promise<{data: Array|null, error: Error|null}>}
-   */
-  async bulkUpdatePermissions(orgId, updates) {
-    return withErrorHandling(async () => {
-      // majordhome non exposé via PostgREST → RPC SECURITY DEFINER par ligne (org_admin only)
-      for (const u of updates) {
+      // majordhome non exposé via PostgREST → écriture par RPC SECURITY DEFINER
+      for (const r of reglages) {
+        const allowed = r.portee !== 'aucun';
         const { error } = await supabase.rpc('org_upsert_role_permission', {
-          p_org_id: orgId, p_role: u.role, p_resource: u.resource, p_action: u.action, p_allowed: u.allowed,
+          p_org_id: orgId, p_role: role, p_resource: r.resource, p_action: r.action,
+          p_allowed: allowed, p_portee: allowed && r.portees ? r.portee : null,
         });
         if (error) throw error;
       }
-      return updates;
-    }, 'permissions.bulkUpdatePermissions');
+      return reglages.length;
+    }, 'permissions.reglerDroits');
+  },
+
+  /** « Revenir aux droits d'origine » : retire les réglages d'un profil. Rend leur nombre. */
+  async remettreOrigine(orgId, role) {
+    return withErrorHandling(async () => {
+      const { data, error } = await supabase.rpc('org_role_permissions_reset', { p_org_id: orgId, p_role: role });
+      if (error) throw error;
+      return data;
+    }, 'permissions.remettreOrigine');
   },
 
   // ===========================================================================

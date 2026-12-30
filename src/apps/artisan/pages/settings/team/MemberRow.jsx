@@ -59,7 +59,7 @@ export function MemberRow({ member, teamMember, orgRole, isCurrentUser, isCommer
           {roleDisplay.sub && <span className="text-[11px] text-secondary-400">{roleDisplay.sub}</span>}
           {isCommercial && (
             <span className="inline-flex px-2 py-0.5 text-[11px] font-medium rounded-full bg-secondary-100 text-secondary-700" title="Figure dans la liste « Commercial assigné » des leads">
-              Assignable aux leads
+              Suit des leads
             </span>
           )}
         </div>
