@@ -1,6 +1,6 @@
 # Refonte des droits d'accès — conception
 
-> **Statut** : validée par Eric le 2026-12-30, avec les trois recommandations du § 11. Lots 1 et 2 écrits ; migrations `20270108_1` et `20270108_2` **appliquées en production le 2027-01-01**, site en ligne le même jour. Écarts au § 14. Lot 3 : migrations `20270109_1` et `_2` **appliquées en production le 2027-01-02**, cinq edges à redéployer ; écarts au § 15. Lots 4 et 5 non commencés.
+> **Statut** : validée par Eric le 2026-12-30, avec les trois recommandations du § 11. Lots 1 et 2 écrits ; migrations `20270108_1` et `20270108_2` **appliquées en production le 2027-01-01**, site en ligne le même jour. Écarts au § 14. Lot 3 : migrations `20270109_1` et `_2` **appliquées en production le 2027-01-02**, cinq edges redéployées le même jour ; écarts au § 15. Lots 4 et 5 non commencés.
 > **Date** : 2026-12-30
 > **Déclencheur** : chez Cimaj, un commercial arrivé la veille ne voit aucun lead. La grille l'y autorise, l'écran l'en empêche. Eric : « je veux qu'on repense l'ensemble du système de droit, pas juste le problème décrit ».
 > **Remplace en partie** : `2026-06-02-permissions-app-level-canonical-design.md` (lecture ouverte à toute l'entreprise) et `2026-10-06-profils-maison-par-org-design.md` (le profil suit son « modèle » hors de la grille).
@@ -244,4 +244,4 @@ Vérifié sur le journal d'audit des 60 jours précédents : les gestes réellem
 - **Une policy large et un déclencheur** pour `interventions`, au lieu de deux policies : entretien, SAV et chantier partagent la table, et un même enregistrement touche des colonnes de plusieurs droits.
 - **`reprise` au registre** : une ligne née d'un droit existant recopie les réglages de l'entreprise, pour que personne ne perde ni ne gagne rien.
 - **Place au planning** : elle garde sa valeur actuelle pour chacun ; elle ne bouge plus avec le rôle.
-- **Edges** : les versions en ligne restent compatibles avec la nouvelle grille (elles testent encore le responsable). Tant qu'elles ne sont pas redéployées, ouvrir la facturation à un commercial laisse l'envoi et l'import refusés.
+- **Edges** : redéployées après le site, sans coupure (les anciennes testaient le responsable, compatible avec la nouvelle grille).
