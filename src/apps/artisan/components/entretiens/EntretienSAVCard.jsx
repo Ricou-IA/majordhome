@@ -19,7 +19,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { isMobileFR } from '@/lib/phoneUtils';
 import { piecesEnAttente, prochaineAction, joursDAttente, libelleAttente, motifAttente } from '@/lib/kanbanEntretienSav';
 import { toast } from 'sonner';
-import { useAuth } from '@/contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { formatEuro } from '@/lib/utils';
 import { savService } from '@services/sav.service';
 import { invoicesService } from '@services/invoices.service';
@@ -119,7 +119,9 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
   const [cancelOpen, setCancelOpen] = useState(false);
   const [sendEmailOpen, setSendEmailOpen] = useState(false);
   const [avisOpen, setAvisOpen] = useState(false); // confirmation avant le SMS d'avis (Eric 2026-12-12)
-  const { isTeamLeaderOrAbove } = useAuth();
+  const { can } = useCanAccess();
+  const peutFacturer = can('facturation', 'emettre');
+  const peutEncaisser = can('facturation', 'encaisser') || peutFacturer;
   const pennylaneEnabled = usePennylaneEnabled();
   const { settings } = useOrgSettings();
   const isHubMode = pennylaneInvoiceSettings(settings).mode === 'hub';
@@ -437,7 +439,7 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
           <RangeeReperes actif={item.workflow_status === 'realise'} className="mt-auto flex items-center gap-0.5 min-w-0 overflow-hidden">
             {item.workflow_status === 'realise' ? (
               <>
-                {isTeamLeaderOrAbove ? (
+                {peutFacturer ? (
                   <RepereBouton
                     repere={repereFacture}
                     icone={Receipt}
@@ -445,11 +447,13 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
                     onClick={handleFacture}
                   />
                 ) : <RepereCarte repere={repereFacture} />}
-                <RepereBouton
-                  repere={{ etat: 'a_faire', libelle: 'Encaissé', titre: 'Marquer comme encaissé (la carte passe dans « Encaissé »)' }}
-                  icone={Euro}
-                  onClick={handleEncaisser}
-                />
+                {peutEncaisser && (
+                  <RepereBouton
+                    repere={{ etat: 'a_faire', libelle: 'Encaissé', titre: 'Marquer comme encaissé (la carte passe dans « Encaissé »)' }}
+                    icone={Euro}
+                    onClick={handleEncaisser}
+                  />
+                )}
                 {smsSent ? (
                   <RepereCarte repere={{ etat: 'fait', libelle: 'Avis', titre: 'Demande d\'avis déjà envoyée' }} />
                 ) : (
@@ -460,7 +464,7 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
                     onClick={() => setAvisOpen(true)}
                   />
                 )}
-                {isTeamLeaderOrAbove && needsExportRetry && pennylaneEnabled && (
+                {peutFacturer && needsExportRetry && pennylaneEnabled && (
                   <RepereBouton
                     repere={{
                       etat: 'attention',
@@ -471,14 +475,14 @@ export function EntretienSAVCard({ item, onClick, onRefresh, orgId, invitation =
                     onClick={handleRejeuImport}
                   />
                 )}
-                {isTeamLeaderOrAbove && canSendInvoiceEmail && (
+                {peutFacturer && canSendInvoiceEmail && (
                   <RepereBouton
                     repere={{ etat: 'a_faire', libelle: 'E-mail', titre: 'Envoyer la facture par e-mail au client' }}
                     icone={Mail}
                     onClick={() => setSendEmailOpen(true)}
                   />
                 )}
-                {isTeamLeaderOrAbove && isHubMode && item.invoice_id && item.invoice_import_status != null && type === 'entretien' && (
+                {peutFacturer && isHubMode && item.invoice_id && item.invoice_import_status != null && type === 'entretien' && (
                   <RepereBouton
                     repere={{ etat: 'a_faire', libelle: 'Avoir', titre: 'Annuler cette facture par un avoir' }}
                     icone={Undo2}

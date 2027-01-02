@@ -5,7 +5,7 @@
  * Les droits viennent du registre (src/lib/permissionsRegistry.js), leur rangement et les règles
  * de l'écran de src/lib/grilleDroits.js. La base contrôle tout réglage.
  *
- * Un profil maison démarre avec les droits de son modèle ; chaque droit peut s'en écarter.
+ * Un profil maison copie les droits du profil dont il part, puis vit sa vie (20270109_1).
  *
  * @version 3.0.0 - portée Aucun / Les siens / Tous (refonte des droits, 2026-12-30)
  * ============================================================================

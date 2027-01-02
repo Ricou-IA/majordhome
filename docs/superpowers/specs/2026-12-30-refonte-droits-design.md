@@ -1,6 +1,6 @@
 # Refonte des droits d'accès — conception
 
-> **Statut** : validée par Eric le 2026-12-30, avec les trois recommandations du § 11. Lots 1 et 2 écrits ; migrations `20270108_1` et `20270108_2` **appliquées en production le 2027-01-01** ; site pas encore mis en ligne. Écarts au § 14.
+> **Statut** : validée par Eric le 2026-12-30, avec les trois recommandations du § 11. Lots 1 et 2 écrits ; migrations `20270108_1` et `20270108_2` **appliquées en production le 2027-01-01**, site en ligne le même jour. Écarts au § 14. Lot 3 : migrations `20270109_1` et `_2` **appliquées en production le 2027-01-02**, cinq edges à redéployer ; écarts au § 15. Lots 4 et 5 non commencés.
 > **Date** : 2026-12-30
 > **Déclencheur** : chez Cimaj, un commercial arrivé la veille ne voit aucun lead. La grille l'y autorise, l'écran l'en empêche. Eric : « je veux qu'on repense l'ensemble du système de droit, pas juste le problème décrit ».
 > **Remplace en partie** : `2026-06-02-permissions-app-level-canonical-design.md` (lecture ouverte à toute l'entreprise) et `2026-10-06-profils-maison-par-org-design.md` (le profil suit son « modèle » hors de la grille).
@@ -228,3 +228,20 @@ Sans code : créer un profil « Stagiaire » sur le modèle Responsable et y ret
 - **Garde d'écriture par déclencheur**, et non par policy seule : `update_majordhome_lead` écrit en propriétaire et ne passe pas par les policies. Le déclencheur voit la ligne avant et après, donc aussi les ricochets permis.
 - **`role_can_ligne` s'appelle `role_can_sur`** ; `peut` vient de `useDroits(ressource)`, pas de `useCanAccess()`.
 - **Avant / après** sur les 25 membres réels, 1 000 droits comparés : aucun écart le 2026-12-30.
+
+## 15. Lot 3 tel que livré : écarts à la conception
+
+**Ce qui change pour quelqu'un, le jour de la mise en ligne.** La comparaison des 25 membres réels (1 525 droits) ne montre aucun écart de droit ; ces gestes étaient jusque-là ouverts sans qu'aucun droit ne les couvre :
+- un commercial qui voit la boutique ne fait plus avancer une commande (`boutique.traiter`, réglable) ;
+- un technicien ne change plus le devis, les pièces ou l'urgence d'un SAV ; il garde la clôture, le compte rendu et les notes ;
+- « Ranger » une carte et « Supprimer le contrat » ne s'affichent plus qu'à l'administrateur : la base refusait déjà aux autres ;
+- un prix forcé et une remise exceptionnelle sont tenus par la base, plus seulement par l'écran ;
+- « Figer la journée » est caché à qui la base le refusait.
+
+Vérifié sur le journal d'audit des 60 jours précédents : les gestes réellement faits par les techniciens (valider un entretien, clôturer un SAV, marquer encaissé, signer un contrat, ouvrir un SAV depuis un certificat) passent toujours.
+
+**Autres écarts**
+- **Une policy large et un déclencheur** pour `interventions`, au lieu de deux policies : entretien, SAV et chantier partagent la table, et un même enregistrement touche des colonnes de plusieurs droits.
+- **`reprise` au registre** : une ligne née d'un droit existant recopie les réglages de l'entreprise, pour que personne ne perde ni ne gagne rien.
+- **Place au planning** : elle garde sa valeur actuelle pour chacun ; elle ne bouge plus avec le rôle.
+- **Edges** : les versions en ligne restent compatibles avec la nouvelle grille (elles testent encore le responsable). Tant qu'elles ne sont pas redéployées, ouvrir la facturation à un commercial laisse l'envoi et l'import refusés.

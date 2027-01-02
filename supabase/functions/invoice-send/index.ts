@@ -4,10 +4,10 @@
 // docs/superpowers/specs/2026-09-23-facture-entretien-envoi-email-resend-design.md)
 // ============================================================================
 //
-//   1. Auth JWT user + membership team_leader+ + module Communication actif
-//      (`settings.modules.communication === true`, orgSettingsFilter). Un
-//      échec 403 de `requireOrgMembership` (rôle insuffisant OU module
-//      fermé) est reporté comme `module_communication_inactif` — la coche
+//   1. Auth JWT user + adhésion + module Communication actif
+//      (`settings.modules.communication === true`, orgSettingsFilter), puis
+//      droit facturation.emettre (403 `droit_requis`). Un échec 403 de
+//      `requireOrgMembership` (module fermé) est reporté comme `module_communication_inactif` — la coche
 //      d'envoi n'existe pas côté front tant que le module n'est pas ouvert,
 //      donc un 403 ici pointe presque toujours ce cas.
 //   2. Branding org (`_shared/mail.ts::orgBranding`) — `fromEmail` vide ⇒
@@ -51,6 +51,7 @@
 // métadonnées déjà en base.
 // ============================================================================
 import {
+  droitRefuse,
   requireOrgMembership,
   jsonResponse,
   buildCorsHeaders,
@@ -181,7 +182,6 @@ Deno.serve(async (req: Request) => {
 
   const auth = await requireOrgMembership(req, {
     orgId: body.org_id,
-    requiredRole: "team_leader",
     orgSettingsFilter: (s) =>
       (s.modules as { communication?: boolean } | undefined)?.communication === true,
   });
@@ -191,6 +191,8 @@ Deno.serve(async (req: Request) => {
     }
     return auth.response;
   }
+  const refus = await droitRefuse(req, auth.orgId, "facturation", "emettre");
+  if (refus) return refus;
   if (!RESEND_API_KEY) return jsonResponse({ error: "RESEND_API_KEY manquant" }, 500, req);
 
   const { supabase, orgId } = auth;

@@ -33,7 +33,8 @@ import { SchedulingTransitionModal } from './SchedulingTransitionModal';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { construireReglages } from '@/lib/tournee/reglages.js';
 import { trierCartes } from '@/lib/savUrgency';
-import { peutCloturerSansPlanifier, colonnesTechnicien, carteVisibleParTechnicien, limiteALaCloture } from '@/lib/savCloture';
+import { peutCloturerSansPlanifier, colonnesDuTerrain, carteDuTerrain, limiteALaCloture } from '@/lib/savCloture';
+import { lireDroits, peutPasserEn } from '@/lib/droitsIntervention';
 import { SAVInterventionFaiteModal } from './SAVInterventionFaiteModal';
 import {
   colonneDeCarte, statutViseParDepot, zoneDeCarte, planifiableAvecEntretien, COLONNES_PAR_ZONE,
@@ -52,9 +53,11 @@ import { QUOTE_STATUSES } from '@services/devis.service';
  */
 export function EntretienSAVKanban({ zone = 'sav' }) {
   const estSav = zone === 'sav';
-  const { organization } = useAuth();
+  const { organization, isOrgAdmin } = useAuth();
   const orgId = organization?.id;
-  const { can, effectiveRole } = useCanAccess();
+  const { can, portee } = useCanAccess();
+  // Le bureau programme et suit ; sans ce droit, on voit ce qui est au planning, ce qui est fait et les SAV en attente.
+  const programme = can('entretiens', 'programmer');
   // Droit de CE kanban : « SAV : voir » ou « Entretiens : voir » (tous, ou les siens).
   const { voir, moi, enAttente: droitsEnAttente, inconnu: perimetreInconnu } = useDroits(estSav ? 'sav' : 'entretiens');
   const phraseDroits = phrasePortee(estSav ? 'sav' : 'entretiens', { portee: voir, moi, inconnu: perimetreInconnu });
@@ -81,14 +84,12 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
     [items, selectedItem],
   );
 
-  // Colonnes visibles selon le rôle
+  // Colonnes visibles
   const visibleColumns = useMemo(() => {
     // Colonnes du kanban affiché (SAV ou Entretiens) : règles dans src/lib/kanbanEntretienSav.js.
     // « Demande de contrat » et « Pièces commandées » n'ont pas de colonne (Eric 2026-11-23).
     const affichees = COLONNES_PAR_ZONE[zone].map(valeur => KANBAN_COLUMNS.find(c => c.value === valeur));
-    const cols = effectiveRole === 'technicien'
-      ? affichees.filter(c => colonnesTechnicien().includes(c.value))
-      : affichees;
+    const cols = programme ? affichees : affichees.filter(c => colonnesDuTerrain().includes(c.value));
     const libelle = (c) => {
       // La colonne Encaissé ne montre que les cartes encaissées récemment : on le dit.
       if (c.value === 'facture') return `${c.label} · ${ENCAISSEES_DEPUIS_JOURS} j`;
@@ -97,24 +98,21 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
       return c.label;
     };
     return cols.map(c => ({ id: c.value, label: libelle(c), color: c.color }));
-  }, [effectiveRole, zone]);
+  }, [programme, zone]);
 
   // Cartes de ce kanban que la personne voit, avant de passer au KanbanBoard
   const roleFilteredItems = useMemo(() => {
     // Un SAV se suit dans le SAV ; dès qu'on lui ajoute l'entretien, côté Entretiens.
     let result = filtrerParPortee(items.filter(i => zoneDeCarte(i) === zone), voir, i => interventionEstLaMienne(i, moi));
-    if (effectiveRole === 'technicien') {
-      // Son planning, plus les demandes SAV en attente qu'il peut clôturer lui-même
-      // (jamais les entretiens « À planifier » : la programmation reste au bureau).
-      result = result.filter(carteVisibleParTechnicien);
-    }
+    // Jamais les entretiens « À planifier » sans ce droit : la programmation reste au bureau.
+    if (!programme) result = result.filter(carteDuTerrain);
     // SAV urgents à traiter en tête de colonne, puis date ascendante — même date que celle
     // affichée sur la carte : next_rdv_date > scheduled_date > created_at (src/lib/savUrgency.js).
     // `colonne` = colonne affichée (une demande de contrat n'en a pas : hors kanban).
     return trierCartes(result)
       .map(i => ({ ...i, colonne: colonneDeCarte(i, zone) }))
       .filter(i => i.colonne);
-  }, [items, effectiveRole, voir, moi, zone]);
+  }, [items, programme, voir, moi, zone]);
 
   // =========================================================================
   // SEARCH FILTER
@@ -187,7 +185,7 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
 
     // SAV déposé directement en Réalisé : le technicien est déjà intervenu → fenêtre
     // « Intervention faite » (clôture + inscription au planning après coup).
-    if (newStatus === 'realise' && peutCloturerSansPlanifier(item)) {
+    if (newStatus === 'realise' && peutCloturerSansPlanifier(item) && (can('sav', 'edit') || can('sav', 'cloturer'))) {
       setPendingTransition({ item, oldStatus, newStatus, type: 'close' });
       return;
     }
@@ -196,6 +194,12 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
     // Planifier, envoyer un devis ou déplacer la carte restent au bureau.
     if (limiteALaCloture(item, { canEditSav: can('sav', 'edit'), peutCloturer: can('sav', 'cloturer') })) {
       toast.error('Pour une demande SAV, utilisez « Intervention faite » : le reste se fait au bureau');
+      return;
+    }
+
+    // Un geste que la base refuserait ne part pas (même règle : droitsIntervention.js).
+    if (!peutPasserEn(item, newStatus, lireDroits(can, portee))) {
+      toast.error('Vos droits ne permettent pas de déplacer cette carte');
       return;
     }
 
@@ -236,7 +240,7 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
     } else {
       handleDirectTransition(item, newStatus);
     }
-  }, [roleFilteredItems, handleDirectTransition, handleUnschedule, can]);
+  }, [roleFilteredItems, handleDirectTransition, handleUnschedule, can, portee]);
 
   const handleCancelTransition = useCallback(() => {
     setPendingTransition(null);
@@ -318,10 +322,10 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
     <EntretienSAVCard
       item={item} onClick={setSelectedItem} onRefresh={refresh} orgId={orgId}
       invitation={invitationsParContrat.get(item.effective_contract_id || item.contract_id) || null}
-      canRanger={effectiveRole !== 'technicien'}
+      canRanger={isOrgAdmin} // ranger supprime la carte : administrateur, comme toute suppression
       zone={zone}
     />
-  ), [refresh, orgId, invitationsParContrat, effectiveRole, zone]);
+  ), [refresh, orgId, invitationsParContrat, isOrgAdmin, zone]);
 
   if (isLoading || droitsEnAttente) {
     return (
@@ -352,8 +356,8 @@ export function EntretienSAVKanban({ zone = 'sav' }) {
       colonnesRepliables={['facture']}
       headerRight={
         <>
-          {/* Campagne d'appels = entretiens à planifier, au bureau (jamais le technicien) */}
-          {!estSav && effectiveRole !== 'technicien' && (
+          {/* Campagne d'appels = entretiens à planifier, au bureau */}
+          {!estSav && programme && (
             <LancerAppelButton
               items={roleFilteredItems.filter((i) => i.workflow_status === 'a_planifier')}
               orgId={orgId}

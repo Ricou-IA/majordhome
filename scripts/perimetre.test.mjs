@@ -1,7 +1,7 @@
 // Tests du module pur src/lib/perimetre.js — `node --test scripts/perimetre.test.mjs`
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { devisEstLeMien,
   PERSONNE, leadEstLeMien, chantierEstLeMien, interventionEstLaMienne, peutSur, filtrerParPortee,
   chantiersVisibles, phrasePortee,
 } from '../src/lib/perimetre.js';
@@ -67,7 +67,7 @@ test('commercial sans fiche : rien, ni toute l’entreprise ni les chantiers san
 });
 
 test('technicien : tous les chantiers, aux étapes Planifié et Réceptionné seulement', () => {
-  assert.deepEqual(chantiersVisibles(tous, { portee: 'tous', moi: PERSONNE, etapesTechnicien: true }), [personne, auPlanning]);
+  assert.deepEqual(chantiersVisibles(tous, { portee: 'tous', moi: PERSONNE, poseesSeulement: true }), [personne, auPlanning]);
 });
 
 test('un écran réduit le dit, un écran complet ne dit rien', () => {
@@ -77,4 +77,13 @@ test('un écran réduit le dit, un écran complet ne dit rien', () => {
   assert.match(phrasePortee('leads', { portee: 'siens', moi: PERSONNE }), /cocher « Suit des leads »/);
   assert.match(phrasePortee('leads', { portee: 'siens', moi: PERSONNE, inconnu: true }), /n’ont pas pu être lus/);
   for (const quoi of ['chantiers', 'entretiens', 'sav']) assert.match(phrasePortee(quoi, { portee: 'siens', moi }), /au planning/);
+});
+
+test('devis : celui que j’ai créé, ou dont le lead m’est attribué', () => {
+  assert.equal(devisEstLeMien({ created_by: moi.userId }, moi), true);
+  assert.equal(devisEstLeMien({ created_by: 'autre', lead_assigned_user_id: moi.fiches[0] }, moi), true);
+  assert.equal(devisEstLeMien({ created_by: 'autre', lead_assigned_user_id: 'fiche-d-un-collegue' }, moi), false);
+  assert.equal(devisEstLeMien({ created_by: null, lead_assigned_user_id: null }, PERSONNE), false);
+  assert.equal(devisEstLeMien(null, moi), false);
+  assert.match(phrasePortee('devis', { portee: 'siens', moi }), /devis que vous avez créés/);
 });

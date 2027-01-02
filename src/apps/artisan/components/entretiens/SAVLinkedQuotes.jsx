@@ -10,11 +10,13 @@
  * fait à l'écran (envoi dans Pennylane) : mêmes règles, et rien n'est écrit si la carte y est déjà.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FilePlus2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCanAccess } from '@hooks/usePermissions';
+import { useDroits } from '@hooks/useDroits';
+import { devisEstLeMien } from '@/lib/perimetre';
 import { useDevisByIntervention } from '@hooks/useDevis';
 import { LigneDevisSav } from './LigneDevisSav';
 import { ModifierDevisSav } from './ModifierDevisSav';
@@ -37,6 +39,7 @@ import DevisModal from '../devis/DevisModal';
  */
 export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced, actions = null, devisAOuvrir = null, onDevisOuvert }) {
   const { can } = useCanAccess();
+  const { peut: peutSurDevis, moi } = useDroits('devis');
   // Le détail d'un devis (prix, marge) suit le droit « devis.view » : un technicien ne l'a pas par défaut.
   const peutVoir = can('devis', 'view');
   const { quotes, isLoading } = useDevisByIntervention(peutVoir ? item.id : null);
@@ -48,15 +51,19 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
   const [edition, setEdition] = useState(false);
 
   const peutCreer = canEdit && can('devis', 'create');
-  const peutModifier = canEdit && can('devis', 'edit');
+  const peutModifier = useCallback(
+    (quote) => canEdit && peutSurDevis('edit', devisEstLeMien(quote, moi)),
+    [canEdit, peutSurDevis, moi],
+  );
 
   // La fiche demande l'ouverture d'un devis (bouton « Envoyer le devis ») : l'envoi au client se fait
   // dans la fenêtre du devis, seule voie d'envoi.
   useEffect(() => {
     if (!devisAOuvrir) return;
-    if (peutVoir) { setEdition(peutModifier); setOpenQuoteId(devisAOuvrir); }
+    if (isLoading) return; // on attend la liste : elle dit si ce devis se modifie ou se lit
+    if (peutVoir) { setEdition(peutModifier(quotes.find((q) => q.id === devisAOuvrir))); setOpenQuoteId(devisAOuvrir); }
     onDevisOuvert?.();
-  }, [devisAOuvrir, peutVoir, peutModifier, onDevisOuvert]);
+  }, [devisAOuvrir, peutVoir, peutModifier, quotes, isLoading, onDevisOuvert]);
 
   // Reporte sur la carte le statut du devis qui vient de changer. Le devis est relu en base :
   // la fenêtre de devis ne dit pas ce qui a changé, et il peut avoir été supprimé.
@@ -90,7 +97,7 @@ export function SAVLinkedQuotes({ item, canEdit = true, onUpdated, onCardSynced,
         <ul className="rounded-lg border border-secondary-200 divide-y divide-secondary-100">
           {quotes.map((quote) => (
             <LigneDevisSav
-              key={quote.id} quote={quote} peutModifier={peutModifier} onNote={() => onUpdated?.()}
+              key={quote.id} quote={quote} peutModifier={peutModifier(quote)} onNote={() => onUpdated?.()}
               onOuvrir={(mode) => { setEdition(mode === 'edition'); setOpenQuoteId(quote.id); }}
             />
           ))}

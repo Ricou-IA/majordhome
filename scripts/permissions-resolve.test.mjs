@@ -17,17 +17,18 @@ test('sans profil maison : surcharge du rôle puis défaut (comportement inchang
   assert.equal(resolvePermission({}, 'org_admin', 'pipeline', 'delete'), true);
 });
 
-test('surcharge du profil maison > surcharge du modèle > défaut du modèle', () => {
+test('un profil maison a ses réglages, puis les droits d’origine ; il ne suit pas le profil dont il part', () => {
   const map = { 'secretaire:pipeline:view': true, 'technicien:pipeline:view': false };
   assert.equal(resolvePermission(map, 'technicien', 'pipeline', 'view', 'secretaire'), true);
-  // pas de surcharge maison sur clients.create → surcharge du modèle
-  assert.equal(resolvePermission({ 'technicien:clients:create': true }, 'technicien', 'clients', 'create', 'secretaire'), true);
-  // ni maison ni modèle → défaut du modèle
+  // réglage posé sur le technicien APRÈS la création du profil : sans effet sur lui (20270109_1)
+  assert.equal(resolvePermission({ 'technicien:clients:create': true }, 'technicien', 'clients', 'create', 'secretaire'), false);
+  assert.equal(resolvePermission({ 'technicien:clients:create': true }, 'technicien', 'clients', 'create'), true);
+  // pas de réglage → droits d'origine
   assert.equal(resolvePermission({}, 'technicien', 'clients', 'edit', 'secretaire'), true);
   assert.equal(resolvePermission({}, 'technicien', 'clients', 'create', 'secretaire'), false);
 });
 
-test('surcharge maison à false l’emporte même si le modèle dit true', () => {
+test('un réglage du profil à non l’emporte sur les droits d’origine', () => {
   const map = { 'secretaire:clients:edit': false };
   assert.equal(resolvePermission(map, 'technicien', 'clients', 'edit', 'secretaire'), false);
 });

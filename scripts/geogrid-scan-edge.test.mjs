@@ -43,9 +43,11 @@ test('module GeoGrid : ouvert seulement par un drapeau explicite', () => {
 
 test('l’edge vérifie l’appelant avant d’appeler Google', () => {
   const source = lire('supabase/functions/geogrid-scan/index.ts');
-  const garde = source.indexOf('await requireOrgMembership(req, { orgId, orgSettingsFilter: geogridOuvert, requiredRole: "org_admin" })');
-  assert.ok(garde > 0, 'garde absente');
-  assert.ok(garde < source.indexOf('await searchNearby('), 'la garde passe avant la recherche');
+  const adhesion = source.indexOf('await requireOrgMembership(req, { orgId, orgSettingsFilter: geogridOuvert })');
+  const droit = source.indexOf('await droitRefuse(req, auth.orgId, "visibilite", "view")');
+  assert.ok(adhesion > 0 && droit > adhesion, 'gardes absentes ou dans le désordre');
+  assert.ok(droit < source.indexOf('await searchNearby('), 'les gardes passent avant la recherche');
+  assert.ok(source.includes('if (refusDroit) return refusDroit;'));
   assert.ok(source.includes('if (!auth.ok) return auth.response;'));
   assert.match(lire('supabase/config.toml'), /\[functions\.geogrid-scan\]\r?\nverify_jwt = true/);
 });

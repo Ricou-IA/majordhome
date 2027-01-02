@@ -72,7 +72,7 @@ export default function OrderActions({ actions, isLoading, error, onRetry, retry
               <span className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${actionBloquee(a) ? STATUS_TONES.failed : (STATUS_TONES[a.status] ?? STATUS_TONES.pending)}`}>
                 {issueAction({ status: a.status, error_code: null, updated_at: a.updated_at })}
               </span>
-              {peutRejouer(a) && (
+              {onRetry && peutRejouer(a) && (
                 <button
                   type="button"
                   disabled={retryingId === a.id}

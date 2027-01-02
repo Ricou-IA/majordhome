@@ -18,10 +18,15 @@ const SOURCES_DU_ROLE = new Set([
   'src/contexts/AuthContext.jsx', 'src/lib/permissions.js', 'src/lib/permissionsRegistry.js', 'src/lib/orgRoles.js',
   'src/shared/hooks/usePermissions.js', 'src/shared/services/auth.service.js', 'src/shared/services/permissions.service.js',
 ]);
+// Nommer un rôle sans en faire un droit : liste fermée, chaque entrée dit pourquoi.
+const ADMIS = new Map([
+  // Commercial PROPOSÉ à un administrateur qui crée un lead : celui du responsable. Une suggestion, pas un droit.
+  ['src/apps/artisan/components/pipeline/LeadModal.jsx', 1],
+]);
 // `isOrgAdmin` n'est pas compté : l'administrateur a tout, c'est la seule exception voulue (cadenas).
 const ROLES_EN_DUR = [
-  /effectiveRole\s*(?:===|!==)\s*'(?:team_leader|commercial|technicien)'/g,
-  /\bisTeamLeaderOrAbove\b(?=[^,}\n]*(?:&&|\?|\)|;|\|\|))/g,
+  /(?:effectiveRole|base_role|business_role|app_role|membershipRole)\s*(?:===|!==)\s*["'](?:team_leader|commercial|technicien|Commercial|Technicien|member|user)["']/g,
+  /\bisTeamLeader(?:OrAbove)?\b/g,
   /requiredRole:\s*["']team_leader["']/g,
 ];
 
@@ -41,7 +46,7 @@ const echecs = [];
 const parFichier = {};
 for (const { nom: f, texte } of sources) {
   if (SOURCES_DU_ROLE.has(f)) continue;
-  const n = ROLES_EN_DUR.reduce((s, motif) => s + (texte.match(motif) || []).length, 0);
+  const n = ROLES_EN_DUR.reduce((s, motif) => s + (texte.match(motif) || []).length, 0) - (ADMIS.get(f) || 0);
   if (n > 0) parFichier[f] = n;
 }
 const total = Object.values(parFichier).reduce((s, n) => s + n, 0);
@@ -52,17 +57,17 @@ const lus = new Set();
 const inconnus = new Set();
 const PAIRES = [
   /\b(?:can|portee|user_can|role_can)\(\s*'([a-z_]+)'\s*,\s*'([a-z_]+)'/g,          // can('devis', 'create')
+  /droitRefuse\([^,]+,[^,]+,\s*"([a-z_]+)",\s*"([a-z_]+)"\)/g,                          // edges, helper partagé
   /p_resource:\s*["']([a-z_]+)["'],\s*p_action:\s*["']([a-z_]+)["']/g,               // edges
   /resource:\s*["']([a-z_]+)["'],\s*action:\s*["']([a-z_]+)["']/g,                   // menu, tuiles, SettingsPage
   /<(?:RouteGuard|PermissionGate) resource="([a-z_]+)"(?: action="([a-z_]+)")?/g,   // routes (« view » par défaut)
 ];
-const HORS_REGISTRE = new Set(['cedants', 'prospection_commerciale']); // administrateur seul jusqu'au lot 3
 for (const { nom: f, texte } of sources) {
   for (const motif of PAIRES) {
     for (const [, r, a = 'view'] of texte.matchAll(motif)) {
       lus.add(`${r}.${a}`);
       const ancien = a === 'edit_own' && f.startsWith('supabase/functions/'); // compris par role_can
-      if (!REGISTRY[r]?.actions[a] && !HORS_REGISTRE.has(r) && !ancien) inconnus.add(`${r}.${a} (${f})`);
+      if (!REGISTRY[r]?.actions[a] && !ancien) inconnus.add(`${r}.${a} (${f})`);
     }
   }
   // useDroits('pipeline') lit « voir » ; peut('edit', …) sur cette ressource

@@ -345,8 +345,8 @@ export const TabEquipments = ({ clientId, client = null, prefillDraft = null, on
         onAdd={handleOpenAdd}
         onEdit={handleOpenEdit}
         onDelete={handleDelete}
-        onAddToContract={hasContract ? handleAddToContract : undefined}
-        onRemoveFromContract={hasContract ? handleRemoveFromContract : undefined}
+        onAddToContract={hasContract && can('contrats', 'edit') ? handleAddToContract : undefined}
+        onRemoveFromContract={hasContract && can('contrats', 'edit') ? handleRemoveFromContract : undefined}
         hasContract={hasContract}
         contractEquipmentIds={contractEquipmentIds}
         productDocumentsMap={productDocumentsMap}

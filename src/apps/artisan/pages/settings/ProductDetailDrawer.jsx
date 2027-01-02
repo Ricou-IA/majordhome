@@ -173,7 +173,7 @@ export default function ProductDetailDrawer({ productId, supplierId, orgId, onCl
   const enrichirFerme = !product?.catalog_item_id
     ? 'Cette ligne n’est rattachée à aucun article : l’enrichissement se fait sur l’article'
     : !can('articles', 'edit')
-      ? 'L’enrichissement d’un article est réservé aux responsables'
+      ? 'Vos droits ne permettent pas d’enrichir un article'
       : dirty ? 'Enregistrez d’abord vos modifications' : null;
 
   // Auto-reset tab si onglet désactivé

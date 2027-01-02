@@ -18,7 +18,7 @@ import { useState, useMemo } from 'react';
 import { Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '@/contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { formatEuro } from '@/lib/utils';
 import { supabase } from '@/lib/supabaseClient';
 import { entretienSavKeys } from '@hooks/cacheKeys';
@@ -27,7 +27,8 @@ const pieceKey = (p) => `${p.intervention_id}:${p.idx}`;
 const lineTotal = (p) => (Number(p.prix_ht) || 0) * (Number(p.quantite) || 1);
 
 export function EntretienPartsSection({ item, orgId }) {
-  const { isTeamLeaderOrAbove } = useAuth();
+  const { can } = useCanAccess();
+  const peutCorriger = can('entretiens', 'certificats');
   const queryClient = useQueryClient();
   const [parts, setParts] = useState(() => item.parts_detail || []);
   const [pendingKey, setPendingKey] = useState(null);
@@ -130,7 +131,7 @@ export function EntretienPartsSection({ item, orgId }) {
                 {formatEuro(lineTotal(p))}
               </span>
 
-              {isTeamLeaderOrAbove && !confirming && (
+              {peutCorriger && !confirming && (
                 <>
                   <button
                     type="button"
@@ -157,7 +158,7 @@ export function EntretienPartsSection({ item, orgId }) {
                 </>
               )}
 
-              {isTeamLeaderOrAbove && confirming && (
+              {peutCorriger && confirming && (
                 <span className="flex items-center gap-1 flex-shrink-0">
                   <span className="text-[11px] text-secondary-500">Supprimer ?</span>
                   <button

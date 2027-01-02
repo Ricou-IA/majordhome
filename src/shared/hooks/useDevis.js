@@ -9,7 +9,7 @@
  * ============================================================================
  */
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { devisService, hasUnpricedLines, UNPRICED_LINES_MESSAGE } from '@services/devis.service';
 import { unwrapResult } from '@/lib/serviceHelpers';
@@ -20,6 +20,8 @@ import { poserCompteAide } from '@/lib/pennylaneQuotePayload.js';
 import { estLigneAide } from '@/lib/devisAides.js';
 import { devisKeys, leadKeys, kanbanCardKeys, clientKeys, chantierKeys, pennylaneKeys } from '@hooks/cacheKeys';
 import { useAuth } from '@contexts/AuthContext';
+import { useDroits } from '@hooks/useDroits';
+import { devisEstLeMien, filtrerParPortee } from '@/lib/perimetre';
 import { aujourdhuiIso } from '@/lib/datesFr';
 
 // Re-export for backward compatibility
@@ -28,6 +30,19 @@ export { devisKeys } from '@hooks/cacheKeys';
 // ============================================================================
 // LECTURE
 // ============================================================================
+
+/**
+ * Garde d'une liste ce que « Devis : voir » laisse voir (tous, les siens, aucun). `undefined` (liste
+ * pas encore connue) reste `undefined`, et tant que les droits ne sont pas lus la liste n'est pas connue.
+ */
+function useDevisVisibles(rows) {
+  const { voir, moi, enAttente } = useDroits('devis');
+  const visibles = useMemo(
+    () => (rows && !enAttente ? filtrerParPortee(rows, voir, (d) => devisEstLeMien(d, moi)) : undefined),
+    [rows, voir, moi, enAttente],
+  );
+  return { visibles, enAttente };
+}
 
 /**
  * Tous les devis de l'organisation (page Devis). `devis` reste `undefined` tant que la
@@ -46,7 +61,8 @@ export function useDevisListe({ enabled = true } = {}) {
     enabled: !!orgId && enabled,
     staleTime: 30_000,
   });
-  return { devis: data, isLoading, error, refetch };
+  const { visibles, enAttente } = useDevisVisibles(data);
+  return { devis: visibles, isLoading: isLoading || enAttente, error, refetch };
 }
 
 /**
@@ -71,7 +87,8 @@ export function useDevisByLead(leadId) {
     staleTime: 30_000,
   });
 
-  return { quotes: quotes || [], isLoading, error, refetch };
+  const { visibles, enAttente } = useDevisVisibles(quotes);
+  return { quotes: visibles || [], isLoading: isLoading || enAttente, error, refetch };
 }
 
 /**
@@ -96,7 +113,8 @@ export function useDevisByClient(clientId) {
     staleTime: 30_000,
   });
 
-  return { quotes: quotes || [], isLoading, error, refetch };
+  const { visibles, enAttente } = useDevisVisibles(quotes);
+  return { quotes: visibles || [], isLoading: isLoading || enAttente, error, refetch };
 }
 
 /**
@@ -121,7 +139,8 @@ export function useDevisByIntervention(interventionId) {
     staleTime: 30_000,
   });
 
-  return { quotes: quotes || [], isLoading, error, refetch };
+  const { visibles, enAttente } = useDevisVisibles(quotes);
+  return { quotes: visibles || [], isLoading: isLoading || enAttente, error, refetch };
 }
 
 /**

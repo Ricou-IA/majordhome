@@ -542,15 +542,6 @@ export const authService = {
   isOrgAdmin(membership) {
     return this.hasRole(membership, 'org_admin');
   },
-
-  /**
-   * Vérifie si l'utilisateur est team leader ou admin
-   * @param {Object} membership - Membership de l'utilisateur
-   * @returns {boolean}
-   */
-  isTeamLeaderOrAbove(membership) {
-    return this.hasRole(membership, ['org_admin', 'team_leader']);
-  },
 };
 
 export default authService;

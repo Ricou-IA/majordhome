@@ -25,7 +25,8 @@ import { spawnSync } from 'node:child_process';
 import { REGISTRY, iterAppDefaults } from '../src/lib/permissionsRegistry.js';
 
 // Tables dont les écritures passent par role_can. Étendre à chaque bascule.
-const GOVERNED = ['clients', 'equipments', 'interventions', 'contracts', 'leads', 'quotes', 'catalog_items'];
+const GOVERNED = ['clients', 'equipments', 'contracts', 'leads', 'quotes', 'catalog_items', 'invoices', 'webshop_orders', 'mail_campaigns', 'mail_segments',
+  'geogrid_scans', 'geogrid_benchmarks', 'geogrid_keyword_lists'];
 // Tables dont le « c'est le mien » est tenu par un déclencheur (20270108_2) : la policy dit oui / non,
 // la garde compare la ligne avant et après. Sans elle, « modifier les siens » modifierait tout.
 const GARDES = {
@@ -33,15 +34,17 @@ const GARDES = {
   lead_interactions: 'aa_lead_interactions_garde_droits',
   lead_pennylane_quotes: 'aa_lead_pennylane_quotes_garde_droits',
   chantiers: 'aa_chantiers_garde_droits',
+  // Entretiens et SAV : la policy ne vérifie que l'adhésion, la garde juge tout (20270109_2).
+  interventions: 'aa_interventions_garde_droits',
+  contracts: 'aa_contracts_garde_prix', // remise exceptionnelle : administrateur
 };
 // § 5 : catalog_items porte en plus des privilèges PAR COLONNE (20261028_4).
-// Resource réellement citée par les policies quand elle diffère du registre.
-// interventions : le registre (spec § 9) la range sous `entretiens` (double propriétaire
-// entretiens|chantiers), la phase 3 de juin l'a branchée sur `clients` (edit = tous, delete =
-// admin — même verdict que l'union prévue). Écart connu, à résorber en basculant les policies,
-// pas en éditant le registre.
-const POLICY_RESOURCE = { interventions: 'clients' };
 const SQL_ACTIONS = { INSERT: ['create', 'edit'], UPDATE: ['edit'], DELETE: ['delete'] };
+// Tables dont l'écriture suit une autre action que créer / modifier / supprimer.
+const ECRIT_PAR = {
+  invoices: 'emettre', webshop_orders: 'traiter', mail_campaigns: 'gerer', mail_segments: 'gerer',
+  geogrid_scans: 'view', geogrid_benchmarks: 'view', geogrid_keyword_lists: 'view',
+};
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i !== -1 ? args[i + 1] : null; };
@@ -112,8 +115,8 @@ async function main() {
   }
 
   // 2. Policies d'écriture des tables du registre
-  const pols = await sql(`SELECT tablename, policyname, cmd, coalesce(qual, '') || ' ' || coalesce(with_check, '') AS expr
-    FROM pg_policies WHERE schemaname = 'majordhome' AND cmd IN ('INSERT', 'UPDATE', 'DELETE')`);
+  const pols = await sql(`SELECT tablename, policyname, cmd, array_to_string(roles, ',') AS roles, coalesce(qual, '') || ' ' || coalesce(with_check, '') AS expr
+    FROM pg_policies WHERE schemaname = 'majordhome' AND cmd IN ('INSERT', 'UPDATE', 'DELETE', 'ALL')`);
   const parTable = new Map();
   for (const p of pols) { if (!parTable.has(p.tablename)) parTable.set(p.tablename, []); parTable.get(p.tablename).push(p); }
 
@@ -124,18 +127,24 @@ async function main() {
       tablesRegistre.push({ table, resource });
     }
   }
-  for (const { table, resource: resourceRegistre } of tablesRegistre) {
-    const resource = POLICY_RESOURCE[table] || resourceRegistre;
+  for (const { table, resource } of tablesRegistre) {
     const policies = parTable.get(table) || [];
     const gouvernee = GOVERNED.includes(table);
     const actionsSql = Object.entries(REGISTRY[resource].actions).filter(([, s]) => s.sql).map(([a, s]) => ({ action: a, sql: s.sql }));
+    if (ECRIT_PAR[table]) {
+      const motif = new RegExp(`role_can\\([^,]+, '${resource}'::text, '${ECRIT_PAR[table]}'::text\\)`);
+      const ecritures = policies.filter((p) => p.cmd !== 'SELECT' && !/service_role/.test(p.roles));
+      if (!ecritures.some((p) => motif.test(p.expr))) erreurs.push(`${table} : aucune écriture sous ${resource}.${ECRIT_PAR[table]}`);
+      for (const p of ecritures) if (!motif.test(p.expr) && !/user_effective_role/.test(p.expr)) erreurs.push(`${table} : policy hors grille ${p.policyname}`);
+      continue;
+    }
     for (const cmd of ['INSERT', 'UPDATE', 'DELETE']) {
       const attendues = actionsSql.filter((a) => a.sql === cmd).map((a) => a.action);
       if (attendues.length === 0) continue;
       const surCmd = policies.filter((p) => p.cmd === cmd);
-      const roleCan = surCmd.filter((p) => /role_can\(/.test(p.expr) && new RegExp(`'${resource}'`).test(p.expr)
+      const roleCan = surCmd.filter((p) => /role_can(?:_sur)?\(/.test(p.expr) && new RegExp(`'${resource}'`).test(p.expr)
         && SQL_ACTIONS[cmd].some((a) => new RegExp(`'${a}'`).test(p.expr)));
-      const legacy = surCmd.filter((p) => !/role_can\(/.test(p.expr));
+      const legacy = surCmd.filter((p) => !/role_can(?:_sur)?\(/.test(p.expr));
       if (gouvernee) {
         if (roleCan.length === 0) erreurs.push(`${table}.${cmd} : aucune policy role_can(…, '${resource}', …)`);
         if (legacy.length) erreurs.push(`${table}.${cmd} : policy legacy restante (${legacy.map((p) => p.policyname).join(', ')})`);
@@ -148,7 +157,7 @@ async function main() {
 
   // 2 bis. Gardes « les siens » : présentes et actives
   const gardes = await sql(`SELECT c.relname AS tablename, t.tgname, t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
-    JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'majordhome' AND NOT t.tgisinternal AND t.tgname LIKE 'aa\\_%\\_garde\\_droits'`);
+    JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'majordhome' AND NOT t.tgisinternal AND t.tgname LIKE 'aa\\_%\\_garde\\_%'`);
   for (const [table, nom] of Object.entries(GARDES)) {
     const g = gardes.find((x) => x.tablename === table && x.tgname === nom);
     if (!g) erreurs.push(`${table} : garde ${nom} absente (« modifier les siens » modifierait tout)`);
@@ -186,7 +195,17 @@ async function main() {
     'majordhome.portee(uuid, text, text)', 'majordhome.role_can_sur(uuid, text, text, boolean)', 'majordhome.mes_fiches_commerciales(uuid)',
     'majordhome.mes_poses_au_planning(uuid)', 'majordhome.lead_modifiable(uuid, uuid)', 'majordhome.chantier_est_le_mien(uuid, uuid, uuid)',
     'majordhome.quote_lignes_modifiables(uuid)', 'public.mon_perimetre(uuid)', 'public.org_role_permissions_reset(uuid, text)',
-    'public.org_upsert_role_permission(uuid, text, text, text, boolean, text)', 'public.lead_search(uuid, text, uuid[], integer, boolean)'];
+    'public.org_upsert_role_permission(uuid, text, text, text, boolean, text)', 'public.lead_search(uuid, text, uuid[], integer, boolean)',
+    // Lot 3 (20270109_1 et _2)
+    'public.team_member_set_planning_role(uuid, text)', 'majordhome.contrat_can(uuid, text)', 'majordhome.prospect_can(uuid, text)',
+    'public.devis_can(uuid, text)', 'majordhome.devis_est_le_mien(uuid, uuid, uuid)', 'majordhome.lead_a_un_devis_modifiable(uuid, uuid)'];
+  // Plus aucune fonction ne réserve un geste à un nom de rôle (celles qui CALCULENT le rôle sont admises).
+  const CALCULENT = ['effective_role_for', 'user_effective_role', 'planning_role_for', 'role_permissions_check_role', 'org_role_create', 'member_set_org_role'];
+  const enDur = await sql(`SELECT p.oid::regprocedure::text AS f, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname IN ('public', 'majordhome') AND p.prosrc ~ '''team_leader'''`);
+  for (const r of enDur) if (!CALCULENT.includes(r.proname)) erreurs.push(`${r.f} : réserve un geste à « team_leader » au lieu de la grille`);
+  const polsEnDur = await sql(`SELECT tablename, policyname FROM pg_policies WHERE schemaname IN ('majordhome', 'public', 'storage') AND (coalesce(qual, '') || coalesce(with_check, '')) ~ 'team_leader'`);
+  for (const r of polsEnDur) erreurs.push(`${r.tablename}.${r.policyname} : policy « team_leader » au lieu de la grille`);
   for (const f of fnsMaison) {
     const p = await sql(`SELECT has_function_privilege('anon', '${f}', 'EXECUTE') AS anon`);
     if (p[0]?.anon) erreurs.push(`anon a EXECUTE sur ${f}`);

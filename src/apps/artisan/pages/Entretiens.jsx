@@ -58,7 +58,8 @@ export default function Entretiens() {
   const { organization, user, loading: authLoading } = useAuth();
   const { can } = useCanAccess();
   const orgId = organization?.id;
-  const canCreateContract = can('entretiens', 'create');
+  const canCreateContract = can('contrats', 'edit');
+  const canPlan = can('entretiens', 'programmer'); // planifier, relancer : le bureau
   const currentYear = new Date().getFullYear();
   const queryClient = useQueryClient();
 
@@ -468,11 +469,11 @@ export default function Entretiens() {
             onPlanContract={handlePlanContract}
             onPlanSector={handlePlanSector}
             isPlanningDisabled={isPlanning}
-            canPlan={canCreateContract}
+            canPlan={canPlan}
             plannedContractIds={plannedContractIds}
             remindedClientIds={remindedClientIds}
             onSendReminder={handleSendReminder}
-            canSendReminder={canCreateContract}
+            canSendReminder={canPlan}
           />
         </TabsContent>
 

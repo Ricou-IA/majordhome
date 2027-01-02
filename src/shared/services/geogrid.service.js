@@ -32,7 +32,7 @@ export const geogridService = {
       });
 
       const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+      if (!resp.ok) throw new Error(data.error === 'droit_requis' ? 'Vos droits ne permettent pas de lancer un relevé' : (data.error || `HTTP ${resp.status}`));
       return data;
     }, 'geogrid.launchScan');
   },

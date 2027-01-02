@@ -246,7 +246,7 @@ export const artisanRoutes = [
     path: 'contrats',
     element: (
       <SuspenseWrapper>
-        <RouteGuard resource="entretiens">
+        <RouteGuard resource="contrats">
           <PipelineContrats />
         </RouteGuard>
       </SuspenseWrapper>
@@ -326,7 +326,9 @@ export const artisanRoutes = [
     path: 'clients/:clientId/contrat/signer',
     element: (
       <SuspenseWrapper>
-        <ContractSign />
+        <RouteGuard resource="contrats" action="edit">
+          <ContractSign />
+        </RouteGuard>
       </SuspenseWrapper>
     ),
   },
@@ -528,7 +530,7 @@ export const artisanRoutes = [
     path: 'clim',
     element: (
       <SuspenseWrapper>
-        <RouteGuard resource="devis">
+        <RouteGuard resource="clim">
           <ClimDimensionnement />
         </RouteGuard>
       </SuspenseWrapper>
@@ -641,7 +643,7 @@ export const artisanRoutes = [
     path: 'geogrid',
     element: (
       <SuspenseWrapper>
-        <RouteGuard resource="settings">
+        <RouteGuard resource="visibilite">
           <GeoGrid />
         </RouteGuard>
       </SuspenseWrapper>
@@ -672,7 +674,7 @@ export const artisanRoutes = [
     path: 'webshop',
     element: (
       <SuspenseWrapper>
-        <RouteGuard resource="pipeline">
+        <RouteGuard resource="boutique">
           <Webshop />
         </RouteGuard>
       </SuspenseWrapper>
@@ -702,7 +704,7 @@ export const artisanRoutes = [
     path: 'mailing',
     element: (
       <SuspenseWrapper>
-        <RouteGuard resource="settings">
+        <RouteGuard resource="campagnes">
           <Mailing />
         </RouteGuard>
       </SuspenseWrapper>

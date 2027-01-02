@@ -60,12 +60,12 @@ export function OrgRoleModal({ open, onClose, onSubmit, initial = null, isSaving
             />
           </FormField>
 
-          <FormField label="Modèle de départ">
+          <FormField label="Partir des droits de">
             {isEdit ? (
               <p className="text-sm text-secondary-700">
                 {ROLE_LABELS[initial.base_role] || initial.base_role}
                 <span className="block text-xs text-secondary-400">
-                  Le modèle ne se change pas : pour en changer, créez un autre profil.
+                  Point de départ à la création. Ses droits se règlent ensuite un par un.
                 </span>
               </p>
             ) : (
@@ -93,8 +93,8 @@ export function OrgRoleModal({ open, onClose, onSubmit, initial = null, isSaving
                   </label>
                 ))}
                 <p className="text-xs text-secondary-500">
-                  Le profil démarre avec les droits de son modèle ; vous les ajustez ensuite un par un.
-                  Pour le planning, les factures et la boutique, l’application le traite comme son modèle.
+                  Le profil copie ces droits aujourd’hui ; vous les ajustez ensuite un par un. Il ne suit plus
+                  ce qui change de l’autre côté.
                 </p>
               </div>
             )}

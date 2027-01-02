@@ -13,7 +13,7 @@
 import { ListeChoix } from '@/components/ui/liste-choix';
 import { useMemo, useState } from 'react';
 import { Loader2, RefreshCw, Truck, AlertTriangle, CheckCircle2, ChevronRight } from 'lucide-react';
-import { useAuth } from '@contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { useWebshopSectors, useWebshopSlots, useWebshopUnplannedOrders } from '@hooks/useWebshopTournees';
 import { UPCOMING_RANGE, RECENT_RANGE, formatSlotDate, formatDateTime, SlotStatusBadge, FillGauge } from './tourneesUi';
 import TourneeDrawer from './TourneeDrawer';
@@ -47,7 +47,8 @@ function UnplannedOrders({ canManage }) {
 }
 
 export default function TourneesTab() {
-  const { isTeamLeaderOrAbove } = useAuth();
+  const { can } = useCanAccess();
+  const peutGerer = can('boutique', 'tournees');
   const [period, setPeriod] = useState('upcoming');
   const [sectorId, setSectorId] = useState('all');
   const [onlyFilled, setOnlyFilled] = useState(false);
@@ -68,7 +69,7 @@ export default function TourneesTab() {
 
   return (
     <div className="space-y-4">
-      <UnplannedOrders canManage={isTeamLeaderOrAbove} />
+      <UnplannedOrders canManage={peutGerer} />
 
       <div className="flex flex-wrap items-center gap-2">
         {PERIODS.map((p) => (
