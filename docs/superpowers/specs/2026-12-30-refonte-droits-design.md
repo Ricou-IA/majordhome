@@ -1,6 +1,6 @@
 # Refonte des droits d'accès — conception
 
-> **Statut** : validée par Eric le 2026-12-30, avec les trois recommandations du § 11. Lots 1 et 2 écrits ; migrations `20270108_1` et `20270108_2` **appliquées en production le 2027-01-01**, site en ligne le même jour. Écarts au § 14. Lot 3 écrit le 2027-01-02, migrations `20270109_1` et `_2` répétées, **pas encore appliquées** ; écarts au § 15. Lots 4 et 5 non commencés.
+> **Statut** : validée par Eric le 2026-12-30, avec les trois recommandations du § 11. Lots 1 et 2 écrits ; migrations `20270108_1` et `20270108_2` **appliquées en production le 2027-01-01**, site en ligne le même jour. Écarts au § 14. Lot 3 : migrations `20270109_1` et `_2` **appliquées en production le 2027-01-02**, cinq edges à redéployer ; écarts au § 15. Lots 4 et 5 non commencés.
 > **Date** : 2026-12-30
 > **Déclencheur** : chez Cimaj, un commercial arrivé la veille ne voit aucun lead. La grille l'y autorise, l'écran l'en empêche. Eric : « je veux qu'on repense l'ensemble du système de droit, pas juste le problème décrit ».
 > **Remplace en partie** : `2026-06-02-permissions-app-level-canonical-design.md` (lecture ouverte à toute l'entreprise) et `2026-10-06-profils-maison-par-org-design.md` (le profil suit son « modèle » hors de la grille).
