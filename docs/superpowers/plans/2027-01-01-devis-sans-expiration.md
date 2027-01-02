@@ -1,6 +1,6 @@
 # Un devis ouvert n'expire jamais
 
-Plan de réalisation, 01/01/2027. Statut : lot 1 codé et répété le 02/01/2027, **rien n'est appliqué en production**.
+Plan de réalisation, 01/01/2027. Statut : lots 1 et 2 codés et essayés le 02/01/2027, **rien n'est appliqué ni déployé en production**.
 Remplace le cahier des charges « Prolonger des devis expirés depuis Arpet », qui prévoyait une fenêtre de prolongation à la main.
 
 Le dépôt est public : ni nom de client, ni numéro de devis, ni clé, ni secret dans ce fichier, dans le code ou dans les commits.
@@ -60,7 +60,7 @@ La règle « émission + 3 mois » (`pl_quote_target_deadline`, secret `MDH_PL_A
 
 1. Si le réglage est éteint, rien ne se passe. La base le vérifie elle-même.
 2. La base réserve au plus 40 devis à prolonger et inscrit chacun au journal avec son ancienne échéance.
-3. Le balayage envoie `PUT /quotes/{id}` avec `{ "deadline": "AAAA-MM-JJ" }`, 4 devis par seconde au plus. La limite de Pennylane est de 25 requêtes par tranche de 5 secondes.
+3. Le balayage envoie `PUT /quotes/{id}` avec `{ "deadline": "AAAA-MM-JJ" }`, 3 devis par seconde au plus. La limite de Pennylane est de 25 requêtes par tranche de 5 secondes, partagée avec le reste d'Arpet.
 4. Il contrôle la réponse : échéance égale à celle demandée, montant HT inchangé.
 5. Il inscrit le résultat au journal. La copie locale se met à jour au passage suivant.
 
@@ -71,6 +71,7 @@ Les 224 devis à traiter le 01/01 partent en 6 passages, soit une demi-heure. En
 | Situation | Ce qui se passe |
 |---|---|
 | Un devis est refusé par Pennylane | Il est noté en échec et retenté 24 heures plus tard. Les autres continuent |
+| La réponse ne permet pas de vérifier la date ou le montant | Le devis est noté en échec et le passage s'arrête |
 | Limite de débit (429) | Le passage s'arrête. Les réservations restantes sont effacées et reprises 5 minutes plus tard |
 | Clé refusée (401 ou 403) | Le passage s'arrête. Le devis en cours est noté en échec, les autres réservations sont effacées |
 | Le montant HT renvoyé diffère | Toutes les prolongations s'arrêtent pendant 24 heures et l'écran le signale |
@@ -140,6 +141,12 @@ La migration est répétée sur une base PostgreSQL locale et jetable. La photo 
 Cas couverts : réglage éteint, seule l'échéance envoyée, devis en échec isolé, arrêt sur 401, 403 et 429, montant différent, échéance renvoyée différente, rythme respecté.
 
 Une panne de la prolongation n'empêche ni la mise à jour de la copie locale ni le relevé des lignes.
+
+**Fait le 02/01/2027 :** 14 tests sur la prolongation, 6 tests existants sur les lignes. Essai complet avec le vrai balayage, la vraie migration sur une base jetable et un faux Pennylane : réglage éteint, aucun envoi ; essai sur un devis, un seul envoi avec la date seule ; 91 devis prolongés une fois chacun en 3 passages ; montant différent, arrêt ; migration absente, la copie locale se met à jour quand même.
+
+La documentation de Pennylane confirme que l'échéance peut être envoyée seule et que la réponse contient la date, le statut et le montant HT.
+
+**Essai sur un seul devis (lot 4) :** le corps `{ "essai_devis": <identifiant Pennylane> }` limite le passage à ce devis, même réglage éteint.
 
 **Point de validation :** tests verts. Rien n'est déployé.
 

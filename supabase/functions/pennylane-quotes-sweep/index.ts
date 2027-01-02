@@ -1,13 +1,13 @@
 // supabase/functions/pennylane-quotes-sweep/index.ts
-// Balayage des devis Pennylane : matérialise la table jumelle et normalise les
-// échéances (deadline = date d'émission + 3 mois).
+// Balayage des devis Pennylane : met à jour la copie locale, puis repousse l'échéance des devis restés ouverts
+// (prolongation.ts) et relève les lignes (lignes.ts).
 //
-// La règle des 3 mois n'est PAS ici : elle vit dans
-// majordhome.pl_quote_target_deadline(). La RPC d'upsert renvoie les devis à
-// corriger et leur cible — cette fonction ne fait aucune arithmétique de dates.
+// La règle de prolongation n'est PAS ici : elle vit dans la base (migration 20270109_1, réglage par entreprise
+// settings.pennylane.devis_sans_expiration). Cette fonction ne fait aucune arithmétique de dates.
 //
 // Auth : verify_jwt:false — protégée par MDH_CRON_SECRET (pattern P0.2).
 // Spec : docs/superpowers/specs/2026-08-07-devis-pl-deadline-et-materialisation-design.md
+// Prolongation : docs/superpowers/plans/2027-01-01-devis-sans-expiration.md
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {
@@ -20,6 +20,7 @@ import {
 import { identityFromPlCustomer } from "../_shared/pennylaneIdentity.js";
 import { MODE_LIGNES } from "../_shared/pennylaneLignesDevis.js";
 import { releverLignes } from "./lignes.ts";
+import { prolongerDevis } from "./prolongation.ts";
 
 const PENNYLANE_BASE_URL = "https://app.pennylane.com/api/external/v2";
 
@@ -125,9 +126,9 @@ async function sweepOrg(
   supabase: ReturnType<typeof getAdminClient>,
   orgId: string,
   apiToken: string,
-  applyDeadlines: boolean,
+  essaiDevis: number | null,
   modeLignes: "off" | "mesure" | "ecrire" = "off",
-  echeanceLignes: number = Number.POSITIVE_INFINITY,
+  echeanceAppel: number = Number.POSITIVE_INFINITY,
 ) {
   const sweepStarted = new Date().toISOString();
   const filter = encodeURIComponent(
@@ -138,7 +139,6 @@ async function sweepOrg(
   let pages = 0;
   let scanned = 0;
   let truncated = false;
-  const toNormalize: { id: number; target: string }[] = [];
   const statusSeen = new Set<string>();
 
   while (pages < MAX_PAGES) {
@@ -176,73 +176,16 @@ async function sweepOrg(
         pl_updated_at: q.updated_at ?? null,
       }));
 
-      const { data: rows, error } = await supabase.rpc("pennylane_quotes_upsert_batch", {
+      const { error } = await supabase.rpc("pennylane_quotes_upsert_batch", {
         p_org_id: orgId,
         p_rows: chunk,
       });
       if (error) throw error;
-
-      // quote_pl_id (et non pennylane_quote_id) : la colonne de sortie de la RPC
-      // est nommee distinctement de la colonne table, sinon ON CONFLICT devient
-      // ambigu cote PL/pgSQL (42702, migration 20260807_1c).
-      for (const r of (rows ?? []) as { quote_pl_id: number; target_deadline: string }[]) {
-        toNormalize.push({ id: r.quote_pl_id, target: r.target_deadline });
-      }
     }
 
     if (!payload?.has_more || !payload?.next_cursor) break;
     cursor = payload.next_cursor;
     if (pages >= MAX_PAGES) truncated = true;
-  }
-
-  // --- Normalisation des échéances -----------------------------------------
-  // Un seul PUT par devis : le statut `expired` est DÉRIVÉ de `deadline` côté
-  // Pennylane (établi par test le 2026-08-07), il se recalcule seul. Ne PAS
-  // appeler /update_status.
-  //
-  // La cible vient de la RPC (majordhome.pl_quote_target_deadline), qui ne
-  // renvoie que des allongements : une échéance prolongée à la main n'est
-  // jamais raccourcie par ce balayage (garde posée en migration 20260807_1d).
-  let normalized = 0;
-  let normalizeErrors = 0;
-  // Détail des échecs. Sans lui, un devis que Pennylane refuse durablement est
-  // retenté à CHAQUE passage sans qu'on sache pourquoi : le compteur d'erreurs
-  // ne revient jamais à zéro et perd toute valeur d'alarme. Borné à 5 pour ne
-  // pas gonfler la réponse.
-  const normalizeFailures: { id: number; target: string; status: number; detail: string }[] = [];
-
-  if (applyDeadlines && toNormalize.length > 0) {
-    // Rate limit PL V2 = 25 req / 5 s → 5 en vol maximum.
-    const CONCURRENCY = 5;
-    for (let i = 0; i < toNormalize.length; i += CONCURRENCY) {
-      const batch = toNormalize.slice(i, i + CONCURRENCY);
-      await Promise.all(batch.map(async ({ id, target }) => {
-        try {
-          const { status, data } = await callPennylane(`/quotes/${id}`, apiToken, {
-            method: "PUT",
-            body: JSON.stringify({ deadline: target }),
-          });
-          if (status >= 200 && status < 300) {
-            normalized++;
-          } else {
-            normalizeErrors++;
-            if (normalizeFailures.length < 5) {
-              normalizeFailures.push({
-                id,
-                target,
-                status,
-                detail: typeof data === "string" ? data.slice(0, 300) : JSON.stringify(data).slice(0, 300),
-              });
-            }
-          }
-        } catch (e) {
-          normalizeErrors++;
-          if (normalizeFailures.length < 5) {
-            normalizeFailures.push({ id, target, status: 0, detail: sanitizeError(e, "PUT failed") });
-          }
-        }
-      }));
-    }
   }
 
   // --- Résolution des noms clients manquants ---------------------------------
@@ -355,6 +298,25 @@ async function sweepOrg(
   });
   if (missErr) throw missErr;
 
+  // Échéances des devis restés ouverts : sur une copie locale qui vient d'être mise à jour, dans son propre try.
+  // Seule la date part. Le statut « expiré » en découle chez Pennylane (établi le 2026-08-07) : ne PAS appeler
+  // /update_status.
+  let prolongation: unknown;
+  try {
+    prolongation = await prolongerDevis(
+      supabase, orgId,
+      (devisId, echeance) => callPennylane(`/quotes/${devisId}`, apiToken, {
+        method: "PUT",
+        body: JSON.stringify({ deadline: echeance }),
+        signal: AbortSignal.timeout(15_000),
+      }),
+      { essai: essaiDevis, echeance: echeanceAppel },
+    );
+  } catch (e) {
+    console.error("[pennylane-quotes-sweep] prolongation", sanitizeError(e, "prolongation failed"));
+    prolongation = { erreur: sanitizeError(e, "prolongation failed") };
+  }
+
   // Lignes des devis : APRÈS les en-têtes, dans leur propre try — un échec est rapporté, il ne défait rien.
   let lignes: unknown = undefined;
   if (modeLignes !== "off") {
@@ -363,7 +325,7 @@ async function sweepOrg(
         supabase, orgId, modeLignes,
         // délai par appel : un appel Pennylane bloqué ne doit pas tenir l'edge jusqu'à sa coupure
         (path) => callPennylane(path, apiToken, { signal: AbortSignal.timeout(15_000) }),
-        echeanceLignes,
+        echeanceAppel,
       );
     } catch (e) {
       lignes = { erreur: sanitizeError(e, "lines failed") };
@@ -375,12 +337,8 @@ async function sweepOrg(
     pages,
     truncated,
     statuses_seen: [...statusSeen],
-    to_normalize: toNormalize.length,
-    normalized,
-    normalize_errors: normalizeErrors,
-    normalize_failures: normalizeFailures,
     marked_missing: missing ?? 0,
-    apply_deadlines: applyDeadlines,
+    prolongation,
     customers_resolved: customersResolved,
     customers_pending: customersPending,
     ...(resolveError ? { customers_resolve_error: resolveError } : {}),
@@ -405,36 +363,29 @@ Deno.serve(async (req) => {
     return jsonResponse({ success: false, error: "PENNYLANE_API_TOKEN not configured" }, 500, req);
   }
 
-  // Interrupteurs d'écriture. Tant qu'aucun des deux n'est vrai, la fonction ne
-  // touche PAS aux devis Pennylane : elle matérialise et compte seulement.
-  //
-  // Les deux canaux sont volontairement distincts :
-  //   - corps `{ "apply_deadlines": true }` → passage MANUEL délibéré, décidé
-  //     appel par appel (campagnes de normalisation pilotées à la main) ;
-  //   - env `MDH_PL_APPLY_DEADLINES` → gouverne le CRON planifié.
-  //
-  // Préfixe MDH_ obligatoire : les secrets d'edge functions Supabase sont au
-  // niveau du PROJET, et cette instance est partagée avec Pack Vendeur, Baikal
-  // et Arpet. Un nom sans préfixe vit dans un espace de noms commun aux quatre.
-  //
-  // Le cron envoie `{}` : il reste donc en lecture seule tant que la variable
-  // d'environnement n'est pas posée. Autoriser une campagne manuelle ne rend
-  // PAS le balayage automatique écrivain — c'est la propriété qu'on protège.
-  let bodyFlag = false;
+  // Le cron envoie `{}` : les prolongations suivent alors le réglage de chaque entreprise.
+  // `{ "essai_devis": 123 }` limite les prolongations de CE passage à un seul devis (id Pennylane), même réglage
+  // éteint : c'est le premier essai réel. Une valeur illisible est refusée, jamais prise pour « tous les devis ».
+  let corps: { essai_devis?: unknown } | null = null;
   try {
-    const body = await req.json();
-    bodyFlag = body?.apply_deadlines === true;
-  } catch { /* corps vide ou non-JSON : lecture seule */ }
-
-  const applyDeadlines = Deno.env.get("MDH_PL_APPLY_DEADLINES") === "true" || bodyFlag;
+    corps = await req.json();
+  } catch { /* corps vide ou non-JSON : passage ordinaire */ }
+  let essaiDevis: number | null = null;
+  if (corps && typeof corps === "object" && "essai_devis" in corps) {
+    const id = corps.essai_devis;
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) {
+      return jsonResponse({ success: false, error: "essai_devis doit être l'identifiant d'un devis Pennylane" }, 400, req);
+    }
+    essaiDevis = id;
+  }
 
   // Relevé des lignes de devis (spec 2026-12-04, lecture unique des devis) : secret MDH_PL_QUOTE_LINES = off
   // (absent : aucun appel), mesure (lit 30 devis, n'écrit rien, rend des chiffres), ecrire. Préfixe MDH_ : les
   // secrets d'edge sont au niveau du projet, partagé avec d'autres applications.
   const modeLignes = MODE_LIGNES(Deno.env.get("MDH_PL_QUOTE_LINES"));
-  // Échéance du relevé pour l'appel ENTIER (toutes organisations) : aucun devis entamé après 75 s, le cron
-  // n'attend que 120 s et l'edge est coupée à 150 s.
-  const echeanceLignes = Date.now() + 75_000;
+  // Échéance de l'appel ENTIER (toutes organisations), pour les prolongations et le relevé : aucun devis entamé
+  // après 75 s, le cron n'attend que 120 s et l'edge est coupée à 150 s.
+  const echeanceAppel = Date.now() + 75_000;
 
   const supabase = getAdminClient();
 
@@ -453,7 +404,7 @@ Deno.serve(async (req) => {
     const results: Record<string, unknown>[] = [];
     for (const org of plOrgs) {
       try {
-        results.push({ org_id: org.id, ...(await sweepOrg(supabase, org.id, apiToken, applyDeadlines, modeLignes, echeanceLignes)) });
+        results.push({ org_id: org.id, ...(await sweepOrg(supabase, org.id, apiToken, essaiDevis, modeLignes, echeanceAppel)) });
       } catch (e) {
         results.push({ org_id: org.id, error: sanitizeError(e, "sweep failed") });
       }
