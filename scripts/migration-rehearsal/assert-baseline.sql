@@ -109,8 +109,6 @@ BEGIN
   -- Vues (liste VIEWS) ; celles exposées via PostgREST doivent être security_invoker=true
   FOR r IN SELECT * FROM (VALUES
       ('public.profiles', false),
-      ('majordhome.v_planning', false),
-      ('majordhome.v_equipments_maintenance', false),
       ('public.majordhome_equipments', true),
       ('public.majordhome_pricing_equipment_types', true),
       ('public.majordhome_team_members', true),

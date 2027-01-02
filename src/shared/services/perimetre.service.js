@@ -23,4 +23,24 @@ export const perimetreService = {
       };
     }, 'perimetre.getMoi');
   },
+
+  /**
+   * Combien de leads sont attribués à un membre, par toutes ses fiches commerciales, actives ou non (« les siens »).
+   * Pour l'administrateur, qui voit tous les leads : un autre compterait les siens.
+   * @returns {Promise<{ data: number|null, error: Error|null }>}
+   */
+  async compterLeads(orgId, userId) {
+    return withErrorHandling(async () => {
+      if (!orgId || !userId) throw new Error('[perimetre] orgId et userId requis');
+      const { data: fiches, error } = await supabase
+        .from('majordhome_commercials').select('id').eq('org_id', orgId).eq('profile_id', userId);
+      if (error) throw error;
+      if (!fiches?.length) return 0;
+      const { count, error: countError } = await supabase
+        .from('majordhome_leads').select('id', { count: 'exact', head: true })
+        .eq('org_id', orgId).eq('is_deleted', false).in('assigned_user_id', fiches.map((f) => f.id));
+      if (countError) throw countError;
+      return count ?? null;
+    }, 'perimetre.compterLeads');
+  },
 };

@@ -120,6 +120,6 @@ PGOPTIONS="-c check_function_bodies=off" node $A/run.mjs --port 55433 \
   `assert-droits-portee.sql` et `assert-droits-gardes.sql` ; lot 3 (`20270109_1` et `_2`, mêmes données d'essai) :
   `assert-droits-gestes.sql` et `assert-droits-interventions.sql` ; lot 4 (`20270110_1` et `_2`) : `assert-droits-lecture.sql`,
   puis `assert-droits-lecture-modules.sql` (`20270111_1` et `_2`) ; chacun doit échouer si l'on retire la seconde migration de
-  son lot ; `parite-droits.mjs` compare ensuite l'écran et la base
+  son lot ; lot 5 : `assert-droits-historique.sql` (`20270112_1`), et toute la série rejouée avec `20270112_2` ; `parite-droits.mjs` compare ensuite l'écran et la base
   (1 200 verdicts). Joués le 2026-12-30 sur un cluster local bâti à la main sur le catalogue de la production, pas par
   `run.mjs` (clé absente du poste) : vérifier d'abord que `TABLES` et `FUNCTIONS` de `snapshot.mjs` couvrent ce que la fixture lit.

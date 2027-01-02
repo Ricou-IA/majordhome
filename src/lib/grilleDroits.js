@@ -81,6 +81,19 @@ export function rubriquesDroits(settings) {
     .filter((r) => r.ressources.length > 0);
 }
 
+/** Ressources absentes de l'écran parce que leur module est fermé pour l'entreprise : leurs libellés. */
+export function ressourcesFermees(settings) {
+  return RUBRIQUES.flatMap((r) => r.ressources)
+    .filter((cle) => OUVERTE_SI[cle] && !OUVERTE_SI[cle](settings))
+    .map((cle) => REGISTRY[cle].label);
+}
+
+/** La portée dite à l'écran : trois mots quand l'objet a un propriétaire, oui ou non sinon. */
+export function direPortee(resource, action, portee) {
+  if (aPortees(resource, action)) return { aucun: 'Aucun', siens: 'Les siens', tous: 'Tous' }[portee] || portee;
+  return portee === 'aucun' ? 'Non' : 'Oui';
+}
+
 const rang = (portee) => PORTEES.indexOf(portee);
 const aPortees = (resource, action) => REGISTRY[resource]?.actions?.[action]?.portees === true;
 

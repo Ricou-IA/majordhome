@@ -21,8 +21,6 @@ DO $$ DECLARE o uuid := droits_essai.id('A'); BEGIN
   IF majordhome.portee(o,'pipeline','view') <> 'aucun' THEN RAISE EXCEPTION '(A) technicien leads'; END IF;
   IF majordhome.portee(o,'chantiers','view') <> 'tous' OR majordhome.portee(o,'chantiers','edit') <> 'aucun'
      OR majordhome.portee(o,'chantiers','receptionner') <> 'tous' THEN RAISE EXCEPTION '(A) technicien chantiers'; END IF;
-  -- l'edge du PV demande encore edit_own : le technicien y passe toujours
-  IF NOT public.user_can(o,'chantiers','edit_own') OR public.user_can(o,'pipeline','edit_own') THEN RAISE EXCEPTION '(A) edit_own technicien'; END IF;
 END $$;
 RESET ROLE;
 SELECT droits_essai.agir('responsable');

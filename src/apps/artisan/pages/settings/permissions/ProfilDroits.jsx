@@ -7,16 +7,15 @@ import { AlertTriangle, EyeOff, Lock, Pencil, RotateCcw, Trash2 } from 'lucide-r
 import { Card, CardHeader } from '@/components/ui/card';
 import { MenuActions } from '@/components/ui/menu-actions';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { ACTIONS } from '@lib/permissions';
+import { libelleAction } from '@lib/permissions';
 import { PRECISIONS, droitsPlusLargesQueLaVue, resumeProfil } from '@/lib/grilleDroits';
 import { REGISTRY } from '@/lib/permissionsRegistry';
 
-const LIBELLE_ACTION = Object.fromEntries(ACTIONS.map((a) => [a.key, a.label]));
 const TROIS = [{ value: 'aucun', label: 'Aucun' }, { value: 'siens', label: 'Les siens' }, { value: 'tous', label: 'Tous' }];
 const DEUX = [{ value: 'aucun', label: 'Non' }, { value: 'tous', label: 'Oui' }];
 
 function LigneDroit({ ressource, action, valeur, regle, onChoisir, disabled }) {
-  const libelle = LIBELLE_ACTION[action.cle] || action.cle;
+  const libelle = libelleAction(action.cle);
   const precision = PRECISIONS[`${ressource.cle}.${action.cle}`];
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-2.5">

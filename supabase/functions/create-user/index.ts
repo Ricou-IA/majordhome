@@ -176,6 +176,11 @@ serve(async (req) => {
             .insert({ org_id: orgId, user_id: newUserId, role, status: "active", invited_by: caller.id, invited_at: new Date().toISOString() });
       const { error: membershipError } = await write;
       if (membershipError) return errorResponse(`Adhésion non créée : ${membershipError.message}`, 500);
+
+      // 5. Historique des droits (20270112_1) : le compte existe déjà, un échec ici ne l'annule pas.
+      const { error: traceError } = await supabaseAdmin
+        .rpc("membre_ajout_noter", { p_org_id: orgId, p_user_id: newUserId, p_par: caller.id });
+      if (traceError) console.error("[create-user] ajout non tracé:", traceError.message);
     }
 
     return json({

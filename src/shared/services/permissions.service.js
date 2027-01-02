@@ -69,6 +69,23 @@ export const permissionsService = {
     }, 'permissions.remettreOrigine');
   },
 
+  /**
+   * Journal des changements de droits, le plus récent d'abord. Une ligne de plus que demandé dit s'il en reste.
+   * @returns {Promise<{ data: { lignes: Array, encore: boolean }|null, error: Error|null }>}
+   */
+  async getHistorique(orgId, limite) {
+    return withErrorHandling(async () => {
+      const { data, error } = await supabase
+        .from('majordhome_droits_historique')
+        .select('*')
+        .eq('org_id', orgId)
+        .order('id', { ascending: false })
+        .limit(limite + 1);
+      if (error) throw error;
+      return { lignes: (data || []).slice(0, limite), encore: (data || []).length > limite };
+    }, 'permissions.getHistorique');
+  },
+
   // ===========================================================================
   // MEMBRES DE L'ORG
   // ===========================================================================

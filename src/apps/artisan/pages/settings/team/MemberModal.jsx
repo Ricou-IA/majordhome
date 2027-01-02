@@ -1,10 +1,11 @@
 // src/apps/artisan/pages/settings/team/MemberModal.jsx
 // ============================================================================
 // Modale d'édition d'UN membre (Settings → Équipe). La page ne garde qu'une
-// synthèse en lecture seule ; tout ce qui s'édite vit ici, en 3 onglets :
+// synthèse en lecture seule ; tout ce qui s'édite vit ici, en 4 onglets :
 //   - Profil & planning : rôle, assignable aux leads, couleur, planification,
 //     budget journalier — chaque champ s'enregistre IMMÉDIATEMENT (une RPC par
 //     champ, comme l'ancienne édition inline : pas de sauvegarde partielle).
+//   - Ses droits : ce que la personne voit et peut faire, et pourquoi (DroitsMembre, lecture seule).
 //   - Horaires : AvailabilityForm (geste explicite « Enregistrer les horaires »).
 //   - Compétences : SkillsForm (techniciens seulement, chaque coche enregistre).
 // Un seul niveau de modale : jamais deux empilées. Les handlers (RPC + toasts)
@@ -18,6 +19,7 @@ import { SelectInput } from '@apps/artisan/components/FormFields';
 import { ROLE_LABELS, computeEffectiveRole } from '@lib/permissions';
 import { memberRoleDisplay, roleChoiceValue } from '@/lib/orgRoles';
 import { FALLBACK_COLOR, isLightColor } from '@/lib/planningPalette';
+import { DroitsMembre } from './DroitsMembre';
 import { MemberColorPicker } from './MemberColorPicker';
 import { AvailabilityForm } from './AvailabilityForm';
 import { SkillsForm } from './SkillsForm';
@@ -104,6 +106,8 @@ function PlanningPending() {
 
 /**
  * @param {object} props
+ * @param {string} props.orgId
+ * @param {(cleProfil: string) => void} props.onReglerProfil ouvrir la grille de droits de son profil
  * @param {object} props.member               core.organization_members + profile
  * @param {object|undefined} props.teamMember majordhome.team_members (absent tant que la ressource n'est pas créée)
  * @param {object|null} props.orgRole         profil maison porté, le cas échéant
@@ -130,7 +134,7 @@ function PlanningPending() {
  * @param {Function} props.onClose
  */
 export function MemberModal({
-  member, teamMember, orgRole, roleOptions, canEdit, isCurrentUser, isUpdatingRole,
+  orgId, onReglerProfil, member, teamMember, orgRole, roleOptions, canEdit, isCurrentUser, isUpdatingRole,
   onRoleChangeRequest, isCommercial, onCommercialChange, isCommercialSaving, neVoitQueSesLeads = false,
   onColorChange, isColorSaving, onDailyBudgetChange, onIncludeInRoutingChange, onEndpointsChange, isRoutingSaving,
   onPasswordReset, isResettingPassword, onPlaceChange, isPlaceSaving = false,
@@ -195,6 +199,7 @@ export function MemberModal({
           <div className="px-6 pt-3">
             <TabsList className="w-full justify-start gap-1 bg-secondary-100/80 p-1">
               <TabsTrigger value="profil" className="data-[state=active]:bg-white">Profil &amp; planning</TabsTrigger>
+              <TabsTrigger value="droits" className="data-[state=active]:bg-white">Ses droits</TabsTrigger>
               <TabsTrigger value="horaires" className="data-[state=active]:bg-white" disabled={!teamMember}>Horaires</TabsTrigger>
               {isTechnician && (
                 <TabsTrigger value="competences" className="data-[state=active]:bg-white">Compétences</TabsTrigger>
@@ -319,6 +324,10 @@ export function MemberModal({
               </Section>
             </TabsContent>
 
+            <TabsContent value="droits" className="mt-0">
+              <DroitsMembre orgId={orgId} member={member} orgRole={orgRole} suitDesLeads={isCommercial} onRegler={onReglerProfil} />
+            </TabsContent>
+
             <TabsContent value="horaires" className="mt-0">
               {teamMember && <AvailabilityForm teamMember={teamMember} canEdit={canEdit} />}
             </TabsContent>
@@ -335,9 +344,10 @@ export function MemberModal({
         <div className="flex items-center justify-between gap-3 px-6 py-3 border-t border-secondary-200">
           <p className="inline-flex items-center gap-1.5 text-xs text-secondary-400">
             <Info className="w-3.5 h-3.5" />
-            {tab === 'horaires'
-              ? 'Les horaires s’enregistrent avec le bouton ci-dessus.'
-              : 'Chaque modification est enregistrée aussitôt.'}
+            {{
+              horaires: 'Les horaires s’enregistrent avec le bouton ci-dessus.',
+              droits: 'Les droits se règlent sur le profil, pour tous ses membres.',
+            }[tab] || 'Chaque modification est enregistrée aussitôt.'}
           </p>
           <button
             type="button"

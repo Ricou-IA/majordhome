@@ -66,8 +66,14 @@ for (const { nom: f, texte } of sources) {
   for (const motif of PAIRES) {
     for (const [, r, a = 'view'] of texte.matchAll(motif)) {
       lus.add(`${r}.${a}`);
-      const ancien = a === 'edit_own' && f.startsWith('supabase/functions/'); // compris par role_can
-      if (!REGISTRY[r]?.actions[a] && !ancien) inconnus.add(`${r}.${a} (${f})`);
+      if (!REGISTRY[r]?.actions[a]) inconnus.add(`${r}.${a} (${f})`);
+    }
+  }
+  // edges, portées en un appel : p_droits: ["chantiers.edit", …]
+  for (const [, liste] of texte.matchAll(/p_droits:\s*\[([^\]]+)\]/g)) {
+    for (const [, r, a] of liste.matchAll(/["']([a-z_]+)\.([a-z_]+)["']/g)) {
+      lus.add(`${r}.${a}`);
+      if (!REGISTRY[r]?.actions[a]) inconnus.add(`${r}.${a} (${f})`);
     }
   }
   // useDroits('pipeline') lit « voir » ; peut('edit', …) sur cette ressource

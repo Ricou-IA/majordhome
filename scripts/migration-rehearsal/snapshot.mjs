@@ -362,8 +362,6 @@ const TRIGGER_TABLES = ['majordhome.equipments', 'majordhome.maintenance_visits'
 
 const VIEWS = [
   'public.profiles', // cible des sous-requêtes « nom de l'auteur » des vues majordhome_* (interactions prospects…)
-  'majordhome.v_planning',
-  'majordhome.v_equipments_maintenance',
   'public.majordhome_equipments',
   'public.majordhome_pricing_equipment_types',
   'public.majordhome_team_members',

@@ -2,7 +2,8 @@
  * TeamManagement.jsx - Arpet
  * ============================================================================
  * Page « Administration utilisateurs » (org_admin uniquement) : onglet Membres
- * + onglet Droits d'accès et profils (`PermissionsEditor`, ?tab=droits&profil=).
+ * + onglet Droits d'accès et profils (`PermissionsEditor`, ?tab=droits&profil=)
+ * + onglet Historique des changements de droits (?tab=historique).
  *
  * Source unique : core.organization_members + profiles
  * Synthèse en lecture seule (une ligne par membre, cliquable) ; toute l'édition
@@ -19,6 +20,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import PermissionsEditor from './PermissionsEditor';
+import { HistoriqueDroits } from './permissions/HistoriqueDroits';
 import { useAuth } from '@contexts/AuthContext';
 import { useOrgMembers, usePermissions } from '@hooks/usePermissions';
 import { useLeadCommercials, useSetLeadCommercial } from '@hooks/useLeads';
@@ -28,7 +30,7 @@ import { useTeamMembers, useSetTeamMemberColor, useSetTeamMemberRouting, useEnsu
 import { logger } from '@lib/logger';
 import { EFFECTIVE_ROLES, ROLE_LABELS, ROLE_DB_MAPPING, computeEffectiveRole } from '@lib/permissions';
 import { resoudrePortee } from '@lib/permissionsRegistry';
-import { Users, Shield, Loader2, AlertCircle, UserPlus } from 'lucide-react';
+import { Users, Shield, History, Loader2, AlertCircle, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@components/ui/confirm-dialog';
 import { pickFreeColor, normalizeHex } from '@/lib/planningPalette';
@@ -62,7 +64,7 @@ const routingSettingsErrorMessage = (error, fallback) =>
 
 export default function TeamManagement() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get('tab') === 'droits' ? 'droits' : 'membres';
+  const tab = ['droits', 'historique'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'membres';
   const { organization, user, isOrgAdmin } = useAuth();
   const orgId = organization?.id;
 
@@ -457,10 +459,11 @@ export default function TeamManagement() {
       </div>
 
       {/* Onglets */}
-      <div className="flex border-b border-secondary-200">
+      <div className="flex overflow-x-auto overflow-y-hidden border-b border-secondary-200">
         {[
           { key: 'membres', label: 'Membres', icon: Users },
           { key: 'droits', label: 'Droits d’accès et profils', icon: Shield },
+          { key: 'historique', label: 'Historique', icon: History },
         ].map((t) => (
           <button
             key={t.key}
@@ -479,6 +482,7 @@ export default function TeamManagement() {
       </div>
 
       {tab === 'droits' && <PermissionsEditor />}
+      {tab === 'historique' && <HistoriqueDroits orgId={orgId} />}
 
       {/* Loading */}
       {tab === 'membres' && isLoading && (
@@ -499,7 +503,8 @@ export default function TeamManagement() {
 
       {/* Membres */}
       {tab === 'membres' && !isLoading && !error && (
-        <div className="card overflow-hidden">
+        /* relative : sans lui, le libellé masqué de la dernière colonne élargit la page sur téléphone */
+        <div className="card relative overflow-hidden">
           <table className="w-full">
             <thead>
               <tr className="border-b border-secondary-200">
@@ -586,6 +591,8 @@ export default function TeamManagement() {
       {/* Fiche membre (édition) */}
       {editingMember && (
         <MemberModal
+          orgId={orgId}
+          onReglerProfil={(profil) => { setEditingUserId(null); setSearchParams({ tab: 'droits', profil }, { replace: true }); }}
           member={editingMember}
           teamMember={editingTeamMember}
           orgRole={memberOrgRoleByUser.get(editingMember.user_id) || null}

@@ -48,3 +48,16 @@ export function useDroits(resource) {
     inconnu: besoin && !!query.error,
   };
 }
+
+/**
+ * Nombre de leads attribués à un membre (fiche d'un membre, administrateur). `nbLeads` : null tant qu'il n'est pas
+ * lu, ou illisible : l'écran n'en dit rien, il n'invente pas « aucun ».
+ */
+export function useLeadsAttribues(orgId, userId) {
+  const { data } = useQuery({
+    queryKey: perimetreKeys.leads(orgId, userId),
+    queryFn: () => unwrapResult(perimetreService.compterLeads(orgId, userId)),
+    enabled: !!orgId && !!userId,
+  });
+  return { nbLeads: data ?? null };
+}

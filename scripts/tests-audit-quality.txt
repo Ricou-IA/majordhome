@@ -248,3 +248,5 @@ scripts/grille-droits.test.mjs
 scripts/prolongation-devis.test.mjs
 scripts/droits-intervention.test.mjs
 scripts/pennylane-proxy-edge.test.mjs
+scripts/voir-comme.test.mjs
+scripts/historique-droits.test.mjs

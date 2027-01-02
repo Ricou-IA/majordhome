@@ -233,20 +233,26 @@ export function porteeParDefaut(role, resource, action) {
  * @param {string} resource
  * @param {string} action
  * @param {string|null} [orgRoleCode]
- * @returns {'aucun'|'siens'|'tous'}
+ * @returns {{ portee: 'aucun'|'siens'|'tous', raison: 'administrateur'|'verrou'|'reglage'|'origine' }}
+ *   `raison` = l'étape de la chaîne qui a décidé (« Voir comme », voirComme.js).
  */
-export function resoudrePortee(orgOverrideMap, role, resource, action, orgRoleCode = null) {
-  if (role === 'org_admin') return 'tous';
+export function expliquerPortee(orgOverrideMap, role, resource, action, orgRoleCode = null) {
+  if (role === 'org_admin') return { portee: 'tous', raison: 'administrateur' };
   const def = actionDuRegistre(resource, action);
-  if (def?.verrou) return 'aucun';
+  if (def?.verrou) return { portee: 'aucun', raison: 'verrou' };
   // Une portée « les siens » n'a de sens que là où l'objet a un propriétaire.
   const lire = (cle) => {
     const p = lirePortee(orgOverrideMap[cle]);
     return p === 'siens' && !def?.portees ? 'tous' : p;
   };
   const cle = `${orgRoleCode || role}:${resource}:${action}`;
-  if (orgOverrideMap && Object.prototype.hasOwnProperty.call(orgOverrideMap, cle)) return lire(cle);
-  return porteeParDefaut(role, resource, action);
+  if (orgOverrideMap && Object.prototype.hasOwnProperty.call(orgOverrideMap, cle)) return { portee: lire(cle), raison: 'reglage' };
+  return { portee: porteeParDefaut(role, resource, action), raison: 'origine' };
+}
+
+/** La portée seule (cf. `expliquerPortee`) : 'aucun' | 'siens' | 'tous'. */
+export function resoudrePortee(orgOverrideMap, role, resource, action, orgRoleCode = null) {
+  return expliquerPortee(orgOverrideMap, role, resource, action, orgRoleCode).portee;
 }
 
 /**

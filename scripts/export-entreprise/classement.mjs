@@ -95,6 +95,7 @@ export const TABLES = {
   [m('org_roles')]: T('equipe', 'profils', 'Profils de droits de l’entreprise'),
   [m('member_org_roles')]: T('equipe', 'profils-membres', 'Profil de chaque membre'),
   [m('role_permissions')]: T('equipe', 'droits', 'Droits réglés par l’entreprise'),
+  [m('droits_historique')]: T('equipe', 'droits-historique', 'Changements de droits : qui, quand, avant, après'),
 
   [m('audit_log')]: T('journal', 'modifications', 'Modifications des fiches'),
   [m('hard_delete_archive')]: T('journal', 'suppressions', 'Fiches supprimées'),

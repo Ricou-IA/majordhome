@@ -267,3 +267,13 @@ Vérifié sur le journal d'audit des 60 jours précédents : les gestes réellem
 - **Le relais Pennylane laissait lire tous les devis** à tout membre, et une adresse à détour contournait sa liste d'adresses permises. Les deux sont fermés.
 - **Mesure sur les 25 membres réels** (avant et après la mise en production du 2027-01-02, conforme à la prévision) : chantiers, commercial de Mayer de 133 à 30, techniciens de 133 à 124 ; responsables et administrateurs inchangés. Le dossier du client reste ouvert à tous les membres en place.
 - **Retour arrière** : définitions de production relevées, rejouées sur le banc, empreinte identique à l'origine.
+
+## 18. Lot 5 : écarts à la conception
+
+- **« Voir comme » est une liste expliquée**, comme prévu au § 7, pas une simulation de l'écran. Elle nomme ce qui s'écarte du droit d'origine et se tait sur le reste : la raison répétée à chaque ligne noyait celle qui compte.
+- **Nombre de leads attribués** ajouté : « suit des leads, mais aucun ne lui est attribué » est l'autre cause d'un écran vide.
+- **Un journal à part**, pas le mouchard : celui-ci compare des lignes, alors qu'un réglage posé pour la première fois n'a pas de ligne « avant ». Il fallait le droit effectif.
+- **Au-delà de la grille** : rôle d'un membre, « suit des leads » et membre ajouté sont tracés aussi. Ce sont eux qui ont posé problème chez Cimaj.
+- **`edit_own` tenait encore deux règles d'écriture** (leads et chantiers) : réécrites à l'identique avant de retirer le nom. Sans elles, plus aucun commercial n'aurait modifié ses leads.
+- **Cinq vues au lieu de quatre** : `v_homes` ne rend aucune ligne et n'a pas de lecteur non plus.
+- **`allowed` n'est pas supprimé** (§ 14).

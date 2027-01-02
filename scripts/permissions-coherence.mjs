@@ -203,7 +203,17 @@ async function main() {
     'majordhome.orgs_ou(text, text, text)', 'majordhome.mes_leads()', 'majordhome.mes_devis()', 'majordhome.leads_de_mes_chantiers()',
     'public.lead_doublons(uuid, uuid, text, text, text, text)',
     // Lot 4, suite (20270111_1 et _2)
-    'majordhome.chantiers_visibles()', 'majordhome.orgs_dossier()', 'public.user_portees(uuid, text[])', 'public.planning_ca_affaires(uuid, date, date)'];
+    'majordhome.chantiers_visibles()', 'majordhome.orgs_dossier()', 'public.user_portees(uuid, text[])', 'public.planning_ca_affaires(uuid, date, date)',
+    // Lot 5 (20270112_1)
+    'public.membre_ajout_noter(uuid, uuid, uuid)', 'majordhome.profil_du_membre(uuid, uuid)', 'majordhome.membre_profil_noter(uuid, uuid, text)'];
+  // Historique des droits : personne ne l'écrit à la main, et toute fonction qui change un droit y laisse une trace.
+  const journal = await sql(`SELECT has_table_privilege('authenticated', 'majordhome.droits_historique', 'INSERT, UPDATE, DELETE') AS ecrit,
+    (SELECT bool_or(has_function_privilege('authenticated', p.oid, 'EXECUTE')) FROM pg_proc p WHERE p.proname = 'droits_noter') AS note`);
+  if (journal[0]?.ecrit || journal[0]?.note) erreurs.push('droits_historique : un membre peut écrire dans le journal');
+  const muettes = await sql(`SELECT p.oid::regprocedure::text AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.prosrc ~* '(insert into|update|delete from)\\s+majordhome\\.(role_permissions|org_roles|member_org_roles)\\y'
+      AND p.prosrc !~ 'droits_noter|membre_profil_noter'`);
+  for (const r of muettes) erreurs.push(`${r.f} : change un droit sans le noter dans l'historique`);
   // Lecture tenue par la base (lot 4, 20270110_2) : toute vue publique qui expose un lead ou un devis pose la portée,
   // ou figure ici avec le droit qui la gouverne.
   const LUES_AUTREMENT = {

@@ -4,14 +4,13 @@
  * Système de permissions centralisé.
  * - computeEffectiveRole : calcule le rôle effectif depuis profile + membership
  * - buildPermissionMap : transforme les rows DB en lookup map
- * - hasPermission : check d'accès rapide
  * - Constantes ACTIONS / ROLE_LABELS pour l'écran des droits
  *
  * @version 1.0.0 - Sprint 7 — Droits & Accès
  * ============================================================================
  */
 
-import { lirePortee, resolvePermission } from './permissionsRegistry.js';
+import { lirePortee } from './permissionsRegistry.js';
 
 // =============================================================================
 // CONSTANTES
@@ -125,18 +124,6 @@ export function buildPermissionMap(rows) {
   return map;
 }
 
-/**
- * Vérifie si un rôle a la permission pour une resource/action.
- * org_admin a TOUJOURS accès (hardcoded pour éviter un lock-out).
- *
- * @param {Object} permissionMap - Map issue de buildPermissionMap
- * @param {string} role - Rôle effectif
- * @param {string} resource - Ex: 'pipeline', 'clients'
- * @param {string} action - Ex: 'view', 'create', 'edit', 'delete'
- * @returns {boolean}
- */
-export function hasPermission(permissionMap, role, resource, action, orgRoleCode = null) {
-  // Délègue au registre : org_admin bypass, puis surcharge du profil maison (orgRoleCode),
-  // puis surcharge per-org du rôle standard, puis défaut app-level.
-  return resolvePermission(permissionMap, role, resource, action, orgRoleCode);
-}
+const LIBELLES_ACTIONS = new Map(ACTIONS.map((a) => [a.key, a.label]));
+/** Nom d'une action à l'écran (« Voir », « Forcer un prix, accorder une remise »). */
+export const libelleAction = (action) => LIBELLES_ACTIONS.get(action) || action;

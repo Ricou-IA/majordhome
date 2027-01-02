@@ -207,19 +207,19 @@ async function gardeBureau(req: Request, body: Json, { admettreSigne = false } =
   if (!auth.ok) return { ok: false, response: auth.response };
   if (!secretConfigure()) return { ok: false, response: jsonResponse({ error: "secret_non_configure" }, 500, req) };
 
-  // Droit de modifier les chantiers, au jeton de l'utilisateur (même arbitre que la base).
+  // Modifier le chantier (le sien suffit) ou le réceptionner, au jeton de l'utilisateur (même arbitre que la base).
   const user = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const [edit, editOwn] = await Promise.all([
-    user.rpc("user_can", { p_org_id: orgId, p_resource: "chantiers", p_action: "edit" }),
-    user.rpc("user_can", { p_org_id: orgId, p_resource: "chantiers", p_action: "edit_own" }),
-  ]);
-  if (edit.error || editOwn.error) {
-    return { ok: false, response: jsonResponse({ error: sanitizeError(edit.error || editOwn.error, "droits illisibles") }, 500, req) };
+  const { data: portees, error: porteesError } = await user.rpc("user_portees", {
+    p_org_id: orgId, p_droits: ["chantiers.edit", "chantiers.receptionner"],
+  });
+  if (porteesError) {
+    return { ok: false, response: jsonResponse({ error: sanitizeError(porteesError, "droits illisibles") }, 500, req) };
   }
-  if (edit.data !== true && editOwn.data !== true) {
+  const ouvert = (droit: string) => portees?.[droit] === "tous" || portees?.[droit] === "siens";
+  if (!ouvert("chantiers.edit") && !ouvert("chantiers.receptionner")) {
     return { ok: false, response: jsonResponse({ error: "droit_requis" }, 403, req) };
   }
 

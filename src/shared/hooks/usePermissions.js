@@ -6,13 +6,14 @@
  * - usePermissions(orgId) : charge la permission map depuis la DB
  * - useCanAccess() : can(resource, action) et portee(resource, action)
  * - useOrgMembers(orgId) : liste des membres pour la gestion d'équipe
+ * - useHistoriqueDroits(orgId, limite) : qui a changé quel droit
  *
  * @version 1.0.0 - Sprint 7 — Droits & Accès
  * ============================================================================
  */
 
 import { useCallback } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@contexts/AuthContext';
 import { permissionsService } from '@services/permissions.service';
 import { unwrapResult } from '@lib/serviceHelpers';
@@ -129,6 +130,23 @@ export function useReglerDroits(orgId) {
     remettreOrigine: origineMutation.mutateAsync,
     remiseEnCours: origineMutation.isPending,
   };
+}
+
+/**
+ * Historique des changements de droits, le plus récent d'abord (administrateur seul, tenu par la base).
+ * Relu à chaque ouverture : un réglage peut venir d'être fait dans l'onglet voisin.
+ * @param {string} orgId
+ * @param {number} limite  lignes demandées
+ */
+export function useHistoriqueDroits(orgId, limite) {
+  const { data, isLoading, isFetching, error } = useQuery({
+    queryKey: permissionKeys.historique(orgId, limite),
+    queryFn: () => unwrapResult(permissionsService.getHistorique(orgId, limite)),
+    enabled: !!orgId,
+    staleTime: 0,
+    placeholderData: keepPreviousData, // « plus anciens » allonge la liste sans la vider
+  });
+  return { lignes: data?.lignes || [], encore: data?.encore === true, isLoading, isFetching, error };
 }
 
 /**
