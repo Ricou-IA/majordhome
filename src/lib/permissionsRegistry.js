@@ -11,8 +11,13 @@
 // 'aucun', 'siens' ou 'tous'. Une action `portees: true` accepte les trois (l'objet a un
 // propriétaire, cf. src/lib/perimetre.js) ; toute autre ne connaît que 'aucun' (non) et 'tous' (oui).
 // `verrou: true` = administrateur seul, jamais réglable (cadenas dans l'écran, refus en base).
-// Même calcul en base : majordhome.portee / role_can (migration 20270108_1).
+// Même calcul en base : majordhome.portee / role_can (migrations 20270108_1, 20270109_1).
 // Toute action listée ici a un lecteur à l'écran (scripts/audit-droits.mjs l'exige).
+//
+// UN GESTE = UNE LIGNE (lot 3, 2027-01-02). Aucun écran, aucune fonction de la base, aucune edge ne
+// teste un nom de rôle, hors administrateur : un geste nouveau commence par sa ligne ici.
+// `reprise` = le droit d'où vient une ligne créée au lot 3 : un réglage déjà posé sur l'ancien droit
+// a été recopié sur le nouveau (migration 20270109_1, § 2).
 // ============================================================================
 
 /** Les trois portées, de la plus étroite à la plus large. */
@@ -30,12 +35,21 @@ export const REGISTRY = {
   } },
   clients: { label: 'Clients', tables: {
     clients: 'org', client_activities: 'org', equipments: 'project',
-    contracts: 'org', contract_equipments: 'parent:contracts', contract_pricing_items: 'parent:contracts',
     equipment_documents: 'org', // documents du modèle d'appareil (20261028_5) : dépôt = edit, retrait = delete
   }, actions: {
     view:   { sql: 'SELECT', default: d([1, 1, 1]) },
     create: { sql: 'INSERT', default: d([1, 1, 0]) },
     edit:   { sql: 'UPDATE', default: d([1, 1, 1]) },
+    delete: { sql: 'DELETE', default: d([0, 0, 0]), verrou: true },
+  } },
+  // Contrats d'entretien. Ils suivaient « Entretiens : voir » et « Clients : modifier ».
+  contrats: { label: 'Contrats', tables: {
+    contracts: 'org', contract_equipments: 'parent:contracts', contract_pricing_items: 'parent:contracts',
+  }, actions: {
+    view:   { sql: 'SELECT', default: d([1, 1, 1]), reprise: ['entretiens', 'view'] },
+    edit:   { sql: 'UPDATE', default: d([1, 1, 1]), reprise: ['clients', 'edit'] },
+    // Prix forcé d'un équipement, remise exceptionnelle (ContractPricingSection).
+    prix:   { sql: null,     default: d([0, 0, 0]), verrou: true },
     delete: { sql: 'DELETE', default: d([0, 0, 0]), verrou: true },
   } },
   pipeline: { label: 'Leads', tables: {
@@ -50,8 +64,9 @@ export const REGISTRY = {
     assign: { sql: null,     default: d([1, 0, 0]) },
   } },
   chantiers: { label: 'Chantiers', tables: { chantier_line_receptions: 'org' }, actions: {
-    // Technicien : tous les chantiers, mais seulement aux étapes Planifié et Réceptionné (perimetre.js).
     view: { sql: 'SELECT', default: d([1, 'siens', 1]), portees: true },
+    // Gagné, commandes, à planifier. Sans ce droit : les chantiers posés au planning ou réceptionnés.
+    avant_pose: { sql: null, default: d([1, 1, 0]) },
     edit: { sql: 'UPDATE', default: d([1, 'siens', 0]), portees: true },
     // Planifié → Réceptionné, et le PV : le geste du terrain, sans le droit de modifier le chantier.
     receptionner: { sql: null, default: d([1, 'siens', 1]), portees: true },
@@ -61,6 +76,10 @@ export const REGISTRY = {
   }, actions: {
     view:   { sql: 'SELECT', default: d([1, 1, 1]) },
     create: { sql: 'INSERT', default: d([1, 1, 0]) },
+    // Montant programmé et charge par technicien (Planning, accueil) : pilotage (Eric 2026-11-14).
+    chiffre:  { sql: null, default: d([1, 0, 0]) },
+    // Figer les heures d'une journée, départ et retour exceptionnels d'un technicien.
+    journees: { sql: null, default: d([1, 0, 0]) },
   } },
   entretiens: { label: 'Entretiens', tables: {
     interventions: 'project', maintenance_visits: 'org', certificats: 'org',
@@ -68,20 +87,34 @@ export const REGISTRY = {
     view:   { sql: 'SELECT', default: d([1, 'siens', 1]), portees: true },
     create: { sql: 'INSERT', default: d([1, 1, 1]) },
     edit:   { sql: 'UPDATE', default: d([1, 0, 1]) },
+    // Cartes à planifier, campagne d'appels, cartes encaissées. Sans ce droit : ce qui est au planning ou fait.
+    programmer:  { sql: null, default: d([1, 1, 0]) },
+    // Certificat « conforme » posé au bureau, pièce offerte ou retirée, technicien du certificat.
+    certificats: { sql: null, default: d([1, 0, 0]) },
   } },
   sav: { label: 'SAV', tables: {}, actions: {
     view:   { sql: 'SELECT', default: d([1, 'siens', 1]), portees: true },
     create: { sql: 'INSERT', default: d([1, 0, 0]) },
     edit:   { sql: 'UPDATE', default: d([1, 0, 0]) },
-    // Le geste du technicien sur une demande en attente : « Intervention faite » (savCloture.js).
+    // Le geste du terrain : « Intervention faite », compte rendu et notes (savCloture.js).
     cloturer: { sql: null, default: d([1, 0, 1]) },
+  } },
+  facturation: { label: 'Facturation', tables: {
+    invoices: 'org', invoice_lines: 'parent:invoices',
+  }, actions: {
+    // Facturer un entretien ou un SAV, envoyer la facture, faire un avoir, rejouer l'import Pennylane.
+    emettre:     { sql: null, default: d([1, 0, 0]) },
+    // Ranger une carte réalisée dans « Encaissé », ou l'en sortir.
+    encaisser:   { sql: null, default: d([1, 1, 1]) },
+    mensualiser: { sql: null, default: d([1, 0, 0]) },
   } },
   devis: { label: 'Devis', tables: {
     quotes: 'org', quote_lines: 'parent:quotes', quote_templates: 'org',
   }, actions: {
-    view:   { sql: 'SELECT', default: d([1, 1, 0]) },
+    // Les siens : celui que j'ai créé, ou dont le lead m'est attribué (devisEstLeMien).
+    view:   { sql: 'SELECT', default: d([1, 1, 0]), portees: true },
     create: { sql: 'INSERT', default: d([1, 1, 0]) },
-    edit:   { sql: 'UPDATE', default: d([1, 1, 0]) },
+    edit:   { sql: 'UPDATE', default: d([1, 1, 0]), portees: true },
     delete: { sql: 'DELETE', default: d([0, 0, 0]) }, // personne d'office, réglable par entreprise (Eric 2026-12-30)
     // Interrupteur « Afficher les marges » de l'éditeur (prix d'achat, marge). Garde d'ÉCRAN : le devis se fait
     // souvent devant le client. Eric 2026-11-26 : un responsable doit pouvoir les voir (Philippe Mazel), réglable par rôle.
@@ -104,7 +137,29 @@ export const REGISTRY = {
   territoire: { label: 'Territoire', tables: {}, actions: {
     view: { sql: 'SELECT', default: d([1, 1, 1]) },
   } },
-  meta_ads: { label: 'Meta Ads', tables: { meta_ads_daily_stats: 'org' }, actions: {
+  boutique: { label: 'Boutique', tables: { webshop_orders: 'org', webshop_order_items: 'parent:webshop_orders' }, actions: {
+    view:     { sql: 'SELECT', default: d([1, 1, 0]), reprise: ['pipeline', 'view'] },
+    // Avancer une commande, prévenir le client, suivi du colis.
+    traiter:  { sql: 'UPDATE', default: d([1, 0, 0]), reprise: ['pipeline', 'edit'] },
+    tournees: { sql: null,     default: d([1, 0, 0]) },
+  } },
+  campagnes: { label: 'Campagnes', tables: { mail_campaigns: 'org', mail_segments: 'org' }, actions: {
+    view:  { sql: null, default: d([0, 0, 0]), reprise: ['settings', 'view'] },
+    gerer: { sql: null, default: d([0, 0, 0]), verrou: true },
+  } },
+  // Un seul fichier de prospects (majordhome.prospects, colonne `module`), deux droits.
+  cedants: { label: 'Cédants', tables: {}, actions: {
+    view: { sql: null, default: d([0, 0, 0]) },
+  } },
+  prospection_commerciale: { label: 'Prospection', tables: {}, actions: {
+    view: { sql: null, default: d([0, 0, 0]) },
+  } },
+  visibilite: { label: 'Visibilité locale', tables: {
+    geogrid_scans: 'org', geogrid_results: 'parent:geogrid_scans', geogrid_benchmarks: 'org', geogrid_keyword_lists: 'org',
+  }, actions: {
+    view: { sql: null, default: d([0, 0, 0]), reprise: ['settings', 'view'] },
+  } },
+  meta_ads: { label: 'Publicité', tables: { meta_ads_daily_stats: 'org' }, actions: {
     view: { sql: 'SELECT', default: d([0, 0, 0]) },
   } },
   voice_recorder: { label: 'Compte-rendu vocal (PWA)', tables: { voice_memos: 'org' }, actions: {
@@ -121,6 +176,9 @@ export const REGISTRY = {
   thermal_study: { label: 'Étude thermique', tables: {}, actions: {
     view: { sql: null, default: d([1, 1, 0]) },
   } },
+  clim: { label: 'Climatisation', tables: {}, actions: {
+    view: { sql: null, default: d([1, 1, 0]), reprise: ['devis', 'view'] },
+  } },
   // Assistant pièces (module `assistant`, opt-in) : recherche web d'une pièce depuis la fiche
   // d'un appareil. Aucune table gouvernée ; ouvert à tous les rôles par défaut.
   assistant_pieces: { label: 'Recherche de pièces et pannes', tables: {}, actions: {
@@ -133,12 +191,11 @@ export const REGISTRY = {
     view: { sql: null, default: d([1, 1, 1]) },
     edit: { sql: null, default: d([0, 0, 0]) },
   } },
-  // `settings.view` ouvre aujourd'hui les Campagnes et la Visibilité locale ; chaque module aura sa
-  // ligne au lot 3 de la refonte. Les réglages eux-mêmes restent à l'administrateur.
+  // Équipe, droits, réglages, abonnement : administrateur seul. Un droit qui ouvre une page de réglage
+  // à un autre profil se déclare sur la page (`acces` de SettingsPage, ex. articles.edit).
   settings: { label: 'Paramètres', tables: {}, actions: {
-    view: { sql: null, default: d([0, 0, 0]) },
+    view: { sql: null, default: d([0, 0, 0]), verrou: true },
   } },
-  // cedants / prospection_commerciale : pas de ligne => administrateur seul (lot 3 de la refonte).
 };
 
 export const EDITABLE_ROLES = ['team_leader', 'commercial', 'technicien'];
@@ -165,11 +222,12 @@ export function porteeParDefaut(role, resource, action) {
 }
 
 /**
- * Résolution canonique — même chaîne que majordhome.portee (20270108_1) :
- *   administrateur → verrou → surcharge du profil maison (orgRoleCode) → surcharge du modèle (role)
- *   → défaut du modèle → 'aucun'.
- * `role` est TOUJOURS le rôle standard (modèle) ; `orgRoleCode` = code du profil maison
- * actif du membre, ou null/'' s'il n'en porte pas.
+ * Résolution canonique — même chaîne que majordhome.portee (20270109_1) :
+ *   administrateur → verrou → réglages du profil → droits d'origine → 'aucun'.
+ * Un profil maison a ses propres réglages : il a copié ceux du profil dont il part le jour de sa
+ * création et ne le suit plus ensuite. Sans réglage, il a les droits d'origine de ce profil.
+ * `role` est TOUJOURS le rôle standard (celui dont part un profil maison) ; `orgRoleCode` = code du
+ * profil maison actif du membre, ou null/'' s'il n'en porte pas.
  * @param {Object|null} orgOverrideMap map "role:resource:action" -> portée ou booléen (null = aucune surcharge)
  * @param {string} role 'org_admin' | 'team_leader' | 'commercial' | 'technicien'
  * @param {string} resource
@@ -186,9 +244,8 @@ export function resoudrePortee(orgOverrideMap, role, resource, action, orgRoleCo
     const p = lirePortee(orgOverrideMap[cle]);
     return p === 'siens' && !def?.portees ? 'tous' : p;
   };
-  const has = (cle) => !!orgOverrideMap && Object.prototype.hasOwnProperty.call(orgOverrideMap, cle);
-  if (orgRoleCode && has(`${orgRoleCode}:${resource}:${action}`)) return lire(`${orgRoleCode}:${resource}:${action}`);
-  if (has(`${role}:${resource}:${action}`)) return lire(`${role}:${resource}:${action}`);
+  const cle = `${orgRoleCode || role}:${resource}:${action}`;
+  if (orgOverrideMap && Object.prototype.hasOwnProperty.call(orgOverrideMap, cle)) return lire(cle);
   return porteeParDefaut(role, resource, action);
 }
 
