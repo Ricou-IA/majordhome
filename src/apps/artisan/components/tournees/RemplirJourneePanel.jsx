@@ -80,6 +80,7 @@ export function RemplirJourneePanel({ journee, etat, onClose }) {
   const { settings } = useOrgSettings();
   const { can } = useCanAccess();
   const canCreer = can('entretiens', 'create');
+  const peutFigerJournee = can('planning', 'journees'); // la base refuse sans ce droit (tournees_figer_journee_user)
 
   // `candidats` undefined ET pas d'erreur = encore en chargement ; jamais un
   // « aucun entretien à proposer » sur une liste qui n'est pas arrivée.
@@ -215,7 +216,7 @@ export function RemplirJourneePanel({ journee, etat, onClose }) {
                 </span>
               )}
             </p>
-            {nbAjustements === 0 && consolidation.peutFiger && canCreer && (
+            {nbAjustements === 0 && consolidation.peutFiger && peutFigerJournee && (
               <button
                 type="button"
                 onClick={consolidation.ouvrir}

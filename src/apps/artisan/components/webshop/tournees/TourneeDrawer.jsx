@@ -11,7 +11,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, X, Send, Download, Lock, LockOpen, Ban, Loader2, Package, Truck, PackageCheck, RotateCcw } from 'lucide-react';
-import { useAuth } from '@contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { ConfirmDialog } from '@components/ui/confirm-dialog';
 import { useWebshopSlotOrders, useWebshopTourMutations } from '@hooks/useWebshopTournees';
@@ -43,7 +43,8 @@ function relanceDescription(event) {
 }
 
 export default function TourneeDrawer({ slot, sector, onClose }) {
-  const { isTeamLeaderOrAbove } = useAuth();
+  const { can } = useCanAccess();
+  const peutGerer = can('boutique', 'tournees');
   const { settings } = useOrgSettings();
   const cfg = buildWebshopConfig(settings);
   const { data, isLoading } = useWebshopSlotOrders(slot.id);
@@ -128,7 +129,7 @@ export default function TourneeDrawer({ slot, sector, onClose }) {
           <SendStatus slot={slot} />
 
           <div className="flex flex-wrap gap-2">
-            {isTeamLeaderOrAbove && active && (
+            {peutGerer && active && (
               <button type="button" disabled={busy || orders.length === 0} onClick={() => setConfirm('send')}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-40 rounded-lg"
                 title={orders.length === 0 ? 'Aucune commande à livrer' : undefined}>
@@ -139,39 +140,39 @@ export default function TourneeDrawer({ slot, sector, onClose }) {
               className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-secondary-700 bg-white border border-secondary-300 hover:bg-secondary-50 disabled:opacity-40 rounded-lg">
               {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Feuille de route (PDF)
             </button>
-            {isTeamLeaderOrAbove && slot.status === 'open' && (
+            {peutGerer && slot.status === 'open' && (
               <button type="button" disabled={busy} onClick={() => setConfirm('close')}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-secondary-700 bg-white border border-secondary-300 hover:bg-secondary-50 rounded-lg">
                 <Lock className="w-4 h-4" /> Fermer
               </button>
             )}
-            {isTeamLeaderOrAbove && canMarkDeparted && (
+            {peutGerer && canMarkDeparted && (
               <button type="button" disabled={busy} onClick={() => setConfirm('partie')}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-40 rounded-lg">
                 <Truck className="w-4 h-4" /> Marquer partie
               </button>
             )}
-            {isTeamLeaderOrAbove && canMarkDelivered && (
+            {peutGerer && canMarkDelivered && (
               <button type="button" disabled={busy} onClick={() => setConfirm('livree')}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-40 rounded-lg">
                 <PackageCheck className="w-4 h-4" /> Marquer livrée
               </button>
             )}
-            {isTeamLeaderOrAbove && relance && (
+            {peutGerer && relance && (
               <button type="button" disabled={busy} onClick={() => setConfirm('relance')}
                 title="Si les clients n'ont pas tous été prévenus (envoi interrompu)"
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-secondary-700 bg-white border border-secondary-300 hover:bg-secondary-50 disabled:opacity-40 rounded-lg">
                 <RotateCcw className="w-4 h-4" /> Relancer les envois ({relance === 'livree' ? 'livrée' : 'partie'})
               </button>
             )}
-            {isTeamLeaderOrAbove && canReopen && (
+            {peutGerer && canReopen && (
               <button type="button" disabled={busy}
                 onClick={() => run(() => setStatus.mutateAsync({ slotId: slot.id, status: 'open' }), 'Tournée rouverte à la réservation')}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-secondary-700 bg-white border border-secondary-300 hover:bg-secondary-50 rounded-lg">
                 <LockOpen className="w-4 h-4" /> Rouvrir
               </button>
             )}
-            {isTeamLeaderOrAbove && active && (
+            {peutGerer && active && (
               <button type="button" disabled={busy} onClick={() => setConfirm('cancel')}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-amber-800 bg-white border border-amber-300 hover:bg-amber-50 rounded-lg">
                 <Ban className="w-4 h-4" /> Annuler la tournée
@@ -193,7 +194,7 @@ export default function TourneeDrawer({ slot, sector, onClose }) {
             ) : (
               <div className="space-y-2">
                 {orders.map((o) => (
-                  <TourOrderCard key={o.id} order={o} items={items} canManage={isTeamLeaderOrAbove && active} onMove={setMoving} />
+                  <TourOrderCard key={o.id} order={o} items={items} canManage={peutGerer && active} onMove={setMoving} />
                 ))}
               </div>
             )}

@@ -1,21 +1,20 @@
 // src/lib/orgRoles.js
 // ============================================================================
 // Profils « maison » — logique de PRÉSENTATION (module pur, aucun import).
-// Un profil maison = libellé propre à l'org + modèle standard (base_role, point de départ des droits :
-// jamais affiché, Eric 2026-11-21).
-// Partout où le code teste un rôle, c'est le modèle qui est vu ; la grille Droits
-// d'accès est la seule à distinguer le profil (spec 2026-10-06 § 2).
+// Un profil maison = libellé propre à l'org + rôle standard dont il part (base_role, jamais affiché,
+// Eric 2026-11-21). Il en copie les droits le jour de sa création et vit ensuite sa vie (20270109_1) :
+// aucun écran ne teste plus un nom de rôle, la grille dit tout.
 // Testé : node --test scripts/org-roles.test.mjs
 // ============================================================================
 
 const ORG_ROLE_PREFIX = 'org:';
 export const BASE_ROLES = ['team_leader', 'commercial', 'technicien'];
 
-/** Ce que le modèle emporte HORS grille (gestes testés en dur dans le code). */
+/** Point de départ des droits, dit en une phrase à la création d'un profil. */
 export const BASE_ROLE_HINTS = {
-  team_leader: 'Hérite de tout ce que le code réserve aux responsables hors grille : avoirs, import Pennylane, envoi de factures, réglages d’équipe.',
-  commercial: 'Vu comme un commercial par le planning (RDV commerciaux) et le pipeline ; aucun geste réservé aux responsables.',
-  technicien: 'Vu comme un technicien par le planning (tournées, RDV techniques) ; profil le plus restreint hors grille.',
+  team_leader: 'Voit et modifie tout, facture, organise les journées.',
+  commercial: 'Ses leads et ses chantiers, les devis, le planning.',
+  technicien: 'Clients, chantiers posés, entretiens et SAV, son planning.',
 };
 
 const STANDARD_ROLES = ['org_admin', 'team_leader', 'commercial', 'technicien'];

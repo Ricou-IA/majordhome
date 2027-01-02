@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { KanbanBoard } from '@apps/artisan/components/shared/KanbanBoard';
 import { useWebshopOrders, useWebshopOrderActions } from '@hooks/useWebshop';
+import { useCanAccess } from '@hooks/usePermissions';
 import {
   ORDER_BOARD_COLUMNS, ORDER_SIDE_STATUSES, canMoveTo, matchesOrderSearch, orderTotalCents,
   resumeTransition,
@@ -15,6 +16,8 @@ import SideColumn from './SideColumn';
 
 export default function OrdersTab() {
   const { orders, isLoading, error, refetch, updateOrder, deleteOrder, transitionOrder } = useWebshopOrders();
+  const { can } = useCanAccess();
+  const peutTraiter = can('boutique', 'traiter');
   const [channel, setChannel] = useState('');
   const [orderType, setOrderType] = useState('');
   const [openId, setOpenId] = useState(null);
@@ -46,6 +49,7 @@ export default function OrdersTab() {
     const order = orders.find((o) => o.id === result.draggableId);
     const to = result.destination?.droppableId;
     if (!order || !canMoveTo(order.status, to)) return;
+    if (!peutTraiter) { toast.error('Vos droits ne permettent pas de traiter les commandes'); return; }
     await transition(order, to);
   };
 
@@ -107,6 +111,7 @@ export default function OrdersTab() {
           key={openOrder.id}
           order={openOrder}
           onClose={() => setOpenId(null)}
+          lectureSeule={!peutTraiter}
           updateOrder={updateOrder}
           deleteOrder={deleteOrder}
           onTransition={(to) => transition(openOrder, to)}

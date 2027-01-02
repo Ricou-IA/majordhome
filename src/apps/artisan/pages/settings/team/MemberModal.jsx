@@ -26,6 +26,7 @@ import { PasswordResetSection } from './PasswordResetSection';
 import {
   getRoleColor, getInitials, PLANIFICATION_OPTIONS, PLANIFICATION_HELP, planificationDe,
   DAILY_WORK_MINUTES_HELP, formatBudget,
+  PLACES_PLANNING, PLACES_PLANNING_AIDE,
 } from './memberPresentation';
 
 /** Avatar coloré de la couleur planning de la personne (gris si pas de ressource planning). */
@@ -122,6 +123,8 @@ function PlanningPending() {
  * @param {Function} props.onEndpointsChange (teamMemberId, patch) — départ / retour
  * @param {boolean} props.isRoutingSaving
  * @param {Function} props.onPasswordReset (member, password) → Promise — mot de passe provisoire (org_admin)
+ * @param {Function} props.onPlaceChange (teamMemberId, place) — place au planning, indépendante du rôle
+ * @param {boolean} [props.isPlaceSaving]
  * @param {boolean} props.isResettingPassword
  * @param {Map<string,string>} props.colorOwners hex → nom (autres membres)
  * @param {Function} props.onClose
@@ -130,7 +133,7 @@ export function MemberModal({
   member, teamMember, orgRole, roleOptions, canEdit, isCurrentUser, isUpdatingRole,
   onRoleChangeRequest, isCommercial, onCommercialChange, isCommercialSaving, neVoitQueSesLeads = false,
   onColorChange, isColorSaving, onDailyBudgetChange, onIncludeInRoutingChange, onEndpointsChange, isRoutingSaving,
-  onPasswordReset, isResettingPassword,
+  onPasswordReset, isResettingPassword, onPlaceChange, isPlaceSaving = false,
   colorOwners, onClose,
 }) {
   const name = member.profile?.full_name || member.profile?.email || 'Utilisateur';
@@ -139,7 +142,7 @@ export function MemberModal({
   const currentChoice = orgRole ? roleChoiceValue({ id: orgRole.org_role_id }) : effectiveRole;
   const isTechnician = teamMember?.role === 'technician';
   const [tab, setTab] = useState('profil');
-  // Un technicien qui change de rôle perd l'onglet Compétences : on revient au profil.
+  // Qui n'est plus technicien au planning perd l'onglet Compétences : on revient au profil.
   useEffect(() => { if (tab === 'competences' && !isTechnician) setTab('profil'); }, [tab, isTechnician]);
 
   useEffect(() => {
@@ -201,7 +204,7 @@ export function MemberModal({
 
           <div className="flex-1 overflow-y-auto px-6 py-4">
             <TabsContent value="profil" className="mt-0 space-y-6">
-              <Section title="Rôle" help="Détermine les droits dans l’application et le rôle planning (qui peut être assigné à quel type de rendez-vous).">
+              <Section title="Rôle" help="Ce que la personne peut voir et faire. Sa place au planning et le suivi des leads se règlent à part, plus bas.">
                 {isCurrentUser ? (
                   <p className="text-sm text-secondary-400 italic">Vous ne pouvez pas changer votre propre rôle.</p>
                 ) : canEdit ? (
@@ -247,6 +250,20 @@ export function MemberModal({
                   <p className="mt-1 text-xs text-st-attente">
                     Son profil ne montre que ses leads, et il n’en suit aucun : son écran Leads est vide.
                   </p>
+                )}
+              </Section>
+
+              <Section title="Au planning" help="Quels rendez-vous on peut lui poser. Ne change pas ses droits, et ne change plus quand son rôle change.">
+                {!teamMember ? <PlanningPending /> : (
+                  <div className="max-w-sm">
+                    <SelectInput
+                      value={teamMember.role}
+                      onChange={(next) => next && next !== teamMember.role && onPlaceChange(teamMember.id, next)}
+                      options={PLACES_PLANNING}
+                      disabled={!canEdit || isPlaceSaving}
+                    />
+                    <p className="mt-1 text-xs text-secondary-500">{PLACES_PLANNING_AIDE[teamMember.role]}</p>
+                  </div>
                 )}
               </Section>
 

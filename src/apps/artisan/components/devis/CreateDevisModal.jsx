@@ -64,7 +64,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   const edition = !!devisAModifier?.quote;
   const [enregistrement, setEnregistrement] = useState(false);
   const [envoiEnCours, setEnvoiEnCours] = useState(null); // 'email' | 'lien' : enregistrer puis envoyer au client (devis SAV)
-  const { can } = useCanAccess();
+  const { portee } = useCanAccess();
   const [importOffre, setImportOffre] = useState(false); // fenêtre « Importer une offre fournisseur » (bouton de l'en-tête)
   const { updateLead } = useLeadMutations();
   // Familles, chapitres, conditions et validité par défaut : Settings → Socle → Devis
@@ -73,7 +73,7 @@ export default function CreateDevisModal({ lead, onClose, onCreated, initialLine
   // Devis fléché sur une demande SAV : il s'envoie au client depuis cette fenêtre (seule voie : useDevisAccord)
   const devisSav = !!(interventionId || devisAModifier?.quote?.intervention_id);
   const envoiSaisie = useEnvoiDepuisSaisie({ quoteId: devisSav && edition ? devisAModifier.quote.id : null, settings, devisConfig });
-  const envoiPossible = devisSav && can('devis', 'edit');
+  const envoiPossible = devisSav && portee('devis', 'edit') !== 'aucun';
   const communicationOuverte = moduleActif(settings, 'communication');
 
   // en édition : lignes enregistrées ; une ligne produit sans article ni ligne fournisseur redevient « libre » (éditable)

@@ -42,4 +42,18 @@ export function useSetTeamMemberAvailability(orgId) {
   return { setAvailability: mutation.mutateAsync, isSaving: mutation.isPending };
 }
 
+/**
+ * Place au planning d'un membre (quels RDV on peut lui poser), indépendante de son profil.
+ * @param {string} orgId  org core (clé de cache)
+ * @returns {{ setPlace: (p: { teamMemberId: string, place: 'admin'|'commercial'|'technician' }) => Promise<string>, isSaving: boolean }}
+ */
+export function useSetPlaceAuPlanning(orgId) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: ({ teamMemberId, place }) => unwrapResult(teamAvailabilityService.setPlace(teamMemberId, place)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: appointmentKeys.teamMembers(orgId) }),
+  });
+  return { setPlace: mutation.mutateAsync, isSaving: mutation.isPending };
+}
+
 export default useSetTeamMemberAvailability;

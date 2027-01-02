@@ -29,6 +29,7 @@ import { savService } from '@services/sav.service';
 import { doitCreerSav, descriptionSavDepuisCertificat, blocagePhotoPlaque } from '@/lib/certificatAnomalies';
 import { reduireImage } from '@/lib/imageResize';
 import { useAuth } from '@contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { clientsService } from '@services/clients.service';
 import { StepIndicator } from './StepIndicator';
@@ -100,9 +101,10 @@ export function CertificatWizard({
   correction = false,
 }) {
   const navigate = useNavigate();
-  const { profile, effectiveRole, organization } = useAuth();
+  const { profile, organization } = useAuth();
+  const { can } = useCanAccess();
   const { settings: orgSettings } = useOrgSettings();
-  const canSelectTechnician = effectiveRole === 'org_admin' || effectiveRole === 'team_leader';
+  const canSelectTechnician = can('entretiens', 'certificats');
   const { members: teamMembers = [] } = useTeamMembers(canSelectTechnician ? organization?.id : null);
   const {
     saveDraft, signCertificat, uploadPdf, updatePdfInfo, getSignedUrl, isSaving, isSigning,

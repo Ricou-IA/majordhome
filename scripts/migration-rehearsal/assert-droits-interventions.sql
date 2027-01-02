@@ -39,7 +39,7 @@ SELECT droits_essai.refuse('(B) commercial écrit les notes d''un SAV', format(:
 SELECT droits_essai.refuse('(B) commercial modifie un entretien', format(:'maj', 'report_notes = ''autre''', droits_essai.id('i-entretien')), 'droit_entretien_modifier');
 DO $$ DECLARE s text; BEGIN
   FOREACH s IN ARRAY ARRAY['devis_status = ''envoye'', devis_amount = 120, workflow_status = ''devis_envoye''',
-      'workflow_status = ''planifie'', scheduled_date = CURRENT_DATE, planned_team_size = 2', 'workflow_status = ''a_planifier''', 'equipment_id = NULL, tags = ARRAY[''x'']'] LOOP
+      'workflow_status = ''planifie'', scheduled_date = CURRENT_DATE, planned_team_size = 2', 'workflow_status = ''a_planifier''', 'sav_description = ''précisé au RDV'', sav_urgency = ''urgent''', 'equipment_id = NULL, tags = ARRAY[''x'']'] LOOP
     IF droits_essai.touche(format('UPDATE public.majordhome_interventions SET %s WHERE id = %L', s, droits_essai.id('i-sav'))) <> 1 THEN RAISE EXCEPTION '(B) ricochet : %', s; END IF;
   END LOOP;
   IF droits_essai.touche(format('UPDATE public.majordhome_interventions SET workflow_status = ''facture'' WHERE id = %L', droits_essai.id('i-sav-fait'))) <> 1 THEN RAISE EXCEPTION '(B) encaisser'; END IF;

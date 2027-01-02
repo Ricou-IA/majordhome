@@ -19,7 +19,7 @@ import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useClientEquipmentLabels } from '@hooks/useClients';
 import { useTeamMembers } from '@hooks/useAppointments';
 import { useDayEndpoint } from '@hooks/useDayEndpoint';
-import { useAuth } from '@contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { resoudreExtremites } from '@/lib/tournee/extremites.js';
 import { construireReglages } from '@/lib/tournee/reglages.js';
 import { feuilleDeRouteService } from '@services/feuilleDeRoute.service';
@@ -44,12 +44,12 @@ const TYPE_LABELS = Object.fromEntries(APPOINTMENT_TYPES.map((t) => [t.value, t.
  * @returns {{ feuille: object|null, lienMaps: string|null, carteUrl: string|null, isLoading: boolean, error: Error|null,
  *   depart: object|null, retour: object|null, membre: object|null, exception: object|null,
  *   setException: Function, isSavingException: boolean, peutChoisir: boolean }}
- *   `peutChoisir` : l'utilisateur peut poser l'exception du jour (team_leader+) et la personne a une ressource planning.
+ *   `peutChoisir` : l'utilisateur peut poser l'exception du jour (droit planning.journees) et la personne a une ressource planning.
  */
 export function useFeuilleDeRoute({ orgId, date, memberIds = [], person, simulation = null, ajout = null }) {
   const { settings } = useOrgSettings();
   const { labelsByClientId } = useClientEquipmentLabels();
-  const { isTeamLeaderOrAbove } = useAuth();
+  const { can } = useCanAccess();
   const { members } = useTeamMembers(orgId);
   const siege = useMemo(() => getOrgHeadquarters(settings), [settings]);
   // Souplesse des RDV : classe chaque retard (dans sa tolérance / hors / figé), mêmes réglages que le moteur
@@ -130,7 +130,7 @@ export function useFeuilleDeRoute({ orgId, date, memberIds = [], person, simulat
     exception,
     setException,
     isSavingException,
-    peutChoisir: !!isTeamLeaderOrAbove && !!membre,
+    peutChoisir: can('planning', 'journees') && !!membre,
     isLoading: rdvsQuery.isLoading || (points.length >= 2 && legsQuery.isLoading),
     error: rdvsQuery.error || null,
   };

@@ -8,7 +8,7 @@
  * (`ParcoursJournee`). Partout : carte, heures de départ / retour, décalages
  * (« arrivée au plus tôt », `retardsDeLaJournee`).
  *
- * Départ / Arrivée : un responsable peut imposer l'agence pour CE jour quand le
+ * Départ / Arrivée : qui organise les journées (droit planning.journees) peut imposer l'agence pour CE jour quand le
  * technicien part / rentre d'ailleurs (exception enregistrée, lue aussi par le
  * moteur de tournées).
  * Simulation : tout le monde peut essayer un autre départ / arrivée (une ville

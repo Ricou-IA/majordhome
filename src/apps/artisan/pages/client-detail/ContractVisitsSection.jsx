@@ -12,11 +12,13 @@ import { clientKeys } from '@hooks/useClients';
 import { formatDateForInput, formatDateFR } from '@/lib/utils';
 import { FormField, TextInput } from '@/apps/artisan/components/FormFields';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useCanAccess } from '@hooks/usePermissions';
 import { DateInput } from '@/components/ui/date-input';
 import { aujourdhuiIso } from '@/lib/datesFr';
 
 export const ContractVisitsSection = ({ contract, orgId, userId }) => {
   const queryClient = useQueryClient();
+  const { can } = useCanAccess();
   const { visits, isLoading, refresh: refreshVisits } = useContractVisits(contract.id);
   const { recordVisit, isRecordingVisit, clearVisit, isClearingVisit } = useContractMutations();
   const [editingYear, setEditingYear] = useState(null);
@@ -182,7 +184,7 @@ export const ContractVisitsSection = ({ contract, orgId, userId }) => {
                     </div>
                   )}
 
-                  {!isEditingThis && (
+                  {!isEditingThis && can('entretiens', 'edit') && (
                     <button
                       onClick={() => openForm(year)}
                       className="flex-shrink-0 text-xs px-2.5 py-1 text-primary-600 hover:bg-primary-50 rounded-md transition-colors"

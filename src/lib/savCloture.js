@@ -49,27 +49,27 @@ export function peutCloturerSansPlanifier(item) {
   return !!item && item.intervention_type === 'sav' && STATUTS_CLOTURE_DIRECTE.includes(item.workflow_status);
 }
 
-/** Colonnes du kanban qu'un technicien voit pour son propre travail : ce qui est au planning, ce qui est fait. */
-export const STATUTS_TECHNICIEN = ['planifie', 'realise'];
+/** Travail du terrain : ce qui est au planning, ce qui est fait. */
+export const STATUTS_DU_TERRAIN = ['planifie', 'realise'];
 
 /**
- * Colonnes du kanban ouvertes à un technicien : les siennes, plus les demandes SAV en attente
+ * Colonnes du kanban sans le droit « Entretiens : programmer » : le terrain, plus les demandes SAV en attente
  * (Eric, 2026-11-09 : le technicien clôture lui-même un SAV réglé entre deux entretiens).
  * @returns {string[]}
  */
-export function colonnesTechnicien() {
-  return [...STATUTS_CLOTURE_DIRECTE, ...STATUTS_TECHNICIEN];
+export function colonnesDuTerrain() {
+  return [...STATUTS_CLOTURE_DIRECTE, ...STATUTS_DU_TERRAIN];
 }
 
 /**
- * Un technicien voit-il cette carte ? Son planning comme avant, et les SAV pas encore planifiés —
+ * Carte montrée sans le droit « Entretiens : programmer » ? Ce qui est au planning, et les SAV pas encore planifiés —
  * jamais les entretiens « À planifier » ni les demandes de contrat (programmation = bureau).
  * @param {{ intervention_type?: string, workflow_status?: string } | null | undefined} item
  * @returns {boolean}
  */
-export function carteVisibleParTechnicien(item) {
+export function carteDuTerrain(item) {
   if (!item) return false;
-  return STATUTS_TECHNICIEN.includes(item.workflow_status) || peutCloturerSansPlanifier(item);
+  return STATUTS_DU_TERRAIN.includes(item.workflow_status) || peutCloturerSansPlanifier(item);
 }
 
 /**

@@ -288,7 +288,8 @@ export function buildInvoicePdfModel({ invoice, lines, company, invoicing }) {
  */
 export const INVOICE_RPC_MESSAGES = Object.freeze({
   unauthenticated: 'Session expirée : reconnectez-vous.',
-  team_leader_required: 'Réservé aux chefs d’équipe et administrateurs.',
+  team_leader_required: 'Vos droits ne permettent pas de facturer.',
+  droit_requis: 'Vos droits ne permettent pas de facturer.',
   lines_required: 'La facture n’a aucune ligne.',
   totals_mismatch: 'Les totaux ne correspondent pas à la somme des lignes : rechargez la page et réessayez.',
   invalid_prefix: 'Préfixe de numérotation invalide (Paramètres → Facturation → Émission).',

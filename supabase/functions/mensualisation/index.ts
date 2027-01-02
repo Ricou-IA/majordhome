@@ -29,7 +29,7 @@
 // ============================================================================
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { buildCorsHeaders, requireOrgMembership, sanitizeError } from "../_shared/auth.ts";
+import { buildCorsHeaders, droitRefuse, requireOrgMembership, sanitizeError } from "../_shared/auth.ts";
 import { UUID_RE } from "../_shared/jetonLien.ts";
 import { jourDeParis, offreOuverte, reglagesMensualisation } from "../_shared/mensualisation.js";
 import { finDuJourParis } from "./gardes.js";
@@ -50,9 +50,11 @@ async function actionSign(req: Request, body: Record<string, unknown>): Promise<
   const contractId = String(body.contract_id || "");
   if (!UUID_RE.test(orgId) || !UUID_RE.test(contractId)) return refuser(req, "action_inconnue", 400);
   const auth = await requireOrgMembership(req, {
-    orgId, requiredRole: "team_leader", orgSettingsFilter: (s) => (s.stripe as Json)?.enabled === true,
+    orgId, orgSettingsFilter: (s) => (s.stripe as Json)?.enabled === true,
   });
   if (!auth.ok) return auth.response;
+  const refus = await droitRefuse(req, orgId, "facturation", "mensualiser");
+  if (refus) return refus;
   if (!jeton.configure()) return refuser(req, "secret_non_configure");
 
   const { ctx, erreur } = await chargerContexte(contractId);

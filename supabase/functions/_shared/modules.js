@@ -218,7 +218,7 @@ export function iaOuverte(settings, fonction) {
 }
 
 // Droits qui n'ont de sens que module ouvert : contrats et SAV n'appartiennent pas à l'offre de base.
-const MODULE_DU_DROIT = new Map([['entretiens', 'entretiens'], ['sav', 'entretiens']]);
+const MODULE_DU_DROIT = new Map([['entretiens', 'entretiens'], ['sav', 'entretiens'], ['contrats', 'entretiens']]);
 
 /**
  * Le module dont dépend une ressource de droits est-il ouvert ? Vrai pour une ressource sans module.

@@ -18,6 +18,8 @@ import { useAuth } from '@contexts/AuthContext';
 import { useCanAccess } from '@hooks/usePermissions';
 import { usePennylaneEnabled } from '@hooks/useOrgSettings';
 import { useDevisListe } from '@hooks/useDevis';
+import { useDroits } from '@hooks/useDroits';
+import { phrasePortee } from '@/lib/perimetre';
 import { PageHeader } from '@/components/ui/page-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { DataTable } from '@/components/ui/data-table';
@@ -53,6 +55,8 @@ const COLONNES = [
 export default function Devis() {
   const { isOrgAdmin } = useAuth();
   const { can } = useCanAccess();
+  const { voir, moi, inconnu } = useDroits('devis');
+  const phraseDroits = phrasePortee('devis', { portee: voir, moi, inconnu });
   const pennylaneActive = usePennylaneEnabled();
   const [params, setParams] = useSearchParams();
 
@@ -90,7 +94,7 @@ export default function Devis() {
     <div className="space-y-6">
       <PageHeader
         title="Devis"
-        subtitle={onglet === 'devis' && connue ? `${devis.length} devis` : undefined}
+        subtitle={onglet === 'devis' && connue ? [`${devis.length} devis`, phraseDroits].filter(Boolean).join(' · ') : undefined}
         actions={[peutCreer && { label: 'Nouveau devis', icon: Plus, variant: 'primary', onClick: () => setNouveau(true) }]}
       />
 

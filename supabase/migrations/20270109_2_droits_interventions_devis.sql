@@ -24,7 +24,8 @@ AS $function$
 DECLARE
   c_techniques constant text[] := ARRAY['updated_at','location_lat','location_lng'];
   c_planning   constant text[] := ARRAY['scheduled_date','scheduled_time_start','scheduled_time_end','slot_date','slot_start_time',
-    'slot_end_time','slot_notes','technician_id','technician_name','planned_team_size','planned_days','status','includes_entretien'];
+    'slot_end_time','slot_notes','technician_id','technician_name','planned_team_size','planned_days','status','includes_entretien',
+    'sav_description','sav_urgency']; -- la fenêtre de RDV complète la demande en cours
   c_terrain    constant text[] := ARRAY['work_performed','report_notes','report_date','parts_replaced','duration_minutes','is_billable',
     'photo_before_url','photo_after_url','photos_extra','signature_url','signed_at','signed_by_name','metadata','tags',
     'sav_description','status','scheduled_date','contract_id','equipment_id'];

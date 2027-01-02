@@ -245,3 +245,4 @@ scripts/export-entreprise/regles.test.mjs
 scripts/devis-au-gain.test.mjs
 scripts/refus-droit.test.mjs
 scripts/grille-droits.test.mjs
+scripts/droits-intervention.test.mjs

@@ -35,6 +35,7 @@ import {
 } from '@/lib/certificatConformeModel';
 import { sectionsPourProfil } from '@/apps/artisan/components/certificat/constants';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { CertificatEquipmentRow } from './CertificatEquipmentRow';
 import { CertificatConformeDialog } from './CertificatConformeDialog';
 import { logger } from '@lib/logger';
@@ -55,7 +56,9 @@ export function CertificatsSection({ item, onCloseModal }) {
     createChildren, markNeant, unmarkNeant, completeParent,
     poserConforme, regenererConforme, annulerConforme, isPosingConforme,
   } = useCertificatEntretienMutations();
-  const { organization, user, isTeamLeaderOrAbove } = useAuth();
+  const { organization, user } = useAuth();
+  const { can } = useCanAccess();
+  const certificatsDuBureau = can('entretiens', 'certificats');
   const orgId = organization?.id;
 
   // --- Certificat « Conforme » allégé (bureau seulement, spec 2026-11-16) ---
@@ -68,8 +71,8 @@ export function CertificatsSection({ item, onCloseModal }) {
     () => Object.fromEntries((certificats || []).map((c) => [c.intervention_id, c])),
     [certificats],
   );
-  const peutPoserConforme = !!isTeamLeaderOrAbove && !certificatsLoading && !certificatsError;
-  const { members: teamMembers } = useTeamMembers(isTeamLeaderOrAbove ? orgId : null);
+  const peutPoserConforme = certificatsDuBureau && !certificatsLoading && !certificatsError;
+  const { members: teamMembers } = useTeamMembers(certificatsDuBureau ? orgId : null);
   const { settings } = useOrgSettings();
   const { index: referentiel } = useEquipmentReferential();
   const [conformeChild, setConformeChild] = useState(null);
@@ -248,7 +251,7 @@ export function CertificatsSection({ item, onCloseModal }) {
     canConforme: peutPoserConforme,
     onConforme: setConformeChild,
     onVoirConforme: handleVoirConforme,
-    canAnnulerConforme: !!isTeamLeaderOrAbove && peutAnnulerConforme(item),
+    canAnnulerConforme: certificatsDuBureau && peutAnnulerConforme(item),
     onAnnulerConforme: handleAnnulerConforme,
   });
 
@@ -328,7 +331,7 @@ export function CertificatsSection({ item, onCloseModal }) {
         />
       ))}
 
-      {isTeamLeaderOrAbove && (
+      {certificatsDuBureau && (
         <CertificatConformeDialog
           open={!!conformeChild}
           onOpenChange={(open) => { if (!open) setConformeChild(null); }}

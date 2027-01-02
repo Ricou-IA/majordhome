@@ -79,11 +79,6 @@ export function ProfilDroits({ profil, rubriques, portee, estRegle, settings, on
         />
         <div className="space-y-1 px-5 pb-4 text-sm text-secondary-700">
           {phrases.map((p) => <p key={p}>{p}</p>)}
-          {profil.modele && (
-            <p className="text-xs text-secondary-500">
-              Pour le planning, les factures, les certificats et la boutique, l’application le traite comme « {profil.modele} ».
-            </p>
-          )}
         </div>
         {tropLarges.map((d) => (
           <div key={`${d.resource}.${d.action}`} className="mx-5 mb-4 flex items-start gap-2 rounded-lg bg-st-attente-bg px-3 py-2 text-sm text-st-attente">

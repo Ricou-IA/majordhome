@@ -26,7 +26,7 @@ function dateSeuilFraicheur(now = new Date()) {
  */
 export function erreurDroitsArticle(error) {
   const texte = `${error?.code || ''} ${error?.message || ''}`;
-  if (/42501|articles_(edit|create)_required|org_admin_required|Forbidden: articles[.]/.test(texte)) return new Error('Action réservée aux responsables');
+  if (/42501|articles_(edit|create)_required|org_admin_required|Forbidden: articles[.]/.test(texte)) return new Error('Vos droits ne permettent pas ce geste sur le catalogue');
   return error;
 }
 
@@ -254,7 +254,7 @@ export const catalogItemsService = {
       if (row.name === '') throw new Error('Le libellé est requis');
       const { data, error } = await supabase.from('majordhome_catalog_items').update(row).eq('id', itemId).eq('org_id', orgId).select().maybeSingle();
       if (error) throw this.codeConflict(error) || error;
-      if (!data) throw new Error('Modification refusée (réservée aux responsables)');
+      if (!data) throw new Error('Modification refusée : vos droits ne permettent pas de corriger un article');
       return { data, error: null };
     } catch (error) {
       logger.error('[catalogItemsService] updateItem:', error);

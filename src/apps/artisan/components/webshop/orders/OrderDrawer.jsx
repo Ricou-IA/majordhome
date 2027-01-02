@@ -30,7 +30,7 @@ function Section({ title, icon: Icon, children }) {
 }
 
 export default function OrderDrawer({
-  order, onClose, updateOrder, deleteOrder, onTransition, actions, actionsLoading, actionsError, onRetry, retryingId,
+  order, onClose, updateOrder, deleteOrder, onTransition, actions, actionsLoading, actionsError, onRetry, retryingId, lectureSeule = false,
 }) {
   const [carrier, setCarrier] = useState(order.carrier ?? '');
   const [tracking, setTracking] = useState(order.tracking_number ?? '');
@@ -118,14 +118,14 @@ export default function OrderDrawer({
                   value={order.status}
                   onChange={(v) => v && v !== order.status && changeStatus(v)}
                   options={ORDER_BOARD_COLUMNS.map((c) => ({ value: c.id, label: c.label }))}
-                  disabled={saving}
+                  disabled={saving || lectureSeule}
                 />
               </div>
             )}
-            {isCancelled && (
+            {isCancelled && !lectureSeule && (
               <button type="button" disabled={saving} onClick={() => setReactivateOpen(true)} className="text-sm text-primary-600 hover:underline">Réactiver</button>
             )}
-            {!isCancelled && (
+            {!isCancelled && !lectureSeule && (
               <button type="button" disabled={saving} onClick={() => setCancelOpen(true)} className="ml-auto text-sm text-red-600 hover:underline">Annuler la commande</button>
             )}
           </div>
@@ -194,11 +194,12 @@ export default function OrderDrawer({
             actions={actions ?? []}
             isLoading={actionsLoading}
             error={actionsError}
-            onRetry={onRetry}
+            onRetry={lectureSeule ? null : onRetry}
             retryingId={retryingId}
           />
 
           <Section title="Suivi" icon={Truck}>
+            <fieldset disabled={lectureSeule} className="m-0 min-w-0 border-0 p-0">
             <div className="grid grid-cols-2 gap-2">
               <FormField label="Transporteur"><TextInput value={carrier} onChange={setCarrier} /></FormField>
               <FormField label="N° de suivi"><TextInput value={tracking} onChange={setTracking} /></FormField>
@@ -217,6 +218,7 @@ export default function OrderDrawer({
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />} Enregistrer le suivi
             </button>
+            </fieldset>
           </Section>
 
           <div className="py-4 flex justify-end">

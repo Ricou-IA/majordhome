@@ -36,7 +36,7 @@ export default function SettingsPage({ title, description, parent = PARAMETRES, 
   const refuse = !permissionsLoading && !autorise;
 
   useEffect(() => {
-    if (refuse) toast.error(acces ? 'Accès réservé aux responsables' : "Accès réservé à l'administrateur de l'organisation");
+    if (refuse) toast.error(acces ? 'Vos droits n’ouvrent pas cette page' : "Accès réservé à l'administrateur de l'organisation");
   }, [refuse, acces]);
 
   if (refuse) return <Navigate to="/settings" replace />;
