@@ -25,7 +25,7 @@
 - **Reste à faire** : lot 4, chantiers, entretiens, SAV et modules (voir ci-dessous) ; lot 5, « Voir comme », historique des changements.
 
 ### La base ne rend que ce qu'on a le droit de voir (lot 4, leads et devis)
-Migrations `20270110_1` (préparation, sans effet visible) et `20270110_2` (fermeture). **Ordre obligatoire : la première, le site, la seconde.** Un ancien écran qui lirait encore `majordhome_leads` pour une position recevrait une liste vide, sans erreur.
+Migrations `20270110_1` (préparation, sans effet visible) et `20270110_2` (fermeture), **appliquées en production le 2027-01-02**, le site entre les deux, et vérifiées dans la peau des 25 membres réels : leads et devis selon la grille ; chantiers, SAV, rendez-vous et clients inchangés. Sur une autre base, même ordre. Un ancien écran qui lirait encore `majordhome_leads` pour une position recevrait une liste vide, sans erreur.
 
 - **La portée est dans les vues `public`**, jamais dans les tables : les vues des chantiers et du SAV lisent `leads` et `quotes`. Forme unique : `(SELECT majordhome.lecture_interne()) OR org_id IN (SELECT majordhome.orgs_ou('pipeline', 'view', 'tous')) OR (… 'siens' … AND id IN (SELECT majordhome.mes_leads()))`. Le `(SELECT …)` compte : sans lui, le droit est recalculé à chaque ligne.
 - **Toute vue nouvelle qui montre un lead ou un devis pose cette clause**, ou s'inscrit dans `LUES_AUTREMENT` de `permissions-coherence.mjs` avec le droit qui la gouverne ; sinon le contrôle échoue.
