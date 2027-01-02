@@ -72,8 +72,8 @@ export default function Dashboard() {
 
   const peutPlanning = can('planning', 'view');
   const peutPipeline = can('pipeline', 'view');
-  // Commandes et poses à dater : à qui voit les chantiers de toute l'entreprise.
-  const peutChantiers = portee('chantiers', 'view') === 'tous';
+  // Commandes et poses à dater : à qui voit les chantiers de toute l'entreprise, avant la pose comprise.
+  const peutChantiers = portee('chantiers', 'view') === 'tous' && can('chantiers', 'avant_pose');
   // Le chiffre du planning est un outil de pilotage (même droit que le Planning).
   const pilote = can('planning', 'chiffre');
 

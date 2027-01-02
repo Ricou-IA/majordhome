@@ -88,7 +88,7 @@ export function TabDevisFactures({ client, clientId, orgId }) {
       {can('devis', 'view') && <Section title="Devis Arpet"><DevisArpet clientId={clientId} /></Section>}
       {aUneFichePennylane ? (
         <>
-          <Section title="Devis Pennylane"><TabDevisPL clientId={clientId} orgId={orgId} /></Section>
+          {can('devis', 'view') && <Section title="Devis Pennylane"><TabDevisPL clientId={clientId} orgId={orgId} /></Section>}
           <Section title="Factures"><TabFacturesPL clientId={clientId} orgId={orgId} /></Section>
         </>
       ) : (

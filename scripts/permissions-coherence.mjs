@@ -201,18 +201,34 @@ async function main() {
     'public.devis_can(uuid, text)', 'majordhome.devis_est_le_mien(uuid, uuid, uuid)', 'majordhome.lead_a_un_devis_modifiable(uuid, uuid)',
     // Lot 4 (20270110_1 et _2)
     'majordhome.orgs_ou(text, text, text)', 'majordhome.mes_leads()', 'majordhome.mes_devis()', 'majordhome.leads_de_mes_chantiers()',
-    'public.lead_doublons(uuid, uuid, text, text, text, text)'];
+    'public.lead_doublons(uuid, uuid, text, text, text, text)',
+    // Lot 4, suite (20270111_1 et _2)
+    'majordhome.chantiers_visibles()', 'majordhome.orgs_dossier()', 'public.user_portees(uuid, text[])', 'public.planning_ca_affaires(uuid, date, date)'];
   // Lecture tenue par la base (lot 4, 20270110_2) : toute vue publique qui expose un lead ou un devis pose la portée,
   // ou figure ici avec le droit qui la gouverne.
   const LUES_AUTREMENT = {
-    majordhome_chantiers: 'Chantiers : voir', majordhome_entretien_sav: 'SAV et Entretiens : voir',
-    majordhome_webshop_orders: 'Boutique : voir', majordhome_mail_campaign_stats: 'des comptes, aucun nom',
+    majordhome_entretien_sav: 'le dossier du client (orgs_dossier)', majordhome_webshop_orders: 'Boutique : voir (policy)',
   };
   const vuesLeads = await sql(`SELECT c.relname AS vue FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'public' AND c.relkind = 'v' AND has_table_privilege('authenticated', c.oid, 'SELECT')
       AND pg_get_viewdef(c.oid) ~ 'majordhome\\.(leads|quotes|quote_lines|quote_accords|pennylane_quotes|v_kanban_cards|lead_[a-z_]+)\\y'
-      AND pg_get_viewdef(c.oid) !~ 'orgs_ou'`);
+      AND pg_get_viewdef(c.oid) !~ 'orgs_ou|chantiers_visibles'`);
   for (const r of vuesLeads) if (!LUES_AUTREMENT[r.vue]) erreurs.push(`vue ${r.vue} : montre des leads ou des devis sans poser la portée`);
+  // Modules et dossier du client (20270111_2) : lus selon un droit, jamais par simple adhésion à l'entreprise.
+  const vuesChantiers = await sql(`SELECT c.relname AS vue FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind = 'v' AND has_table_privilege('authenticated', c.oid, 'SELECT')
+      AND pg_get_viewdef(c.oid) ~ 'FROM .*majordhome\\.(chantiers|chantier_pv|chantier_line_receptions)\\y' AND pg_get_viewdef(c.oid) !~ 'orgs_ou|chantiers_visibles'`);
+  for (const r of vuesChantiers) erreurs.push(`vue ${r.vue} : montre des chantiers sans poser la portée`);
+  const SELON_UN_DROIT = ['webshop_orders', 'webshop_order_items', 'webshop_delivery_slots', 'geogrid_scans', 'geogrid_benchmarks', 'geogrid_keyword_lists',
+    'prospects', 'mail_segments', 'contracts', 'contract_equipments', 'contract_pricing_items', 'interventions', 'certificats', 'maintenance_visits', 'invoices', 'invoice_lines'];
+  const polsLecture = await sql(`SELECT tablename, string_agg(policyname, ', ') FILTER (WHERE qual !~ 'orgs_ou|orgs_dossier|role_can|contrat_can' AND policyname !~ '^client_portal_') AS ouvertes, count(*) AS n
+    FROM pg_policies WHERE schemaname = 'majordhome' AND cmd IN ('SELECT', 'ALL') AND roles && ARRAY['authenticated', 'public']::name[] AND qual <> 'true'
+      AND tablename IN (${SELON_UN_DROIT.map((t) => `'${t}'`).join(', ')}) GROUP BY 1`);
+  for (const t of SELON_UN_DROIT) {
+    const p = polsLecture.find((r) => r.tablename === t);
+    if (!p) erreurs.push(`${t} : aucune règle de lecture`);
+    else if (p.ouvertes) erreurs.push(`${t} : lisible par tout membre (${p.ouvertes})`);
+  }
   // Plus aucune fonction ne réserve un geste à un nom de rôle (celles qui CALCULENT le rôle sont admises).
   const CALCULENT = ['effective_role_for', 'user_effective_role', 'planning_role_for', 'role_permissions_check_role', 'org_role_create', 'member_set_org_role'];
   const enDur = await sql(`SELECT p.oid::regprocedure::text AS f, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

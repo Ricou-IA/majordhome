@@ -24,7 +24,7 @@
 | `public.majordhome_interventions` | `majordhome.interventions` | `supabase.from('majordhome_interventions')` |
 | `public.majordhome_contracts` | `majordhome.contracts` JOIN `majordhome.clients` | `supabase.from('majordhome_contracts')` — vue enrichie avec client_name, client_address, client_postal_code, client_city, client_phone, client_email, client_project_id |
 | `public.majordhome_contract_equipments` | `majordhome.contract_equipments` | `supabase.from('majordhome_contract_equipments')` — pivot contrat↔équipement |
-| `public.majordhome_chantiers` | `majordhome.chantiers` JOIN `majordhome.leads` | `supabase.from('majordhome_chantiers')` — 1 ligne par chantier (`id` = chantier, `lead_id`, `label`, `quotes_count`, `is_invoiced`, `lead_chantiers_count`) ; écriture via `majordhome_chantiers_write` (2026-09-30) |
+| `public.majordhome_chantiers` | `majordhome.chantiers` JOIN `majordhome.leads` | `supabase.from('majordhome_chantiers')` — 1 ligne par chantier (`id` = chantier, `lead_id`, `label`, `quotes_count`, `is_invoiced`, `lead_chantiers_count`) ; écriture via `majordhome_chantiers_write` (2026-09-30) ; planning et SAV : `majordhome_chantiers_rdv` (étape et commandes seules, `20270111_1`) |
 | `public.majordhome_intervention_technicians` | `majordhome.intervention_technicians` | `supabase.from('majordhome_intervention_technicians')` — junction intervention↔team_members |
 | `public.majordhome_maintenance_visits` | `majordhome.maintenance_visits` | `supabase.from('majordhome_maintenance_visits')` — visites de maintenance |
 | `public.projects` | `core.projects` | Legacy — ne plus utiliser pour les clients |

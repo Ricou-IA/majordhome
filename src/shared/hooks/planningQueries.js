@@ -58,13 +58,14 @@ export const planningQueries = {
     staleTime: FRAICHEUR_RDV,
   }),
 
-  /** Appros des chantiers des RDV d'installation (pose provisoire hachurée). */
+  /** Appros des chantiers des RDV d'installation (pose provisoire hachurée). Vue réduite : le planning
+   *  montre les poses de toute l'équipe, même à qui ne voit que ses chantiers. */
   chantierOrders: (orgId, chantierIds) => ({
     queryKey: appointmentKeys.chantierOrders(orgId, chantierIds),
     queryFn: async () => {
       if (chantierIds.length === 0) return [];
       const { data, error } = await supabase
-        .from('majordhome_chantiers')
+        .from('majordhome_chantiers_rdv')
         .select('id, chantier_status, equipment_order_status, materials_order_status')
         .eq('org_id', orgId)
         .in('id', chantierIds);

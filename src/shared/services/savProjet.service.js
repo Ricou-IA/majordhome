@@ -27,7 +27,7 @@ export const savProjetService = {
     return withErrorHandling(async () => {
       if (!orgId || !leadIds?.length) return { chantiers: [], cartes: [] };
       const [chantiers, cartes] = await Promise.all([
-        supabase.from('majordhome_chantiers').select('id, lead_id, chantier_status')
+        supabase.from('majordhome_chantiers_rdv').select('id, lead_id, chantier_status')
           .eq('org_id', orgId).in('lead_id', leadIds),
         supabase.from('majordhome_leads_etapes').select('lead_id, column_key')
           .eq('org_id', orgId).in('lead_id', leadIds),

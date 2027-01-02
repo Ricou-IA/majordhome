@@ -6,8 +6,9 @@
  * entretiens), TOUTES leurs journées posées — plage affichée ou non — et leur
  * montant HT.
  *
- * Un seul appel : RPC `planning_ca_affaires` (lecture seule, SECURITY INVOKER,
- * migration 20261115_1). Paramétrée par la plage, elle part en parallèle des
+ * Un seul appel : RPC `planning_ca_affaires` (lecture seule ; droit « Planning :
+ * voir le chiffre programmé », listes vides sans lui, migration 20270111_2).
+ * Paramétrée par la plage, elle part en parallèle des
  * RDV du calendrier au lieu d'attendre leurs identifiants (trois allers-retours
  * en cascade avant le 2026-11-15). Elle rend des lignes brutes : les règles de
  * calcul restent ici — getChantierAmount et src/lib/planningCa.js.

@@ -61,14 +61,22 @@ SELECT droits_essai.agir('suspendu');
 SELECT droits_essai.refuse('(D) administrateur suspendu', format(:'maj', droits_essai.id('l-kevin'), '{"notes":"x"}'), 'droit_lead_modifier');
 RESET ROLE;
 
--- E. Chantiers, par la vue que l'application écrit.
+-- E. Chantiers, par la vue que l'application écrit. Depuis 20270111_2, un chantier qu'on ne voit pas n'y est plus :
+--    l'écriture ne touche aucune ligne au lieu d'être refusée par la garde. Les deux conviennent.
+CREATE FUNCTION droits_essai.sans_effet(p_quoi text, p_sql text, p_motif text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE n int; BEGIN
+  BEGIN EXECUTE p_sql; GET DIAGNOSTICS n = ROW_COUNT;
+  EXCEPTION WHEN OTHERS THEN IF SQLERRM ~ p_motif THEN RETURN; END IF; RAISE; END;
+  IF n > 0 THEN RAISE EXCEPTION '% : accepté', p_quoi; END IF;
+END $$;
+GRANT EXECUTE ON FUNCTION droits_essai.sans_effet(text, text, text) TO authenticated;
 SELECT droits_essai.agir('tech');
 DO $$ BEGIN
   IF droits_essai.touche(format('UPDATE public.majordhome_chantiers_write SET pv_reception_path = ''pv.pdf'' WHERE id = %L', droits_essai.id('c-michel'))) <> 1 THEN RAISE EXCEPTION '(E) PV sur place'; END IF;
   IF droits_essai.touche(format('UPDATE public.majordhome_chantiers_write SET chantier_status = ''realise'', updated_at = now() WHERE id = %L', droits_essai.id('c-michel'))) <> 1 THEN RAISE EXCEPTION '(E) réceptionner'; END IF;
 END $$;
-SELECT droits_essai.refuse('(E) technicien écrit les notes', format('UPDATE public.majordhome_chantiers_write SET chantier_notes = ''x'' WHERE id = %L', droits_essai.id('c-kevin')), 'droit_chantier_modifier');
-SELECT droits_essai.refuse('(E) technicien réceptionne un chantier non planifié', format('UPDATE public.majordhome_chantiers_write SET chantier_status = ''realise'' WHERE id = %L', droits_essai.id('c-kevin')), 'droit_chantier_modifier');
+SELECT droits_essai.refuse('(E) technicien écrit les notes', format('UPDATE public.majordhome_chantiers_write SET chantier_notes = ''x'' WHERE id = %L', droits_essai.id('c-michel')), 'droit_chantier_modifier');
+SELECT droits_essai.sans_effet('(E) technicien réceptionne un chantier non planifié', format('UPDATE public.majordhome_chantiers_write SET chantier_status = ''realise'' WHERE id = %L', droits_essai.id('c-kevin')), 'droit_chantier_modifier');
 RESET ROLE;
 SELECT droits_essai.agir('kevin');
 DO $$ BEGIN
@@ -76,12 +84,13 @@ DO $$ BEGIN
   -- posé dessus au planning : c'est aussi le sien
   IF droits_essai.touche(format('UPDATE public.majordhome_chantiers_write SET chantier_notes = ''sur place'' WHERE id = %L', droits_essai.id('c-pose'))) <> 1 THEN RAISE EXCEPTION '(E) commercial au planning'; END IF;
 END $$;
-SELECT droits_essai.refuse('(E) commercial, chantier d''un collègue', format('UPDATE public.majordhome_chantiers_write SET chantier_notes = ''x'' WHERE id = %L', droits_essai.id('c-michel')), 'droit_chantier_modifier');
+SELECT droits_essai.sans_effet('(E) commercial, chantier d''un collègue', format('UPDATE public.majordhome_chantiers_write SET chantier_notes = ''x'' WHERE id = %L', droits_essai.id('c-michel')), 'droit_chantier_modifier');
 RESET ROLE;
 SELECT droits_essai.agir('michel');
 DO $$ BEGIN
-  -- RDV d'installation posé sur le chantier d'un collègue : la carte passe en « Planifié »
-  IF droits_essai.touche(format('UPDATE public.majordhome_chantiers_write SET chantier_status = ''planification'', planification_date = CURRENT_DATE WHERE id = %L', droits_essai.id('c-kevin'))) <> 1 THEN RAISE EXCEPTION '(E) RDV posé'; END IF;
+  -- RDV d'installation posé sur le chantier d'un collègue : la carte passe en « Planifié » (vue réduite du planning, 20270111_1)
+  IF droits_essai.touche(format('UPDATE %s SET chantier_status = ''planification'', planification_date = CURRENT_DATE WHERE id = %L',
+       COALESCE(to_regclass('public.majordhome_chantiers_rdv'), 'public.majordhome_chantiers_write'::regclass), droits_essai.id('c-kevin'))) <> 1 THEN RAISE EXCEPTION '(E) RDV posé'; END IF;
 END $$;
 RESET ROLE;
 

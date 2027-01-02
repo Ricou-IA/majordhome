@@ -180,10 +180,11 @@ async function syncCardStateOnCreate(appt) {
   // Une date posée suffit, appros reçues ou non (Eric, 2026-10-07 : « tous les chantiers
   // qui ont une date planifiée en Planification, sinon c'est illisible ») ; la pose
   // provisoire (`poseProvisoire`) ne garde que sa puce / son bloc hachurés.
+  // Vue réduite : on pose aussi sur le chantier d'un collègue, que `majordhome_chantiers` ne rendrait pas.
   if (appt.appointment_type === 'installation') {
     if (!appt.chantier_id) return;
     const { data: chantier, error: readError } = await supabase
-      .from('majordhome_chantiers')
+      .from('majordhome_chantiers_rdv')
       .select('id, org_id, chantier_status')
       .eq('id', appt.chantier_id).maybeSingle();
     if (readError) { logger.error('[appointments] syncCreate install read error:', readError); return; }
@@ -193,7 +194,7 @@ async function syncCardStateOnCreate(appt) {
       // chantiersService.updateChantierStatus ; affichée « Planif. » sur la carte chantier)
       const now = new Date();
       const { data: patched, error } = await supabase
-        .from('majordhome_chantiers_write')
+        .from('majordhome_chantiers_rdv')
         .update({ chantier_status: 'planification', planification_date: versIso(now), updated_at: now.toISOString() })
         .eq('id', chantier.id).eq('org_id', chantier.org_id)
         .select('id').maybeSingle();
@@ -293,14 +294,14 @@ async function recomputeChantierAfterUnschedule(chantierId) {
   if (countError) { logger.error('[appointments] recomputeChantier count error:', countError); return; }
   if (count > 0) return;
   const { data: chantier, error: readError } = await supabase
-    .from('majordhome_chantiers')
+    .from('majordhome_chantiers_rdv')
     .select('id, org_id, chantier_status, is_invoiced')
     .eq('id', chantierId).maybeSingle();
   if (readError) { logger.error('[appointments] recomputeChantier read error:', readError); return; }
   if (chantier?.chantier_status !== 'planification') return;
   if (chantier.is_invoiced === true) return; // un chantier facturé ne recule plus (refusReculFacture)
   const { data: patched, error } = await supabase
-    .from('majordhome_chantiers_write')
+    .from('majordhome_chantiers_rdv')
     .update({ chantier_status: 'commande_recue', planification_date: null, updated_at: new Date().toISOString() })
     .eq('id', chantier.id).eq('org_id', chantier.org_id)
     .select('id').maybeSingle();
