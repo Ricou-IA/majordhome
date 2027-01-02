@@ -198,7 +198,21 @@ async function main() {
     'public.org_upsert_role_permission(uuid, text, text, text, boolean, text)', 'public.lead_search(uuid, text, uuid[], integer, boolean)',
     // Lot 3 (20270109_1 et _2)
     'public.team_member_set_planning_role(uuid, text)', 'majordhome.contrat_can(uuid, text)', 'majordhome.prospect_can(uuid, text)',
-    'public.devis_can(uuid, text)', 'majordhome.devis_est_le_mien(uuid, uuid, uuid)', 'majordhome.lead_a_un_devis_modifiable(uuid, uuid)'];
+    'public.devis_can(uuid, text)', 'majordhome.devis_est_le_mien(uuid, uuid, uuid)', 'majordhome.lead_a_un_devis_modifiable(uuid, uuid)',
+    // Lot 4 (20270110_1 et _2)
+    'majordhome.orgs_ou(text, text, text)', 'majordhome.mes_leads()', 'majordhome.mes_devis()', 'majordhome.leads_de_mes_chantiers()',
+    'public.lead_doublons(uuid, uuid, text, text, text, text)'];
+  // Lecture tenue par la base (lot 4, 20270110_2) : toute vue publique qui expose un lead ou un devis pose la portée,
+  // ou figure ici avec le droit qui la gouverne.
+  const LUES_AUTREMENT = {
+    majordhome_chantiers: 'Chantiers : voir', majordhome_entretien_sav: 'SAV et Entretiens : voir',
+    majordhome_webshop_orders: 'Boutique : voir', majordhome_mail_campaign_stats: 'des comptes, aucun nom',
+  };
+  const vuesLeads = await sql(`SELECT c.relname AS vue FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind = 'v' AND has_table_privilege('authenticated', c.oid, 'SELECT')
+      AND pg_get_viewdef(c.oid) ~ 'majordhome\\.(leads|quotes|quote_lines|quote_accords|pennylane_quotes|v_kanban_cards|lead_[a-z_]+)\\y'
+      AND pg_get_viewdef(c.oid) !~ 'orgs_ou'`);
+  for (const r of vuesLeads) if (!LUES_AUTREMENT[r.vue]) erreurs.push(`vue ${r.vue} : montre des leads ou des devis sans poser la portée`);
   // Plus aucune fonction ne réserve un geste à un nom de rôle (celles qui CALCULENT le rôle sont admises).
   const CALCULENT = ['effective_role_for', 'user_effective_role', 'planning_role_for', 'role_permissions_check_role', 'org_role_create', 'member_set_org_role'];
   const enDur = await sql(`SELECT p.oid::regprocedure::text AS f, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

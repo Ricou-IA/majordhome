@@ -91,9 +91,10 @@ export async function resolveCardForAppointment({
     // Walk-in inconnu sans fiche : géré en amont (création prospect explicite)
     if (!clientId) return {};
 
-    // Réutiliser un lead ACTIF du client (ni Gagné ni Perdu) -> jamais de doublon
-    const { data: activeLead } = await supabase
-      .from('majordhome_leads')
+    // Réutiliser un lead ACTIF du client (ni Gagné ni Perdu) -> jamais de doublon, même si ce lead est
+    // suivi par un autre et que je ne le vois pas : la vue du planning le dit sans montrer l'affaire.
+    const { data: activeLead, error: lectureError } = await supabase
+      .from('majordhome_leads_rdv')
       .select('id')
       .eq('client_id', clientId)
       .eq('is_deleted', false)
@@ -101,6 +102,7 @@ export async function resolveCardForAppointment({
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (lectureError) return { error: 'lead_read_failed' };
     if (activeLead?.id) return { lead_id: activeLead.id };
 
     // Sinon matérialiser UNE carte liée au client (pas de formulaire prospect).

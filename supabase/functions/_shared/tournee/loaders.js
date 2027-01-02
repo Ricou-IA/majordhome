@@ -159,7 +159,7 @@ export async function chargerJournees({
           .select('id, latitude, longitude').eq('org_id', coreOrgId).in('id', clientIds)
       : vide,
     leadIds.length
-      ? client.from('majordhome_leads')
+      ? client.from('majordhome_leads_rdv') // position seule : le moteur ne lit jamais l'affaire
           .select('id, latitude, longitude').eq('org_id', coreOrgId).in('id', leadIds)
       : vide,
     // R1 — le temps de travail d'un Entretien est celui du barème, pas du bloc.

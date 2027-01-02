@@ -14,6 +14,7 @@ const PHRASES = {
   droit_entretien_modifier: 'Vos droits ne permettent pas de modifier cet entretien.',
   droit_contrat_prix: 'Une remise exceptionnelle reste à l’administrateur.',
   droit_planning_journees: 'Vos droits ne permettent pas d’organiser les journées.',
+  droit_campagnes_voir: 'Vos droits n’ouvrent pas les campagnes.',
   droit_verrouille: 'Ce droit reste à l’administrateur.',
 };
 

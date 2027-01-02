@@ -11,6 +11,8 @@ import { useAuth } from '@contexts/AuthContext';
 import { MAPBOX_CONFIG } from '@/lib/mapbox';
 import TerritoireMap from '../components/territoire/TerritoireMap';
 import { useMapZones } from '../components/territoire/useMapZones';
+import { useDroits } from '@hooks/useDroits';
+import { phrasePortee } from '@/lib/perimetre';
 import { useTerritoireData, useTerritoireStats } from '../components/territoire/useTerritoireData';
 import { territoireService } from '@services/territoire.service';
 import { geocodingService } from '@services/geocoding.service';
@@ -44,6 +46,8 @@ export default function Territoire() {
   // État batch géocodage clients
   const [batchRunning, setBatchRunning] = useState(false);
   const [batchProgress, setBatchProgress] = useState(null);
+
+  const { voir: voirLeads, moi, inconnu } = useDroits('pipeline');
 
   // État batch géocodage leads
   const [leadBatchRunning, setLeadBatchRunning] = useState(false);
@@ -183,7 +187,7 @@ export default function Territoire() {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <PageHeader title="Carte" />
+        <PageHeader title="Carte" subtitle={phrasePortee('leads', { portee: voirLeads, moi, inconnu }) || undefined} />
 
         {/* Boutons batch géocodage */}
         <div className="flex items-center gap-2">
@@ -212,8 +216,8 @@ export default function Territoire() {
             )}
           </button>
 
-          {/* Leads */}
-          <button
+          {/* Leads : la base ne rend que ceux que je vois ; sans ce droit, le bouton n'a rien à faire ici */}
+          {voirLeads !== 'aucun' && <button
             onClick={handleBatchGeocodeLeads}
             disabled={leadBatchRunning || ungeocodedLeadsCount === 0}
             className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-50 transition-colors text-sm font-medium"
@@ -235,7 +239,7 @@ export default function Territoire() {
                 </span>
               </>
             )}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -272,6 +276,7 @@ export default function Territoire() {
       ) : (
         <TerritoireMap
           points={points}
+          voitLeads={voirLeads !== 'aucun'}
           zones={zones}
           zonesLoading={zonesLoading}
           onInvalidateZones={handleRecalculerZones}

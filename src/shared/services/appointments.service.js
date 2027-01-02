@@ -206,7 +206,7 @@ async function syncCardStateOnCreate(appt) {
   // Visite Technique -> pipeline « RDV planifié » si en amont, et commercial du RDV si le lead n'en a pas
   if (VT_TYPES.includes(appt.appointment_type)) {
     const { data: lead, error: leadError } = await supabase
-      .from('majordhome_leads').select('org_id, status_id, assigned_user_id').eq('id', appt.lead_id).maybeSingle();
+      .from('majordhome_leads_rdv').select('org_id, status_id, assigned_user_id').eq('id', appt.lead_id).maybeSingle();
     if (leadError) logger.error('[appointments] syncCreate VT lecture lead error:', leadError);
     const updates = {};
     const order = STATUS_DISPLAY_ORDER[lead?.status_id] ?? 99;
@@ -418,7 +418,7 @@ export const appointmentsService = {
       const orgId = await getMajordhomeOrgId(coreOrgId);
 
       const { data: leads, error: leadsError } = await supabase
-        .from('majordhome_leads')
+        .from('majordhome_leads_rdv')
         .select('id')
         .eq('org_id', coreOrgId)
         .eq('client_id', clientId);
