@@ -61,6 +61,7 @@ export const TABLES = {
   [m('lead_pennylane_quotes')]: T('devis', 'devis-pennylane-demandes', 'Devis Pennylane rattachés aux demandes'),
   [m('pennylane_quotes')]: T('devis', 'devis-pennylane', 'Devis lus dans Pennylane'),
   [m('pennylane_quote_lines')]: T('devis', 'lignes-devis-pennylane', 'Lignes des devis lus dans Pennylane'),
+  [m('pennylane_devis_prolongations')]: T('devis', 'prolongations-pennylane', 'Échéances de devis Pennylane repoussées, avec l’ancienne date'),
   [m('invoices')]: T('devis', 'factures', 'Factures'),
   [m('invoice_lines')]: T('devis', 'lignes-factures', 'Lignes des factures'),
 
