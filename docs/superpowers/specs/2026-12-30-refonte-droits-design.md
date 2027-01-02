@@ -254,5 +254,5 @@ Vérifié sur le journal d'audit des 60 jours précédents : les gestes réellem
 - **Portes trouvées en chemin**, absentes de la conception : la modification vide d'un lead rendait sa fiche, l'aperçu d'un segment rendait des noms et des e-mails, le journal d'audit gardait les fiches entières, les PDF de devis étaient lisibles dans le stockage.
 - **Un doublon évité** : sans la vue réduite, poser un rendez-vous chez un client déjà suivi par un collègue aurait créé un second lead.
 - **Mesure sur les 25 membres réels** (2027-01-02) : un commercial de Mayer passe de 768 leads lisibles par l'API à 240, ceux de son écran ; les techniciens de 768 à 0 ; responsables et administrateurs inchangés.
-- **Vitesse** : 20 000 leads et autant de devis sur le banc, moins de 50 ms par lecture.
+- **Vitesse** : 20 000 leads et autant de devis sur le banc, moins de 50 ms par lecture ; 96 ms pour les lignes d'un devis, dont 60 dues à la règle de table déjà en place.
 - **Retour arrière** : les définitions de production sont relevées avant l'application, essayées sur le banc.
