@@ -96,6 +96,18 @@ export function pennylanePipelineMinAmountHt(settings) {
   return Number.isFinite(n) && n >= 0 ? n : PIPELINE_MIN_AMOUNT_HT;
 }
 
+/**
+ * Échéance des devis : Arpet repousse-t-il celle des devis restés ouverts ? Réglage d'org
+ * `settings.pennylane.devis_sans_expiration` (Settings → Pennylane), éteint par défaut.
+ * Vrai booléen exigé, comme dans la base (`pennylane_devis_prolonger_reserver`, migration 20270109_1) :
+ * l'écran ne montre jamais « activé » sur une valeur que la base ignore.
+ * @param {object} settings
+ * @returns {boolean}
+ */
+export function pennylaneDevisSansExpiration(settings) {
+  return settings?.pennylane?.devis_sans_expiration === true;
+}
+
 const PENNYLANE_INVOICE_DEFAULTS = Object.freeze({ deadlineDays: 30, mode: 'draft' });
 
 /**

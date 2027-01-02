@@ -454,6 +454,8 @@ export const pennylaneKeys = {
   // Customers Pennylane pontés à un client Arpet (devis de remplacement d'une carte SAV)
   clientCustomers: (orgId, clientId) => [...pennylaneKeys.all(orgId), 'client-customers', clientId],
   quoteDismissals: (orgId) => [...pennylaneKeys.all(orgId), 'quote-dismissals'],
+  // Échéances de devis repoussées par l'edge pennylane-quotes-sweep (bilan de l'écran de réglages)
+  prolongations: (orgId) => [...pennylaneKeys.all(orgId), 'prolongations'],
   // Fiches customer PL en double (écrites par le cron pennylane-sync-cron, lues par le tableau de bord admin)
   customerDuplicates: (orgId) => [...pennylaneKeys.all(orgId), 'customer-duplicates'],
   // Leads dont les devis actifs couvrent ≥ 2 customers PL (vue live, tableau de bord admin)

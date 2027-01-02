@@ -1,6 +1,6 @@
 // src/apps/artisan/pages/settings/pennylane/FacturationTab.jsx
 // ============================================================================
-// Réglages `settings.pennylane` : { enabled, invoice: { deadline_days, mode,
+// Réglages `settings.pennylane` : { enabled, devis_sans_expiration, invoice: { deadline_days, mode,
 // ledger_accounts: { by_category: { [categoryId]: ledgerAccountId }, parts, aide },
 // templates: { by_category } } }.
 // `org_update_settings` merge le JSONB au niveau 1 → on renvoie TOUJOURS l'objet
@@ -25,12 +25,13 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Wrench } from 'lucide-react';
 import { toast } from 'sonner';
-import { useOrgSettings, pennylaneInvoiceSettings, pennylaneChart, pennylanePipelineMinAmountHt } from '@hooks/useOrgSettings';
+import { useOrgSettings, pennylaneInvoiceSettings, pennylaneChart, pennylanePipelineMinAmountHt, pennylaneDevisSansExpiration } from '@hooks/useOrgSettings';
 import { useLedgerAccounts } from '@hooks/usePennylane';
 import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
 import { grouperTypesParCategorie } from '@/lib/equipmentReferential';
 import { moduleActif } from '@/lib/modules';
 import TemplatesSection, { EMPTY_TEMPLATE } from './TemplatesSection';
+import EcheanceDevisSection from './EcheanceDevisSection';
 
 const SECTION_TITLE = 'text-xs font-semibold uppercase tracking-wide text-secondary-500 mb-3';
 const INPUT_CLASS = 'w-full px-3 py-2 border border-secondary-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
@@ -74,6 +75,7 @@ function pickForm(settings) {
   return {
     enabled: Boolean(settings?.pennylane?.enabled),
     pipeline_min_amount_ht: String(pennylanePipelineMinAmountHt(settings)),
+    devis_sans_expiration: pennylaneDevisSansExpiration(settings),
     deadline_days: String(inv.deadlineDays),
     mode: inv.mode,
     ledger_by_category: byCategory,
@@ -232,6 +234,8 @@ export default function FacturationTab() {
         // Seuil pipeline (€ HT) : lu par pennylanePipelineMinAmountHt() côté front et
         // par majordhome.pl_pipeline_min_amount_ht() côté base (cron 15 min).
         pipeline_min_amount_ht: Number(String(form.pipeline_min_amount_ht).replace(',', '.')),
+        // Lu par la base seule (pennylane_devis_prolonger_reserver) : un vrai booléen, jamais un texte.
+        devis_sans_expiration: form.devis_sans_expiration === true,
         invoice: {
           ...invoiceRest,
           deadline_days: Number(form.deadline_days),
@@ -290,6 +294,13 @@ export default function FacturationTab() {
           </div>
         </div>
       </section>
+
+      <EcheanceDevisSection
+        coche={form.devis_sans_expiration}
+        enregistre={initial.devis_sans_expiration}
+        actif={form.enabled}
+        onChange={(coche) => setForm((f) => ({ ...f, devis_sans_expiration: coche }))}
+      />
 
       <section className={form.enabled ? '' : 'opacity-50 pointer-events-none'}>
         <h3 className={SECTION_TITLE}>Factures d&apos;entretien créées depuis les cartes</h3>

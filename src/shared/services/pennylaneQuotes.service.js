@@ -11,8 +11,10 @@
 
 import { supabase } from '@/lib/supabaseClient';
 import { withErrorHandling } from '@/lib/serviceHelpers';
+import { HEURES_ECHEC, JOURS_BILAN, devisSuspensif, echecsEnCours } from '@/lib/prolongationDevis';
 
 const VIEW = 'majordhome_pennylane_quotes';
+const VUE_PROLONGATIONS = 'majordhome_pennylane_devis_prolongations';
 
 export const pennylaneQuotesService = {
   /**
@@ -112,6 +114,58 @@ export const pennylaneQuotesService = {
 
       return { rows, linkByQuoteId, dismissedIds, syncedAt };
     }, 'pennylaneQuotes.getAll');
+  },
+
+  /**
+   * Bilan des échéances repoussées par l'edge pennylane-quotes-sweep : nombre sur 30 jours, devis encore en échec.
+   * Le nombre vient d'un comptage en base : le lister serait tronqué à 1 000 lignes.
+   *
+   * @param {string} orgId
+   * @returns {Promise<{ data: { prolongations: number, echecs: Array<{ id: string, numero: string, phrase: string }>, suspendu: string|null }, error: Error|null }>}
+   */
+  async getProlongations(orgId) {
+    return withErrorHandling(async () => {
+      if (!orgId) return { prolongations: 0, echecs: [], suspendu: null };
+      const maintenant = new Date();
+      const ilYA = (heures) => new Date(maintenant.getTime() - heures * 3_600_000).toISOString();
+
+      const { count, error } = await supabase
+        .from(VUE_PROLONGATIONS)
+        .select('id', { count: 'exact', head: true })
+        .eq('org_id', orgId)
+        .eq('resultat', 'prolonge')
+        .gte('termine_at', ilYA(JOURS_BILAN * 24));
+      if (error) throw error;
+
+      const { data: echecs, error: echecsError } = await supabase
+        .from(VUE_PROLONGATIONS)
+        .select('pennylane_quote_id, quote_number, raison, termine_at')
+        .eq('org_id', orgId)
+        .eq('resultat', 'echec')
+        .gte('termine_at', ilYA(HEURES_ECHEC))
+        .order('termine_at', { ascending: false })
+        .limit(200);
+      if (echecsError) throw echecsError;
+
+      let reussites = [];
+      if (echecs?.length > 0) {
+        const { data, error: reussitesError } = await supabase
+          .from(VUE_PROLONGATIONS)
+          .select('pennylane_quote_id, termine_at')
+          .eq('org_id', orgId)
+          .eq('resultat', 'prolonge')
+          .gte('termine_at', ilYA(HEURES_ECHEC))
+          .in('pennylane_quote_id', [...new Set(echecs.map((e) => e.pennylane_quote_id))]);
+        if (reussitesError) throw reussitesError;
+        reussites = data || [];
+      }
+
+      return {
+        prolongations: count ?? 0,
+        echecs: echecsEnCours(echecs || [], reussites),
+        suspendu: devisSuspensif(echecs || [], maintenant), // numéro du devis en cause
+      };
+    }, 'pennylaneQuotes.getProlongations');
   },
 };
 

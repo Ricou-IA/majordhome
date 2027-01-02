@@ -1,6 +1,6 @@
 # Un devis ouvert n'expire jamais
 
-Plan de réalisation, 01/01/2027. Statut : lots 1 et 2 codés et essayés le 02/01/2027, **rien n'est appliqué ni déployé en production**.
+Plan de réalisation, 01/01/2027. Statut : lots 1, 2 et 3 codés et essayés le 02/01/2027, **rien n'est appliqué ni déployé en production**.
 Remplace le cahier des charges « Prolonger des devis expirés depuis Arpet », qui prévoyait une fenêtre de prolongation à la main.
 
 Le dépôt est public : ni nom de client, ni numéro de devis, ni clé, ni secret dans ce fichier, dans le code ou dans les commits.
@@ -92,10 +92,10 @@ Réglages → Facturation Pennylane, nouvelle section sous « Intégration » :
     l'accepter ou le refuser à tout moment.
     Vos prix restent valables jusqu'à la nouvelle date.
 
-    30 derniers jours : 224 prolongés, 0 en échec
+    226 prolongations ces 30 derniers jours.
 ```
 
-En cas d'échec, le numéro du devis et la raison s'affichent dessous. L'écran reste réservé à l'administrateur, comme aujourd'hui.
+En cas d'échec, le numéro du devis et la raison s'affichent dessous. Un bandeau rouge annonce une suspension et nomme le devis en cause. L'écran reste réservé à l'administrateur, comme aujourd'hui.
 
 ## 6. Lots
 
@@ -158,6 +158,9 @@ La documentation de Pennylane confirme que l'échéance peut être envoyée seul
 | `src/apps/artisan/pages/settings/pennylane/FacturationTab.jsx` | Afficher la section, enregistrer le réglage |
 | `src/shared/hooks/useOrgSettings.js` | Lire `settings.pennylane.devis_sans_expiration` |
 | `src/shared/services/pennylaneQuotes.service.js`, `src/shared/hooks/usePennylane.js`, `src/shared/hooks/cacheKeys.js` | Lire le journal |
+| `src/lib/prolongationDevis.js`, `scripts/prolongation-devis.test.mjs`, `scripts/tests-audit-quality.txt` | Nouveau : phrases et tri des échecs, avec leur test |
+
+**Fait le 02/01/2027 :** écran ouvert dans la vraie application avec un serveur factice, sur ordinateur et sur téléphone. Cocher puis enregistrer garde le reste du bloc Pennylane. Un compte non administrateur n'y accède pas.
 
 **Point de validation :** Eric voit l'écran avant toute mise en ligne.
 

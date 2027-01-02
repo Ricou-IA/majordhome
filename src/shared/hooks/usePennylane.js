@@ -407,6 +407,28 @@ export function useQuotesExplorer({ enabled = true } = {}) {
 }
 
 /**
+ * Bilan des échéances de devis repoussées dans Pennylane (écran de réglages) :
+ * `{ prolongations, echecs: [{ id, numero, phrase }], suspendu }`.
+ */
+export function usePennylaneProlongations({ enabled = true } = {}) {
+  const { organization } = useAuth();
+  const orgId = organization?.id;
+
+  const query = useQuery({
+    queryKey: pennylaneKeys.prolongations(orgId),
+    queryFn: async () => {
+      const { data, error } = await pennylaneQuotesService.getProlongations(orgId);
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!orgId && enabled,
+    staleTime: 60_000,
+  });
+
+  return { bilan: query.data ?? null, isLoading: query.isLoading, error: query.error };
+}
+
+/**
  * Fiches customer Pennylane en double (projection du cron pennylane-sync-cron,
  * remplacée d'un bloc chaque heure). Consommé par la carte du tableau de bord
  * de l'org_admin ; une ligne disparaît d'elle-même une fois la fusion faite
