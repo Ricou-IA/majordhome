@@ -1,6 +1,6 @@
 # Refonte des droits d'accès — conception
 
-> **Statut** : validée par Eric le 2026-12-30, avec les trois recommandations du § 11. Lots 1 et 2 écrits ; migrations `20270108_1` et `20270108_2` **appliquées en production le 2027-01-01**, site en ligne le même jour. Écarts au § 14. Lot 3 : migrations `20270109_1` et `_2` **appliquées en production le 2027-01-02**, cinq edges redéployées le même jour ; écarts au § 15. Lots 4 et 5 non commencés.
+> **Statut** : validée par Eric le 2026-12-30, avec les trois recommandations du § 11. Lots 1 et 2 écrits ; migrations `20270108_1` et `20270108_2` **appliquées en production le 2027-01-01**, site en ligne le même jour. Écarts au § 14. Lot 3 : migrations `20270109_1` et `_2` **appliquées en production le 2027-01-02**, cinq edges redéployées le même jour ; écarts au § 15. Lot 4, leads et devis : écrit et répété le 2027-01-02, **pas encore appliqué** ; écarts au § 16. Lot 5 non commencé.
 > **Date** : 2026-12-30
 > **Déclencheur** : chez Cimaj, un commercial arrivé la veille ne voit aucun lead. La grille l'y autorise, l'écran l'en empêche. Eric : « je veux qu'on repense l'ensemble du système de droit, pas juste le problème décrit ».
 > **Remplace en partie** : `2026-06-02-permissions-app-level-canonical-design.md` (lecture ouverte à toute l'entreprise) et `2026-10-06-profils-maison-par-org-design.md` (le profil suit son « modèle » hors de la grille).
@@ -245,3 +245,14 @@ Vérifié sur le journal d'audit des 60 jours précédents : les gestes réellem
 - **`reprise` au registre** : une ligne née d'un droit existant recopie les réglages de l'entreprise, pour que personne ne perde ni ne gagne rien.
 - **Place au planning** : elle garde sa valeur actuelle pour chacun ; elle ne bouge plus avec le rôle.
 - **Edges** : redéployées après le site, sans coupure (les anciennes testaient le responsable, compatible avec la nouvelle grille).
+
+## 16. Lot 4, leads et devis : écarts à la conception
+
+- **Deux migrations au lieu d'une** : la vue réduite d'abord, la fermeture après le site. Entre les deux, aucun écran ne change.
+- **Vue réduite plus étroite que prévu** : ni nom ni adresse. Le planning les tient déjà du rendez-vous ; il ne lui manquait que la position, l'étape et le commercial.
+- **La carte suit le droit sur les leads** et ne passe pas par la vue réduite : qui ne voit aucun lead n'en voit plus les points. C'est le seul changement visible pour un technicien.
+- **Portes trouvées en chemin**, absentes de la conception : la modification vide d'un lead rendait sa fiche, l'aperçu d'un segment rendait des noms et des e-mails, le journal d'audit gardait les fiches entières, les PDF de devis étaient lisibles dans le stockage.
+- **Un doublon évité** : sans la vue réduite, poser un rendez-vous chez un client déjà suivi par un collègue aurait créé un second lead.
+- **Mesure sur les 25 membres réels** (2027-01-02) : un commercial de Mayer passe de 768 leads lisibles par l'API à 240, ceux de son écran ; les techniciens de 768 à 0 ; responsables et administrateurs inchangés.
+- **Vitesse** : 20 000 leads et autant de devis sur le banc, moins de 50 ms par lecture.
+- **Retour arrière** : les définitions de production sont relevées avant l'application, essayées sur le banc.
