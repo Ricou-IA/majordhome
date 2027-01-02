@@ -1,6 +1,6 @@
 # Veille concurrentielle — ChantierFlow, Interfast, Extrabat
 
-**Date** : 2026-11-08 · **Dernière mise à jour** : 2026-11-08 (décisions, § 10) · **Périmètre** : ce que ChantierFlow fait du DPE, et le chemin qui sépare Majord'home d'Interfast et d'Extrabat en vue d'une commercialisation. Lecture des sites éditeurs et de fiches tierces (Appvizer, Capterra, Les Pépites Tech, Batiweb, CAPEB), plaquette Extrabat Chauffage 2026. Les chiffres éditeurs sont auto-déclarés.
+**Date** : 2026-11-08 · **Dernière mise à jour** : 2027-01-02 (ClariBusiness, § 12) · **Périmètre** : ce que ChantierFlow fait du DPE, et le chemin qui sépare Majord'home d'Interfast et d'Extrabat en vue d'une commercialisation. Lecture des sites éditeurs et de fiches tierces (Appvizer, Capterra, Les Pépites Tech, Batiweb, CAPEB), plaquette Extrabat Chauffage 2026. Les chiffres éditeurs sont auto-déclarés.
 
 ## 1. Résumé
 
@@ -241,3 +241,36 @@ Lecture : une entreprise d'entretien CVC de 4 personnes paie 120 €/mois chez I
 - Interfast : [accueil](https://inter-fast.fr/), [tarifs](https://inter-fast.fr/ressources/page-pricing), [GMAO](https://inter-fast.fr/fonctionnalites/logiciel-gmao), [chauffagiste](https://inter-fast.fr/metiers/logiciel-chauffagiste), [IA](https://inter-fast.fr/fonctionnalites/ia), [portail client](https://inter-fast.fr/fonctionnalites/logiciel-portail-client) ; [interview Batiweb](https://www.batiweb.com/actualites/numerique-bim/notre-mission-c-est-d-abolir-les-doubles-journees-de-travail-interfast-42048), [CAPEB](https://www.capeb.fr/partenaires-commerciaux/inter-fast), [Appvizer](https://www.appvizer.fr/operations/gestion-commerciale/interfast).
 - Extrabat : [plaquette Chauffage 2026](https://www.extrabat.com/wp-content/uploads/2026/07/EXTRABAT-plaquette-chauffage_2026_WEB_compressed-1.pdf) (texte extrait), [Appvizer](https://www.appvizer.fr/construction/btp/extrabat), [logiciels.pro](https://www.logiciels.pro/extrabat/), [independant.io](https://independant.io/alternative-extrabat/), [La Fabrique du Net](https://www.lafabriquedunet.fr/logiciel/extrabat). Le site extrabat.com a refusé la connexion (réinitialisée) à chaque tentative.
 - Marché : [Gazoleen (Appvizer)](https://www.appvizer.fr/operations/gestion-des-interventions/gazoleen), [comparatif chauffagistes 2026](https://hackceleration.com/fr/labs/meilleur/logiciel-chauffagiste-climatisation), [tool-advisor](https://tool-advisor.fr/logiciel-facturation/comparatif/logiciel-devis-facture-chauffagiste/), [Qonto](https://qonto.com/fr/blog/gestion-entreprise/btp-construction/logiciel-chauffagiste).
+
+## 12. Ajout du 2027-01-02 — ClariBusiness
+
+Lecture du site public (25 pages ouvertes dans un navigateur) et de la fiche App Store. Le logiciel n'a pas été essayé.
+
+**Verdict : pas un concurrent direct.** CRM de suivi commercial généraliste pour indépendants et TPE. Il vise les artisans dans ses textes, sans rien de propre au chauffage, à la climatisation ou au solaire. Interfast, Extrabat et ChantierFlow restent ceux à surveiller.
+
+### Profil
+- Éditeur : micro-entreprise d'une seule personne (Paris), créée le 2026-04-14 d'après le registre des entreprises. Le produit est l'un des 14 sites présentés par son autrice.
+- Preuve sociale : aucun client ni témoignage affiché ; une seule note sur l'App Store. Application iPhone (1.0.3 du 2026-12-05), pas d'application Android mentionnée.
+- Hébergement en Allemagne (netcup). L'éditeur dit faire tourner l'IA et la transcription sur ce même serveur, « sans garantie de réponse instantanée ».
+
+### Offre
+- 13 modules annoncés : CRM et pipeline, coach commercial IA, visio retranscrite, campagnes, portail client et tickets, WhatsApp / SMS, agenda, projets et interventions, documents et signature, notes de frais, base de connaissances, préparation de factures, équipe et droits.
+- Prix mensuels, TVA non applicable : Solo 19,90 €, Business 29,90 €, Pro IA 49,90 € pour une personne ; Équipe Business 99,90 € et Équipe Pro IA 149,90 € pour 5 utilisateurs (siège en plus : 14,90 € ou 24,90 €). Environ 17 % de moins à l'année. Essai de 7 jours, carte obligatoire.
+- Principe affiché partout : l'IA prépare, rien ne part sans validation humaine.
+
+### Limites écrites par l'éditeur
+- Factures électroniques : préparation seulement, transmission réglementaire désactivée faute de plateforme agréée raccordée.
+- Le SMS « attend son connecteur d'envoi » et WhatsApp « reste en préparation de production », alors que les deux sont mis en avant dans la formule Business.
+- Son guide pour chauffagistes et plombiers précise que « le but n'est pas de remplacer votre planning d'interventions ».
+
+### Face à Arpet
+- Non trouvés sur les pages lues : contrats d'entretien, certificats, tournées, parc d'appareils, dimensionnement, aides CEE.
+- Recoupement : prospects, devis et relances. Arpet signale déjà les devis sans relance ni contact depuis plus de 21 jours (`docs/regles/pipeline-dashboard.md`) et a une séquence de relance d'un devis par e-mail (`docs/regles/mailing.md`).
+
+### À reprendre
+1. L'accroche par le problème du client : « Ne perdez plus une demande, un devis ou une relance. »
+2. Les contenus : 13 guides pratiques et des pages par métier, dont un guide pour chauffagistes et plombiers.
+3. La clarté de l'essai : date et montant du premier prélèvement annoncés avant de valider.
+
+### Sources
+[accueil](https://claribusiness.com/), [tarifs](https://claribusiness.com/tarifs), [fonctionnalités](https://claribusiness.com/fonctionnalites), [factures](https://claribusiness.com/fonctionnalites/facturation-electronique), [SMS et WhatsApp](https://claribusiness.com/fonctionnalites/notifications-sms-test), [guides](https://claribusiness.com/blog), [guide chauffagistes](https://claribusiness.com/blog/suivi-devis-chauffagiste-plombier), [mentions légales](https://claribusiness.com/mentions-legales), [confidentialité](https://claribusiness.com/confidentialite), [App Store](https://apps.apple.com/fr/app/claribusiness/id6834848827), [site de l'éditrice](https://clari-ecosysteme.fr/), [registre des entreprises](https://recherche-entreprises.api.gouv.fr/search?q=103775433).
