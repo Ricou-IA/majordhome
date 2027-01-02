@@ -277,3 +277,4 @@ Vérifié sur le journal d'audit des 60 jours précédents : les gestes réellem
 - **`edit_own` tenait encore deux règles d'écriture** (leads et chantiers) : réécrites à l'identique avant de retirer le nom. Sans elles, plus aucun commercial n'aurait modifié ses leads.
 - **Cinq vues au lieu de quatre** : `v_homes` ne rend aucune ligne et n'a pas de lecteur non plus.
 - **`allowed` n'est pas supprimé** (§ 14).
+- **En production le 2027-01-02** : les cinq lots sont livrés. 61 droits comparés pour chacun des 25 membres réels, aucun écart.
