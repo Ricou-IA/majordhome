@@ -265,5 +265,5 @@ Vérifié sur le journal d'audit des 60 jours précédents : les gestes réellem
 - **Le dossier du client ne se découpe pas** : tout ou rien, selon qu'on a au moins un écran qui le lit. « Les siens » sur les entretiens et le SAV reste un tri d'écran.
 - **Factures** : lecture fermée avec le dossier, aucun développement (tout passe par Pennylane).
 - **Le relais Pennylane laissait lire tous les devis** à tout membre, et une adresse à détour contournait sa liste d'adresses permises. Les deux sont fermés.
-- **Prévision sur les 25 membres réels** (lecture seule, 2027-01-02) : chantiers, commercial de Mayer de 133 à 30, techniciens de 133 à 124 ; responsables et administrateurs inchangés. Le dossier du client reste ouvert à tous les membres en place.
+- **Mesure sur les 25 membres réels** (avant et après la mise en production du 2027-01-02, conforme à la prévision) : chantiers, commercial de Mayer de 133 à 30, techniciens de 133 à 124 ; responsables et administrateurs inchangés. Le dossier du client reste ouvert à tous les membres en place.
 - **Retour arrière** : définitions de production relevées, rejouées sur le banc, empreinte identique à l'origine.
