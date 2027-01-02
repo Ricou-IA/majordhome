@@ -25,7 +25,6 @@
 import { supabase } from '@/lib/supabaseClient';
 import { withErrorHandling, withErrorHandlingCount } from '@/lib/serviceHelpers';
 import { escapePostgrestSearchTerm, fetchAllPages } from '@/lib/postgrestUtils';
-import { formatPhoneForSearch } from '@/lib/phoneUtils';
 import { buildDuplicateProbe, matchLeadDuplicates } from '@/lib/leadDuplicateMatch';
 import { clientsService } from '@services/clients.service';
 import { technicalVisitService } from '@services/technicalVisit.service';
@@ -988,57 +987,17 @@ export const leadsService = {
     if (!probe) return { data: [], error: null };
 
     return withErrorHandling(async () => {
-      // P0.26 : chaque terme interpolé dans .or() passe par escapePostgrestSearchTerm.
-      const orClauses = [];
-      if (probe.clientKey) {
-        // Axe client (2026-09-16) : leads déjà rattachés au même client Arpet.
-        const term = escapePostgrestSearchTerm(probe.clientKey);
-        if (term) orClauses.push(`client_id.eq.${term}`);
-      }
-      if (probe.phoneKey) {
-        // La base stocke majoritairement « 06 10 36 56 72 » ; on couvre aussi le brut.
-        const spaced = escapePostgrestSearchTerm(formatPhoneForSearch(probe.phoneKey) || '');
-        const raw = escapePostgrestSearchTerm(probe.phoneKey);
-        if (spaced) orClauses.push(`phone.ilike.%${spaced}%`);
-        if (raw) orClauses.push(`phone.ilike.%${raw}%`);
-      }
-      if (probe.emailKey) {
-        const term = escapePostgrestSearchTerm(probe.emailKey);
-        if (term) orClauses.push(`email.ilike.${term}`);
-      }
-      // Axe nom : RPC `lead_search` (20261012_4), insensible aux accents — un ILIKE
-      // PostgREST laissait passer « Rozieres » saisi sans accent face à la carte
-      // « ROZIÈRES » (incident 2026-10-12). Tous les mots (prénom + nom) sont requis
-      // côté RPC ; matchLeadDuplicates confirme ensuite l'égalité exacte sans accent.
-      const nameSearch = probe.nameKey
-        ? supabase.rpc('lead_search', {
-          p_org_id: orgId,
-          p_term: `${probe.nameKey.first} ${probe.nameKey.last}`,
-          p_status_ids: null,
-          p_limit: 8,
-          p_tous: true, // un doublon se cherche dans toute l'entreprise (« déjà suivi par … »)
-        })
-        : Promise.resolve({ data: [], error: null });
-      const contactSearch = orClauses.length
-        ? supabase
-          .from('majordhome_leads')
-          .select('id, first_name, last_name, email, phone, city, client_id, status_label, status_color, source_name, created_at, assigned_user_id')
-          .eq('org_id', orgId)
-          .eq('is_deleted', false)
-          .or(orClauses.join(','))
-          .order('created_at', { ascending: false })
-          .limit(8)
-        : Promise.resolve({ data: [], error: null });
-
-      const [byName, byContact] = await Promise.all([nameSearch, contactSearch]);
-      if (byName.error) throw byName.error;
-      if (byContact.error) throw byContact.error;
-
-      // Fusion dédoublonnée (un lead peut matcher sur les deux axes), plus récent d'abord.
-      const seen = new Set();
-      const candidates = [...(byContact.data || []), ...(byName.data || [])]
-        .filter(l => !seen.has(l.id) && seen.add(l.id))
-        .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      // Dans toute l'entreprise, même sans voir ces leads : la base compare elle-même (sans accent, téléphone
+      // sur 9 chiffres) et ne rend que le contact déjà saisi, avec le nom de qui suit le lead.
+      const { data: candidates, error } = await supabase.rpc('lead_doublons', {
+        p_org_id: orgId,
+        p_client_id: probe.clientKey,
+        p_phone: probe.phoneKey,
+        p_email: probe.emailKey,
+        p_first_name: probe.nameKey?.first ?? null,
+        p_last_name: probe.nameKey?.last ?? null,
+      });
+      if (error) throw error;
 
       return matchLeadDuplicates(candidates, probe).map(l => ({
         ...l,

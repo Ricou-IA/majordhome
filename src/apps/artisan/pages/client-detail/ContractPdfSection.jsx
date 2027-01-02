@@ -14,7 +14,7 @@ import { logger } from '@lib/logger';
 const ACCEPTED_FILE_TYPES = '.pdf,.jpg,.jpeg,.png';
 const MAX_FILE_SIZE_MB = 10;
 
-export function ContractPdfSection({ contract, clientId, client, orgId }) {
+export function ContractPdfSection({ contract, clientId, client, orgId, lectureSeule = false }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const fileInputRef = useRef(null);
@@ -173,7 +173,7 @@ export function ContractPdfSection({ contract, clientId, client, orgId }) {
         )}
 
         {/* Si pas signé : bouton signer le contrat */}
-        {!isSigned && clientId && (
+        {!isSigned && clientId && !lectureSeule && (
           <button
             onClick={() => navigate(`/clients/${clientId}/contrat/signer`)}
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border transition-colors
@@ -207,7 +207,7 @@ export function ContractPdfSection({ contract, clientId, client, orgId }) {
         )}
 
         {/* Envoyer la proposition par email */}
-        {!isSigned && clientId && client?.email && (
+        {!isSigned && clientId && client?.email && !lectureSeule && (
           <button
             onClick={() => setShowSendConfirm(true)}
             disabled={isSending}
@@ -229,7 +229,7 @@ export function ContractPdfSection({ contract, clientId, client, orgId }) {
         )}
 
         {/* Upload contrat signé papier */}
-        {!isSigned && clientId && (
+        {!isSigned && clientId && !lectureSeule && (
           <>
             <input
               ref={fileInputRef}

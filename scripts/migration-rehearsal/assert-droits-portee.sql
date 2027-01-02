@@ -70,9 +70,10 @@ SELECT droits_essai.agir('kevin');
 DO $$ BEGIN IF majordhome.portee(droits_essai.id('A'),'pipeline','view') <> 'tous' THEN RAISE EXCEPTION '(C) voir tous'; END IF; END $$;
 RESET ROLE;
 
--- D. Profil maison : hérite du modèle, puis s'en écarte ; désactivé ⇒ le modèle.
+-- D. Profil maison : ses propres réglages (20270109_1). Il ne suit pas un réglage posé ENSUITE sur le
+--    profil dont il part ; sans réglage à lui, il a les droits d'origine de ce profil.
 SELECT droits_essai.agir('stagiaire');
-DO $$ BEGIN IF majordhome.portee(droits_essai.id('A'),'pipeline','view') <> 'tous' THEN RAISE EXCEPTION '(D) hérite du réglage du modèle'; END IF; END $$;
+DO $$ BEGIN IF majordhome.portee(droits_essai.id('A'),'pipeline','view') <> 'siens' THEN RAISE EXCEPTION '(D) suit encore le profil dont il part'; END IF; END $$;
 RESET ROLE;
 SELECT droits_essai.agir('admin');
 SELECT public.org_upsert_role_permission(droits_essai.id('A'), 'stagiaire', 'pipeline', 'view', false);

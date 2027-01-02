@@ -583,7 +583,7 @@ export async function geocodeAndAssignLead(leadId, address, postalCode, city, or
       try {
         // N'assigner que si pas déjà assigné — lecture via vue publique
         const { data: lead } = await supabase
-          .from('majordhome_leads')
+          .from('majordhome_leads_rdv')
           .select('assigned_user_id')
           .eq('id', leadId)
           .eq('org_id', orgId)

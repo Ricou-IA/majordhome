@@ -14,6 +14,7 @@ import { Loader2, Calculator, Tag, AlertTriangle, Lock, Unlock } from 'lucide-re
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { useContractEquipments } from '@hooks/useContracts';
 import { usePricingData, useContractLineOverrides } from '@hooks/usePricing';
 import { useContractZone } from '@hooks/useContractZone';
@@ -28,7 +29,9 @@ import { logger } from '@lib/logger';
 
 export function ContractPricingSection({ contractId, contract, client }) {
   const queryClient = useQueryClient();
-  const { isOrgAdmin, organization } = useAuth();
+  const { organization } = useAuth();
+  const { can } = useCanAccess();
+  const peutForcer = can('contrats', 'prix'); // cadenas : administrateur
   const orgId = organization?.id;
   const { equipments, isLoading: loadingEquipments } = useContractEquipments(contractId);
   const { zones, rates, discounts, equipmentTypes, isLoading: loadingPricing } = usePricingData();
@@ -304,7 +307,7 @@ export function ContractPricingSection({ contractId, contract, client }) {
                 <span className="text-secondary-400 ml-1">— {item.reference}</span>
               )}
             </span>
-            {isOrgAdmin ? (
+            {peutForcer ? (
               <div className="flex items-center gap-1.5 shrink-0">
                 {item.isForced && (
                   <span
@@ -377,13 +380,13 @@ export function ContractPricingSection({ contractId, contract, client }) {
             </div>
           )}
           {/* Remise exceptionnelle — après dégressivité, ajuste le total à l'euro près */}
-          {(isOrgAdmin || computedPricing.exceptionalDiscount > 0) && (
+          {(peutForcer || computedPricing.exceptionalDiscount > 0) && (
             <div className="flex items-center justify-between gap-2 text-sm">
               <span className="text-green-700 flex items-center gap-1">
                 <Tag className="w-3.5 h-3.5" />
                 Remise exceptionnelle
               </span>
-              {isOrgAdmin ? (
+              {peutForcer ? (
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-green-700">-</span>
                   <input

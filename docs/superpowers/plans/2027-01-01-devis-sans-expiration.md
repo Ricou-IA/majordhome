@@ -1,6 +1,6 @@
 # Un devis ouvert n'expire jamais
 
-Plan de réalisation, 01/01/2027. Statut : lots 1, 2 et 3 codés et essayés le 02/01/2027, **rien n'est appliqué ni déployé en production**.
+Plan de réalisation, 01/01/2027. Statut au 02/01/2027 : migration appliquée, balayage déployé, essai réel réussi sur un devis, écran mis en ligne. **Le réglage est éteint : c'est à Eric de le cocher.**
 Remplace le cahier des charges « Prolonger des devis expirés depuis Arpet », qui prévoyait une fenêtre de prolongation à la main.
 
 Le dépôt est public : ni nom de client, ni numéro de devis, ni clé, ni secret dans ce fichier, dans le code ou dans les commits.
@@ -166,17 +166,28 @@ La documentation de Pennylane confirme que l'échéance peut être envoyée seul
 
 ### Lot 4 : mise en route
 
-Chaque ligne attend l'accord d'Eric.
+Chaque ligne a attendu l'accord d'Eric.
 
-1. Appliquer la migration, puis vérifier les droits avec la requête écrite à la fin du fichier. `classement.mjs` doit rejoindre `main` le même jour : l'export d'une entreprise s'arrête sur une table non classée, ou classée mais absente.
-2. Redéployer `pennylane-quotes-sweep` (`verify_jwt = false`, inchangé). Vérifier deux passages : aucun devis prolongé, réglage éteint.
-3. **Essai sur un seul devis expiré, choisi par Eric.** Il contrôle dans Pennylane : statut en attente, nouvelle échéance, même montant, mêmes lignes, aucun e-mail au client. Il vérifie aussi qu'il peut l'accepter ou le refuser.
-4. Mettre le site en ligne.
+1. **Fait.** Migration appliquée et vérifiée : droits conformes, code des fonctions identique au dépôt, aucun devis pris réglage éteint.
+2. **Fait.** `pennylane-quotes-sweep` redéployée (version 47, `verify_jwt = false`), code en ligne identique au dépôt. Passages suivants : 772 devis lus, aucun prolongé.
+3. **Fait.** Essai réel sur un devis expiré. Il repasse en attente, avec la nouvelle échéance. Date d'émission, montant et lignes inchangés, aucun e-mail.
+4. **Fait.** Site mis en ligne avec le reste de la branche.
 5. Eric coche le réglage. Contrôle du bilan une demi-heure plus tard.
+
+**E-mails au client, vérifié dans Pennylane :** sur 106 devis dont l'échéance est à 3 mois pile (campagne du 07/08/2026), dont 48 déjà envoyés par e-mail, aucun e-mail n'est parti le 7 ni le 8 août. La seule séquence de relance de Pennylane n'est active sur aucun client.
+
+**PDF :** Pennylane le refabrique à chaque changement d'échéance, avec sa présentation du jour. Le texte et les prix ne changent pas, le nombre de pages peut changer. Le lien déjà envoyé au client montre la nouvelle version, avec la nouvelle date d'expiration.
+
+#### Recette d'Eric
+
+- [ ] **C1. Refuser le devis d'essai.** Dans Pennylane, refuser le devis prolongé. Attendu : le refus est accepté, et le devis passe en refusé dans Arpet en 5 minutes.
+- [ ] **C2. Voir le réglage.** Paramètres → Pennylane → onglet Pennylane. Attendu : la section « Échéance des devis », case décochée, « 1 prolongation ces 30 derniers jours ».
+- [ ] **C3. Allumer.** Cocher, enregistrer, revenir une demi-heure plus tard. Attendu : environ 225 prolongations de plus, aucun échec.
+- [ ] **C4. Contrôler un devis au hasard.** Dans Pennylane : en attente, échéance au 31/01/2027, même montant.
 
 ### Lot 5 : ménage
 
-- Migration `20270109_2` : supprimer `pl_quote_target_deadline` et le calcul des 3 mois dans `pennylane_quotes_upsert_batch`.
+- Migration `20270111_1` (les numéros précédents sont pris par le chantier des droits) : supprimer `pl_quote_target_deadline` et le calcul des 3 mois dans `pennylane_quotes_upsert_batch`.
 - Retirer le secret `MDH_PL_APPLY_DEADLINES` s'il existe.
 - Proposer la règle pour `docs/regles/pennylane.md` dans `.claude/proposed-updates.md`.
 
@@ -190,7 +201,7 @@ Chaque ligne attend l'accord d'Eric.
 
 ## 8. Limites et points ouverts
 
-1. **E-mail envoyé par Pennylane :** la documentation n'en parle pas. L'essai sur un devis répond à la question.
+1. **E-mail envoyé par Pennylane :** aucun constaté, voir le lot 4.
 2. **Devis faits dans Arpet :** ils ont leur propre date de validité. 13 des 114 devis expirés depuis septembre sont dans ce cas. Ils seront débloqués dans Pennylane, mais l'accord en ligne d'Arpet restera fermé. Sujet à traiter à part.
 3. **Accepter au moment précis du passage :** si un devis est accepté dans Pennylane pendant les quelques secondes du passage, son échéance peut encore être repoussée. Son statut, lui, n'est pas envoyé.
 4. **Retour en arrière :** décocher le réglage arrête tout. Les anciennes dates restent au journal. Aucun écran ne les restaure.

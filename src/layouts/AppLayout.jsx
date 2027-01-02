@@ -65,21 +65,21 @@ const navigation = [
   { name: 'Devis',      href: '/devis',      icon: FileSignature,   resource: 'devis', groupe: 'ventes' },
   // Catalogue (la base du devis, fournisseurs, import) : socle, ouvert au rôle qui a `articles.edit` (Eric 2026-12-20)
   { name: 'Catalogue',  alias: 'Articles', href: '/catalogue', icon: Boxes,    resource: 'articles', action: 'edit', module: 'socle', groupe: 'ventes' },
-  { name: 'Boutique',   alias: 'Webshop', href: '/webshop',    icon: ShoppingCart,    resource: 'pipeline', module: 'webshop', groupe: 'ventes' },
+  { name: 'Boutique',   alias: 'Webshop', href: '/webshop',    icon: ShoppingCart,    resource: 'boutique', module: 'webshop', groupe: 'ventes' },
   { name: 'Chantiers',  href: '/chantiers',  icon: HardHat,         resource: 'chantiers', groupe: 'terrain' },
-  { name: 'Contrats',   href: '/contrats',   icon: FileText,        resource: 'entretiens', module: 'entretiens', groupe: 'ventes' },
+  { name: 'Contrats',   href: '/contrats',   icon: FileText,        resource: 'contrats', module: 'entretiens', groupe: 'ventes' },
   { name: 'Entretiens', href: '/entretiens', icon: Wrench,          resource: 'entretiens', module: 'entretiens', groupe: 'terrain' },
   // SAV : son écran et son kanban, à part des entretiens (Eric 2026-11-25).
   { name: 'SAV',        alias: 'Dépannage', href: '/sav',        icon: LifeBuoy,        resource: 'sav', module: 'entretiens', groupe: 'terrain' },
   { name: 'Cédants',    href: '/cedants',    icon: Factory,         resource: 'cedants', module: 'cedants', groupe: 'developpement' },
   { name: 'Prospection', href: '/prospection', icon: Target,        resource: 'prospection_commerciale', module: 'prospection', groupe: 'developpement' },
-  { name: 'Visibilité locale', alias: 'GeoGrid', href: '/geogrid', icon: Grid3x3,     resource: 'settings', module: 'geogrid', groupe: 'outils' },
-  { name: 'Mailing',     alias: 'Messages', href: '/mailing',     icon: Mail,          resource: 'settings', module: 'communication', groupe: 'ventes' },
+  { name: 'Visibilité locale', alias: 'GeoGrid', href: '/geogrid', icon: Grid3x3,     resource: 'visibilite', module: 'geogrid', groupe: 'outils' },
+  { name: 'Mailing',     alias: 'Messages', href: '/mailing',     icon: Mail,          resource: 'campagnes', module: 'communication', groupe: 'ventes' },
   { name: 'Publicité',   alias: 'Meta Ads', href: '/meta-ads',    icon: Megaphone,     resource: 'meta_ads', module: 'meta_ads', groupe: 'outils' },
   { name: 'Solaire',     href: '/solaire',     icon: Sun,           resource: 'pv_calculator', module: 'solaire', groupe: 'etudes' },
   { name: 'Thermique',   href: '/thermique',   icon: Thermometer,   resource: 'thermal_study', module: 'thermique', groupe: 'etudes' },
   // Dimensionnement clim : module activable, ouvert à qui voit les devis.
-  { name: 'Climatisation', href: '/clim',      icon: Snowflake,     resource: 'devis', module: 'climatisation', groupe: 'etudes' },
+  { name: 'Climatisation', href: '/clim',      icon: Snowflake,     resource: 'clim', module: 'climatisation', groupe: 'etudes' },
   // Tâches récurrentes : libellé = vocabulaire de l'org (« Maintenance », « Traçabilité »…).
   { name: 'Maintenance', href: '/maintenance', icon: ClipboardCheck, resource: 'maintenance', module: 'maintenance', groupe: 'terrain' },
   { name: 'Assistant', href: '/assistant', icon: Sparkles, visible: assistantVisible, module: 'ia_service', groupe: 'outils' },

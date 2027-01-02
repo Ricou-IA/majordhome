@@ -90,9 +90,15 @@ SELECT droits_essai.agir('kevin');
 DO $$ DECLARE o uuid := droits_essai.id('A'); n int; BEGIN
   SELECT count(*) INTO n FROM public.lead_search(o, 'dupont');
   IF n <> 1 THEN RAISE EXCEPTION '(F) recherche d''un commercial : % leads', n; END IF;
-  SELECT count(*) INTO n FROM public.lead_search(p_org_id => o, p_term => 'dupont', p_tous => true);
-  IF n <> 3 THEN RAISE EXCEPTION '(F) doublons : % leads', n; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.lead_search(p_org_id => o, p_term => 'dupont', p_tous => true) WHERE suivi_par = 'Michel') THEN RAISE EXCEPTION '(F) suivi_par'; END IF;
+  -- Doublons : dans toute l'entreprise, par p_tous jusqu'au lot 3, par lead_doublons depuis 20270110_2.
+  IF to_regprocedure('majordhome.mes_devis()') IS NULL THEN
+    SELECT count(*) INTO n FROM public.lead_search(p_org_id => o, p_term => 'dupont', p_tous => true);
+    IF n <> 3 THEN RAISE EXCEPTION '(F) doublons : % leads', n; END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.lead_search(p_org_id => o, p_term => 'dupont', p_tous => true) WHERE suivi_par = 'Michel') THEN RAISE EXCEPTION '(F) suivi_par'; END IF;
+  ELSE
+    SELECT count(*) INTO n FROM public.lead_search(p_org_id => o, p_term => 'dupont', p_tous => true);
+    IF n <> 1 THEN RAISE EXCEPTION '(F) p_tous lève encore la portée : % leads', n; END IF;
+  END IF;
   -- l'ancien site appelle avec quatre arguments nommés
   PERFORM * FROM public.lead_search(p_org_id => o, p_term => 'dupont', p_status_ids => NULL, p_limit => 8);
   SELECT count(*) INTO n FROM public.lead_search(p_org_id => droits_essai.id('B'), p_term => 'dupont', p_tous => true);

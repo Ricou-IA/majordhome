@@ -168,7 +168,8 @@ async function gardeBureau(req: Request, body: Json, droitRequis: "edit" | "view
     global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const droit = await user.rpc("user_can", { p_org_id: orgId, p_resource: "devis", p_action: droitRequis });
+  // Sur CE devis : « les siens » compris (devis_can, 20270109_2).
+  const droit = await user.rpc("devis_can", { p_quote_id: quoteId, p_action: droitRequis });
   if (droit.error) {
     return { ok: false, response: jsonResponse({ data: null, error: sanitizeError(droit.error, "droits illisibles") }, 500, req) };
   }

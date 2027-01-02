@@ -16,14 +16,14 @@ const SANS_DEVIS = { ids: [] };
 
 export function useGainAvecDevis() {
   const pennylaneActive = usePennylaneEnabled();
-  const { can } = useCanAccess();
+  const { portee } = useCanAccess();
   const { enregistrerDevisAcceptes } = useDevisAcceptesMutation();
   const [question, setQuestion] = useState(null); // { devis, clientName, repondre }
 
   /** Rejette si les devis n'ont pas pu être lus ; `null` = l'utilisateur a renoncé, le lead ne bouge pas. */
   const choisirDevisDuGain = useCallback(async ({ leadId, clientName }) => {
     // Pennylane porte ses propres devis ; sans droit sur les devis, le lead passe et le devis se rattache au chantier.
-    if (pennylaneActive || !can('devis', 'edit')) return SANS_DEVIS;
+    if (pennylaneActive || portee('devis', 'edit') === 'aucun') return SANS_DEVIS;
     const { data: quotes, error } = await devisService.getQuotesByLead(leadId);
     if (error) throw error;
     const { geste, devis } = gesteAuGain(quotes);
@@ -33,7 +33,7 @@ export function useGainAvecDevis() {
       setQuestion({ devis, clientName, repondre: (reponse) => { setQuestion(null); resolve(reponse); } });
     });
     return ids && { leadId, quotes, ids };
-  }, [pennylaneActive, can]);
+  }, [pennylaneActive, portee]);
 
   /** @returns {Promise<string>} « devis DEV-… accepté », vide sans devis */
   const enregistrerGain = useCallback(async (choix) => {

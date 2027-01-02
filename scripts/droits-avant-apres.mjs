@@ -42,6 +42,37 @@ function porteeAvantRefonte(map, m, resource, action) {
   return oui(action) ? 'tous' : 'aucun';
 }
 
+/**
+ * Avant le lot 3 (registre sans `facturation`), ces droits étaient des noms de rôle dans le code, ou
+ * suivaient un autre droit (`reprise` du registre). `r` = responsable, `c` = commercial, `t` = technicien.
+ */
+const EN_DUR_AVANT_LOT_3 = {
+  'facturation.emettre': 'r', 'facturation.mensualiser': 'r', 'facturation.encaisser': 'rct', 'planning.chiffre': 'r', 'planning.journees': 'r',
+  'entretiens.certificats': 'r', 'entretiens.programmer': 'rc', 'chantiers.avant_pose': 'rc', 'boutique.tournees': 'r',
+  'contrats.prix': '', 'contrats.delete': '', 'campagnes.gerer': '', 'cedants.view': '', 'prospection_commerciale.view': '',
+};
+const LETTRE = { team_leader: 'r', commercial: 'c', technicien: 't' };
+function porteeAvantLot3(map, m, resource, action) {
+  if (m.role === 'org_admin') return 'tous';
+  const reprise = REGISTRY[resource].actions[action].reprise;
+  const enDur = EN_DUR_AVANT_LOT_3[`${resource}.${action}`];
+  if (enDur !== undefined) return enDur.includes(LETTRE[m.role]) ? 'tous' : 'aucun';
+  if (!reprise || ancien.REGISTRY[resource]?.actions[action]) return ancien.resoudrePortee(map, m.role, resource, action, m.profil);
+  const p = ancien.resoudrePortee(map, m.role, reprise[0], reprise[1], m.profil);
+  return (reprise[1] === 'view' ? p !== 'aucun' : p === 'tous') ? 'tous' : 'aucun';
+}
+
+/** Réglages après la migration 20270109_1 (§ 2) : lignes reprises, puis copiées sur les profils maison. */
+function apresLot3(lignes, profils) {
+  const sortie = new Map(lignes.map((r) => [cle(r), { ...r, portee: r.allowed && r.resource === 'devis' && ['view', 'edit'].includes(r.action) ? r.portee || 'tous' : r.portee }]));
+  const ajouter = (r) => { if (!sortie.has(cle(r))) sortie.set(cle(r), r); };
+  for (const r of lignes) for (const [resource, def] of Object.entries(REGISTRY)) for (const [action, spec] of Object.entries(def.actions)) {
+    if (spec.reprise?.[0] === r.resource && spec.reprise[1] === r.action) ajouter({ ...r, resource, action, allowed: r.allowed && (r.action === 'view' || r.portee !== 'siens'), portee: null });
+  }
+  for (const { profil, role } of profils) for (const r of [...sortie.values()].filter((x) => x.role === role)) ajouter({ ...r, role: profil });
+  return [...sortie.values()].filter((r) => !REGISTRY[r.resource]?.actions[r.action]?.verrou);
+}
+
 /** Réglages repris par la migration 20270108_1 (§ 3) quand la ligne n'a pas encore de portée. */
 function repris(r) {
   if (!r.allowed) return 'aucun';
@@ -55,13 +86,15 @@ const ecarts = [];
 for (const m of etat.membres.filter((x) => x.statut === 'active')) {
   const lignes = reglagesDe(m.org);
   const mapAvant = Object.fromEntries(lignes.map((r) => [cle(r), ancien.resoudrePortee ? (r.allowed ? r.portee || 'tous' : 'aucun') : r.allowed]));
-  const mapApres = Object.fromEntries(lignes.map((r) => [cle(r), repris(r)]));
+  const avantLot3 = !!ancien.resoudrePortee && !ancien.REGISTRY.facturation;
+  const profils = etat.membres.filter((x) => x.org === m.org && x.profil);
+  const mapApres = Object.fromEntries((avantLot3 ? apresLot3(lignes, profils) : lignes).map((r) => [cle(r), repris(r)]));
   for (const [resource, def] of Object.entries(REGISTRY)) {
     for (const action of Object.keys(def.actions)) {
       verdicts += 1;
-      const avant = ancien.resoudrePortee
-        ? ancien.resoudrePortee(mapAvant, m.role, resource, action, m.profil)
-        : porteeAvantRefonte(mapAvant, m, resource, action);
+      const avant = avantLot3 ? porteeAvantLot3(mapAvant, m, resource, action)
+        : ancien.resoudrePortee ? ancien.resoudrePortee(mapAvant, m.role, resource, action, m.profil)
+          : porteeAvantRefonte(mapAvant, m, resource, action);
       const apres = resoudrePortee(mapApres, m.role, resource, action, m.profil);
       if (avant !== apres) ecarts.push(`${m.entreprise} · ${m.membre} (${m.profil || m.role}) · ${resource}.${action} : ${avant} → ${apres}`);
     }

@@ -68,14 +68,14 @@ import { moduleActif } from '@/lib/modules';
 const OPTIONS_PAR_VUE = { dayGridMonth: { dayHeaderFormat: { weekday: 'short' } } };
 
 export default function Planning() {
-  const { organization, user, effectiveRole } = useAuth();
+  const { organization, user } = useAuth();
   const { can } = useCanAccess();
   const orgId = organization?.id;
   const calendarRef = useRef(null);
   const canCreateAppointment = can('planning', 'create');
   // Charge par technicien (puces d'état) et CA programmé : pilotage, pas terrain
-  // (Eric, 2026-11-14) — admin d'organisation et team leader, jamais le technicien.
-  const voitCharge = effectiveRole === 'org_admin' || effectiveRole === 'team_leader';
+  // (Eric, 2026-11-14) — droit « Planning : voir le chiffre programmé », au responsable d'origine.
+  const voitCharge = can('planning', 'chiffre');
   // Sur appareil tenu en main (tablette, téléphone) : la journée en liste, pas la
   // semaine en grille (cf. VUES_MOBILE de CalendarToolbar).
   const { isMobileDevice } = useDeviceClass();

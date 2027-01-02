@@ -15,6 +15,7 @@ import { ContractPricingSection } from './ContractPricingSection';
 import { MensualisationLienBouton } from './MensualisationLienBouton';
 import { ContractPdfSection } from './ContractPdfSection';
 import { useDevisByClient } from '@hooks/useDevis';
+import { useCanAccess } from '@hooks/usePermissions';
 import DevisStatusBadge from '@/apps/artisan/components/devis/DevisStatusBadge';
 import DevisModal from '@/apps/artisan/components/devis/DevisModal';
 import { ContractEquipmentsSection } from './ContractEquipmentsSection';
@@ -61,6 +62,8 @@ export const TabContrat = ({ clientId, orgId, userId, client }) => {
     isDeleting,
   } = useClientContract(clientId);
 
+  const { can } = useCanAccess();
+  const peutModifier = can('contrats', 'edit');
   const [isEditing, setIsEditing] = useState(false);
   const [contractForm, setContractForm] = useState({});
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -97,13 +100,15 @@ export const TabContrat = ({ clientId, orgId, userId, client }) => {
         <FileText className="w-12 h-12 text-secondary-300 mx-auto" />
         <p className="mt-4 text-secondary-700 font-medium">Aucun contrat d&apos;entretien</p>
         <p className="mt-1 text-sm text-secondary-500">Ce client n&apos;a pas encore de contrat.</p>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Créer un contrat
-        </button>
+        {peutModifier && (
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Créer un contrat
+          </button>
+        )}
         <CreateContractModal
           isOpen={showCreateModal}
           onClose={() => setShowCreateModal(false)}
@@ -163,7 +168,7 @@ export const TabContrat = ({ clientId, orgId, userId, client }) => {
           )}
         </div>
         <div className="flex items-center gap-2">
-          {!isEditing ? (
+          {!isEditing ? peutModifier && (
             <button
               onClick={() => { initForm(contract); setIsEditing(true); }}
               className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
@@ -279,10 +284,10 @@ export const TabContrat = ({ clientId, orgId, userId, client }) => {
       {!isEditing && <ContractEquipmentsSection contractId={contract.id} />}
       {!isEditing && <ContractPricingSection contractId={contract.id} contract={contract} client={client} />}
       {!isEditing && <MensualisationLienBouton contract={contract} client={client} />}
-      {!isEditing && <ContractPdfSection contract={contract} clientId={clientId} client={client} orgId={orgId} />}
+      {!isEditing && <ContractPdfSection contract={contract} clientId={clientId} client={client} orgId={orgId} lectureSeule={!peutModifier} />}
       {!isEditing && <ContractVisitsSection contract={contract} orgId={orgId} userId={userId} />}
 
-      {!isEditing && (
+      {!isEditing && peutModifier && (
         <div className="pt-4 border-t border-secondary-200 flex items-center gap-3">
           {contract.status !== 'cancelled' && (
             <button
@@ -294,14 +299,17 @@ export const TabContrat = ({ clientId, orgId, userId, client }) => {
               Clore le contrat
             </button>
           )}
-          <button
-            onClick={() => setShowDeleteConfirm(true)}
-            disabled={isDeleting}
-            className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-          >
-            {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
-            Supprimer le contrat
-          </button>
+          {/* La base refusait déjà : le bouton ne s'affiche plus qu'à l'administrateur */}
+          {can('contrats', 'delete') && (
+            <button
+              onClick={() => setShowDeleteConfirm(true)}
+              disabled={isDeleting}
+              className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+            >
+              {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
+              Supprimer le contrat
+            </button>
+          )}
         </div>
       )}
 

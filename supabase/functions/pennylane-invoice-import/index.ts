@@ -12,9 +12,9 @@
 //   5. résultat → RPC invoice_set_import_result (service_role) + pennylane_sync
 // Toute écriture lit { error } ; un échec Pennylane est ENREGISTRÉ (import_status
 // = error + message) puis répondu 502 : visible et rejouable, jamais silencieux.
-// Auth : verify_jwt + requireOrgMembership(team_leader+, org Pennylane activée).
+// Auth : verify_jwt + requireOrgMembership (org Pennylane activée) + droit facturation.emettre.
 // ============================================================================
-import { requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
+import { droitRefuse, requireOrgMembership, jsonResponse, buildCorsHeaders, sanitizeError } from "../_shared/auth.ts";
 
 const PENNYLANE_API_TOKEN = Deno.env.get("PENNYLANE_API_TOKEN") || "";
 const PENNYLANE_BASE_URL = Deno.env.get("PENNYLANE_BASE_URL") || "https://app.pennylane.com/api/external/v2";
@@ -58,10 +58,11 @@ Deno.serve(async (req: Request) => {
 
   const auth = await requireOrgMembership(req, {
     orgId: body.org_id,
-    requiredRole: "team_leader",
     orgSettingsFilter: (s) => (s.pennylane as { enabled?: boolean } | undefined)?.enabled === true,
   });
   if (!auth.ok) return auth.response;
+  const refus = await droitRefuse(req, auth.orgId, "facturation", "emettre");
+  if (refus) return refus;
   if (!PENNYLANE_API_TOKEN) return jsonResponse({ error: "PENNYLANE_API_TOKEN manquant" }, 500, req);
   const { supabase, orgId, userId } = auth;
 

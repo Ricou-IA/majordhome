@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 // Scan de positionnement Google (module GeoGrid). Chaque point coûte une requête Google : la fonction
 // n'accepte qu'un administrateur d'une entreprise dont le module est ouvert (même règle que l'écran).
-import { buildCorsHeaders, requireOrgMembership } from "../_shared/auth.ts";
+import { buildCorsHeaders, droitRefuse, requireOrgMembership } from "../_shared/auth.ts";
 import { geogridOuvert, refusDuScan } from "./regles.js";
 
 const GOOGLE_API_KEY = Deno.env.get("GOOGLE_PLACES_API_KEY") || "";
@@ -109,8 +109,10 @@ Deno.serve(async (req: Request) => {
     if (refus) {
       return new Response(JSON.stringify({ error: refus }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const auth = await requireOrgMembership(req, { orgId, orgSettingsFilter: geogridOuvert, requiredRole: "org_admin" });
+    const auth = await requireOrgMembership(req, { orgId, orgSettingsFilter: geogridOuvert });
     if (!auth.ok) return auth.response;
+    const refusDroit = await droitRefuse(req, auth.orgId, "visibilite", "view");
+    if (refusDroit) return refusDroit;
     const { supabase } = auth;
 
     if (!GOOGLE_API_KEY) {

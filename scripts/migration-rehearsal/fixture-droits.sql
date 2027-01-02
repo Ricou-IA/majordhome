@@ -1,5 +1,5 @@
 -- fixture-droits.sql — deux entreprises et une personne par profil, pour assert-droits-portee.sql et
--- assert-droits-gardes.sql. À jouer en `--migration`, après les deux migrations 20270108.
+-- assert-droits-gardes.sql, assert-droits-gestes.sql, assert-droits-interventions.sql. À jouer en `--migration`, après les migrations 20270108 et 20270109.
 -- `droits_essai.agir(personne)` prend la place d'un compte ; `refuse(…)` exige un refus précis.
 CREATE SCHEMA droits_essai;
 GRANT USAGE ON SCHEMA droits_essai TO authenticated;
@@ -95,3 +95,22 @@ INSERT INTO majordhome.org_roles (id, org_id, code, label, base_role) VALUES
   (droits_essai.id('p-stag'), droits_essai.id('A'), 'stagiaire', 'Stagiaire', 'commercial');
 INSERT INTO majordhome.member_org_roles (org_id, user_id, org_role_id) VALUES
   (droits_essai.id('A'), droits_essai.id('stagiaire'), droits_essai.id('p-stag'));
+
+-- ── Lot 3 : contrats, entretiens, SAV, factures, boutique, prospects ────────
+INSERT INTO core.projects (id, org_id, name) VALUES
+  (droits_essai.id('pr-A'), droits_essai.id('A'), 'Client A'), (droits_essai.id('pr-B'), droits_essai.id('B'), 'Client B');
+INSERT INTO majordhome.clients (id, org_id, project_id, last_name, first_name, display_name) VALUES
+  (droits_essai.id('cl-A'), droits_essai.id('A'), droits_essai.id('pr-A'), 'CLIENT', 'A', 'CLIENT A');
+INSERT INTO majordhome.contracts (id, org_id, client_id, status, amount) VALUES
+  (droits_essai.id('ct-A'), droits_essai.id('A'), droits_essai.id('cl-A'), 'active', 180);
+INSERT INTO majordhome.interventions (id, project_id, client_id, contract_id, intervention_type, workflow_status, status, created_by) VALUES
+  (droits_essai.id('i-entretien'), droits_essai.id('pr-A'), droits_essai.id('cl-A'), droits_essai.id('ct-A'), 'entretien', 'planifie', 'scheduled', droits_essai.id('responsable')),
+  (droits_essai.id('i-sav'),       droits_essai.id('pr-A'), droits_essai.id('cl-A'), NULL, 'sav', 'demande', 'scheduled', droits_essai.id('responsable')),
+  (droits_essai.id('i-sav-fait'),  droits_essai.id('pr-A'), droits_essai.id('cl-A'), NULL, 'sav', 'realise', 'completed', droits_essai.id('responsable')),
+  (droits_essai.id('i-sav-ent'),   droits_essai.id('pr-A'), droits_essai.id('cl-A'), NULL, 'sav', 'planifie', 'scheduled', droits_essai.id('responsable'));
+UPDATE majordhome.interventions SET includes_entretien = true WHERE id = droits_essai.id('i-sav-ent');
+INSERT INTO majordhome.prospects (id, org_id, module, siren, raison_sociale) VALUES
+  (droits_essai.id('p-ced'), droits_essai.id('A'), 'cedants', '111111111', 'Cédant'),
+  (droits_essai.id('p-com'), droits_essai.id('A'), 'commercial', '222222222', 'Prospect');
+INSERT INTO majordhome.quotes (id, org_id, quote_number, lead_id, created_by) VALUES
+  (droits_essai.id('q-kevin'), droits_essai.id('A'), 'ESSAI-2', NULL, droits_essai.id('kevin'));

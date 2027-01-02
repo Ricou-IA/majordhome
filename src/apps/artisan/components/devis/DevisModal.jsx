@@ -34,6 +34,8 @@ import { MenuActions } from '@/components/ui/menu-actions';
 import BoutonFicheChantier, { MentionPlanPennylane, MentionMoteurAnterieur } from './metre/BoutonFicheChantier';
 import { useDevisAccord } from '@hooks/useDevisAccord';
 import { useCanAccess } from '@hooks/usePermissions';
+import { useDroits } from '@hooks/useDroits';
+import { devisEstLeMien } from '@/lib/perimetre';
 import { etatAccord, ligneAChiffrer, photoDuDevis } from '@/lib/devisAccord';
 import { estLigneAide } from '@/lib/devisAides.js';
 import { useSaisieAidesMutations } from '@hooks/useAides';
@@ -64,6 +66,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
   // Rien n'est lu pour un devis hors SAV : ce parcours ne le concerne pas.
   const envoi = useDevisAccord(quote?.intervention_id ? quoteId : null, { detail: true });
   const { can } = useCanAccess();
+  const { peut: peutSurDevis, moi } = useDroits('devis');
 
   const [pdfLoading, setPdfLoading] = useState(false);
   const [confirmPdfAChiffrer, setConfirmPdfAChiffrer] = useState(false); // PDF client avec une ligne à 0 €
@@ -104,7 +107,7 @@ export default function DevisModal({ quoteId, leadId, onClose, onStatusChange, o
     : null;
   const etatEnvoi = etatAccord({ accord: envoi.accord, photoCourante });
   const repondu = !!envoi.accord?.reponse;
-  const peutModifierDevis = can('devis', 'edit');
+  const peutModifierDevis = peutSurDevis('edit', devisEstLeMien(quote, moi));
 
   const handleAccept = async () => {
     try {

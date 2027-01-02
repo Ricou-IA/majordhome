@@ -5,7 +5,7 @@ import { REGISTRY, porteeParDefaut } from '../src/lib/permissionsRegistry.js';
 import { ACTIONS } from '../src/lib/permissions.js';
 import { PRECISIONS, RUBRIQUES, droitsPlusLargesQueLaVue, reglagesPour, resumeProfil, rubriquesDroits } from '../src/lib/grilleDroits.js';
 
-const TOUT = { modules: Object.fromEntries(['entretiens', 'maintenance', 'solaire', 'thermique', 'meta_ads', 'ia_service'].map((m) => [m, true])) };
+const TOUT = { modules: Object.fromEntries(['entretiens', 'maintenance', 'solaire', 'thermique', 'meta_ads', 'ia_service', 'webshop', 'communication', 'cedants', 'prospection', 'geogrid', 'climatisation'].map((m) => [m, true])) };
 const parDefaut = (role) => (r, a) => porteeParDefaut(role, r, a);
 
 test('toute ressource du registre est dans une rubrique, une seule fois, et toute action a son libellé', () => {
@@ -22,7 +22,7 @@ test('toute ressource du registre est dans une rubrique, une seule fois, et tout
 test('un module fermé ne montre pas ses droits', () => {
   const cles = (s) => rubriquesDroits(s).flatMap((r) => r.ressources.map((x) => x.cle));
   assert.ok(!cles({ modules: {} }).includes('entretiens'));
-  assert.ok(!cles({ modules: {} }).includes('pv_calculator'));
+  for (const r of ['pv_calculator', 'boutique', 'campagnes', 'cedants', 'visibilite', 'contrats', 'facturation', 'clim']) assert.ok(!cles({ modules: {} }).includes(r), r);
   assert.ok(cles({ modules: {} }).includes('pipeline'));
   assert.deepEqual([...cles(TOUT)].sort(), Object.keys(REGISTRY).sort());
 });

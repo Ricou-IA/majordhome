@@ -45,7 +45,7 @@ export const feuilleDeRouteService = {
             .eq('org_id', coreOrgId).in('id', clientIds)
           : { data: [], error: null },
         leadIds.length
-          ? supabase.from('majordhome_leads').select('id, latitude, longitude')
+          ? supabase.from('majordhome_leads_rdv').select('id, latitude, longitude') // position seule : lisible sans droit sur les leads
             .eq('org_id', coreOrgId).in('id', leadIds)
           : { data: [], error: null },
       ]);

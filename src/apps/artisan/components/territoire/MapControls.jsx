@@ -19,6 +19,7 @@ export default function MapControls({
   stats = null,
   showContractsOnly = false,
   onToggleContracts,
+  voitLeads = true,
 }) {
   // Sur téléphone, le panneau (256 px) masquait la carte : il s'ouvre replié, « Filtres » reste à un toucher.
   const { isPhone } = useDeviceClass();
@@ -70,7 +71,7 @@ export default function MapControls({
         <p className="text-xs font-medium text-secondary-400 uppercase tracking-wide mb-2">
           Types de points
         </p>
-        {Object.entries(CRM_POINT_TYPES).map(([type, config]) => {
+        {Object.entries(CRM_POINT_TYPES).filter(([type]) => voitLeads || type !== 'lead').map(([type, config]) => {
           const count = countByType[type] || 0;
           const isVisible = visibleTypes.includes(type);
 

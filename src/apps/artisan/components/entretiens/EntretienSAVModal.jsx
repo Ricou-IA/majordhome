@@ -65,6 +65,7 @@ import { SAVDevisSection } from './SAVDevisSection';
 import { SAVUrgencySelect, SAVUrgencyBadge } from './SAVUrgency';
 import { urgenceDe } from '@/lib/savUrgency';
 import { peutCloturerSansPlanifier, limiteALaCloture, peutIdentifierPieces } from '@/lib/savCloture';
+import { lireDroits, peutModifierCarte, peutPasserEn, peutRendreCompte } from '@/lib/droitsIntervention';
 import { SAVInterventionFaiteModal } from './SAVInterventionFaiteModal';
 import { RapportSavDialog } from './RapportSavDialog';
 import { peutFaireRapportSav } from '@/lib/rapportSav';
@@ -114,7 +115,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { organization } = useAuth();
-  const { can, effectiveRole } = useCanAccess();
+  const { can, portee, effectiveRole } = useCanAccess();
   const orgId = organization?.id;
   const [lienBusy, setLienBusy] = useState(false); // copie du lien de prise de RDV (auto-RDV)
   const [atelierOuvert, setAtelierOuvert] = useState(false); // mode atelier des pièces : la fiche s'élargit
@@ -244,7 +245,10 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   const etat = etatDeFiche(item);
   // Devis fléché sur la carte : son statut fait foi, plus de statut noté à la main (D9)
   const devisManuel = devisManuelPermis(item);
-  const canEditSAV = can('sav', 'edit') || can('entretiens', 'edit');
+  // Même règle que la base (droitsIntervention.js) : modifier la carte, ou seulement en rendre compte.
+  const droits = lireDroits(can, portee);
+  const canEditSAV = peutModifierCarte(item, droits);
+  const peutNoter = peutRendreCompte(item, droits);
   // « Ouvrir un SAV » depuis une carte d'entretien (constaté pendant le passage) : seulement là où
   // l'écran sait ouvrir la création (kanban), client et contrat repris de la carte.
   const peutOuvrirSav = isEntretien && !!onCreateSAV && !!item.client_id && can('sav', 'create');
@@ -548,7 +552,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
   // Technicien sur une demande SAV en attente : un seul geste, « Intervention faite ».
   // Planifier, envoyer un devis, ranger ou déplacer la carte restent au bureau.
   const clotureSeule = limiteALaCloture(item, { canEditSav: can('sav', 'edit'), peutCloturer: can('sav', 'cloturer') });
-  const allTransitions = clotureSeule ? [] : getTransitions(type, item.workflow_status);
+  const allTransitions = clotureSeule ? [] : getTransitions(type, item.workflow_status).filter((s) => peutPasserEn(item, s, droits));
 
   // Boutons = les gestes qui font avancer ; retours et statuts automatiques = menu « … ».
   const { boutons: forwardTransitions, menu: transitionsAuMenu } = gestesDeFiche({
@@ -565,7 +569,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
       disabled: isUpdatingStatus,
       onClick: () => handleTransition(statut),
     })),
-    !clotureSeule && peutCloturerSansPlanifier(item) && {
+    !clotureSeule && canEditSAV && peutCloturerSansPlanifier(item) && {
       label: 'Intervention déjà faite', icon: CheckCircle2,
       disabled: isUpdatingStatus,
       onClick: () => setShowCloture(true),
@@ -703,7 +707,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
             )}
             {action && (
               <>
-          {canEditSAV && clotureSeule && (
+          {clotureSeule && (
             <Button size="sm" variant={varianteAction} onClick={() => setShowCloture(true)} disabled={isUpdatingStatus}>
               <CheckCircle2 /> Intervention faite
             </Button>
@@ -728,7 +732,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
               <Send /> Envoyer le devis
             </Button>
           )}
-          {canEditSAV && !clotureSeule && statutDuGeste && gestePermis && (
+          {!clotureSeule && statutDuGeste && gestePermis && (
             <Button size="sm" variant={varianteAction} onClick={() => handleTransition(statutDuGeste)} disabled={isUpdatingStatus}>
               {action.geste === 'planifier' ? <><Calendar /> Planifier</>
                 : action.geste === 'realise' ? <><CheckCircle2 /> Intervention faite</>
@@ -843,10 +847,10 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                   <FormField>
                     <TextArea
                       value={savDesc}
-                      onChange={canEditSAV ? setSavDesc : undefined}
+                      onChange={peutNoter ? setSavDesc : undefined}
                       placeholder="Ce que le client signale"
                       rows={3}
-                      disabled={!canEditSAV}
+                      disabled={!peutNoter}
                     />
                   </FormField>
                 </div>
@@ -991,10 +995,10 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                 <FormField>
                   <TextArea
                     value={notes}
-                    onChange={canEditSAV ? setNotes : undefined}
+                    onChange={peutNoter ? setNotes : undefined}
                     placeholder="Notes internes..."
                     rows={3}
-                    disabled={!canEditSAV}
+                    disabled={!peutNoter}
                   />
                 </FormField>
               </div>
@@ -1025,13 +1029,13 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
             )}
 
             {/* Une seule ligne : retours et rangement à gauche, Enregistrer puis les avancées à droite */}
-            {canEditSAV && (
+            {(peutNoter || allTransitions.length > 0) && (
               <div className="flex items-center gap-2 flex-wrap">
                 {/* Retours en arrière, statuts automatiques et annulation : menu « … » */}
                 <MenuActions actions={actionsDuMenu} align="start" />
 
-                {/* Ranger (entretien À planifier uniquement) : retire la carte du kanban, undo via toast */}
-                {item.workflow_status === 'a_planifier' && !isSav && !clotureSeule && (
+                {/* Ranger (entretien À planifier uniquement) : supprime la carte, donc administrateur ; undo via toast */}
+                {item.workflow_status === 'a_planifier' && !isSav && effectiveRole === 'org_admin' && (
                   <button
                     type="button"
                     onClick={handleRanger}
@@ -1072,7 +1076,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
 
                 <div className="flex-1" />
 
-                <button
+                {peutNoter && <button
                   type="button"
                   onClick={handleSave}
                   disabled={!isDirty || isSavingFields}
@@ -1084,7 +1088,7 @@ export function EntretienSAVModal({ item: carte, onClose, onUpdated, initialSche
                 >
                   {isSavingFields ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                   {isSavingFields ? 'Enregistrement...' : 'Enregistrer'}
-                </button>
+                </button>}
 
                 {/* SAV réalisé : rapport d'une page remis au client (édition, archive, e-mail) */}
                 {peutFaireRapportSav(item) && (

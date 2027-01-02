@@ -219,7 +219,8 @@ export async function requireOrgMembership(
     .schema("core")
     .from("organization_members")
     .select(selectClause)
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .eq("status", "active"); // une adhésion suspendue n'ouvre plus rien
 
   if (opts.orgId) query = query.eq("org_id", opts.orgId);
 
@@ -272,6 +273,34 @@ export async function requireOrgMembership(
     membershipRole: chosen.role,
     supabase,
   };
+}
+
+// ---------------------------------------------------------------------------
+// droitRefuse — la grille des droits, au jeton de l'utilisateur
+// ---------------------------------------------------------------------------
+
+/**
+ * Le droit `ressource.action` est-il refusé à l'appelant ? Rend la réponse à renvoyer (403, ou 500 si
+ * les droits n'ont pas pu être lus), sinon null. Même arbitre que la base et les écrans (`user_can`).
+ * À appeler APRÈS `requireOrgMembership`, jamais à sa place. `requiredRole` ne sert plus qu'à
+ * l'administrateur : tout droit réglable passe par ici (lot 3 des droits, 2027-01-02).
+ *
+ *   const refus = await droitRefuse(req, orgId, "facturation", "emettre");
+ *   if (refus) return refus;
+ */
+export async function droitRefuse(
+  req: Request,
+  orgId: string,
+  resource: string,
+  action: string,
+): Promise<Response | null> {
+  const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await user.rpc("user_can", { p_org_id: orgId, p_resource: resource, p_action: action });
+  if (error) return jsonResponse({ error: "droits_illisibles" }, 500, req);
+  return data === true ? null : jsonResponse({ error: "droit_requis" }, 403, req);
 }
 
 // ---------------------------------------------------------------------------

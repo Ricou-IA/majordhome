@@ -37,6 +37,8 @@ import { useEquipmentReferential } from '@hooks/useEquipmentReferential';
 import { MemberModal } from './team/MemberModal';
 import { InviteModal } from './team/InviteModal';
 import { MemberRow } from './team/MemberRow';
+import { libellePlace } from './team/memberPresentation';
+import { useSetPlaceAuPlanning } from '@hooks/useTeamAvailability';
 
 // =============================================================================
 // HELPERS
@@ -194,6 +196,12 @@ export default function TeamManagement() {
   /**
    * Exécute le changement de rôle après confirmation
    */
+  // Le rôle ne déplace plus la personne au planning : la confirmation le rappelle.
+  const placeApresChangement = (member) => {
+    const place = libellePlace(tmByUser.get(member.user_id)?.role);
+    return place ? ` Sa place au planning ne change pas (${place}).` : '';
+  };
+
   // Devenir commercial sans fiche commerciale, c'est ne voir aucun lead (Cimaj, 2026-12-29) : elle suit le rôle.
   const suivraDesLeads = (member, newRole) =>
     modeleDuChoix(newRole) === 'commercial' && !commercialUserIds.has(member.user_id);
@@ -210,7 +218,7 @@ export default function TeamManagement() {
 
     try {
       if (choice.kind === 'org') {
-        // Profil maison : la RPC pose le profil ET aligne les champs core sur le modèle
+        // Profil maison : la RPC pose le profil et garde dans core le rôle standard dont il part
         const code = await setMemberOrgRole({ userId: member.user_id, orgRoleId: choice.orgRoleId });
         const picked = activeOrgRoles.find((r) => r.id === choice.orgRoleId);
         toast.success(`${name} est maintenant ${picked?.label || code}`);
@@ -371,6 +379,17 @@ export default function TeamManagement() {
       toast.error(routingSettingsErrorMessage(err, 'Erreur lors de la mise à jour de la planification'));
     } finally {
       setSavingRoutingId(null);
+    }
+  };
+
+  /** Place au planning : quels RDV on peut lui poser. Sans effet sur ses droits. */
+  const { setPlace, isSaving: isPlaceSaving } = useSetPlaceAuPlanning(orgId);
+  const handlePlaceChange = async (teamMemberId, place) => {
+    try {
+      await setPlace({ teamMemberId, place });
+      toast.success(`Au planning : ${libellePlace(place)}`);
+    } catch (err) {
+      toast.error(err?.code === '42501' ? 'Réservé à l’administrateur' : 'La place au planning n’a pas pu être changée');
     }
   };
 
@@ -587,6 +606,8 @@ export default function TeamManagement() {
           isRoutingSaving={!!editingTeamMember && savingRoutingId === editingTeamMember.id}
           onPasswordReset={(member, password) => resetMemberPassword({ userId: member.user_id, password })}
           isResettingPassword={isResettingPassword}
+          onPlaceChange={handlePlaceChange}
+          isPlaceSaving={isPlaceSaving}
           colorOwners={colorOwners}
           onClose={() => setEditingUserId(null)}
         />
@@ -599,7 +620,7 @@ export default function TeamManagement() {
         title="Changer le rôle"
         description={
           roleChangeConfirm
-            ? `Voulez-vous changer le rôle de ${roleChangeConfirm.member.profile?.full_name || "l'utilisateur"} de "${roleOptionLabel(roleChangeConfirm.oldRole)}" en "${roleOptionLabel(roleChangeConfirm.newRole)}" ?${suivraDesLeads(roleChangeConfirm.member, roleChangeConfirm.newRole) ? ' On pourra lui attribuer des leads.' : ''}`
+            ? `Voulez-vous changer le rôle de ${roleChangeConfirm.member.profile?.full_name || "l'utilisateur"} de "${roleOptionLabel(roleChangeConfirm.oldRole)}" en "${roleOptionLabel(roleChangeConfirm.newRole)}" ?${suivraDesLeads(roleChangeConfirm.member, roleChangeConfirm.newRole) ? ' On pourra lui attribuer des leads.' : ''}${placeApresChangement(roleChangeConfirm.member)}`
             : ''
         }
         confirmLabel="Confirmer le changement"

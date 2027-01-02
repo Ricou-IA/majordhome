@@ -7,9 +7,10 @@ import { iaOuverte, moduleActif } from './modules.js';
 
 /** Rubriques de l'écran, dans l'ordre d'affichage. Toute ressource du registre est dans une seule. */
 export const RUBRIQUES = [
-  { cle: 'ventes', titre: 'Ventes', ressources: ['pipeline', 'clients', 'devis', 'articles'] },
-  { cle: 'terrain', titre: 'Terrain', ressources: ['chantiers', 'planning', 'entretiens', 'sav', 'maintenance'] },
-  { cle: 'outils', titre: 'Études et outils', ressources: ['pv_calculator', 'thermal_study', 'territoire', 'documents', 'assistant_pieces', 'voice_recorder', 'meta_ads'] },
+  { cle: 'ventes', titre: 'Ventes', ressources: ['pipeline', 'clients', 'devis', 'articles', 'contrats', 'boutique', 'campagnes'] },
+  { cle: 'terrain', titre: 'Terrain', ressources: ['chantiers', 'planning', 'entretiens', 'sav', 'facturation', 'maintenance'] },
+  { cle: 'outils', titre: 'Études et outils', ressources: ['pv_calculator', 'thermal_study', 'clim', 'territoire', 'documents', 'assistant_pieces', 'voice_recorder'] },
+  { cle: 'developpement', titre: 'Développement', ressources: ['cedants', 'prospection_commerciale', 'visibilite', 'meta_ads'] },
   { cle: 'general', titre: 'Général', ressources: ['dashboard', 'settings'] },
 ];
 
@@ -17,6 +18,14 @@ export const RUBRIQUES = [
 const OUVERTE_SI = {
   entretiens: (s) => moduleActif(s, 'entretiens'),
   sav: (s) => moduleActif(s, 'entretiens'),
+  contrats: (s) => moduleActif(s, 'entretiens'),
+  facturation: (s) => moduleActif(s, 'entretiens'), // entretiens, SAV et mensualisation : rien à facturer ailleurs
+  boutique: (s) => moduleActif(s, 'webshop'),
+  campagnes: (s) => moduleActif(s, 'communication'),
+  cedants: (s) => moduleActif(s, 'cedants'),
+  prospection_commerciale: (s) => moduleActif(s, 'prospection'),
+  visibilite: (s) => moduleActif(s, 'geogrid'),
+  clim: (s) => moduleActif(s, 'climatisation'),
   maintenance: (s) => moduleActif(s, 'maintenance'),
   pv_calculator: (s) => moduleActif(s, 'solaire'),
   thermal_study: (s) => moduleActif(s, 'thermique'),
@@ -33,9 +42,21 @@ export const PRECISIONS = {
   'chantiers.receptionner': 'Faire passer une pose planifiée en « Réceptionné », et le PV.',
   'entretiens.view': 'Les siens : ceux que la personne a créés ou où elle est au planning.',
   'sav.view': 'Les siens : ceux que la personne a créés ou où elle est au planning.',
-  'sav.cloturer': 'Le geste « Intervention faite » du technicien sur une demande en attente.',
+  'sav.cloturer': '« Intervention faite », compte rendu et notes. Le reste de la demande relève de « Modifier ».',
   'planning.create': 'Poser, déplacer et annuler un rendez-vous.',
-  'settings.view': 'Ouvre aussi les campagnes d’e-mails et la visibilité locale. Les réglages restent à l’administrateur.',
+  'planning.chiffre': 'Montant programmé et charge de chaque technicien, au planning et à l’accueil.',
+  'planning.journees': 'Figer les heures d’une journée, imposer un départ ou un retour à l’agence.',
+  'chantiers.avant_pose': 'Gagné, commandes, à planifier. Sans ce droit : posés au planning et réceptionnés.',
+  'entretiens.programmer': 'Cartes à planifier, campagne d’appels, cartes encaissées. Sans ce droit : ce qui est au planning ou fait.',
+  'entretiens.certificats': 'Poser ou retirer un « conforme », offrir une pièce, choisir le technicien du certificat.',
+  'contrats.edit': 'Créer, signer, clore, et choisir les appareils du contrat.',
+  'clients.delete': 'Importer des clients et fusionner deux fiches aussi.',
+  'devis.view': 'Les siens : ceux que la personne a créés et ceux de ses leads.',
+  'facturation.emettre': 'Facture d’un entretien ou d’un SAV, envoi au client, avoir.',
+  'facturation.encaisser': 'Ranger une carte réalisée dans « Encaissé ».',
+  'boutique.traiter': 'Faire avancer une commande, l’annuler, noter son suivi.',
+  'campagnes.view': 'Voir les campagnes ouvertes par l’administrateur et les envoyer.',
+  'settings.view': 'Équipe, droits, réglages et abonnement.',
 };
 
 /**
@@ -115,7 +136,7 @@ export function resumeProfil(portee, settings) {
     nomme('chantiers', 'tous les chantiers', 'ses chantiers'),
     nomme('entretiens', 'tous les entretiens', 'ses entretiens'),
     nomme('sav', 'tous les SAV', 'ses SAV'),
-    oui('devis', 'view') ? 'les devis' : null,
+    nomme('devis', 'les devis', 'ses devis'),
     oui('clients', 'view') ? 'les clients' : null,
   ].filter(Boolean);
   phrases.push(voit.length > 0 ? `Voit ${enumerer(voit)}.` : 'Ne voit ni leads, ni chantiers, ni clients.');

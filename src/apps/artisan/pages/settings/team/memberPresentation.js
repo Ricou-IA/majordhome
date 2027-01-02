@@ -38,6 +38,21 @@ export const PLANIFICATION_HELP = {
 
 export const planificationDe = (includeInRouting) => ((includeInRouting ?? true) ? 'machine' : 'main');
 
+// Porte `team_members.role`. Dit quels rendez-vous on peut poser à la personne, jamais ce qu'elle peut faire.
+export const PLACES_PLANNING = [
+  { value: 'technician', label: 'Technicien' },
+  { value: 'commercial', label: 'Commercial' },
+  { value: 'admin', label: 'Bureau' },
+];
+
+export const PLACES_PLANNING_AIDE = {
+  technician: 'Poses, entretiens et dépannages. Peut entrer dans les tournées.',
+  commercial: 'Rendez-vous commerciaux et visites techniques.',
+  admin: 'Proposé pour les rendez-vous commerciaux, jamais pour une intervention.',
+};
+
+export const libellePlace = (place) => PLACES_PLANNING.find((p) => p.value === place)?.label || null;
+
 export const DAILY_WORK_MINUTES_HELP =
   'Trajets + interventions, pause exclue. Distinct des horaires, qui bornent seulement les heures de placement.';
 

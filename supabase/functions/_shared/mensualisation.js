@@ -555,6 +555,7 @@ export function objetRecap({ aVerifier, nouveaux, ouverts }) {
 // ── Messages (au client, en français, sans nom de société) ──
 
 export const MESSAGES_MENSUALISATION = {
+  droit_requis: 'Vos droits ne permettent pas de mensualiser un contrat.',
   // Offre
   non_ouvert: "Le paiement en plusieurs fois n'est pas proposé pour le moment.",
   offre_fermee: "Le paiement en plusieurs fois n'est plus proposé cette année. Contactez-nous pour en parler.",

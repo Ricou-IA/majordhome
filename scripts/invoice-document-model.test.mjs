@@ -272,7 +272,7 @@ test('invoiceErrorMessage : code RPC connu (nu ou dans un message PostgREST) →
     invoiceErrorMessage(new Error('duplicate key value violates unique constraint "invoices_one_issued_per_intervention" DETAIL: intervention_already_invoiced')),
     'Cette intervention a déjà une facture émise.',
   );
-  assert.equal(invoiceErrorMessage(new Error('team_leader_required')), 'Réservé aux chefs d’équipe et administrateurs.');
+  assert.equal(invoiceErrorMessage(new Error('team_leader_required')), 'Vos droits ne permettent pas de facturer.');
 });
 
 test('invoiceErrorMessage : code inconnu → message brut renvoyé tel quel (jamais masqué)', () => {

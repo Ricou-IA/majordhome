@@ -285,7 +285,7 @@ export function buildRouteSheet({ slot, sector, orders, items, cfg }) {
 /** Messages FR des refus des RPC tournées (codes RAISE EXCEPTION de 20261013_2). */
 const ERROR_MESSAGES = {
   unauthenticated: 'Session expirée : reconnectez-vous.',
-  team_leader_required: 'Réservé aux chefs d\'équipe et administrateurs.',
+  team_leader_required: 'Vos droits ne permettent pas de gérer les tournées.',
   slot_not_found: 'Tournée introuvable.',
   slot_not_open: 'La tournée n\'est pas ouverte.',
   slot_not_reopenable: 'Cette tournée ne peut pas être rouverte.',

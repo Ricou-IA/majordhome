@@ -117,6 +117,8 @@ PGOPTIONS="-c check_function_bodies=off" node $A/run.mjs --port 55433 \
 - Deux appels simultanés ne se prouvent pas dans un fichier d'assertions (une seule session) : les jouer à la main
   sur un cluster gardé (`--keep`) avec deux `psql`.
 - **Droits (20270108_1 et _2)** : `fixture-droits.sql` (schéma `droits_essai`, deux entreprises et leurs profils), puis
-  `assert-droits-portee.sql` et `assert-droits-gardes.sql` ; `parite-droits.mjs` compare ensuite l'écran et la base
+  `assert-droits-portee.sql` et `assert-droits-gardes.sql` ; lot 3 (`20270109_1` et `_2`, mêmes données d'essai) :
+  `assert-droits-gestes.sql` et `assert-droits-interventions.sql` ; lot 4 (`20270110_1` et `_2`) : `assert-droits-lecture.sql`,
+  qui doit échouer si l'on retire la seconde ; `parite-droits.mjs` compare ensuite l'écran et la base
   (1 200 verdicts). Joués le 2026-12-30 sur un cluster local bâti à la main sur le catalogue de la production, pas par
   `run.mjs` (clé absente du poste) : vérifier d'abord que `TABLES` et `FUNCTIONS` de `snapshot.mjs` couvrent ce que la fixture lit.

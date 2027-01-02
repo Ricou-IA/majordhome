@@ -80,13 +80,13 @@ export const planningQueries = {
     queryFn: async () => {
       if (vtLeadIds.length === 0) return [];
       const { data, error } = await supabase
-        .from('majordhome_lead_pennylane_quotes')
-        .select('lead_id')
+        .from('majordhome_leads_rdv')
+        .select('id')
         .eq('org_id', orgId)
-        .is('ejected_at', null)
-        .in('lead_id', vtLeadIds);
+        .eq('devis_rattache', true)
+        .in('id', vtLeadIds);
       if (error) throw error;
-      return Array.from(new Set((data || []).map((r) => r.lead_id)));
+      return (data || []).map((r) => r.id);
     },
     staleTime: FRAICHEUR_RDV,
   }),

@@ -12,13 +12,14 @@ import { useState, useMemo, useCallback } from 'react';
 import { Loader2, RefreshCw, HardHat, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { useDroits } from '@hooks/useDroits';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { moduleActif } from '@/lib/modules';
 import { useChantiers, useChantiersApresVente, useDemanderAvisPose } from '@hooks/useChantiers';
 import { CHANTIER_STATUSES, getChantierAmount } from '@services/chantiers.service';
 import { comparerCartesChantier } from '@/lib/chantierCardDate';
-import { STATUTS_TECHNICIEN, chantierEstLeMien, chantiersVisibles, phrasePortee } from '@/lib/perimetre';
+import { ETAPES_POSEES, chantierEstLeMien, chantiersVisibles, phrasePortee } from '@/lib/perimetre';
 import {
   enApresVente, reperesApresVente, blocageAvis, messageAvisEnvoye, messageAvisRefuse,
 } from '@/lib/chantierApresVente';
@@ -32,13 +33,14 @@ import { ConfirmerAvisPose } from './ConfirmerAvisPose';
 // ============================================================================
 
 export function ChantierKanban() {
-  const { organization, effectiveRole } = useAuth();
+  const { organization } = useAuth();
+  const { can } = useCanAccess();
   const orgId = organization?.id;
   // Ce que la personne voit et modifie : tous les chantiers, ou les siens (src/lib/perimetre.js).
   const { voir, peut, moi, enAttente: droitsEnAttente, inconnu: perimetreInconnu } = useDroits('chantiers');
   const phraseDroits = phrasePortee('chantiers', { portee: voir, moi, inconnu: perimetreInconnu });
-  // Étapes affichées au technicien : un affichage lié au métier, pas un droit (lot 3 de la refonte des droits).
-  const etapesTechnicien = effectiveRole === 'technicien';
+  // Sans « Voir avant la pose » : seulement ce qui est posé au planning ou réceptionné.
+  const poseesSeulement = !can('chantiers', 'avant_pose');
   const { settings } = useOrgSettings();
   const entretiens = moduleActif(settings, 'entretiens');
 
@@ -61,18 +63,18 @@ export function ChantierKanban() {
 
   // Colonnes affichées
   const visibleColumns = useMemo(() => {
-    const statuses = etapesTechnicien
-      ? CHANTIER_STATUSES.filter((s) => STATUTS_TECHNICIEN.includes(s.value))
+    const statuses = poseesSeulement
+      ? CHANTIER_STATUSES.filter((s) => ETAPES_POSEES.includes(s.value))
       : CHANTIER_STATUSES.filter((s) => s.value !== 'facture');
     return statuses.map((s) => ({ id: s.value, label: s.label, color: s.color, hint: s.hint }));
-  }, [etapesTechnicien]);
+  }, [poseesSeulement]);
 
   // Garder ce que la personne voit avant de passer au KanbanBoard, puis trier selon ce que la bande
   // de la carte affiche (règle unique : comparerCartesChantier) : à replanifier d'abord,
   // puis les cartes datées, la plus récente en haut, puis les cartes sans date.
   const mesChantiers = useMemo(
-    () => [...chantiersVisibles(chantiers, { portee: voir, moi, etapesTechnicien })].sort(comparerCartesChantier),
-    [chantiers, voir, moi, etapesTechnicien],
+    () => [...chantiersVisibles(chantiers, { portee: voir, moi, poseesSeulement })].sort(comparerCartesChantier),
+    [chantiers, voir, moi, poseesSeulement],
   );
 
   const searchFilter = useCallback((chantier, query) => {
@@ -91,7 +93,7 @@ export function ChantierKanban() {
   );
 
   // Demande d'avis par SMS depuis la carte, comme sur les entretiens. Le technicien ne l'envoie pas.
-  const peutDemanderAvis = !etapesTechnicien;
+  const peutDemanderAvis = !poseesSeulement;
   const handleDemanderAvis = useCallback(async (chantier) => {
     try {
       toast.success(messageAvisEnvoye(await demanderAvis(chantier)));
@@ -165,7 +167,7 @@ export function ChantierKanban() {
           chantier={modalChantier}
           onClose={() => setSelectedChantier(null)}
           onUpdated={refresh}
-          vueTechnicien={etapesTechnicien}
+          vueTechnicien={poseesSeulement}
           canEditChantier={peut('edit', estLeMien)}
           peutReceptionner={peut('receptionner', estLeMien)}
         />

@@ -2,8 +2,8 @@
  * MensualisationLienBouton.jsx
  * ============================================================================
  * Bouton « Copier le lien d'adhésion » de la fiche du contrat (paiement de l'entretien
- * en plusieurs fois). Visible si les prélèvements Stripe et la mensualisation sont activés, pour le
- * responsable d'équipe et l'administrateur. Ce qui est ouvert, la raison d'une fermeture
+ * en plusieurs fois). Visible si les prélèvements Stripe et la mensualisation sont activés, pour qui a
+ * le droit « Facturation : mensualiser ». Ce qui est ouvert, la raison d'une fermeture
  * et l'état en une ligne viennent de `etatLienAdhesion` (src/lib/mensualisationLien.js).
  * Le suivi complet de la mensualisation est la tranche 2.
  * ============================================================================
@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { Link2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@contexts/AuthContext';
+import { useCanAccess } from '@hooks/usePermissions';
 import { useOrgSettings } from '@hooks/useOrgSettings';
 import { useMensualisationContrat, useSignerLienMensualisation } from '@hooks/useMensualisation';
 import { reglagesMensualisation } from '@/lib/mensualisation';
@@ -20,10 +21,11 @@ import { copierLien, etatLienAdhesion } from '@/lib/mensualisationLien';
 import { Button } from '@/components/ui/button';
 
 export function MensualisationLienBouton({ contract, client }) {
-  const { organization, isTeamLeaderOrAbove } = useAuth();
+  const { organization } = useAuth();
+  const { can } = useCanAccess();
   const orgId = organization?.id;
   const { settings } = useOrgSettings();
-  const visible = !!isTeamLeaderOrAbove && !!settings?.stripe?.enabled && !!settings?.mensualisation?.enabled;
+  const visible = can('facturation', 'mensualiser') && !!settings?.stripe?.enabled && !!settings?.mensualisation?.enabled;
   const annee = reglagesMensualisation(settings).annee;
 
   const { mensualisation, echeances, isLoading, error } = useMensualisationContrat({

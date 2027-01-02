@@ -42,6 +42,7 @@ function carteDuCentre(center, adresseRepli) {
 }
 
 export default function TerritoireMap({
+  voitLeads = true,
   points = [],
   zones = null,
   zonesLoading = false,
@@ -489,6 +490,7 @@ export default function TerritoireMap({
       {/* Panneau de contrôle */}
       <MapControls
         points={points}
+        voitLeads={voitLeads}
         visibleTypes={visibleTypes}
         onToggleType={handleToggleType}
         showZones={showZones}

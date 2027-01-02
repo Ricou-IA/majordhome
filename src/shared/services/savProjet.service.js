@@ -6,6 +6,8 @@
  * suivie par `lead_merge`). Rien d'autre n'est stocké : l'état du projet se LIT dans le
  * pipeline (chantiers du lead, cartes du kanban des leads).
  *
+ * L'étape vient de `majordhome_leads_etapes` : lisible avec le droit sur le SAV, sans le lead.
+ *
  * ⚠️ orgId = org CORE (useAuth().organization.id), comme les leads et les chantiers.
  * ============================================================================
  */
@@ -27,7 +29,7 @@ export const savProjetService = {
       const [chantiers, cartes] = await Promise.all([
         supabase.from('majordhome_chantiers').select('id, lead_id, chantier_status')
           .eq('org_id', orgId).in('lead_id', leadIds),
-        supabase.from('majordhome_kanban_cards').select('lead_id, column_key')
+        supabase.from('majordhome_leads_etapes').select('lead_id, column_key')
           .eq('org_id', orgId).in('lead_id', leadIds),
       ]);
       if (chantiers.error) throw chantiers.error;

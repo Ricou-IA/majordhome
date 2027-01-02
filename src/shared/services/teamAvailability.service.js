@@ -35,6 +35,20 @@ export const teamAvailabilityService = {
       return data;
     }, 'teamAvailability.setAvailability');
   },
+
+  /**
+   * Place au planning d'un membre : quels rendez-vous on peut lui poser. Indépendante de ses droits.
+   * RPC team_member_set_planning_role (administrateur de son organisation).
+   * @param {string} teamMemberId
+   * @param {'admin'|'commercial'|'technician'} place
+   */
+  async setPlace(teamMemberId, place) {
+    return withErrorHandling(async () => {
+      const { data, error } = await supabase.rpc('team_member_set_planning_role', { p_team_member_id: teamMemberId, p_role: place });
+      if (error) throw error;
+      return data;
+    }, 'teamAvailability.setPlace');
+  },
 };
 
 export default teamAvailabilityService;
